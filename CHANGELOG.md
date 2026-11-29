@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-11-29
+
 - Q&A is SQLite only: the app no longer reads, imports or creates JSON answer banks. The start-up import from `~/.autopilot/answer-banks` (which ran on every start), **Import JSON with this name** and the old JSON file store are gone; a new installation has no `answer-banks` folder, and an existing one is left as it is and no longer read. Settings shows the **Q&A database folder** instead.
 - Q&A banks have plain names instead of file names (`sagarmeinyog-v1`, `oceantg-v1`, `olp-apk-01-v1` … `olp-apk-06-v1`, `olp-apk-multi-answer-reference-v1`, `ces-qa-v1`, `marinesamraj-public-v1`, reserved `dgs-elearning-v1`). Every routine Q&A file is renamed in place on first start (schema version 5, after a `<file>.before-v5.bak` copy; answers, learned and confirmed answers and upload state are kept), saved routines are updated once. Cosmos sync sends the new names and still accepts an old one.
 - Routine options: the Q&A bank is now picked from the banks in the routine's own database instead of typed as a file name.
