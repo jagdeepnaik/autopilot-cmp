@@ -1,30 +1,21 @@
 package com.jagdeep.shared.answers
 
-const val DEFAULT_ANSWER_BANK_FILE = "sagarmeinyog-ver-1.0.json"
-const val DEFAULT_DGS_ANSWER_BANK_FILE = "dgs-elearning-ver-1.0.json"
+/** Plain Q&A bank names (the Q&A sync contract): never a file name. */
+const val DEFAULT_ANSWER_BANK = "sagarmeinyog-v1"
+const val DEFAULT_DGS_ANSWER_BANK = "dgs-elearning-v1"
 
-/** Keep saved routines using the former built-in names on the current versioned default. */
-fun resolvedAnswerBankFileName(value: String): String? = answerBankFileName(value)?.let {
-    when (it) {
-        "sagarmeinyog.json" -> DEFAULT_ANSWER_BANK_FILE
-        "dgs-elearning.json" -> DEFAULT_DGS_ANSWER_BANK_FILE
-        else -> it
-    }
-}
-
-/** A single local filename, never an arbitrary path from an imported routine. */
-fun answerBankFileName(value: String): String? {
-    val name = value.trim().let { if (it.endsWith(".json", true)) it else "$it.json" }
-    return name.takeIf { it.length <= 120 && Regex("[A-Za-z0-9][A-Za-z0-9 _.-]*\\.json", RegexOption.IGNORE_CASE).matches(it) && !it.contains("..") }
-}
-
-/** Compact cross-feature contract for the user's local answer-bank folder. */
+/**
+ * Compact cross-feature contract for the routine Q&A databases (SQLite only; `~/.autopilot/databases/qa` on
+ * desktop). Routine options choose a bank from [names]: the bank names present in the database that holds the
+ * routine's current bank.
+ */
 interface AnswerBankFiles {
     val available: Boolean get() = false
+    /** The Q&A database folder, shown to the user; null where there is none. */
     val folderPath: String? get() = null
-    suspend fun names(): List<String> = emptyList()
-    suspend fun validate(name: String): String = "Answer-bank files are available on desktop."
-    suspend fun importFile(name: String): String? = "Answer-bank files are available on desktop."
-    suspend fun openFolder(): String? = "Answer-bank files are available on desktop."
+    /** The bank names in the Q&A database that holds [routineBank], sorted. */
+    suspend fun names(routineBank: String): List<String> = emptyList()
+    suspend fun validate(name: String): String = "Q&A databases are available on desktop."
+    suspend fun openFolder(): String? = "Q&A databases are available on desktop."
 }
 object NoAnswerBankFiles : AnswerBankFiles

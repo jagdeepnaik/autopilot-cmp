@@ -62,32 +62,40 @@ class HomeScreensUiTest {
         runOnIdle {
             val saved=repo.library.value!!.selected as com.jagdeep.home.domain.DgsELearningRoutine
             assertEquals(1.0,saved.playbackSpeed)
-            assertEquals(com.jagdeep.shared.answers.DEFAULT_DGS_ANSWER_BANK_FILE,saved.answerBankFile)
+            assertEquals(com.jagdeep.shared.answers.DEFAULT_DGS_ANSWER_BANK,saved.answerBank)
         }
     }
 
-    @Test fun `routine chooses a named bank and validates without starting a run`() = runDesktopComposeUiTest(1000,800) {
+    @Test fun `routine picks a bank from its Q&A database and validates without starting a run`() = runDesktopComposeUiTest(1000,800) {
         var validated: String? = null
+        var listedFor: String? = null
         var opened = 0
         val files=object : com.jagdeep.shared.answers.AnswerBankFiles {
             override val available=true
-            override val folderPath="/example/answer-banks"
-            override suspend fun names()=listOf("fleet.json")
-            override suspend fun validate(name:String):String {validated=name;return "Valid file"}
+            override val folderPath="/example/databases/qa"
+            override suspend fun names(routineBank:String):List<String> { listedFor=routineBank;return listOf("fleet-v1","sagarmeinyog-v1") }
+            override suspend fun validate(name:String):String {validated=name;return "fleet-v1 is ready."}
             override suspend fun openFolder():String? { opened++;return null }
         }
         val vm=RoutineEditorViewModel(null,controller(),FakeRoutineRepository(RoutineLibrary()),{"new"},RoutineKind.CourseAutomation,files)
         setContent { AppTheme { RoutineEditorScreen(vm,onBack={}) } }
-        onNodeWithText("File name").assertExists()
-        waitUntil { !vm.state.value.answerBankBusy }
-        onNodeWithText("Choose saved file").performScrollTo().performClick()
-        onNodeWithText("fleet.json").performClick()
-        onNodeWithText("Validate and reload list").performScrollTo().performClick()
-        waitUntil { validated=="fleet.json" }
-        onNodeWithText("Valid file").assertExists()
-        runOnIdle { assertEquals("fleet.json",vm.state.value.draft.answerBankFile) }
+        waitUntil { vm.state.value.answerBankNames.isNotEmpty() && !vm.state.value.answerBankBusy }
+        runOnIdle { assertEquals(com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK,listedFor) }
+        // No typed file name: the bank is chosen from the names the database holds.
+        onNodeWithText("File name").assertDoesNotExist()
+        onNodeWithText(com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK).performScrollTo().performClick()
+        onNodeWithText("fleet-v1").performClick()
+        runOnIdle {
+            assertEquals("fleet-v1",vm.state.value.draft.answerBank)
+            vm.chooseAnswerBank("not-in-the-database-v1")
+            assertEquals("fleet-v1",vm.state.value.draft.answerBank)
+        }
+        onNodeWithText("Check bank and reload list").performScrollTo().performClick()
+        waitUntil { validated=="fleet-v1" }
+        onNodeWithText("fleet-v1 is ready.").assertExists()
+        onNodeWithText("Import JSON with this name").assertDoesNotExist()
         onNodeWithText("Save").assertIsDisplayed()
-        onNodeWithText("Open Q&A folder").performScrollTo().performClick()
+        onNodeWithText("Open Q&A database folder").performScrollTo().performClick()
         waitUntil { opened == 1 }
     }
 

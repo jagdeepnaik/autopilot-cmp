@@ -3,7 +3,7 @@ package com.jagdeep.home.domain
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-const val MARINESAMRAJ_ANSWER_BANK = "marinesamraj-public-ver-1.0.json"
+const val MARINESAMRAJ_ANSWER_BANK = "marinesamraj-public-v1"
 
 /**
  * MarineSamraj study collector. Bookmark collection is deliberately opt-in because those rows
@@ -20,7 +20,8 @@ data class MarineSamrajRoutine(
     /** Starts at the exam-preparation home hierarchy instead of the last saved page. */
     val continueSavedCollection: Boolean = false,
     val includeBookmarks: Boolean = false,
-    val answerBankFile: String = MARINESAMRAJ_ANSWER_BANK,
+    // Stored and exported under its earlier key, so older routine files and older app versions still read it.
+    @kotlinx.serialization.SerialName("answerBankFile") val answerBank: String = MARINESAMRAJ_ANSWER_BANK,
 ) : Routine {
     override val kind: RoutineKind get() = RoutineKind.MarineSamraj
 }

@@ -89,7 +89,7 @@ The project uses Kotlin Multiplatform and Compose Multiplatform. Modules depend 
 | `feature:home` | The Routines tab and the Running routine screen: every kind of routine, the editor, `ClickController` and `ClickRun` for click routines, `PageController` with `ScrollClickRun`, `CourseAutomationSession` and `DgsSession` for Chrome routines, answer banks and course progress |
 | `feature:activity` | The Activity tab and its history store |
 | `feature:settings` | The Settings tab |
-| `feature:shared` | `AppPreferences`, `RunRecord`, `RunOutcome`, `RunHistoryStore`, answer-bank file names and the browser-extension status, used by several features |
+| `feature:shared` | `AppPreferences`, `RunRecord`, `RunOutcome`, `RunHistoryStore`, the Q&A bank names and database contract (`AnswerBankFiles`) and the browser-extension status, used by several features |
 | `iosApp` | iOS entry point. The app opens there and says it's desktop-only |
 
 The template's core modules are kept identical to the Zynk template. That's why the root build pins a `zynk.*` resource package for `core:ui`, and why the template's spare `RouteTopLevel.Sync` route is left unused.
@@ -117,7 +117,7 @@ To add a kind: add a `Routine` subtype and a `RoutineKind` entry, teach `Routine
 3. **`AppServices`** creates, in order:
    - the preference stores, for settings (`DesktopDataPaths` first moves any older files into the `~/.autopilot` subfolders, never overwriting)
    - `DesktopAutomation`, which starts the hot-key polling loop
-   - the routine repository, the history store, the answer banks (seeding bundled ones that are missing) and the course-progress repository (`autopilot.db`)
+   - the routine repository, the history store, the routine Q&A databases (each seeded from its bundled SQLite file) and the course-progress repository (`autopilot.db`)
    - `LocalBridge`, which starts the HTTP server on `127.0.0.1:47613`
    - `PageController`, which runs Chrome routines and publishes its first state to the extension
    - `ClickController`
@@ -408,7 +408,7 @@ Both course routines run in `PageController` like Scroll and click, but the exte
 4. Progress is saved to `autopilot.db` as it happens: completed lessons, all-video module markers and real assessment results, per user profile. The next run skips finished work ([saved progress](24_SAVED_COURSE_PROGRESS.md)).
 5. The **Running routine** screen shows the current module, question, approvals and progress. Stop stays at the bottom.
 
-The app uses the Sagar Mein Yog SQLite database in `~/.autopilot/databases/qa/` ([updating the sources](23_UPDATE_ANSWER_BANK.md)). Approved corrections are saved to that same routine database. Compatible JSON banks in `~/.autopilot/answer-banks/` are imported once.
+The app uses the Sagar Mein Yog SQLite database in `~/.autopilot/databases/qa/` (bank `sagarmeinyog-v1`; [updating the sources](23_UPDATE_ANSWER_BANK.md)). Approved corrections are saved to that same routine database. SQLite is the only Q&A store (owner decision, 29 November 2026): the app never creates, reads or imports a JSON answer bank, and an existing `~/.autopilot/answer-banks/` folder from an older version is left untouched and unused.
 
 ### When a Sagar Mein Yog run stops moving
 
@@ -433,20 +433,26 @@ Sync is opt-in and desktop only: nothing reaches the network until you sign in t
 - **Downloading.** For each bank (`smy`, `olp`, `seagull`, `marinesamraj`) the app asks for entries after the last revision it saw, 500 at a time, and stores them in that routine's `.db` with `source = 'compass'` (an already-shipped storage value kept from the service's former name, like the `compass_*` columns), under the entry's own `bankName`, `module` and `questionKey` (the file's `qa_questions` identity; an entry whose key doesn't match its question and options is skipped). Each page and its revision cursor (`sync_state` key `cosmos_revision`; the former `compass_revision` cursor is ignored, so the first sync after the rename downloads every approved entry again) are saved in one transaction; a full first download (about 58,000 entries for OLP and Seagull together) takes a few seconds of file work on top of the network time. A retired entry removes only what Cosmos added.
 - **Cosmos is the source of truth** for every approved entry (owner decision, 28 November 2026), whether or not it carries `authoritative: true` (an admin corrected it on the Cosmos website, or approved a submission; the flag is still read but no longer changes anything). An entry's answers replace every local answer for that `bankName`, `module` and `questionKey`, bundled, learned or earlier Cosmos rows alike, in the same transaction as the rest of the page. A learned answer removed this way is never uploaded. Local answers stay in use only for questions Cosmos has no entry for: those learned answers are kept, and the confirmed ones are still uploaded. The question is recorded in the file's `qa_authoritative` table (schema version 3; the name is kept from when only corrections were recorded), which outlives the question row, so:
     - a later bundle merge (an app update) skips it and never brings the old bundled answer back;
-    - an automatic save (a legacy JSON import at start, practice-quiz feedback, a reference) never replaces the Cosmos answer and is never uploaded;
+    - an automatic save (practice-quiz feedback, a reference) never replaces the Cosmos answer and is never uploaded;
     - an answer you confirm yourself ("Save and continue" or the post-attempt review) that disagrees with the entry is used on this computer and queued for upload like any other confirmed answer, with its own `clientId`. Cosmos answers `conflict`, which marks it sent, and the admin sees both answers in Q&A review ([disagreeing with Cosmos](../shared/01_QA_SYNC_API.md));
     - until the admin acts, your answer stays in use: if the same revision of the entry (or an older one) is downloaded again, for example after the cursor is reset, the question is skipped and your answer kept. The app compares the entry's `revision` with the one recorded in `qa_authoritative`. The next newer revision of that entry (the admin changed the answer, approved your submission, rejected it, which also gives the entry a new revision, or touched the entry again) replaces your answer;
     - files from earlier versions, which kept such answers on this computer only (`submit_status = 'superseded'`), are queued for upload once when the file is first opened by this version (metadata flag `superseded_requeued`);
     - if the entry is retired, its Cosmos answers go and the question is left with no answer, so the routine pauses and asks instead of falling back to the old bundled answer.
 
     Up to 1.6.1 only `authoritative` entries replaced local answers. So that entries those versions already downloaded follow the current rule, the first open of each routine file by this version clears its sync cursor once (metadata flag `cosmos_owns_entries`; no answer is touched) and the next sync downloads every entry again.
+- **Bank names.** A `bankName` is a plain name, never a file name (`sagarmeinyog-v1`, `oceantg-v1`,
+  `olp-apk-01-v1` … `olp-apk-06-v1`, `olp-apk-multi-answer-reference-v1`, `ces-qa-v1`, `marinesamraj-public-v1`,
+  reserved `dgs-elearning-v1`). Up to 1.8.1 they were old JSON or database file names; 1.9.0 renames them in every
+  routine file (schema version 5) and in saved routines, and sends only plain names. Cosmos answers plain names to
+  `X-AutoPilot-App-Version` 1.9.0 and later; an old name that still arrives is stored under its plain name
+  (`QuestionAnswerBankNames`, `core:persistence`, the contract's table and rule).
 - **Keys.** `questionKey` and `answerKey` follow the contract's text rules, implemented once in `QuestionAnswerText`
   (`core:persistence`): lowercasing is plain Unicode lowercasing (Kotlin `lowercase()`), not case folding, so the micro
   sign `µ` stays `µ`. `private/scripts/build_qa_database.py` reproduces the same rules for the bundled files (Python
   `lower()`, never `casefold()`), and `BundledQaKeysTest` (`shared`) checks every bundled key against
   `QuestionAnswerText`. Earlier bundles used case folding, so 15 questions with `µ` had keys the app never
   looked up; schema version 4 repairs the keys in existing user files (see the table below).
-- **Uploading.** Learned answers you confirmed yourself (saved with **Save and continue**, or reviewed after an attempt; recorded as `confirmed_at`) get a permanent `client_id` and go up in batches of up to 100, with their file's `bankName`, `questionKey` and `answerKey`. Answers from practice-quiz feedback, legacy JSON imports and answers learned before this change are not uploaded. `pending`, `duplicate`, `already_known` and `conflict` all mark the answer sent, so retries never send it twice. Unreviewed reference captures are never uploaded.
+- **Uploading.** Learned answers you confirmed yourself (saved with **Save and continue**, or reviewed after an attempt; recorded as `confirmed_at`) get a permanent `client_id` and go up in batches of up to 100, with their file's `bankName`, `questionKey` and `answerKey`. Answers from practice-quiz feedback and answers learned before this change are not uploaded. `pending`, `duplicate`, `already_known` and `conflict` all mark the answer sent, so retries never send it twice. Unreviewed reference captures are never uploaded.
 - **When.** At sign-in, at launch when a session is saved, about 10 seconds after a routine saves a confirmed answer, and on **Sync now**. Network and server failures retry with back-off (2 s, 4 s), `429` waits for `Retry-After`, and a failed sync tries again later (1, 5, 15, then 60 minutes). A sync never pauses a routine; routines keep reading the same files, and both sides wait for each other's short write transactions.
 - **Where.** `CosmosSyncEngine` (`feature:home` `domain/cosmos`) holds the rules; `KtorCosmosApi` and `SqliteCosmosQaStore` (`data/cosmos`, desktop) do the HTTP and file work; `shared` wires them with the address from the build's `cosmosUrl` and the `X-AutoPilot-App-Version` SemVer identity. Settings sees only the `CosmosSync` contract in `feature:shared`.
 
@@ -636,8 +642,7 @@ On desktop, everything is in `~/.autopilot/` (`%USERPROFILE%\.autopilot\` on Win
 | `history/run_history.preferences_pb` | The newest 200 runs | DataStore, one JSON document |
 | `databases/autopilot.db` | Saved course progress: user profiles, lessons, videos, assessment results, DGS study time | Room (`AppRoomDatabase`, schema version 1) |
 | `databases/course-progress.db` | The older progress database. Imported into `autopilot.db` on its first open and kept as a backup | SQLite |
-| `databases/qa/` | One writable bundled-and-learned Q&A database per routine. Older files are upgraded in place after a `<file>.before-v<version>.bak` copy; version 4 recomputes every stored `question_key` and `answer_key` with the app's rule, merging a row into a correctly keyed duplicate (learned answers win over bundled, Cosmos entries recorded in `qa_authoritative` over both) | SQLite (`PRAGMA user_version` 4) |
-| `answer-banks/` | Compatible legacy answer-bank imports and backups | JSON |
+| `databases/qa/` | One writable bundled-and-learned Q&A database per routine. Older files are upgraded in place after a `<file>.before-v<version>.bak` copy; version 4 recomputes every stored `question_key` and `answer_key` with the app's rule, merging a row into a correctly keyed duplicate (learned answers win over bundled, Cosmos entries recorded in `qa_authoritative` over both); version 5 renames old file-name banks to plain names (`sagarmeinyog-ver-1.0.json` → `sagarmeinyog-v1`, `ces_qa.db` → `ces-qa-v1`, the Q&A sync contract's table) in `qa_questions` and `qa_authoritative`, merging the same way | SQLite (`PRAGMA user_version` 5) |
 | `extensions/chrome/` | The unpacked Chrome extension, rewritten at every start | Files |
 | `logs/` | Debug-run logs (Windows debug launcher) | Text |
 
@@ -674,7 +679,7 @@ Screen  ←  renders one UI state  ←  ViewModel  ←  flows
 | Routines | `HomeViewModel` | Rechecks permission every 2 seconds while it's missing, so allowing it in System Settings shows up by itself |
 | Routine editor | `RoutineEditorViewModel` | Holds the draft and pointer capture, with a section for each kind of routine. Its route holds only the routine's ID, or the kind of a new one |
 | Activity | `ActivityViewModel` | Shows history, and asks before clearing it |
-| Settings | `SettingsViewModel` | Rejects a hot key already in use, and shows the extension's setup, versions and connection, alert sounds, routine files and the answer-bank folder |
+| Settings | `SettingsViewModel` | Rejects a hot key already in use, and shows the extension's setup, versions and connection, alert sounds, routine files and the Q&A database folder |
 | Running routine | `HomeViewModel` (shared with Routines) | `RunningRoutineScreen`: live status, approvals, the current module and question, progress and the routine's options while it runs. Back leaves the run going |
 
 Desktop uses `DesktopShell` in `shared`, laid out like Android Studio: a toolbar (app name, a routine picker with Start and Stop, Chrome's status) in the title bar row, a narrow icon strip for the pages, the page in a rounded panel, and a status bar. `ShellModel` feeds the toolbar from the same `ClickController` and routines as the Routines page, so both always agree. Pages change with a fade. Phones use `TopLevelPager` with swiping, though the app itself is desktop-only for now: Android and iOS show "Desktop only for now".

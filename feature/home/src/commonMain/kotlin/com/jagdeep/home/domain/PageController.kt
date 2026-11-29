@@ -596,7 +596,7 @@ class PageController(
                 null
             }
             is CourseAutomationRoutine -> {
-                val bankFile = com.jagdeep.shared.answers.resolvedAnswerBankFileName(routine.answerBankFile) ?: routine.answerBankFile
+                val bankFile = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(routine.answerBank)
                 activeAnswerBankStore = answerBankStore.forName(bankFile)
                 lastCourseInventoryAt = now()
                 quizLearningProblem = null
@@ -613,7 +613,7 @@ class PageController(
                 stallRecovery = CourseStallRecovery()
                 launchActivity(
                     PageActivity.Automation(
-                        routine.copy(answerBankFile = bankFile),
+                        routine.copy(answerBank = bankFile),
                         courseProgress?.detail ?: "Looking for an open Sagar Mein Yog page in Chrome.",
                         progressProfile = courseProgress?.request,
                         // Show the complete course catalogue immediately. The live
@@ -626,26 +626,26 @@ class PageController(
                 null
             }
             is OceanTGRoutine -> {
-                val bankFile = com.jagdeep.shared.answers.resolvedAnswerBankFileName(routine.answerBankFile) ?: routine.answerBankFile
+                val bankFile = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(routine.answerBank)
                 activeAnswerBankStore = answerBankStore.forName(bankFile)
                 val runner = OceanTGSession("${newId()}:${now()}", routine.answerPracticeQuestions, routine.courseCodes)
                 runner.onAnswerLookup = { question, found -> logLookup(question, found, null) }
                 oceanTG = runner
-                launchActivity(PageActivity.Ocean(routine.copy(answerBankFile = bankFile), runner.progress), scrolling = false) {
+                launchActivity(PageActivity.Ocean(routine.copy(answerBank = bankFile), runner.progress), scrolling = false) {
                     performOceanTG(routine, runner)
                 }
                 automation.apps.bringToFront(BROWSER_APP_NAME)
                 null
             }
             is MarineSamrajRoutine -> {
-                val bankFile = com.jagdeep.shared.answers.resolvedAnswerBankFileName(routine.answerBankFile) ?: routine.answerBankFile
+                val bankFile = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(routine.answerBank)
                 activeAnswerBankStore = answerBankStore.forName(bankFile)
                 val runner = MarineSamrajSession("${newId()}:${now()}", routine.maxPages, routine.includeBookmarks, routine.continueSavedCollection)
                 if (routine.continueSavedCollection && progressRepository.available) runner.waitForRestore()
                 marineSamrajCheckpointJson = null
                 marineSamraj = runner
                 marineSamrajChunks.clear()
-                launchActivity(PageActivity.MarineSamraj(routine.copy(answerBankFile = bankFile), runner.progress), scrolling = false) {
+                launchActivity(PageActivity.MarineSamraj(routine.copy(answerBank = bankFile), runner.progress), scrolling = false) {
                     performMarineSamraj(routine, runner)
                 }
                 automation.apps.bringToFront(BROWSER_APP_NAME)
@@ -869,7 +869,7 @@ class PageController(
         val startedAt = now()
         var outcome = RunOutcome.StoppedByUser
         try {
-            val banks = try { activeAnswerBankStore.loadAll(OLP_BUNDLED_ANSWER_BANKS + routine.answerBankFile) } catch (e: Exception) { runLog.error(RunLogSource.Answers, "answers.loadFailed", e); null }
+            val banks = try { activeAnswerBankStore.loadAll(OLP_BUNDLED_ANSWER_BANKS + routine.answerBank) } catch (e: Exception) { runLog.error(RunLogSource.Answers, "answers.loadFailed", e); null }
             runLog.event(RunLogSource.Answers, "answers.loaded", mapOf("loaded" to (banks != null), "questions" to banks?.questionCount))
             runner.configureAnswers(banks)
             while (true) {
@@ -890,7 +890,7 @@ class PageController(
         try {
             if (progressRepository.available) {
                 try {
-                    val bank = com.jagdeep.shared.answers.resolvedAnswerBankFileName(routine.answerBankFile) ?: routine.answerBankFile
+                    val bank = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(routine.answerBank)
                     val saved = progressRepository.records("marinesamraj:public").firstOrNull { it.key == bank && it.kind == "marinesamraj-crawl" }
                     val checkpoint = saved?.let { json.decodeFromString(MarineSamrajCheckpoint.serializer(), it.details) } ?: MarineSamrajCheckpoint()
                     if (routine.continueSavedCollection) runner.restore(checkpoint)
@@ -1116,7 +1116,7 @@ class PageController(
     }
 
     private fun activeAnswerBankNameForMarineSamraj(): String =
-        (state.value.activity as? PageActivity.MarineSamraj)?.routine?.answerBankFile ?: MARINESAMRAJ_ANSWER_BANK
+        (state.value.activity as? PageActivity.MarineSamraj)?.routine?.answerBank ?: MARINESAMRAJ_ANSWER_BANK
 
     private suspend fun handleOceanMessage(raw: String): Boolean {
         val action = runCatching { json.decodeFromString(OceanActionAck.serializer(), raw) }.getOrNull()
@@ -1382,7 +1382,7 @@ class PageController(
                 if (runner.attention != null || runner.failure != null) RunLogLevel.Warn else RunLogLevel.Info)
         }
         logReason(courseProgress?.takeIf { it.action != null || it.request != null || it.isChecking }?.detail ?: runner.detail,
-            listOf(runner.currentModule, courseProgress?.summary?.displayName, lastCourseSnapshot?.profileName, (state.value.activity as? PageActivity.Automation)?.routine?.answerBankFile),
+            listOf(runner.currentModule, courseProgress?.summary?.displayName, lastCourseSnapshot?.profileName, (state.value.activity as? PageActivity.Automation)?.routine?.answerBank),
             mapOf("moduleIndex" to moduleIndex(runner.currentModule), "clicks" to runner.clicks))
         val activity = state.value.activity as? PageActivity.Automation ?: return true
         val key = runner.attention ?: runner.failure?.token

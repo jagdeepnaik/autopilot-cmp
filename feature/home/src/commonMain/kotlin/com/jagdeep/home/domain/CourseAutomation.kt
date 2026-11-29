@@ -1,7 +1,6 @@
 package com.jagdeep.home.domain
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 @kotlinx.serialization.SerialName("courseAutomation")
@@ -13,7 +12,8 @@ data class CourseAutomationRoutine(
     val answerAssessments: Boolean = false,
     val assessmentMode: AssessmentMode = AssessmentMode.Review,
     val learningOrder: LearningOrder = LearningOrder.AssessmentAfterModule,
-    val answerBankFile: String = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK_FILE,
+    // Stored and exported under its earlier key, so older routine files and older app versions still read it.
+    @kotlinx.serialization.SerialName("answerBankFile") val answerBank: String = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK,
     val answerQuizzes: Boolean = true,
     val autoDownloadCertificates: Boolean = false,
 ) : Routine {
@@ -95,7 +95,7 @@ internal data class AssessmentAnswerStats(val automatic: Int, val manual: Int)
 internal class CourseAutomationSession(val session: String, private val waitAfterClickMillis: Long = 0, playbackSpeed: Double = 1.0, private val answerAssessments: Boolean = false,
     private val assessmentMode: AssessmentMode = AssessmentMode.Review,
     private val learningOrder: LearningOrder = LearningOrder.AssessmentAfterModule,
-    private val answerBankFile: String = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK_FILE,
+    private val answerBankName: String = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK,
     private val answerQuizzes: Boolean = true,
     private val autoDownloadCertificates: Boolean = false) {
     var progressCheckpoint = 0; private set
@@ -182,7 +182,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         var combined = persistedAnswerBank
         for ((module, value) in manualAnswers.values) {
             combined = combined?.withAnswer(module, value)
-                ?: CourseAnswerBank.decode(Json.encodeToString(mapOf(module to listOf(value)))) ?: return false
+                ?: CourseAnswerBank.of(mapOf(module to listOf(value))) ?: return false
         }
         answerBank = combined
         manualAnswer = null
@@ -288,7 +288,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
 
     // SMY has a fixed ten-module catalogue. Never turn the dashboard's transient set of
     // visible cards into a claim that all videos are done: its last card can load late.
-    private val isSmyRoutine get() = answerBankFile == com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK_FILE
+    private val isSmyRoutine get() = answerBankName == com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK
     private val smyModuleKeys = SAGAR_MEIN_YOG_MODULES.map(CourseAnswerBank::normalize).toSet()
     private val isSmyCatalogueActive get() = isSmyRoutine && (
         savedVideoTitles.any { it in smyModuleKeys } ||
@@ -699,7 +699,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 // Graded assessments still require their validated module bank.
                 if (!isQuiz && assessmentMode != AssessmentMode.Manual && answerBank?.module(assessment.module) == null) {
                     attention = "$path:module:${assessment.module}"
-                    detail = "No local answer bank matches this module. Stop and check $answerBankFile."
+                    detail = "No local answer bank matches this module. Stop and check $answerBankName."
                     return
                 }
                 if (!isQuiz && !requireApproval(CourseApprovalKind.StartAssessment, assessment.module, path)) return
@@ -793,7 +793,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             val saved = bank?.module(assessment.module)
             if (saved == null && assessment.questions.isEmpty()) {
                 attention = "$path:module:${assessment.module}"
-                detail = "No local answer bank matches this module. Stop and check $answerBankFile."
+                detail = "No local answer bank matches this module. Stop and check $answerBankName."
                 return
             }
             if (assessment.questions.isEmpty()) { detail = "Waiting for assessment questions; unknown start or confirmation buttons are left for review."; return }
@@ -811,7 +811,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     manualAnswer = ManualAnswerRequest("$attention:${CourseAnswerBank.optionText(selected.text)}", assessment.module, unknown.text, unknown.options.map { it.text }, selected.text,
                         persistedAnswerBank?.entry(assessment.module, unknown)?.answer)
                 }
-                detail = "Assessment paused: no exact saved answer for “${unknown.text.take(180)}”. Check the question and options in $answerBankFile."
+                detail = "Assessment paused: no exact saved answer for “${unknown.text.take(180)}”. Check the question and options in $answerBankName."
                 return
             }
             val confirmed = confirmedAnswers.getOrPut(path) { mutableMapOf() }
@@ -1067,7 +1067,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 }
             }
             if (answerAssessments && (learningOrder == LearningOrder.AssessmentAfterModule || assessmentPass) && path !in passedAssessments) {
-                if (assessmentMode != AssessmentMode.Manual && answerBank == null) { detail = "Videos finished. Validate $answerBankFile in the routine options before starting the assessment."; return }
+                if (assessmentMode != AssessmentMode.Manual && answerBank == null) { detail = "Videos finished. Validate $answerBankName in the routine options before starting the assessment."; return }
                 val assessment = elements.firstOrNull { it.label.trim().equals("Assessment", true) }
                 if (assessment != null) {
                     val module = elements.firstOrNull { it.href == path }?.label?.takeIf { it.isNotBlank() } ?: path

@@ -173,9 +173,9 @@ class PageControllerTest {
         }
         val controller = PageController(desktop,bridge,MutableStateFlow(AppPreferences()),backgroundScope,history,{currentTime},{"run"},answerBankStore=files)
         runCurrent()
-        assertNull(controller.start(CourseAutomationRoutine("r","Named",answerAssessments=true,answerBankFile="fleet.json")))
+        assertNull(controller.start(CourseAutomationRoutine("r","Named",answerAssessments=true,answerBank="fleet-v1")))
         runCurrent()
-        assertEquals("fleet.json",selected)
+        assertEquals("fleet-v1",selected)
         assertTrue(loaded)
         controller.stop(); runCurrent()
     }
@@ -414,7 +414,7 @@ class PageControllerTest {
                 override suspend fun records(account:String)=records.values.filter {it.account==account}
                 override suspend fun save(account:com.jagdeep.persistence.room.learning.LearningAccount,rows:List<com.jagdeep.persistence.room.learning.LearningRecord>) {rows.forEach {records[it.key]=it}}
             }
-            val store=object : CourseAnswerBankStore {override suspend fun load()=CourseAnswerBank.decode("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")}
+            val store=object : CourseAnswerBankStore {override suspend fun load()=testBank("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")}
             val controller=PageController(FakeDesktop(),localBridge,MutableStateFlow(AppPreferences()),backgroundScope,
                 FakeRunHistory(),{currentTime},{"profile-$mode"},answerBankStore=store,progressRepository=repository)
             runCurrent()
@@ -474,7 +474,7 @@ class PageControllerTest {
     @Test
     fun `automatic open assessment flows through extension inventory to answer command`() = runTest {
         val store = object : CourseAnswerBankStore {
-            override suspend fun load() = CourseAnswerBank.decode("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")
+            override suspend fun load() = testBank("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")
         }
         val controller = PageController(desktop, bridge, MutableStateFlow(AppPreferences()), backgroundScope, history,
             { currentTime }, { "resume" }, answerBankStore = store)
@@ -502,7 +502,7 @@ class PageControllerTest {
     @Test
     fun `given unmatched assessment questions then alert once per question show status and never guess`() = runTest {
         val store = object : CourseAnswerBankStore {
-            override suspend fun load() = CourseAnswerBank.decode("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")
+            override suspend fun load() = testBank("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")
         }
         val preferences = MutableStateFlow(AppPreferences())
         val controller = PageController(desktop, bridge, preferences, backgroundScope, history, { currentTime }, { "run" }, answerBankStore = store)

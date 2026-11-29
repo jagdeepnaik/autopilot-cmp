@@ -241,29 +241,29 @@ private fun <T> ChoiceSetting(title: String, selected: T, options: List<Triple<T
 @Composable
 private fun AnswerBankOptions(state: RoutineEditorUiState, viewModel: RoutineEditorViewModel) {
     var namesOpen by remember { mutableStateOf(false) }
-    Group("Answer bank")
+    Group("Q&A bank")
     if (state.answerBankFolder != null) TextButton(onClick=viewModel::openAnswerBankFolder,enabled=!state.answerBankBusy,
         modifier=Modifier.padding(horizontal=8.dp)) {
         Icon(Icons.Default.FolderOpen,null,Modifier.size(18.dp))
-        Text("Open Q&A folder",Modifier.padding(start=8.dp))
+        Text("Open Q&A database folder",Modifier.padding(start=8.dp))
     }
         Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(value=state.draft.answerBankFile,onValueChange={name->viewModel.updateDraft{it.copy(answerBankFile=name)}},
-                label={Text("File name")},singleLine=true,isError=state.errors.answerBankFile!=null,
-                supportingText={Text(state.errors.answerBankFile ?: "Use name-ver-1.0.json, for example sagarmeinyog-ver-1.0.json. Increase the version for updates; save the routine to apply it.")})
-            state.answerBankFolder?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
-            Text(if(state.draft.kind==RoutineKind.DgsELearning) "Reserved for future DGS assessment support. This routine does not read or answer assessments." else "Files are validated and loaded at the start of each run. Changing a file does not alter an active assessment.",style=MaterialTheme.typography.bodySmall)
-            if(state.answerBankFolder!=null) {
-                Box {
-                    TextButton(onClick={namesOpen=true},enabled=!state.answerBankBusy) { Text("Choose saved file") }
-                    DropdownMenu(expanded=namesOpen,onDismissRequest={namesOpen=false}) {
-                        state.answerBankNames.forEach { name -> DropdownMenuItem(text={Text(name)},onClick={viewModel.updateDraft{it.copy(answerBankFile=name)};namesOpen=false}) }
-                        if(state.answerBankNames.isEmpty()) DropdownMenuItem(text={Text("No JSON files yet")},onClick={},enabled=false)
-                    }
+            // A bank is chosen from the routine's Q&A database, never typed: the names are the database's own.
+            Box {
+                OutlinedButton(onClick={namesOpen=true},enabled=state.answerBankFolder!=null&&!state.answerBankBusy) {
+                    Text(state.draft.answerBank)
+                    Icon(Icons.Default.ArrowDropDown,"Choose a Q&A bank")
                 }
-                TextButton(onClick=viewModel::importAnswerBank,enabled=!state.answerBankBusy) { Text("Import JSON with this name") }
-                TextButton(onClick=viewModel::validateAnswerBank,enabled=!state.answerBankBusy) { Text("Validate and reload list") }
+                DropdownMenu(expanded=namesOpen,onDismissRequest={namesOpen=false}) {
+                    state.answerBankNames.forEach { name -> DropdownMenuItem(text={Text(name)},onClick={viewModel.chooseAnswerBank(name);namesOpen=false}) }
+                    if(state.answerBankNames.isEmpty()) DropdownMenuItem(text={Text("No banks in this Q&A database yet")},onClick={},enabled=false)
+                }
             }
+            Text(state.errors.answerBank ?: "Banks come from this routine's Q&A database. Save the routine to apply a change.",
+                style=MaterialTheme.typography.bodySmall,color=if(state.errors.answerBank!=null) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified)
+            state.answerBankFolder?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
+            Text(if(state.draft.kind==RoutineKind.DgsELearning) "Reserved for future DGS assessment support. This routine does not read or answer assessments." else "Answers are loaded from the database at the start of each run. A change does not alter an active assessment.",style=MaterialTheme.typography.bodySmall)
+            if(state.answerBankFolder!=null) TextButton(onClick=viewModel::validateAnswerBank,enabled=!state.answerBankBusy) { Text("Check bank and reload list") }
             state.answerBankMessage?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
             if(state.answerBankBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
         }

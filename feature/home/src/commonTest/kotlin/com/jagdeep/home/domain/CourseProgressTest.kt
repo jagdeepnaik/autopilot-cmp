@@ -49,7 +49,7 @@ class CourseProgressTest {
         assertFalse(tracking.blocksActions)
         assertFalse(tracking.isChecking)
         val runner = CourseAutomationSession("run",answerAssessments=true,assessmentMode=AssessmentMode.Automatic)
-        runner.configureAnswers(CourseAnswerBank.decode("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}"""))
+        runner.configureAnswers(testBank("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}"""))
         runner.read(active,200)
         assertEquals("assessmentAnswer",runner.action?.kind)
         tracking.capture(active.copy(assessment=CourseAssessment("Wellness",result="passed")),runner,300)

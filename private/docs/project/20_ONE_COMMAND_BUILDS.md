@@ -2,7 +2,7 @@
 
 [All guides](../00_INDEX.md) · [Manual Legion build](21_BUILD_WINDOWS_ON_LEGION.md) · [Manual install over SSH](../common/06_INSTALL_AND_TEST_WINDOWS.md#part-s--install-or-update-over-ssh--from-the-mac) · [Manual server build](26_BUILD_LINUX_ON_SERVER.md)
 
-**On this page:** [Commit and push everything](#commit-and-push-everything) · [Release a version](#release-a-version) · [Publish a release to Cosmos](#publish-a-release-to-cosmos) · [Quick reference](#quick-reference) · [Sync machine data](#sync-machine-data) · [Merge answer banks](#merge-answer-banks) · [What each machine does](#what-each-machine-does) · [How it works](#how-it-works) · [Server VM start/stop](#server-windows-vm--start-and-stop) · [When it stops](#when-it-stops) · [Files](#files) · [Recorded runs](#recorded-run--11-november-2026)
+**On this page:** [Commit and push everything](#commit-and-push-everything) · [Release a version](#release-a-version) · [Publish a release to Cosmos](#publish-a-release-to-cosmos) · [Quick reference](#quick-reference) · [Sync machine data](#sync-machine-data) · [What each machine does](#what-each-machine-does) · [How it works](#how-it-works) · [Server VM start/stop](#server-windows-vm--start-and-stop) · [When it stops](#when-it-stops) · [Files](#files) · [Recorded runs](#recorded-run--11-november-2026)
 
 **Related:** [Git guide](../common/02_GIT_GUIDE.md) · [Fetch and verify build artifacts](#fetch-and-verify-build-artifacts) · [Start/stop/test the server VM](28_START_STOP_WINDOWS_BUILD_VM.md) · [Install over SSH](../common/06_INSTALL_AND_TEST_WINDOWS.md#part-s--install-or-update-over-ssh--from-the-mac) · [Fix installer errors](../common/08_FIX_WINDOWS_INSTALLER.md)
 
@@ -20,7 +20,6 @@
 | `./dev fetch <target> [--no-tests] [--remote]` | Copies and verifies existing artifacts for `all` and `legion`; `home-server` and `home-server-vm-win` build first. Output: `~/Downloads/AutoPilot/Builds`. Other fetch targets are unsupported. |
 | `./dev debug <target> [--remote]` | Syncs the target, starts its debug run and prepares the port-5005 debug connection. |
 | `./dev publish [--dry-run] [--skip <platform>] [--no-tests] [--remote]` | Builds every installer from the pushed release commit (DMG and APK here, MSI on Legion, DEB on Legion's Debian VM `legion-linux`) and publishes them to Cosmos downloads. `--dry-run` prints the plan and manifest only. |
-| `./dev merge-answer-bank all` | Merges legacy JSON answer-bank exports from synced machine folders; it does not merge SQLite databases. |
 
 `--remote` and `--no-tests` may appear anywhere in the command. The preferred style is flag-last,
 for example `./dev build home-server-vm-win --remote`.
@@ -180,7 +179,6 @@ From the project root, use `./dev` for every user-facing project command:
 <tr><td><code>./dev sync mac-vm-linux</code></td><td>Push and pull the Linux VM running on this Mac.</td></tr>
 <tr><td><code>./dev sync-database all</code></td><td>Copy each machine's <code>~/.autopilot</code> progress database and settings to <code>~/Downloads/AutoPilot/Sync/&lt;machine&gt;/Database</code>. It does not change Git, build or install.</td></tr>
 <tr><td><code>./dev sync-certificates all</code></td><td>Copy all user certificate files to <code>~/Downloads/AutoPilot/Sync/&lt;machine&gt;/AutoPilot/Profile</code>. Existing destination files are skipped, never overwritten.</td></tr>
-<tr><td><code>./dev merge-answer-bank all</code></td><td>Merge every synced <code>answer-banks.sagarmeinyog-ver-1.0.json</code> under <code>Sync/&lt;machine&gt;/Database</code> into <code>~/Downloads/AutoPilot/Misc</code>. It does not change Git, build or install. Run <code>sync-database all</code> first.</td></tr>
 <tr><td colspan="2"><strong>Build — sync, test and create an installer</strong></td></tr>
 <tr><td><code>./dev build all</code></td><td><strong>Build only:</strong> syncs first, then builds every configured desktop artifact: macOS app, Legion MSI, server DEB, server Windows VM MSI, Mac-local Windows MSI and Mac-local Linux DEB. It does not install or copy.</td></tr>
 <tr><td><code>./dev build legion</code></td><td>Sync Legion, then build its MSI without installing.</td></tr>
@@ -405,7 +403,7 @@ The Mac keeps its working files and machine snapshots together under one `AutoPi
 ```text
 ~/Downloads/AutoPilot/
 ├── Builds/                       # downloaded MSI and DEB installers
-├── Misc/                         # merged answer-bank export and scratch files
+├── Misc/                         # scratch files
 ├── Profile/<profile>/            # certificates and profile completion records
 └── Sync/<machine>/               # collected machine data
     ├── Database/                 # copied from that machine's ~/.autopilot
@@ -417,41 +415,6 @@ Each machine folder in `Sync` also keeps any older profile folders in their orig
 
 Missing source folders are reported as skipped. This is expected on a headless server or a machine
 that has not yet run AutoPilot or downloaded a certificate.
-
-## Merge answer banks
-
-After collecting machine data, merge all machine copies of the Sagar Mein Yog answer bank into one
-shared Mac Downloads file:
-
-```sh
-./dev sync-database all
-./dev merge-answer-bank all
-```
-
-The merge reads either the requested generated filename or the app's actual stored filename. The
-stored file is normally nested inside the copied database folder:
-
-```text
-~/Downloads/AutoPilot/Sync/<machine>/Database/answer-banks/sagarmeinyog-ver-1.0.json
-```
-
-It also accepts this direct legacy/requested location:
-
-```text
-~/Downloads/AutoPilot/Sync/<machine>/Database/answer-banks.sagarmeinyog-ver-1.0.json
-```
-
-and writes:
-
-```text
-~/Downloads/AutoPilot/Misc/answer-banks.sagarmeinyog-ver-1.0.json
-```
-
-Entries are considered duplicates when their module, question and option set match after whitespace
-and case normalization. The first spelling is retained, and identical repeated answers are ignored.
-If the same question/options have conflicting answers, the command stops and names both source files
-so the conflict can be resolved before producing a merged bank. The generated file is deterministic:
-modules and questions are written in stable order.
 
 ### Machine paths and overrides
 

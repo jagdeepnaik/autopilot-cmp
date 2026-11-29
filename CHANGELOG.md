@@ -5,6 +5,11 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- Q&A is SQLite only: the app no longer reads, imports or creates JSON answer banks. The start-up import from `~/.autopilot/answer-banks` (which ran on every start), **Import JSON with this name** and the old JSON file store are gone; a new installation has no `answer-banks` folder, and an existing one is left as it is and no longer read. Settings shows the **Q&A database folder** instead.
+- Q&A banks have plain names instead of file names (`sagarmeinyog-v1`, `oceantg-v1`, `olp-apk-01-v1` … `olp-apk-06-v1`, `olp-apk-multi-answer-reference-v1`, `ces-qa-v1`, `marinesamraj-public-v1`, reserved `dgs-elearning-v1`). Every routine Q&A file is renamed in place on first start (schema version 5, after a `<file>.before-v5.bak` copy; answers, learned and confirmed answers and upload state are kept), saved routines are updated once, and the bundled files ship with the new names. Cosmos sync sends the new names and still accepts an old one.
+- Routine options: the Q&A bank is now picked from the banks in the routine's own database instead of typed as a file name.
+- Developer tooling: `./dev merge-answer-bank` (which merged synced JSON answer banks) is removed.
+
 ## [1.8.1] - 2026-11-28
 
 - Sagar Mein Yog: a stuck run reloads its course tab only during normal module navigation (the dashboard, a module page or a video lesson) and only after 10 minutes without progress (was 90 seconds). No page is ever reloaded anywhere in an assessment or quiz, from opening it until you are back on a module page after its result. The five-minute stall alert still comes first.

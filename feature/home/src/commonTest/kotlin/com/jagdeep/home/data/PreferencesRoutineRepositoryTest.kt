@@ -31,6 +31,43 @@ class PreferencesRoutineRepositoryTest {
         assertEquals(2.0, (saved.routines[1] as CourseAutomationRoutine).playbackSpeed)
     }
 
+    @Test
+    fun `routines saved with old file-name Q and A banks are rewritten once with plain names`() = runTest {
+        val saved = """{"selectedId":"o","routines":[{"type":"courseAutomation","id":"s","name":"Yoga","answerBankFile":"sagarmeinyog-ver-1.0.json"},""" +
+            """{"type":"oceanTG","id":"o","name":"Ocean","answerBankFile":"oceantg-ver-1.0.json","courseCodes":["1108"]},""" +
+            """{"type":"marineSamraj","id":"m","name":"Marine","answerBankFile":"marinesamraj-public-ver-1.0.json"},""" +
+            """{"type":"dgsELearning","id":"d","name":"DGS","requiredHours":2.0,"answerBankFile":"dgs-elearning.json"},""" +
+            """{"type":"courseAutomation","id":"c","name":"Custom","answerBankFile":"fleet-ver-2.0.json"}]}"""
+        val store = InMemoryPreferencesStore(saved)
+        val library = repository(store).library.value!!
+        val names = library.routines.associate { it.id to (it as? CourseAutomationRoutine)?.answerBank }
+        assertEquals("fleet-v2", names["c"])
+        assertEquals(listOf("sagarmeinyog-v1", "oceantg-v1", "marinesamraj-public-v1", "dgs-elearning-v1", "fleet-v2"), library.routines.map {
+            when (it) {
+                is CourseAutomationRoutine -> it.answerBank
+                is com.jagdeep.home.domain.OceanTGRoutine -> it.answerBank
+                is com.jagdeep.home.domain.MarineSamrajRoutine -> it.answerBank
+                is com.jagdeep.home.domain.DgsELearningRoutine -> it.answerBank
+                else -> null
+            }
+        })
+        val rewritten = store.data.value
+        assertTrue("ver-1.0" !in rewritten && ".json" !in rewritten, rewritten)
+        assertEquals("o", library.selected?.id)
+        // The routine kept every other setting, and a second start changes nothing.
+        assertEquals(listOf("1108"), (library.routines[1] as com.jagdeep.home.domain.OceanTGRoutine).courseCodes)
+        repository(store)
+        assertEquals(rewritten, store.data.value)
+    }
+
+    @Test
+    fun `routines with an unreadable record are read with plain names but not rewritten`() = runTest {
+        val saved = """{"routines":[{"type":"retiredKind","id":"x","name":"Old"},{"type":"courseAutomation","id":"s","name":"Yoga","answerBankFile":"sagarmeinyog-ver-1.0.json"}]}"""
+        val store = InMemoryPreferencesStore(saved)
+        assertEquals("sagarmeinyog-v1", (repository(store).library.value!!.routines.single() as CourseAutomationRoutine).answerBank)
+        assertEquals(saved, store.data.value)
+    }
+
     private val full = ClickRoutine(
         id = "r",
         name = "Full",

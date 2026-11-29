@@ -1,7 +1,6 @@
 package com.jagdeep.home.domain
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 data class CourseAnswer(val question: String, val options: List<String>, val answer: String? = null)
@@ -9,7 +8,6 @@ data class CourseAnswer(val question: String, val options: List<String>, val ans
 /** Local supplied answers only. No network lookup, AI inference or fuzzy matching. */
 class CourseAnswerBank private constructor(private val modules: Map<String, List<CourseAnswer>>) {
     internal val questionCount: Int get() = modules.values.sumOf { it.size }
-    internal fun encode(): String = Json.encodeToString(modules)
 
     /** Prefer [preferred] on conflicts, while retaining unique entries from [additional]. */
     internal fun mergedWith(additional: CourseAnswerBank): CourseAnswerBank {
@@ -40,7 +38,7 @@ class CourseAnswerBank private constructor(private val modules: Map<String, List
         val questions = modules[name].orEmpty().filterNot {
             (normalize(it.question) to it.options.map(::optionText).sorted()) == key
         } + answer
-        return decode(Json.encodeToString(modules + (name to questions)))
+        return of(modules + (name to questions))
     }
     internal fun module(title: String): List<CourseAnswer>? = modules.entries.singleOrNull {
         normalize(it.key) == normalize(title)
@@ -73,9 +71,14 @@ class CourseAnswerBank private constructor(private val modules: Map<String, List
     }
 
     companion object {
-        fun decode(text: String): CourseAnswerBank? = runCatching {
-            require(text.length <= 2_000_000)
-            val modules = Json.decodeFromString<Map<String, List<CourseAnswer>>>(text)
+        /**
+         * A bank built from [modules] (module title → its questions), read from a routine's Q&A database.
+         * Null when the bank is unusable: no modules, duplicate module titles, a question without two to twenty
+         * options, a saved answer that isn't one of its options, or more than [MAX_TEXT] characters of text in all
+         * (an assessment snapshot stays bounded; a large reference collection is read straight from its database).
+         */
+        fun of(modules: Map<String, List<CourseAnswer>>): CourseAnswerBank? = runCatching {
+            require(modules.entries.sumOf { (title, questions) -> title.length.toLong() + questions.sumOf { q -> q.question.length.toLong() + q.options.sumOf { it.length.toLong() } + (q.answer?.length ?: 0) } } <= MAX_TEXT)
             require(modules.isNotEmpty() && modules.size <= 100)
             require(modules.keys.map(::normalize).toSet().size == modules.size)
             modules.forEach { (title, questions) ->
@@ -102,6 +105,8 @@ class CourseAnswerBank private constructor(private val modules: Map<String, List
             }
             CourseAnswerBank(unique)
         }.getOrNull()
+
+        private const val MAX_TEXT = 2_000_000L
 
         internal fun normalize(text: String) = text.replace('\u00a0', ' ')
             .replace('’', '\'').replace('‘', '\'').replace('“', '"').replace('”', '"')

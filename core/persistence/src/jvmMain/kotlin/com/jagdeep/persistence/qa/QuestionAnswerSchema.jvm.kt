@@ -22,6 +22,13 @@ import java.io.File
  * of the same bank name and module is merged into it ([mergeQuestion]), and `qa_authoritative` follows the
  * question's new key.
  *
+ * Version 5 renames banks (owner decision, 29 November 2026: SQLite is the only Q&A store): every `bank_name`
+ * in `qa_questions` and `qa_authoritative` that is an old JSON or database file name becomes its plain name
+ * ([QuestionAnswerBankNames.current], for example `sagarmeinyog-ver-1.0.json` → `sagarmeinyog-v1`). Answers,
+ * options, learned and confirmed state and upload identities stay with their question rows. A question that
+ * already exists under the new name is merged as in version 4. Nothing else in the file holds a bank name
+ * (`sync_state` holds only the sync cursor; uploads read the name from the question row).
+ *
  * Every step from the file's version up to [VERSION] runs inside one transaction, after a backup copy
  * of the file is written next to it.
  *
@@ -29,7 +36,7 @@ import java.io.File
  * files; they keep their values for compatibility and change only through an approved migration.
  */
 internal object QuestionAnswerSchema {
-    const val VERSION = 4
+    const val VERSION = 5
 
     fun version(db: SQLiteConnection): Int = db.prepare("PRAGMA user_version").use { row -> if (row.step()) row.getLong(0).toInt() else 0 }
 
@@ -46,6 +53,7 @@ internal object QuestionAnswerSchema {
             if (from < 2) upgradeToV2(db)
             db.exec(AUTHORITATIVE_TABLE)
             if (from < 4) repairKeys(db)
+            if (from < 5) renameBanks(db)
             db.exec("PRAGMA user_version = $VERSION")
             db.exec("COMMIT")
         } catch (error: Throwable) {
@@ -101,6 +109,36 @@ internal object QuestionAnswerSchema {
                 mergeQuestion(db, from = question.id, into = target, authoritative = authoritative)
             }
             moveAuthoritative(db, question.bank, question.module, question.key, key)
+        }
+    }
+
+    /** Version 5: old file-name bank names become plain names; see the class comment. */
+    private fun renameBanks(db: SQLiteConnection) {
+        val names = db.prepare("SELECT DISTINCT bank_name FROM qa_questions UNION SELECT DISTINCT bank_name FROM qa_authoritative").use { row ->
+            buildList { while (row.step()) add(row.getText(0)) }
+        }
+        names.associateWith(QuestionAnswerBankNames::current).filter { (old, new) -> old != new }.forEach { (old, new) ->
+            // Rows with no twin under the new name are renamed in one statement.
+            db.prepare(
+                "UPDATE qa_questions SET bank_name=?1 WHERE bank_name=?2 AND NOT EXISTS " +
+                    "(SELECT 1 FROM qa_questions t WHERE t.bank_name=?1 AND t.module=qa_questions.module AND t.question_key=qa_questions.question_key)",
+            ).use { row -> row.bindText(1, new); row.bindText(2, old); row.step() }
+            val twins = db.prepare(
+                "SELECT o.id,t.id,o.module,o.question_key FROM qa_questions o JOIN qa_questions t ON t.bank_name=?1 AND t.module=o.module AND t.question_key=o.question_key WHERE o.bank_name=?2",
+            ).use { row ->
+                row.bindText(1, new); row.bindText(2, old)
+                buildList { while (row.step()) add(listOf<Any>(row.getLong(0), row.getLong(1), row.getText(2), row.getText(3))) }
+            }
+            twins.forEach { (from, into, module, key) ->
+                val authoritative = isAuthoritative(db, old, module as String, key as String) || isAuthoritative(db, new, module, key)
+                mergeQuestion(db, from = from as Long, into = into as Long, authoritative = authoritative)
+            }
+            db.prepare(
+                "INSERT INTO qa_authoritative(bank_name,module,question_key,entry_id,revision) " +
+                    "SELECT ?1,module,question_key,entry_id,revision FROM qa_authoritative WHERE bank_name=?2 " +
+                    "ON CONFLICT(bank_name,module,question_key) DO UPDATE SET entry_id=excluded.entry_id,revision=excluded.revision WHERE excluded.revision>revision",
+            ).use { row -> row.bindText(1, new); row.bindText(2, old); row.step() }
+            db.prepare("DELETE FROM qa_authoritative WHERE bank_name=?").use { row -> row.bindText(1, old); row.step() }
         }
     }
 

@@ -153,10 +153,10 @@ class CosmosSyncEngineTest {
     private val questionKey = "a".repeat(64)
     private val answerKey = "b".repeat(64)
 
-    private fun entry(id: String, revision: Long, bank: String = "smy") = CosmosEntry(id, bank, "bank.json", "Module", "Q $id?", questionKey,
+    private fun entry(id: String, revision: Long, bank: String = "smy") = CosmosEntry(id, bank, "bank-v1", "Module", "Q $id?", questionKey,
         listOf(CosmosOption(1, "A"), CosmosOption(2, "B")), listOf(CosmosAnswer("B", answerKey)), status = "approved", revision = revision)
 
-    private fun submission(id: String, options: Int = 2, answerKey: String = this.answerKey) = CosmosSubmission(id, "bank.json", "Module", "Q $id?", questionKey,
+    private fun submission(id: String, options: Int = 2, answerKey: String = this.answerKey) = CosmosSubmission(id, "bank-v1", "Module", "Q $id?", questionKey,
         (1..options).map { CosmosOption(it, "O$it") }, CosmosAnswer("O1", answerKey), "2026-11-28T08:00:00Z", "2026-11-28T08:01:00Z")
 
     private class Setup(test: TestScope) {

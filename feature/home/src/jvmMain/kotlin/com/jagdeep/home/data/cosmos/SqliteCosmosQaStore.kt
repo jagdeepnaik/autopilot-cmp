@@ -8,6 +8,7 @@ import com.jagdeep.home.domain.cosmos.CosmosQaStore
 import com.jagdeep.home.domain.cosmos.CosmosSubmission
 import com.jagdeep.persistence.qa.KeyedAnswer
 import com.jagdeep.persistence.qa.PendingQuestionAnswer
+import com.jagdeep.persistence.qa.QuestionAnswerBankNames
 import com.jagdeep.persistence.qa.RemoteQuestionAnswer
 
 /**
@@ -30,7 +31,8 @@ class SqliteCosmosQaStore(
         val values = entries.map { entry ->
             RemoteQuestionAnswer(
                 entryId = entry.id,
-                bankName = entry.bankName,
+                // Cosmos answers plain names to 1.9.0 and later; an old file name is still accepted, as its plain name.
+                bankName = QuestionAnswerBankNames.current(entry.bankName),
                 module = entry.module,
                 question = entry.question,
                 questionKey = entry.questionKey,
@@ -62,7 +64,7 @@ class SqliteCosmosQaStore(
         /** Shapes a local answer as the contract's submission, with the file's own keys. */
         internal fun submission(value: PendingQuestionAnswer) = CosmosSubmission(
             clientId = value.clientId,
-            bankName = value.bankName,
+            bankName = QuestionAnswerBankNames.current(value.bankName),
             module = value.module,
             question = value.question,
             questionKey = value.questionKey,

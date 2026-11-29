@@ -2,6 +2,7 @@ package com.jagdeep.home.data
 
 import com.jagdeep.home.domain.ClickRoutine
 import com.jagdeep.home.domain.decodeRoutine
+import com.jagdeep.home.domain.hasLegacyBankName
 import com.jagdeep.home.domain.Routine
 import com.jagdeep.home.domain.RoutineLibrary
 import com.jagdeep.home.domain.RoutineRepository
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -37,6 +39,12 @@ class PreferencesRoutineRepository(
         .map { decode(it).toLibrary() }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
+    init {
+        // Routines saved before 1.9.0 may name a Q&A bank by its old file name. They already read as the
+        // plain name; this writes that name back once, so the stored routines match the Q&A databases.
+        scope.launch { migrateBankNames() }
+    }
+
     override suspend fun save(routine: Routine) = update { data ->
         val replaced = data.routines.map { if (it.id == routine.id) routine else it }
         val routines = if (data.routines.any { it.id == routine.id }) replaced else data.routines + routine
@@ -49,6 +57,17 @@ class PreferencesRoutineRepository(
     }
 
     override suspend fun select(id: String) = update { it.copy(selectedId = id) }
+
+    internal suspend fun migrateBankNames() {
+        val raw = store.data.first()
+        if (raw.isBlank()) return
+        val root = runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return
+        val saved = (root["routines"] as? JsonArray).orEmpty()
+        if (saved.none(::hasLegacyBankName)) return
+        // Rewriting leaves out a routine that can't be read, so nothing is rewritten unless every one can.
+        if (saved.any { decodeRoutine(it, json) == null }) return
+        update { it }
+    }
 
     private suspend fun update(change: (RoutineData) -> RoutineData) = lock.withLock {
         val updated = change(decode(store.data.first()))

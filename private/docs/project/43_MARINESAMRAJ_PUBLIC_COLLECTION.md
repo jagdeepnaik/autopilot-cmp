@@ -54,7 +54,7 @@ already-selected collection tab. It never changes those bookmarks.
 | Data | Location |
 | --- | --- |
 | Collected reference text, source-page URLs and editor-scoped image/attachment links | `~/.autopilot/databases/qa/marinesamraj.db` |
-| Logical bank name | `marinesamraj-public-ver-1.0.json` (a bank identifier inside SQLite) |
+| Logical bank name | `marinesamraj-public-v1` (a plain bank name inside SQLite; `marinesamraj-public-ver-1.0.json` before 1.9.0) |
 | Crawl checkpoint | `~/.autopilot/databases/autopilot.db`, learning account `marinesamraj:public`, record kind `marinesamraj-crawl` |
 
 The existing Q&A persistence layer stores the reference answer and selectable-option

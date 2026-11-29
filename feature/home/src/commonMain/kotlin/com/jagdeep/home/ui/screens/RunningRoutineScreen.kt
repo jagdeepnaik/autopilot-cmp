@@ -78,7 +78,7 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                     Detail("Actual video speed",page.progress.actualSpeed?.let { "$it×" } ?: "No active video")
                     Detail("Reading pass",if(page.progress.reviewing) "Reviewing while time remains" else "Reading course content")
                     Detail("Assessments","Manual · not automated")
-                    Detail("Reserved answer bank",page.routine.answerBankFile)
+                    Detail("Reserved answer bank",page.routine.answerBank)
                 }
                 if(page is PageActivity.Ocean) {
                     RunSection("OLP learning progress")

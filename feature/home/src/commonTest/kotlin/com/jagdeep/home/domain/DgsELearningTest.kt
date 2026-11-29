@@ -40,7 +40,7 @@ class DgsELearningTest {
         for(value in listOf("0","-1","NaN","Infinity","1001","bad")) assertTrue(RoutineDraft(kind=RoutineKind.DgsELearning,name="DGS",requiredHours=value).validate().hasAny,value)
         assertTrue(RoutineDraft(kind=RoutineKind.DgsELearning,name="DGS",creditedHours="19").validate().hasAny)
         assertEquals(1.0,routine.playbackSpeed)
-        assertEquals(DGS_ANSWER_BANK,routine.answerBankFile)
+        assertEquals(DGS_ANSWER_BANK,routine.answerBank)
         assertFalse(routine.needsInputAccess())
         assertEquals(routine,routine.toDraft().toRoutine("d"))
     }

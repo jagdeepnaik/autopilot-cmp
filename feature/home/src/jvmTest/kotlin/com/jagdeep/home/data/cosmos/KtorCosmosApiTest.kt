@@ -135,14 +135,14 @@ class KtorCosmosApiTest {
     }
 
     @Test fun given_entries_when_called_then_it_sends_the_bearer_token_and_cursor_and_reads_the_page() = runBlocking {
-        val page = """{"entries":[{"id":"e_1","bank":"smy","bankName":"sagarmeinyog-ver-1.0.json","module":"Module 3","question":"Q?","questionKey":"${"a".repeat(64)}",
+        val page = """{"entries":[{"id":"e_1","bank":"smy","bankName":"sagarmeinyog-v1","module":"Module 3","question":"Q?","questionKey":"${"a".repeat(64)}",
             "options":[{"position":1,"text":"Two"},{"position":2,"text":"Three"}],
             "answers":[{"text":"Three","answerKey":"${"b".repeat(64)}"}],"source":"bundled","status":"approved","revision":1042,"updatedAt":"2026-11-28T09:12:00.000Z","extra":"ignored"}],
             "nextAfter":1042,"hasMore":false}"""
         val result = api { json(page) }.entries("test-access", "smy", 1000, 500)
         assertEquals(1042, result.nextAfter)
         assertEquals("Three", result.entries.single().answers.single().text)
-        assertEquals("sagarmeinyog-ver-1.0.json", result.entries.single().bankName)
+        assertEquals("sagarmeinyog-v1", result.entries.single().bankName)
         // A server that predates admin corrections leaves the flag out: not authoritative.
         assertFalse(result.entries.single().authoritative)
         val request = requests.single()
@@ -151,7 +151,7 @@ class KtorCosmosApiTest {
     }
 
     @Test fun given_an_authoritative_entry_when_the_page_is_read_then_the_flag_is_kept() = runBlocking {
-        val page = """{"entries":[{"id":"e_2","bank":"smy","bankName":"sagarmeinyog-ver-1.0.json","module":"Module 3","question":"Q?","questionKey":"${"a".repeat(64)}",
+        val page = """{"entries":[{"id":"e_2","bank":"smy","bankName":"sagarmeinyog-v1","module":"Module 3","question":"Q?","questionKey":"${"a".repeat(64)}",
             "options":[{"position":1,"text":"Two"},{"position":2,"text":"Three"}],
             "answers":[{"text":"Two","answerKey":"two"}],"source":"bundled","status":"approved","authoritative":true,"revision":1043}],
             "nextAfter":1043,"hasMore":false}"""
@@ -159,7 +159,7 @@ class KtorCosmosApiTest {
     }
 
     @Test fun given_submissions_when_sent_then_the_body_has_no_unknown_fields() = runBlocking {
-        val submission = CosmosSubmission("6f1d2a7e-0000-4000-8000-000000000000", "sagarmeinyog-ver-1.0.json", "Module 3", "Q?", "a".repeat(64),
+        val submission = CosmosSubmission("6f1d2a7e-0000-4000-8000-000000000000", "sagarmeinyog-v1", "Module 3", "Q?", "a".repeat(64),
             listOf(CosmosOption(1, "Two"), CosmosOption(2, "Three")),
             CosmosAnswer("Three", "b".repeat(64)), "2026-11-28T08:55:10Z", "2026-11-28T08:56:00Z")
         val results = api { json("""{"results":[{"clientId":"6f1d2a7e-0000-4000-8000-000000000000","status":"conflict"}]}""") }

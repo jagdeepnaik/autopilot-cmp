@@ -81,7 +81,7 @@ class SettingsViewModel(
     fun openAnswerBankFolder() { viewModelScope.launch {
         try { answerBanks.openFolder()?.let { mutableMessages.send(it) } }
         catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { mutableMessages.send("Couldn't open the answer-bank folder. Check folder permissions.") }
+        catch (_: Exception) { mutableMessages.send("Couldn't open the Q&A database folder. Check folder permissions.") }
     } }
 
     fun openRunLogsFolder() { viewModelScope.launch {

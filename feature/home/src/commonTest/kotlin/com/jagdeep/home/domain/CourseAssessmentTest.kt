@@ -381,7 +381,7 @@ class CourseAssessmentTest {
 
     private val course = "/dashboard/courses/first"
     private val fixture = """{"Wellness":[{"question":"Which option is correct?","options":["1. First","2. Second"],"answer":"2. Second"}]}"""
-    private val bank = CourseAnswerBank.decode(fixture)!!
+    private val bank = testBank(fixture)!!
     private val q = CourseQuestion("q", "Which option is correct?", listOf(CourseOption("a", "1. First"), CourseOption("b", "2. Second")))
     private val home = CourseElement("home", tag = "a", label = "HOME", href = "/dashboard")
     private val submit = CourseElement("submit", label = "Submit Assessment")
@@ -409,12 +409,12 @@ class CourseAssessmentTest {
         assertNull(bank.answer("Wellness", q.copy(text = "Which option is NOT correct?")))
         assertNull(bank.answer("Wellness", q.copy(options = q.options + CourseOption("c", "Third"))))
         assertNull(bank.answer("Wellness", q.copy(options = q.options.map { it.copy(text = "First") })))
-        assertNull(CourseAnswerBank.decode(fixture.replace("\"answer\":\"2. Second\"", "\"answer\":\"Unknown\"")))
-        assertNull(CourseAnswerBank.decode("{}"))
-        assertNull(CourseAnswerBank.decode("not json"))
+        assertNull(testBank(fixture.replace("\"answer\":\"2. Second\"", "\"answer\":\"Unknown\"")))
+        assertNull(testBank("{}"))
+        assertNull(testBank("not json"))
         val entry = """{"question":"Question?","options":["A","B"],"answer":"B"}"""
-        assertNotNull(CourseAnswerBank.decode("""{"Module":[$entry,$entry]}"""))
-        assertNull(CourseAnswerBank.decode("""{"Module":[$entry,${entry.replace("\"answer\":\"B\"", "\"answer\":\"A\"")}]}"""))
+        assertNotNull(testBank("""{"Module":[$entry,$entry]}"""))
+        assertNull(testBank("""{"Module":[$entry,${entry.replace("\"answer\":\"B\"", "\"answer\":\"A\"")}]}"""))
     }
 
     @Test
@@ -441,7 +441,7 @@ class CourseAssessmentTest {
 
     @Test
     fun `given a combined bank then unanswered questions remain unknown and option variants match separately`() {
-        val merged = CourseAnswerBank.decode("""{"Module":[
+        val merged = testBank("""{"Module":[
             {"question":"Known?","options":["A","B"],"answer":"B"},
             {"question":"Known?","options":["A","B"],"answer":null},
             {"question":"Known?","options":["C","D"],"answer":"C"},
@@ -581,7 +581,7 @@ class CourseAssessmentTest {
         val routine = CourseAutomationRoutine("a", "Course", answerAssessments = true)
         assertEquals(routine, routine.toDraft().toRoutine("a"))
         assertFalse(CourseAutomationRoutine("old", "Course").answerAssessments)
-        assertNotNull(CourseAnswerBank.decode(fixture))
+        assertNotNull(testBank(fixture))
     }
 
     @Test
@@ -589,7 +589,7 @@ class CourseAssessmentTest {
         val first = """{"question":"First?","options":["A","B"],"answer":"B"}"""
         val second = """{"question":"Second?","options":["A","B"],"answer":"A"}"""
         val runner = ready()
-        runner.configureAnswers(CourseAnswerBank.decode("""{"Wellness":[$first,$second]}"""))
+        runner.configureAnswers(testBank("""{"Wellness":[$first,$second]}"""))
         val options = listOf(CourseOption("a", "A"), CourseOption("b", "B", selected = true))
         val next = CourseElement("next-question", label = "Next Question")
         runner.read(page(next, submit, assessment = CourseAssessment("Wellness", listOf(CourseQuestion("q1", "First?", options)), next = next.id, submit = submit.id)), 3000)

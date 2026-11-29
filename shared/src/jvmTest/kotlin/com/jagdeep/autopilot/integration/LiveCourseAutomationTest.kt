@@ -3,6 +3,7 @@ import com.jagdeep.autopilot.platform.BROWSER_LINK_PORT
 
 import com.jagdeep.automation.UnsupportedDesktopAutomation
 import com.jagdeep.home.domain.CourseAutomationRoutine
+import com.jagdeep.home.domain.CourseAnswer
 import com.jagdeep.home.domain.CourseAnswerBank
 import com.jagdeep.home.domain.CourseAnswerBankStore
 import com.jagdeep.home.domain.PageController
@@ -220,7 +221,7 @@ class LiveCourseAutomationTest {
             override suspend fun clear() { records.value = emptyList() }
         }
         val bankStore = object : CourseAnswerBankStore {
-            override suspend fun load() = CourseAnswerBank.decode("""{"Wellness":[{"question":"${if (unknownAnswer) "A different question?" else "Which option is correct?"}","options":["1. First","2. Second"],"answer":"2. Second"}]}""")
+            override suspend fun load() = CourseAnswerBank.of(mapOf("Wellness" to listOf(CourseAnswer(if (unknownAnswer) "A different question?" else "Which option is correct?", listOf("1. First", "2. Second"), "2. Second"))))
         }
         val alerts = java.util.concurrent.atomic.AtomicInteger()
         val automation = object : com.jagdeep.automation.DesktopAutomation by UnsupportedDesktopAutomation {

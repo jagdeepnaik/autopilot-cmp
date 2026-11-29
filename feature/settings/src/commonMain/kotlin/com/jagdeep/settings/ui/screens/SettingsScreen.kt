@@ -135,7 +135,7 @@ fun SettingsScreen(
             }
             state.answerBankFolder?.let { folder ->
                 ListItem(modifier=Modifier.clickable(role=Role.Button) { viewModel.openAnswerBankFolder() },colors=transparent(),
-                    headlineContent={ Text("Answer-bank folder") },supportingContent={ Text("$folder\nChoose a named JSON file in each routine's options.") },
+                    headlineContent={ Text("Q&A database folder") },supportingContent={ Text("$folder\nEach routine chooses its Q&A bank from these databases in its options.") },
                     trailingContent={ Icon(Icons.Default.ChevronRight,null) })
             }
 

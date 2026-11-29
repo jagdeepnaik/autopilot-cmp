@@ -3,7 +3,7 @@ package com.jagdeep.home.domain
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-const val DGS_ANSWER_BANK = com.jagdeep.shared.answers.DEFAULT_DGS_ANSWER_BANK_FILE
+const val DGS_ANSWER_BANK = com.jagdeep.shared.answers.DEFAULT_DGS_ANSWER_BANK
 
 @Serializable
 @SerialName("dgsELearning")
@@ -16,7 +16,8 @@ data class DgsELearningRoutine(
     val pixelsPerSecond: Int = DEFAULT_PIXELS_PER_SECOND,
     val playbackSpeed: Double = 1.0,
     val waitAfterClickMillis: Long = 5_000,
-    val answerBankFile: String = DGS_ANSWER_BANK,
+    // Stored and exported under its earlier key, so older routine files and older app versions still read it.
+    @kotlinx.serialization.SerialName("answerBankFile") val answerBank: String = DGS_ANSWER_BANK,
 ) : Routine { override val kind: RoutineKind get() = RoutineKind.DgsELearning }
 
 @Serializable

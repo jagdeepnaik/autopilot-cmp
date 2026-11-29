@@ -9,18 +9,6 @@ plugins {
 // The shared app: everything the Android, iOS and desktop apps run. androidApp and desktopApp hold
 // only their platform entry points and packaging; the iOS app links the "Shared" framework.
 
-// The app can't list its own resource folder from inside a jar, so the build writes the list.
-val generateAnswerBankIndex by tasks.registering {
-    val banks = layout.projectDirectory.dir("src/jvmMain/resources/answer-banks")
-    val output = layout.buildDirectory.dir("generated/answer-bank-index")
-    inputs.files(fileTree(banks) { include("*.json") }).withPropertyName("banks")
-    outputs.dir(output)
-    doLast {
-        val names = banks.asFile.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".json") }.map { it.name }.sorted()
-        output.get().file("answer-banks/index.txt").asFile.apply { parentFile.mkdirs(); writeText(names.joinToString("\n")) }
-    }
-}
-
 // cosmos/cosmos.properties: the Cosmos Q&A sync address, from the version catalog's cosmosUrl
 // (or -PcosmosUrl=…), so the address is set in exactly one place.
 val cosmosUrl = providers.gradleProperty("cosmosUrl").orElse(libs.versions.cosmosUrl.get())
@@ -137,8 +125,7 @@ kotlin {
             // BundledQaKeysTest reads the packaged routine Q&A files.
             implementation(libs.androidx.sqlite.bundled)
         }
-        // answer-banks/index.txt: lists every bank in resources/answer-banks, so adding a bank file is enough.
-        jvmMain { resources.srcDir(generateAnswerBankIndex); resources.srcDir(generateCosmosConfig) }
+        jvmMain { resources.srcDir(generateCosmosConfig) }
         androidMain { kotlin.srcDir(generateAndroidBuildInfo) }
     }
 }

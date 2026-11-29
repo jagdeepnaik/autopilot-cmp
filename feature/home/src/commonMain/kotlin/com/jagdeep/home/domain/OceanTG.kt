@@ -3,8 +3,8 @@ package com.jagdeep.home.domain
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-const val OCEANTG_ANSWER_BANK = "oceantg-ver-1.0.json"
-val OLP_BUNDLED_ANSWER_BANKS = (1..6).map { "olp-apk-${it.toString().padStart(2, '0')}-ver-1.0.json" }
+const val OCEANTG_ANSWER_BANK = "oceantg-v1"
+val OLP_BUNDLED_ANSWER_BANKS = (1..6).map { "olp-apk-${it.toString().padStart(2, '0')}-v1" }
 
 /** Ocean Learning Platform routine. It deliberately stops before the final assessment. */
 @Serializable
@@ -14,7 +14,8 @@ data class OceanTGRoutine(
     override val name: String,
     val waitAfterClickMillis: Long = 2_000,
     val answerPracticeQuestions: Boolean = true,
-    val answerBankFile: String = OCEANTG_ANSWER_BANK,
+    // Stored and exported under its earlier key, so older routine files and older app versions still read it.
+    @kotlinx.serialization.SerialName("answerBankFile") val answerBank: String = OCEANTG_ANSWER_BANK,
     val courseCodes: List<String> = emptyList(),
 ) : Routine {
     override val kind: RoutineKind get() = RoutineKind.OceanTG

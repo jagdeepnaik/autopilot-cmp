@@ -25,10 +25,10 @@ class QuestionAnswerSyncTest {
             db.sql("CREATE TABLE qa_questions (id INTEGER PRIMARY KEY, bank_name TEXT NOT NULL, module TEXT NOT NULL, question_text TEXT NOT NULL, question_key TEXT NOT NULL, UNIQUE(bank_name, module, question_key))")
             db.sql("CREATE TABLE qa_options (question_id INTEGER NOT NULL REFERENCES qa_questions(id) ON DELETE CASCADE, position INTEGER NOT NULL, option_text TEXT NOT NULL, PRIMARY KEY(question_id, position))")
             db.sql("CREATE TABLE qa_answers (question_id INTEGER NOT NULL REFERENCES qa_questions(id) ON DELETE CASCADE, answer_text TEXT NOT NULL, answer_key TEXT NOT NULL, source TEXT NOT NULL CHECK(source IN ('source','learned')), learned_at INTEGER, reviewed_at INTEGER, PRIMARY KEY(question_id, answer_key))")
-            db.sql("INSERT INTO qa_questions VALUES(1,'bank.json','Module','Bundled?','${keyOf("Bundled?", listOf("A", "B"))}')")
+            db.sql("INSERT INTO qa_questions VALUES(1,'bank-v1','Module','Bundled?','${keyOf("Bundled?", listOf("A", "B"))}')")
             db.sql("INSERT INTO qa_options VALUES(1,1,'A')"); db.sql("INSERT INTO qa_options VALUES(1,2,'B')")
             db.sql("INSERT INTO qa_answers VALUES(1,'B','b','source',NULL,NULL)")
-            db.sql("INSERT INTO qa_questions VALUES(2,'bank.json','Module','Learned?','${keyOf("Learned?", listOf("Yes", "No"))}')")
+            db.sql("INSERT INTO qa_questions VALUES(2,'bank-v1','Module','Learned?','${keyOf("Learned?", listOf("Yes", "No"))}')")
             db.sql("INSERT INTO qa_options VALUES(2,1,'Yes'), (2,2,'No')")
             db.sql("INSERT INTO qa_answers VALUES(2,'No','no','learned',100,200)")
         }
@@ -42,11 +42,11 @@ class QuestionAnswerSyncTest {
         bundle.copyTo(installed)
         // The user's copy has its own learned answer that the bundle doesn't.
         BundledSQLiteDriver().open(installed.absolutePath).use { db ->
-            db.sql("INSERT INTO qa_questions VALUES(3,'bank.json','Module','Mine?','${keyOf("Mine?", listOf("Up", "Down"))}')")
+            db.sql("INSERT INTO qa_questions VALUES(3,'bank-v1','Module','Mine?','${keyOf("Mine?", listOf("Up", "Down"))}')")
             db.sql("INSERT INTO qa_options VALUES(3,1,'Up'), (3,2,'Down')")
             db.sql("INSERT INTO qa_answers VALUES(3,'Up','up','learned',300,NULL)")
         }
-        val entries = store(installed, bundle).entries("bank.json")!!
+        val entries = store(installed, bundle).entries("bank-v1")!!
         assertEquals(setOf("Bundled?", "Learned?", "Mine?"), entries.map { it.question }.toSet())
         assertEquals(listOf("Up"), entries.single { it.question == "Mine?" }.answers)
         BundledSQLiteDriver().open(installed.absolutePath).use { db ->
@@ -81,7 +81,7 @@ class QuestionAnswerSyncTest {
             remote("e3", "Broken?", listOf("X", "Y"), listOf("Z"), 12),
         ), "revision", 12)!!
         assertEquals(RemoteApplyResult(added = 1, updated = 1, skipped = 1), result)
-        val entries = store.entries("bank.json")!!
+        val entries = store.entries("bank-v1")!!
         assertEquals(listOf("Blue"), entries.single { it.question == "Remote?" }.answers)
         assertEquals("compass", entries.single { it.question == "Remote?" }.source)
         assertEquals(listOf("A"), entries.single { it.question == "Bundled?" }.answers)
@@ -91,7 +91,7 @@ class QuestionAnswerSyncTest {
 
         // A newer revision of the remote entry replaces only the remote answer.
         assertEquals(RemoteApplyResult(updated = 1), store.applyRemote(listOf(remote("e1", "Remote?", listOf("Red", "Blue"), listOf("Red"), 20)), "revision", 20))
-        assertEquals(listOf("Red"), store.entries("bank.json")!!.single { it.question == "Remote?" }.answers)
+        assertEquals(listOf("Red"), store.entries("bank-v1")!!.single { it.question == "Remote?" }.answers)
     }
 
     @Test fun given_a_retired_entry_when_applied_then_only_remote_rows_are_removed() = runBlocking {
@@ -105,7 +105,7 @@ class QuestionAnswerSyncTest {
             remote("e2", "Bundled?", listOf("A", "B"), listOf("B"), 31, retired = true),
         ), "revision", 31)!!
         assertEquals(2, result.removed)
-        val entries = store.entries("bank.json")!!
+        val entries = store.entries("bank-v1")!!
         assertTrue(entries.none { it.question == "Remote?" })
         // The entry replaced the bundled row, so retiring it leaves the question empty: no bundled answer comes back.
         assertEquals(emptyList(), entries.single { it.question == "Bundled?" }.answers)
@@ -116,14 +116,14 @@ class QuestionAnswerSyncTest {
     @Test fun given_confirmed_learned_answers_when_listed_and_marked_then_ids_are_stable_and_uploads_happen_once() = runBlocking {
         val store = store(File(root, "smy.db"), oldSchemaFile("bundle.db"))
         // Unreviewed references, and reviewed answers the user didn't confirm (quiz feedback, imports), are never uploaded.
-        store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Reference?", listOf("One", "Two"), "One")), reviewed = false)
-        store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Quiz?", listOf("One", "Two"), "One")), reviewed = true)
-        store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Confirmed?", listOf("One", "Two"), "Two")), reviewed = true, confirmed = true)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Reference?", listOf("One", "Two"), "One")), reviewed = false)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Quiz?", listOf("One", "Two"), "One")), reviewed = true)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Confirmed?", listOf("One", "Two"), "Two")), reviewed = true, confirmed = true)
         val first = store.pendingUploads(100)!!
         val confirmed = first.single()
         assertEquals("Confirmed?", confirmed.question)
         assertEquals(1, store.pendingUploadCount())
-        assertEquals("bank.json", confirmed.bankName)
+        assertEquals("bank-v1", confirmed.bankName)
         assertEquals(keyOf("Confirmed?", listOf("One", "Two")), confirmed.questionKey)
         assertEquals("two", confirmed.answerKey)
         assertEquals(listOf("One", "Two"), confirmed.options)
@@ -132,17 +132,17 @@ class QuestionAnswerSyncTest {
         // Listing again returns the same id.
         assertEquals(confirmed.clientId, store.pendingUploads(100)!!.single().clientId)
         // Saving the same answer again (even by an automatic path) keeps the id and the confirmation.
-        store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Confirmed?", listOf("One", "Two"), "Two", previousAnswer = "Two")), reviewed = true)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Confirmed?", listOf("One", "Two"), "Two", previousAnswer = "Two")), reviewed = true)
         assertEquals(confirmed.clientId, store.pendingUploads(100)!!.single().clientId)
 
         assertTrue(store.markUploads(mapOf(confirmed.clientId to "pending"), at = 1_000))
         assertEquals(0, store.pendingUploadCount())
         assertTrue(store.pendingUploads(100)!!.isEmpty())
         // The same answer confirmed again after upload stays sent.
-        store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Confirmed?", listOf("One", "Two"), "Two", previousAnswer = "Two")), reviewed = true, confirmed = true)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Confirmed?", listOf("One", "Two"), "Two", previousAnswer = "Two")), reviewed = true, confirmed = true)
         assertEquals(0, store.pendingUploadCount())
         // A corrected answer is a new submission with a new id once the user confirms it.
-        store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Confirmed?", listOf("One", "Two"), "One", previousAnswer = "Two")), reviewed = true, confirmed = true)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Confirmed?", listOf("One", "Two"), "One", previousAnswer = "Two")), reviewed = true, confirmed = true)
         val corrected = store.pendingUploads(100)!!.single()
         assertEquals("One", corrected.answer)
         assertNotEquals(confirmed.clientId, corrected.clientId)
@@ -153,9 +153,9 @@ class QuestionAnswerSyncTest {
         val forged = remote("e5", "Other?", listOf("A", "B"), listOf("A"), 3).copy(questionKey = "0".repeat(64))
         assertEquals(RemoteApplyResult(skipped = 1), store.applyRemote(listOf(forged), "revision", 3))
         // An entry for another bank name in the same file goes under that bank name.
-        assertEquals(RemoteApplyResult(added = 1), store.applyRemote(listOf(remote("e6", "Elsewhere?", listOf("A", "B"), listOf("B"), 4, bank = "other.json")), "revision", 4))
-        assertEquals(listOf("B"), store.entries("other.json")!!.single().answers)
-        assertTrue(store.entries("bank.json")!!.none { it.question == "Elsewhere?" })
+        assertEquals(RemoteApplyResult(added = 1), store.applyRemote(listOf(remote("e6", "Elsewhere?", listOf("A", "B"), listOf("B"), 4, bank = "other-v1")), "revision", 4))
+        assertEquals(listOf("B"), store.entries("other-v1")!!.single().answers)
+        assertTrue(store.entries("bank-v1")!!.none { it.question == "Elsewhere?" })
     }
 
     @Test fun given_an_upgraded_file_when_the_bundle_changes_then_remote_answers_are_kept() = runBlocking {
@@ -165,12 +165,12 @@ class QuestionAnswerSyncTest {
         val updated = File(root, "bundle2.db")
         bundle.copyTo(updated)
         BundledSQLiteDriver().open(updated.absolutePath).use { db ->
-            db.sql("INSERT INTO qa_questions VALUES(9,'bank.json','Module','Later?','${keyOf("Later?", listOf("P", "Q"))}')")
+            db.sql("INSERT INTO qa_questions VALUES(9,'bank-v1','Module','Later?','${keyOf("Later?", listOf("P", "Q"))}')")
             db.sql("INSERT INTO qa_options VALUES(9,1,'P'), (9,2,'Q')")
             db.sql("INSERT INTO qa_answers VALUES(9,'P','p','source',NULL,NULL)")
         }
         bundle = updated
-        assertEquals(listOf("Q"), store.entries("bank.json")!!.single { it.question == "Later?" }.answers)
+        assertEquals(listOf("Q"), store.entries("bank-v1")!!.single { it.question == "Later?" }.answers)
         assertNull(store.syncValue("missing"))
     }
 
@@ -182,12 +182,12 @@ class QuestionAnswerSyncTest {
         BundledSQLiteDriver().open(installed.absolutePath).use { db ->
             QuestionAnswerSchema.upgrade(db, installed, backup = false)
             db.sql("DROP TABLE qa_authoritative"); db.sql("PRAGMA user_version = 2")
-            db.sql("INSERT INTO qa_questions(id,bank_name,module,question_text,question_key,compass_entry_id,compass_revision,compass_created) VALUES(3,'bank.json','Module','Remote?','${keyOf("Remote?", listOf("Red", "Blue"))}','e1',7,1)")
+            db.sql("INSERT INTO qa_questions(id,bank_name,module,question_text,question_key,compass_entry_id,compass_revision,compass_created) VALUES(3,'bank-v1','Module','Remote?','${keyOf("Remote?", listOf("Red", "Blue"))}','e1',7,1)")
             db.sql("INSERT INTO qa_options VALUES(3,1,'Red'), (3,2,'Blue')")
             db.sql("INSERT INTO qa_answers(question_id,answer_text,answer_key,source,compass_revision) VALUES(3,'Blue','blue','compass',7)")
             db.sql("INSERT INTO sync_state VALUES('revision','7')")
         }
-        val entries = store(installed, bundle).entries("bank.json")!!
+        val entries = store(installed, bundle).entries("bank-v1")!!
         assertEquals(listOf("Blue"), entries.single { it.question == "Remote?" }.answers)
         // The sync cursor is cleared once, so every entry is downloaded again under the current rule.
         assertNull(store(installed, bundle).syncValue("revision"))
@@ -207,7 +207,7 @@ class QuestionAnswerSyncTest {
     @Test fun given_bundled_learned_and_remote_answers_when_an_approved_entry_is_applied_then_its_answers_replace_them_all() = runBlocking {
         val store = store(File(root, "smy.db"), oldSchemaFile("bundle.db"))
         // A confirmed learned answer waiting to be uploaded, and an earlier remote answer.
-        store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Mine?", listOf("Up", "Down"), "Up")), reviewed = true, confirmed = true)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Mine?", listOf("Up", "Down"), "Up")), reviewed = true, confirmed = true)
         store.applyRemote(listOf(remote("e4", "Remote?", listOf("Red", "Blue"), listOf("Blue"), 5)), "revision", 5)
         assertEquals(1, store.pendingUploadCount())
         val result = store.applyRemote(listOf(
@@ -218,7 +218,7 @@ class QuestionAnswerSyncTest {
             remote("e4", "Remote?", listOf("Red", "Blue"), listOf("Red"), 13),
         ), "revision", 13)!!
         assertEquals(RemoteApplyResult(updated = 4), result)
-        val entries = store.entries("bank.json")!!.associateBy { it.question }
+        val entries = store.entries("bank-v1")!!.associateBy { it.question }
         assertEquals(listOf("A"), entries.getValue("Bundled?").answers)
         assertEquals(listOf("Yes"), entries.getValue("Learned?").answers)
         assertEquals(listOf("Down"), entries.getValue("Mine?").answers)
@@ -235,12 +235,12 @@ class QuestionAnswerSyncTest {
         val store = SqliteQuestionAnswerStore(installed) { bundle.inputStream() }
         store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10)), "revision", 10)
         bundle = changedBundle(bundle)
-        assertEquals(listOf("A"), store.entries("bank.json")!!.single { it.question == "Bundled?" }.answers)
+        assertEquals(listOf("A"), store.entries("bank-v1")!!.single { it.question == "Bundled?" }.answers)
         // A new start: a fresh store on the same file, and the legacy import's automatic save of the old answer.
         val restarted = SqliteQuestionAnswerStore(installed) { bundle.inputStream() }
         assertEquals(QuestionAnswerWriteResult.Saved,
-            restarted.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true))
-        assertEquals(listOf("A"), restarted.entries("bank.json")!!.single { it.question == "Bundled?" }.answers)
+            restarted.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true))
+        assertEquals(listOf("A"), restarted.entries("bank-v1")!!.single { it.question == "Bundled?" }.answers)
         assertEquals(0, restarted.pendingUploadCount())
     }
 
@@ -249,11 +249,11 @@ class QuestionAnswerSyncTest {
         val store = SqliteQuestionAnswerStore(File(root, "smy.db")) { bundle.inputStream() }
         store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10, authoritative = true)), "revision", 10)
         // A user's own learned answer after the correction still gives way to the next remote revision.
-        store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true, confirmed = true)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true, confirmed = true)
         assertEquals(RemoteApplyResult(updated = 1), store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 20)), "revision", 20))
-        assertEquals(listOf("A"), store.entries("bank.json")!!.single { it.question == "Bundled?" }.answers)
+        assertEquals(listOf("A"), store.entries("bank-v1")!!.single { it.question == "Bundled?" }.answers)
         bundle = changedBundle(bundle)
-        val entry = store.entries("bank.json")!!.single { it.question == "Bundled?" }
+        val entry = store.entries("bank-v1")!!.single { it.question == "Bundled?" }
         assertEquals(listOf("A"), entry.answers)
         assertEquals("compass", entry.source)
     }
@@ -262,8 +262,8 @@ class QuestionAnswerSyncTest {
         val store = store(File(root, "smy.db"), oldSchemaFile("bundle.db"))
         store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10, authoritative = true)), "revision", 10)
         assertEquals(QuestionAnswerWriteResult.Saved,
-            store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true, confirmed = true))
-        assertEquals(listOf("B"), store.entries("bank.json")!!.single { it.question == "Bundled?" }.answers)
+            store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true, confirmed = true))
+        assertEquals(listOf("B"), store.entries("bank-v1")!!.single { it.question == "Bundled?" }.answers)
         // It disagrees with the admin's correction and is submitted, so the admin sees the conflict.
         val pending = store.pendingUploads(100)!!.single()
         assertEquals("Bundled?", pending.question)
@@ -271,7 +271,7 @@ class QuestionAnswerSyncTest {
         assertTrue(store.markUploads(mapOf(pending.clientId to "conflict"), at = 1_000))
         assertEquals(0, store.pendingUploadCount())
         assertTrue(store.pendingUploads(100)!!.isEmpty())
-        assertEquals(listOf("B"), store.entries("bank.json")!!.single { it.question == "Bundled?" }.answers)
+        assertEquals(listOf("B"), store.entries("bank-v1")!!.single { it.question == "Bundled?" }.answers)
     }
 
     @Test fun given_a_corrected_question_when_an_automatic_save_disagrees_then_nothing_is_stored_or_queued() = runBlocking {
@@ -279,10 +279,10 @@ class QuestionAnswerSyncTest {
         store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10, authoritative = true)), "revision", 10)
         // A legacy import or quiz feedback (reviewed, not confirmed) and a reference capture (not reviewed).
         assertEquals(QuestionAnswerWriteResult.Saved,
-            store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true))
+            store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true))
         assertEquals(QuestionAnswerWriteResult.Saved,
-            store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B")), reviewed = false))
-        val entry = store.entries("bank.json")!!.single { it.question == "Bundled?" }
+            store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B")), reviewed = false))
+        val entry = store.entries("bank-v1")!!.single { it.question == "Bundled?" }
         assertEquals(listOf("A"), entry.answers)
         assertEquals("compass", entry.source)
         assertEquals(0, store.pendingUploadCount())
@@ -291,14 +291,14 @@ class QuestionAnswerSyncTest {
     @Test fun given_a_confirmed_disagreeing_answer_when_the_same_revision_arrives_again_then_the_answer_stays_until_a_newer_revision() = runBlocking {
         val store = store(File(root, "smy.db"), oldSchemaFile("bundle.db"))
         store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10)), "revision", 10)
-        store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true, confirmed = true)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true, confirmed = true)
         // A full sync downloads the same entry again: the user's confirmed answer stays in use and queued.
         assertEquals(RemoteApplyResult(skipped = 1), store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10)), "revision", 10))
-        assertEquals(listOf("B"), store.entries("bank.json")!!.single { it.question == "Bundled?" }.answers)
+        assertEquals(listOf("B"), store.entries("bank-v1")!!.single { it.question == "Bundled?" }.answers)
         assertEquals(1, store.pendingUploadCount())
         // The admin acts (a new revision, for example rejecting the conflict): it replaces the user's answer.
         assertEquals(RemoteApplyResult(updated = 1), store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 11)), "revision", 11))
-        val entry = store.entries("bank.json")!!.single { it.question == "Bundled?" }
+        val entry = store.entries("bank-v1")!!.single { it.question == "Bundled?" }
         assertEquals(listOf("A"), entry.answers)
         assertEquals("compass", entry.source)
         assertEquals(0, store.pendingUploadCount())
@@ -339,15 +339,15 @@ class QuestionAnswerSyncTest {
             remote("e2", "New?", listOf("P", "Q"), listOf("Q"), 21, retired = true),
         ), "revision", 21)!!
         assertEquals(2, result.removed)
-        assertEquals(emptyList(), store.entries("bank.json")!!.single { it.question == "Bundled?" }.answers)
-        assertTrue(store.entries("bank.json")!!.none { it.question == "New?" })
+        assertEquals(emptyList(), store.entries("bank-v1")!!.single { it.question == "Bundled?" }.answers)
+        assertTrue(store.entries("bank-v1")!!.none { it.question == "New?" })
         // A later bundle that carries both questions brings back neither answer.
         bundle = changedBundle(bundle) { db ->
-            db.sql("INSERT INTO qa_questions VALUES(9,'bank.json','Module','New?','${keyOf("New?", listOf("P", "Q"))}')")
+            db.sql("INSERT INTO qa_questions VALUES(9,'bank-v1','Module','New?','${keyOf("New?", listOf("P", "Q"))}')")
             db.sql("INSERT INTO qa_options VALUES(9,1,'P'), (9,2,'Q')")
             db.sql("INSERT INTO qa_answers VALUES(9,'P','p','source',NULL,NULL)")
         }
-        val entries = store.entries("bank.json")!!
+        val entries = store.entries("bank-v1")!!
         assertEquals(emptyList(), entries.single { it.question == "Bundled?" }.answers)
         assertTrue(entries.none { it.question == "New?" })
         assertEquals(listOf("No"), entries.single { it.question == "Learned?" }.answers)
@@ -356,11 +356,11 @@ class QuestionAnswerSyncTest {
     @Test fun given_learned_answers_for_questions_cosmos_lacks_when_a_full_download_is_applied_then_they_are_kept_and_queued() = runBlocking {
         var bundle = oldSchemaFile("bundle.db")
         val store = SqliteQuestionAnswerStore(File(root, "smy.db")) { bundle.inputStream() }
-        store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Mine?", listOf("Up", "Down"), "Up")), reviewed = true, confirmed = true)
-        store.save("bank.json", listOf(LearnedQuestionAnswer("Module", "Seen?", listOf("Here", "There"), "There")), reviewed = false)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Mine?", listOf("Up", "Down"), "Up")), reviewed = true, confirmed = true)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Seen?", listOf("Here", "There"), "There")), reviewed = false)
         // Cosmos has only the bundled question.
         assertEquals(RemoteApplyResult(updated = 1), store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10)), "revision", 10))
-        val entries = store.entries("bank.json")!!.associateBy { it.question }
+        val entries = store.entries("bank-v1")!!.associateBy { it.question }
         assertEquals(listOf("A"), entries.getValue("Bundled?").answers)
         assertEquals(listOf("Up"), entries.getValue("Mine?").answers)
         assertEquals(listOf("There"), entries.getValue("Seen?").answers)
@@ -368,7 +368,7 @@ class QuestionAnswerSyncTest {
         assertEquals("Mine?", store.pendingUploads(100)!!.single().question)
         // A later bundle merge leaves both the Cosmos answer and the learned ones alone.
         bundle = changedBundle(bundle)
-        val merged = store.entries("bank.json")!!.associateBy { it.question }
+        val merged = store.entries("bank-v1")!!.associateBy { it.question }
         assertEquals(listOf("A"), merged.getValue("Bundled?").answers)
         assertEquals("compass", merged.getValue("Bundled?").source)
         assertEquals(listOf("Up"), merged.getValue("Mine?").answers)
@@ -383,10 +383,10 @@ class QuestionAnswerSyncTest {
         BundledSQLiteDriver().open(installed.absolutePath).use { db -> db.sql("DELETE FROM metadata WHERE key='cosmos_owns_entries'") }
         val restarted = store(installed, bundle)
         assertNull(restarted.syncValue("revision"))
-        assertEquals(listOf("Blue"), restarted.entries("bank.json")!!.single { it.question == "Remote?" }.answers)
+        assertEquals(listOf("Blue"), restarted.entries("bank-v1")!!.single { it.question == "Remote?" }.answers)
         // Downloading everything again applies the current rule; the new cursor then stays.
         restarted.applyRemote(listOf(remote("e2", "Bundled?", listOf("A", "B"), listOf("A"), 5), remote("e1", "Remote?", listOf("Red", "Blue"), listOf("Blue"), 7)), "revision", 7)
-        assertEquals(listOf("A"), restarted.entries("bank.json")!!.single { it.question == "Bundled?" }.answers)
+        assertEquals(listOf("A"), restarted.entries("bank-v1")!!.single { it.question == "Bundled?" }.answers)
         assertEquals("7", store(installed, bundle).syncValue("revision"))
     }
 
@@ -404,14 +404,14 @@ class QuestionAnswerSyncTest {
         val options = listOf("4 \u00b5F", "8 \u00b5F")
         val question = "What is C(s) in \u00b5F?"
         val installed = version3File("smy.db") { db ->
-            db.sql("INSERT INTO qa_questions(id,bank_name,module,question_text,question_key) VALUES(5,'bank.json','Module','$question','${foldedKeyOf(question, options)}')")
+            db.sql("INSERT INTO qa_questions(id,bank_name,module,question_text,question_key) VALUES(5,'bank-v1','Module','$question','${foldedKeyOf(question, options)}')")
             db.sql("INSERT INTO qa_options VALUES(5,1,'${options[0]}'), (5,2,'${options[1]}')")
             db.sql("INSERT INTO qa_answers(question_id,answer_text,answer_key,source,learned_at,reviewed_at,client_id,confirmed_at) VALUES(5,'4 \u00b5F','4 \u03bcf','learned',100,200,'c-1',200)")
         }
         val store = store(installed, oldSchemaFile("bundle.db"))
-        assertEquals(listOf("4 \u00b5F"), store.entries("bank.json")!!.single { it.question == question }.answers)
+        assertEquals(listOf("4 \u00b5F"), store.entries("bank-v1")!!.single { it.question == question }.answers)
         BundledSQLiteDriver().open(installed.absolutePath).use { db ->
-            assertEquals(4, QuestionAnswerSchema.version(db))
+            assertEquals(QuestionAnswerSchema.VERSION, QuestionAnswerSchema.version(db))
             assertEquals(QuestionAnswerText.questionKey(question, options), db.text("SELECT question_key FROM qa_questions WHERE id=5"))
             assertEquals("4 \u00b5f", db.text("SELECT answer_key FROM qa_answers WHERE question_id=5"))
             assertEquals(1L, db.long("SELECT count(*) FROM qa_answers WHERE question_id=5 AND client_id='c-1' AND learned_at=100 AND reviewed_at=200 AND confirmed_at=200"))
@@ -420,9 +420,9 @@ class QuestionAnswerSyncTest {
         val pending = store.pendingUploads(10)!!.single()
         assertEquals(QuestionAnswerText.questionKey(question, options) to "4 \u00b5f", pending.questionKey to pending.answerKey)
         // The app's own lookup now finds the row: saving the same answer again is no conflict and adds no question.
-        assertEquals(QuestionAnswerWriteResult.Saved, store.save("bank.json", listOf(LearnedQuestionAnswer("Module", question, options, "4 \u00b5F")), reviewed = false))
-        assertEquals(1, store.entries("bank.json")!!.count { it.question == question })
-        val backup = File(root, "smy.db.before-v4.bak")
+        assertEquals(QuestionAnswerWriteResult.Saved, store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", question, options, "4 \u00b5F")), reviewed = false))
+        assertEquals(1, store.entries("bank-v1")!!.count { it.question == question })
+        val backup = File(root, "smy.db.before-v${QuestionAnswerSchema.VERSION}.bak")
         assertTrue(backup.isFile)
         BundledSQLiteDriver().open(backup.absolutePath).use { db ->
             assertEquals(3, QuestionAnswerSchema.version(db))
@@ -436,8 +436,8 @@ class QuestionAnswerSyncTest {
         val second = "Learned row folded, bundled row correct: \u00b5F?"
         val installed = version3File("seagull.db") { db ->
             listOf(first to 10, second to 20).forEach { (question, id) ->
-                db.sql("INSERT INTO qa_questions(id,bank_name,module,question_text,question_key) VALUES($id,'bank.json','Module','$question','${foldedKeyOf(question, options)}')")
-                db.sql("INSERT INTO qa_questions(id,bank_name,module,question_text,question_key,compass_entry_id,compass_revision) VALUES(${id + 1},'bank.json','Module','$question','${keyOf(question, options)}','e$id',3)")
+                db.sql("INSERT INTO qa_questions(id,bank_name,module,question_text,question_key) VALUES($id,'bank-v1','Module','$question','${foldedKeyOf(question, options)}')")
+                db.sql("INSERT INTO qa_questions(id,bank_name,module,question_text,question_key,compass_entry_id,compass_revision) VALUES(${id + 1},'bank-v1','Module','$question','${keyOf(question, options)}','e$id',3)")
                 db.sql("INSERT INTO qa_options VALUES($id,1,'${options[0]}'), ($id,2,'${options[1]}'), (${id + 1},1,'${options[0]}'), (${id + 1},2,'${options[1]}')")
             }
             // First question: the case-folded bundled row and the app's own learned, confirmed row.
@@ -446,9 +446,9 @@ class QuestionAnswerSyncTest {
             // Second question: the learned answer sits on the case-folded row, the bundled one on the correct row.
             db.sql("INSERT INTO qa_answers(question_id,answer_text,answer_key,source,learned_at,reviewed_at,client_id,confirmed_at) VALUES(20,'8 \u00b5F','8 \u03bcf','learned',300,400,'c-2',400)")
             db.sql("INSERT INTO qa_answers(question_id,answer_text,answer_key,source) VALUES(21,'4 \u00b5F','4 \u00b5f','source')")
-            db.sql("INSERT INTO qa_authoritative VALUES('bank.json','Module','${foldedKeyOf(second, options)}','e20',3)")
+            db.sql("INSERT INTO qa_authoritative VALUES('bank-v1','Module','${foldedKeyOf(second, options)}','e20',3)")
         }
-        val entries = store(installed, oldSchemaFile("bundle.db")).entries("bank.json")!!
+        val entries = store(installed, oldSchemaFile("bundle.db")).entries("bank-v1")!!
         assertEquals(listOf("8 \u00b5F"), entries.single { it.question == first }.answers)
         assertEquals(listOf("8 \u00b5F"), entries.single { it.question == second }.answers)
         BundledSQLiteDriver().open(installed.absolutePath).use { db ->
@@ -465,7 +465,7 @@ class QuestionAnswerSyncTest {
             assertEquals(keyOf(second, options), db.text("SELECT question_key FROM qa_authoritative WHERE entry_id='e20'"))
             assertEquals(1L, db.long("SELECT count(*) FROM qa_authoritative"))
         }
-        assertTrue(File(root, "seagull.db.before-v4.bak").isFile)
+        assertTrue(File(root, "seagull.db.before-v${QuestionAnswerSchema.VERSION}.bak").isFile)
     }
 
     /** The key the old bundle builder stored: Python's casefold() turned the micro sign into Greek mu. */
@@ -483,7 +483,7 @@ class QuestionAnswerSyncTest {
         }
 
     /** A remote entry carrying this file's own keys, as the remote service returns them. */
-    private fun remote(id: String, question: String, options: List<String>, answers: List<String>, revision: Long, retired: Boolean = false, bank: String = "bank.json", authoritative: Boolean = false) =
+    private fun remote(id: String, question: String, options: List<String>, answers: List<String>, revision: Long, retired: Boolean = false, bank: String = "bank-v1", authoritative: Boolean = false) =
         RemoteQuestionAnswer(id, bank, "Module", question, keyOf(question, options), options, answers.map { KeyedAnswer(it, QuestionAnswerText.normalize(it)) }, revision, retired, authoritative)
 
     private fun keyOf(question: String, options: List<String>): String {

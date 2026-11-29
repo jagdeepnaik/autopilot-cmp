@@ -42,7 +42,7 @@ class RoutineFileTest {
         ClickRoutine("c", "Refresh", intervalMillis = 2_000),
         sequence,
         ScrollClickRoutine("s", "Next pages", ClickPoint(640, 880), rounds = 7),
-        CourseAutomationRoutine("h", "Course", playbackSpeed = 1.5, learningOrder = LearningOrder.VideosFirst, answerBankFile = "my-answers.json"),
+        CourseAutomationRoutine("h", "Course", playbackSpeed = 1.5, learningOrder = LearningOrder.VideosFirst, answerBank = "my-answers-v1"),
         DgsELearningRoutine("dgs", "DGS", requiredHours=28.0, creditedHours=2.5, playbackSpeed=2.0),
         OceanTGRoutine("ocean", "Ocean", answerPracticeQuestions=true, courseCodes=listOf("1108")),
         MarineSamrajRoutine("marine", "MarineSamraj", maxPages = 12),

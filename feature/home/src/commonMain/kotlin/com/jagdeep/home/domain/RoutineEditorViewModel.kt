@@ -56,13 +56,14 @@ class RoutineEditorViewModel(
     private var captureJob: Job? = null
 
     init {
-        refreshAnswerBanks()
         viewModelScope.launch {
             val library = repository.library.filterNotNull().first()
             val existing = routineId?.let { id -> library.routines.firstOrNull { it.id == id } }
             mutableState.update {
                 it.copy(isLoading = false, draft = existing?.toDraft() ?: newDraft(newKind, defaultRoutineName(newKind, library.routines)))
             }
+            // The picker lists the banks of the routine's own Q&A database, so it needs the loaded draft.
+            refreshAnswerBanks()
         }
         viewModelScope.launch { controller.preferences.collect { prefs -> mutableState.update { it.copy(captureHotKey = prefs.captureHotKey) } } }
         viewModelScope.launch {
@@ -76,19 +77,22 @@ class RoutineEditorViewModel(
     fun loadProgressHistory(account: String) = controller.page.loadProgressHistory(account)
     fun loadAllProgressHistory() = controller.page.loadAllProgressHistory()
     fun refreshAnswerBanks() = bankAction { null }
-    fun validateAnswerBank() = bankAction { answerBanks.validate(state.value.draft.answerBankFile) }
-    fun importAnswerBank() = bankAction { answerBanks.importFile(state.value.draft.answerBankFile) }
+    fun validateAnswerBank() = bankAction { answerBanks.validate(state.value.draft.answerBank) }
     fun openAnswerBankFolder() = bankAction { answerBanks.openFolder() }
+    /** Chooses one of [RoutineEditorUiState.answerBankNames], the banks in the routine's Q&A database. */
+    fun chooseAnswerBank(name: String) {
+        if (name in state.value.answerBankNames) updateDraft { it.copy(answerBank = name) }
+    }
     private fun bankAction(action: suspend () -> String?) {
         if (!answerBanks.available || state.value.answerBankBusy) return
         mutableState.update { it.copy(answerBankBusy=true,answerBankFolder=answerBanks.folderPath) }
         viewModelScope.launch {
             try {
                 val message = action()
-                val names = answerBanks.names()
+                val names = answerBanks.names(state.value.draft.answerBank)
                 mutableState.update { it.copy(answerBankNames=names,answerBankMessage=message) }
             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { mutableState.update { it.copy(answerBankMessage="Couldn't access answer-bank files. Check the folder and try again.") } }
+            catch (_: Exception) { mutableState.update { it.copy(answerBankMessage="Couldn't open the Q&A databases. Try again.") } }
             finally { mutableState.update { it.copy(answerBankBusy=false) } }
         }
     }
@@ -177,9 +181,9 @@ class RoutineEditorViewModel(
 
     /** A new multi-point click runs its list once until told otherwise. */
     private fun newDraft(kind: RoutineKind, name: String): RoutineDraft = when (kind) {
-        RoutineKind.DgsELearning -> RoutineDraft(kind=kind,name=name,answerBankFile=DGS_ANSWER_BANK,requiredHours="")
-        RoutineKind.OceanTG -> RoutineDraft(kind=kind,name=name,answerBankFile=OCEANTG_ANSWER_BANK)
-        RoutineKind.MarineSamraj -> RoutineDraft(kind=kind,name=name,answerBankFile=MARINESAMRAJ_ANSWER_BANK)
+        RoutineKind.DgsELearning -> RoutineDraft(kind=kind,name=name,answerBank=DGS_ANSWER_BANK,requiredHours="")
+        RoutineKind.OceanTG -> RoutineDraft(kind=kind,name=name,answerBank=OCEANTG_ANSWER_BANK)
+        RoutineKind.MarineSamraj -> RoutineDraft(kind=kind,name=name,answerBank=MARINESAMRAJ_ANSWER_BANK)
         RoutineKind.Sequence -> RoutineDraft(kind = kind, name = name, targetMode = TargetMode.AtPoints, limitMode = LimitMode.Passes, limitPasses = "1")
         else -> RoutineDraft(kind = kind, name = name)
     }

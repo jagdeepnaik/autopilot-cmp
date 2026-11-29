@@ -131,7 +131,7 @@ What an update keeps and what it changes:
 | Data | On update |
 | --- | --- |
 | `%USERPROFILE%\.autopilot` (settings, routines, history, course database, logs) | Kept. The installer never touches this folder. |
-| Answer banks in `%USERPROFILE%\.autopilot\answer-banks` | Kept. A bank the app ships is added only if no file of that name exists, so new bundled banks appear and your saved answers stay. |
+| Q&A databases in `%USERPROFILE%\.autopilot\databases\qa` | Kept. The next start adds new bundled questions and upgrades the files in place (after a `.bak` copy); learned answers stay. |
 | Chrome extension in `%USERPROFILE%\.autopilot\extensions\chrome` | Replaced with the new version's files at the app's next start. Press reload on the extension card in `chrome://extensions`. |
 | Window size and position | Kept (stored in the user registry). |
 | `C:\Program Files\AutoPilot\` | Replaced with the new version. |

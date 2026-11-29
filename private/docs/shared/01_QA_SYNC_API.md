@@ -73,16 +73,35 @@ A **bank** is one routine's Q&A database. Keys are fixed:
 
 | Bank key | AutoPilot file | Routine | Bank name a learned answer is saved under |
 | --- | --- | --- | --- |
-| `smy` | `smy.db` | Sagar Mein Yog | `sagarmeinyog-ver-1.0.json` |
-| `olp` | `olp.db` | Ocean Learning Platform | `oceantg-ver-1.0.json` |
-| `seagull` | `seagull.db` | Seagull CES | `ces_qa.db` |
-| `marinesamraj` | `marinesamraj.db` | MarineSamraj | `marinesamraj-public-ver-1.0.json` |
+| `smy` | `smy.db` | Sagar Mein Yog | `sagarmeinyog-v1` |
+| `olp` | `olp.db` | Ocean Learning Platform | `oceantg-v1` |
+| `seagull` | `seagull.db` | Seagull CES | `ces-qa-v1` |
+| `marinesamraj` | `marinesamraj.db` | MarineSamraj | `marinesamraj-public-v1` |
 
 An **entry** is one question with its options and its accepted answers. Its identity is
 `(bank, bankName, module, questionKey)`, the same as the unique key of `qa_questions` in AutoPilot's files.
 
 - **`bankName`** is the `bank_name` the question has in AutoPilot's file (one routine file can hold several, for
-  example the `olp-apk-…` files inside `olp.db`).
+  example the `olp-apk-…` banks inside `olp.db`). It is a plain name, never a file name: lowercase letters, digits
+  and hyphens, ending in `-v<number>` (regular expression `^[a-z0-9]+(-[a-z0-9]+)*-v[0-9]+$`, at most 200 characters).
+- **Bank names before 1.9.0** (owner decision, 29 November 2026: SQLite is the only Q&A store, no JSON anywhere). The
+  names used to be old JSON file names. They were renamed everywhere (Cosmos's database, the bundled SQLite files and
+  every computer's files, in place with a backup):
+
+    | Old name | New name |
+    | --- | --- |
+    | `sagarmeinyog-ver-1.0.json` | `sagarmeinyog-v1` |
+    | `oceantg-ver-1.0.json` | `oceantg-v1` |
+    | `olp-apk-01-ver-1.0.json` … `olp-apk-06-ver-1.0.json` | `olp-apk-01-v1` … `olp-apk-06-v1` |
+    | `olp-apk-multi-answer-reference-ver-1.0.json` | `olp-apk-multi-answer-reference-v1` |
+    | `ces_qa.db` | `ces-qa-v1` |
+    | `marinesamraj-public-ver-1.0.json` | `marinesamraj-public-v1` |
+    | `dgs-elearning-ver-1.0.json` | `dgs-elearning-v1` (reserved; no entries yet) |
+
+    The rule for any other old name: drop `.json` or `.db`, turn `-ver-<major>.<minor>` into `-v<major>`, and replace
+    `_` with `-`. **Compatibility:** Cosmos accepts an old name anywhere a `bankName` is sent and stores the new one. It
+    answers old names to an app whose `X-AutoPilot-App-Version` is below `1.9.0` (or missing), so an older app keeps
+    syncing, and new names to 1.9.0 and later. The website shows only new names.
 - **`questionKey`** is AutoPilot's key for a question **and its set of options**: the SHA-256 (lowercase hex) of the
   normalised question, `U+001F`, then the normalised option texts sorted and joined with `U+001E`. So two questions
   with the same wording but different options are different entries.
@@ -109,7 +128,7 @@ An **entry** is one question with its options and its accepted answers. Its iden
 {
     "id": "e_8f2c…",
     "bank": "smy",
-    "bankName": "sagarmeinyog-ver-1.0.json",
+    "bankName": "sagarmeinyog-v1",
     "module": "Module 3",
     "question": "What is the minimum …?",
     "questionKey": "8c9fb984…",
@@ -153,7 +172,7 @@ An **entry** is one question with its options and its accepted answers. Its iden
     "submissions": [
         {
             "clientId": "6f1d2a7e-…",
-            "bankName": "sagarmeinyog-ver-1.0.json",
+            "bankName": "sagarmeinyog-v1",
             "module": "Module 3",
             "question": "What is the minimum …?",
             "questionKey": "8c9fb984…",
@@ -210,7 +229,7 @@ The list response:
             "id": "s_51…",
             "status": "pending",
             "bank": "smy",
-            "bankName": "sagarmeinyog-ver-1.0.json",
+            "bankName": "sagarmeinyog-v1",
             "module": "Module 3",
             "question": "What is the minimum …?",
             "options": [{ "position": 1, "text": "Two" }, { "position": 2, "text": "Three" }],
@@ -303,5 +322,9 @@ Errors are `{ "error": "<sentence a person can read>" }`, never a stack trace or
   match exactly.
 - **Least data.** Submissions carry the question, options, chosen answer, module, times and app version. No page
   addresses, course-site accounts, screenshots or other page text.
+- **SQLite only, no JSON** (owner decision, 29 November 2026). AutoPilot reads and writes Q&A only in its SQLite
+  files (`~/.autopilot/databases/qa/<bank>.db`, seeded from the bundled files). It never creates, reads or imports a
+  JSON answer bank, and a new installation has no `answer-banks` folder. Cosmos stores Q&A only in PostgreSQL; JSON is
+  only the wire format of this API.
 - **Contract changes** are made here first, then in Cosmos (routes, validation, tests) and AutoPilot (client,
   tests) in the same piece of work.

@@ -92,7 +92,7 @@ class CourseAutomationTest {
 
     @Test fun `cached videos with pending assessment open assessment without rescanning lessons`() {
         val runner=CourseAutomationSession("session",answerAssessments=true,assessmentMode=AssessmentMode.Automatic)
-        runner.configureAnswers(CourseAnswerBank.decode("""{"Wellness":[{"question":"Q?","options":["A","B"],"answer":"A"}]}"""))
+        runner.configureAnswers(testBank("""{"Wellness":[{"question":"Q?","options":["A","B"],"answer":"A"}]}"""))
         runner.configureProgress(CourseProgressSummary("u","User",100,listOf(
             com.jagdeep.persistence.room.learning.LearningRecord("u","videos","Wellness","module-videos","Videos","completed",details=course,observedAt=100))))
         runner.read(snapshot(course,CourseElement("module",tag="a",href=course,label="Wellness"),

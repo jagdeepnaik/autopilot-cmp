@@ -22,7 +22,7 @@ class MarineSamrajReferenceStoreTest {
                 ).forEach { sql -> db.prepare(sql).use { it.step() } }
             }
             val folder = File(root, "qa")
-            val banks = SqliteCourseAnswerBanks(folder, { seed.inputStream() }, File(root, "legacy"))
+            val banks = SqliteCourseAnswerBanks(folder, { seed.inputStream() })
             val selected = banks.forName(MARINESAMRAJ_ANSWER_BANK)
             val answer = "Published reference. ".repeat(9000)
             repeat(7) { index -> assertTrue(selected.saveReference("Public references", CourseAnswer("Question $index", listOf(answer, "Reference answer"), answer))) }

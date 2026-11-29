@@ -8,7 +8,7 @@ import com.jagdeep.home.domain.cosmos.CosmosAnswer
 import com.jagdeep.home.domain.cosmos.CosmosEntry
 import com.jagdeep.home.domain.cosmos.CosmosOption
 import com.jagdeep.persistence.qa.QuestionAnswerText
-import com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK_FILE
+import com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -38,11 +38,11 @@ class SqliteCosmosQaStoreTest {
         }
     }
 
-    private fun banks() = SqliteCourseAnswerBanks(File(root, "qa"), { emptyBundle().inputStream() }, File(root, "legacy"))
+    private fun banks() = SqliteCourseAnswerBanks(File(root, "qa"), { emptyBundle().inputStream() })
 
     private val options = listOf("Two", "Three")
 
-    private fun entry(id: String, revision: Long, answer: String = "Three", status: String = "approved", bankName: String = DEFAULT_ANSWER_BANK_FILE, authoritative: Boolean = false) = CosmosEntry(
+    private fun entry(id: String, revision: Long, answer: String = "Three", status: String = "approved", bankName: String = DEFAULT_ANSWER_BANK, authoritative: Boolean = false) = CosmosEntry(
         id, "smy", bankName, "Module 3", "What is the minimum?", QuestionAnswerText.questionKey("What is the minimum?", options),
         listOf(CosmosOption(2, "Three"), CosmosOption(1, "Two")),
         listOf(CosmosAnswer(answer, QuestionAnswerText.answerKey(answer))), "bundled", status, revision, authoritative = authoritative,
@@ -51,7 +51,7 @@ class SqliteCosmosQaStoreTest {
     @Test fun given_a_confirmed_learned_answer_when_an_approved_entry_disagrees_then_the_cosmos_answer_is_used_and_nothing_is_uploaded() = runBlocking {
         val banks = banks()
         val store = SqliteCosmosQaStore(banks)
-        val bank = banks.forName(DEFAULT_ANSWER_BANK_FILE)
+        val bank = banks.forName(DEFAULT_ANSWER_BANK)
         bank.saveConfirmed("Module 3", listOf(ReviewedAnswer(CourseAnswer("What is the minimum?", options, "Two"), null)))
         assertEquals(1, store.pendingCount())
         // Cosmos is the source of truth for every approved entry, flagged authoritative or not.
@@ -69,17 +69,33 @@ class SqliteCosmosQaStoreTest {
         assertEquals(0L, store.lastRevision("smy"))
         assertTrue(store.apply("smy", listOf(entry("e1", 7)), 7))
         assertEquals(7L, store.lastRevision("smy"))
-        val bank = assertNotNull(banks.forName(DEFAULT_ANSWER_BANK_FILE).load())
+        val bank = assertNotNull(banks.forName(DEFAULT_ANSWER_BANK).load())
         val saved = bank.module("Module 3")!!.single()
         assertEquals("Three", saved.answer)
         assertEquals(listOf("Two", "Three"), saved.options)
 
         assertTrue(store.apply("smy", listOf(entry("e1", 9, status = "retired")), 9))
-        assertEquals(null, banks.forName(DEFAULT_ANSWER_BANK_FILE).load())
+        assertEquals(null, banks.forName(DEFAULT_ANSWER_BANK).load())
 
         // Entries are stored under the bank name they carry, not a guessed one.
-        assertTrue(store.apply("smy", listOf(entry("e2", 10, bankName = "sagarmeinyog-extra.json")), 10))
-        assertEquals("Three", banks.forName("sagarmeinyog-extra.json").load()!!.module("Module 3")!!.single().answer)
+        assertTrue(store.apply("smy", listOf(entry("e2", 10, bankName = "sagarmeinyog-extra-v1")), 10))
+        assertEquals("Three", banks.forName("sagarmeinyog-extra-v1").load()!!.module("Module 3")!!.single().answer)
+    }
+
+    @Test fun given_an_entry_with_a_legacy_bank_name_when_applied_then_it_is_stored_under_the_plain_name() = runBlocking {
+        val banks = banks()
+        val store = SqliteCosmosQaStore(banks)
+        // A server that still answers old file names (Cosmos before the rename) is accepted.
+        assertTrue(store.apply("smy", listOf(entry("e1", 7, bankName = "sagarmeinyog-ver-1.0.json")), 7))
+        assertEquals("Three", banks.forName(DEFAULT_ANSWER_BANK).load()!!.module("Module 3")!!.single().answer)
+        assertEquals(listOf(DEFAULT_ANSWER_BANK), banks.names(DEFAULT_ANSWER_BANK))
+        assertEquals(listOf("ces-qa-v1"), run {
+            assertTrue(store.apply("seagull", listOf(entry("e2", 8, bankName = "ces_qa.db")), 8))
+            banks.names("ces-qa-v1")
+        })
+        // Uploads always carry the plain name.
+        banks.forName(DEFAULT_ANSWER_BANK).saveConfirmed("Module 9", listOf(ReviewedAnswer(CourseAnswer("Mine?", listOf("A", "B"), "B"), null)))
+        assertEquals(DEFAULT_ANSWER_BANK, store.pending("smy", 10)!!.single().bankName)
     }
 
     @Test fun given_a_confirmed_answer_when_listed_for_upload_then_it_carries_the_file_keys_and_signals_sync() = runBlocking {
@@ -88,13 +104,13 @@ class SqliteCosmosQaStoreTest {
         val signal = async { banks.reviewedSaves.first() }
         yield()
         // Answers saved from quiz feedback are reviewed but not confirmed by the user: never uploaded, no signal.
-        banks.forName(DEFAULT_ANSWER_BANK_FILE).saveReviewed("Module 1", listOf(ReviewedAnswer(CourseAnswer("Quiz?", listOf("A", "B"), "A"), null)))
-        banks.forName(DEFAULT_ANSWER_BANK_FILE).saveConfirmed("Module 1", listOf(ReviewedAnswer(CourseAnswer("  What   IS it? ", listOf("1. Alpha", "2. Beta"), "2. Beta"), null)))
+        banks.forName(DEFAULT_ANSWER_BANK).saveReviewed("Module 1", listOf(ReviewedAnswer(CourseAnswer("Quiz?", listOf("A", "B"), "A"), null)))
+        banks.forName(DEFAULT_ANSWER_BANK).saveConfirmed("Module 1", listOf(ReviewedAnswer(CourseAnswer("  What   IS it? ", listOf("1. Alpha", "2. Beta"), "2. Beta"), null)))
         signal.await()
         // References collected without review are never uploaded.
-        banks.forName(DEFAULT_ANSWER_BANK_FILE).saveReference("Module 1", CourseAnswer("Ref?", listOf("X", "Reference answer"), "X"))
+        banks.forName(DEFAULT_ANSWER_BANK).saveReference("Module 1", CourseAnswer("Ref?", listOf("X", "Reference answer"), "X"))
         val pending = store.pending("smy", 100)!!.single()
-        assertEquals(DEFAULT_ANSWER_BANK_FILE, pending.bankName)
+        assertEquals(DEFAULT_ANSWER_BANK, pending.bankName)
         assertEquals(QuestionAnswerText.questionKey("  What   IS it? ", listOf("1. Alpha", "2. Beta")), pending.questionKey)
         assertEquals(listOf(1, 2), pending.options.map { it.position })
         assertEquals("2. beta", pending.answer.answerKey)

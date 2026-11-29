@@ -2,36 +2,51 @@
 
 [All guides](../00_INDEX.md) · [Browser and alerts](22_BROWSER_AND_ALERT_SETTINGS.md)
 
-## Names and folders
+## SQLite only
 
-Use **name-ver-1.0.json**, then a new version such as **name-ver-1.1.json** for the next release.
+Q&A lives only in SQLite (owner decision, 29 November 2026). The app never creates, reads or imports a JSON answer
+bank: a new installation has no `answer-banks` folder, and one left by an older version is neither read nor changed.
 
-| Bank | Current name |
-| --- | --- |
-| Sagar Mein Yog | `sagarmeinyog-ver-1.0.json` |
-| DGS reserved bank | `dgs-elearning-ver-1.0.json` |
+Each routine has one database. A bank is a plain name inside it, never a file name: lowercase letters, digits and
+hyphens, ending in `-v<number>` (the [Q&A sync contract](../shared/01_QA_SYNC_API.md)'s bank names).
 
-Your updated project bank is in `private/qa/sagarmeinyog-ver-1.0.json`. Run `python3 private/scripts/build_qa_database.py` after changing any source record. It rebuilds and packages the small routine databases automatically: `smy.db`, `olp.db`, `seagull.db` and `marinesamraj.db`. Each installed routine database holds its bundled answers and any answers learned later; the JSON/CSV sources remain in `private/qa/` for audit. Older JSON banks are preserved during one-time import. DGS assessment automation remains reserved for later.
+| Routine | Database | Banks |
+| --- | --- | --- |
+| Sagar Mein Yog | `smy.db` | `sagarmeinyog-v1` |
+| OLP | `olp.db` | `oceantg-v1`, `olp-apk-01-v1` … `olp-apk-06-v1`, `olp-apk-multi-answer-reference-v1` |
+| Seagull | `seagull.db` | `ces-qa-v1` |
+| MarineSamraj | `marinesamraj.db` | `marinesamraj-public-v1` |
+| DGS (reserved, no entries yet) | `smy.db` | `dgs-elearning-v1` |
 
-Active SQLite database folder:
+Up to 1.8.1 the names were old file names (`sagarmeinyog-ver-1.0.json`, `ces_qa.db` and so on). 1.9.0 renames them in
+place: every routine database (schema version 5, after a `<file>.before-v5.bak` copy) and every saved routine.
+
+Active database folder:
 
 - Mac/Linux: `~/.autopilot/databases/qa/`
 - Windows: `%USERPROFILE%\.autopilot\databases\qa\`
 
-Use **Open Q&A folder** inside routine options to open the actual folder; this avoids typing a path.
+**Open Q&A database folder** inside routine options (or **Settings → Routine files → Q&A database folder**) opens it.
 
-## Install another bank version
+## Choose a bank for a routine
 
-1. Prepare the new JSON file, for example `sagarmeinyog-ver-1.1.json`. Keep its existing question/options/answer schema.
-2. Use Import with that versioned name. It imports the JSON into the matching routine SQLite database; copying JSON beside a database does not import it. Existing bank names are not overwritten.
-3. In the routine options, choose the new file under **Choose saved file**.
-4. Validate the file, then **Save** the routine.
-5. Start the next run. An active assessment keeps its current answer snapshot.
+1. In the routine options, open the **Q&A bank** list. It shows the bank names present in the routine's database.
+2. Pick one, then **Check bank and reload list** to confirm it has questions.
+3. **Save** the routine. The next run loads it; an active assessment keeps its current answer snapshot.
 
-Explicitly selected versioned filenames stay pinned. Former built-in names (`sagarmeinyog.json` and `dgs-elearning.json`) resolve to the versioned defaults so old saved routines continue working. Previous local files are retained; custom filenames remain supported for compatibility.
+Approved corrections and learned answers are written to the chosen bank inside its routine database.
 
-Approved corrections and learned answers are written to the selected bank inside its routine SQLite database. The legacy `answer-banks/` directory is retained for older JSON imports. New version files are never selected automatically just because their version number is higher; choose the intended one in the routine options.
+## Update the bundled answers (developers)
+
+The reviewed audit sources stay in `private/qa/` (JSON and CSV exports, for example
+`private/qa/sagarmeinyog-ver-1.0.json`); they are read only by the build script, never by the app. After changing a
+source record, run `python3 private/scripts/build_qa_database.py`. It rebuilds `smy.db`, `olp.db`, `seagull.db` and
+`marinesamraj.db` with plain bank names (a source named `<bank>-ver-<major>.<minor>.json` becomes `<bank>-v<major>`)
+and copies them to `shared/src/jvmMain/resources/qa-routines/`. On the next start each installed database adds the new
+bundled questions without touching learned answers.
 
 ## Sagar Mein Yog answer format
 
-Use plain text in both `options` and `answer`, without choice numbers. The website may display numbered or shuffled choices; the app compares full question text and the complete option set after removing display-order labels. Approved answers are saved without those labels, keeping meaningful numbers such as `2.1 liters`. The earlier unversioned bank is not a fallback.
+Options and answers are plain text, without choice numbers. The website may display numbered or shuffled choices;
+the app compares full question text and the complete option set after removing display-order labels. Approved answers
+are saved without those labels, keeping meaningful numbers such as `2.1 liters`.

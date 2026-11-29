@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Build the immutable, reviewed Q&A source database from private/qa inputs.
+"""Build the bundled routine Q&A databases (SQLite) from the reviewed audit sources in private/qa.
 
-The source JSON and CSV files remain authoritative records.  This database stores their
-full payloads as well as a normalized, indexed representation for app lookup.
+The audit sources (JSON and CSV exports) stay unchanged in private/qa as the record of where every
+bundled answer came from; they are read only here, at build time. The app never reads JSON: it ships
+and uses only the SQLite files this script writes. Each bank gets its plain name (the Q&A sync
+contract's bank names, for example sagarmeinyog-v1), never a file name.
 """
 from __future__ import annotations
 
@@ -61,6 +63,20 @@ def text_option(value: str) -> str:
 def _utf16_order(value: str) -> bytes:
     """Kotlin sorts strings by UTF-16 code units; Python by code points."""
     return value.encode("utf-16-be", "surrogatepass")
+
+
+# The Q&A sync contract's bank names: a source file's name becomes its plain bank name, the same rule as
+# core:persistence QuestionAnswerBankNames (drop .json or .db, -ver-<major>.<minor> -> -v<major>, _ -> -).
+SEAGULL_BANK = "ces-qa-v1"
+_PLAIN_BANK = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*-v[0-9]+$")
+
+
+def bank_name(file_name: str) -> str:
+    name = re.sub(r"\.(json|db)$", "", file_name, flags=re.IGNORECASE)
+    name = re.sub(r"-ver-([0-9]+)\.[0-9]+$", r"-v\1", name).replace("_", "-")
+    if not _PLAIN_BANK.match(name):
+        raise SystemExit(f"{file_name}: name the source <bank>-ver-<major>.<minor>.json so it gets a plain bank name")
+    return name
 
 
 def digest(payload: bytes) -> str:
@@ -145,7 +161,7 @@ def main() -> None:
         if path.name == "olp-apk-multi-answer-reference-ver-1.0.json":
             for module, entries in data.get("courses", {}).items():
                 for position, entry in enumerate(entries, 1):
-                    add_question("ocean-learning-platform", path.name, module, entry["question"], entry["options"], entry.get("answers", []),
+                    add_question("ocean-learning-platform", bank_name(path.name), module, entry["question"], entry["options"], entry.get("answers", []),
                                  "bundled_json", f"{path.name}:{module}:{position}", source_hash)
             continue
         if not all(isinstance(items, list) and all(isinstance(item, dict) and "question" in item and "options" in item for item in items) for items in data.values()):
@@ -153,7 +169,7 @@ def main() -> None:
         routine = "ocean-learning-platform" if path.name.startswith("olp-") else "ocean-learning-platform" if path.name.startswith("oceantg-") else "sagar-mein-yog"
         for module, entries in data.items():
             for position, entry in enumerate(entries, 1):
-                add_question(routine, path.name, module, entry["question"], entry["options"], [entry["answer"]] if entry.get("answer") else [], "bundled_json", f"{path.name}:{module}:{position}", source_hash)
+                add_question(routine, bank_name(path.name), module, entry["question"], entry["options"], [entry["answer"]] if entry.get("answer") else [], "bundled_json", f"{path.name}:{module}:{position}", source_hash)
 
     inspection = QA / "apk-inspection"
     inspection_hashes: dict[str, str] = {}
@@ -167,7 +183,7 @@ def main() -> None:
     for row in ces_rows:
         options = [row[f"A{index}_TEXT"] for index in range(1, 5)]
         correct = [row[f"A{index}_TEXT"] for index in range(1, 5) if row[f"A{index}_CORR"] == "1"]
-        add_question("seagull-ces", "ces_qa.db", "CES", row["Q_TEXT"], options, correct,
+        add_question("seagull-ces", SEAGULL_BANK, "CES", row["Q_TEXT"], options, correct,
                      "extracted_ces", f"CES:{row['_id']}:{row['Q_NO']}", inspection_hashes["ces.csv"])
 
     cbt_by_code: dict[str, str] = {}
@@ -196,12 +212,12 @@ def main() -> None:
                         correct.append(value)
             # Preserve every source question, including multi-answer and reference-only entries.
             code, question = source_question
-            add_question("seagull-cbt", "ces_qa.db", cbt_by_code.get(code, code), question, options, correct, "extracted_ces",
+            add_question("seagull-cbt", SEAGULL_BANK, cbt_by_code.get(code, code), question, options, correct, "extracted_ces",
                          f"QUESTIONS:{row['_id']}:{code}", inspection_hashes["questions.csv"] + ":" + inspection_hashes["answers.csv"])
     # A small number of question rows have no matching answer row. Keep them as reference-only Q&A records.
     for source_id, (code, question) in question_rows.items():
         if source_id not in answered_question_ids:
-            add_question("seagull-cbt", "ces_qa.db", cbt_by_code.get(code, code), question, [], [], "extracted_ces",
+            add_question("seagull-cbt", SEAGULL_BANK, cbt_by_code.get(code, code), question, [], [], "extracted_ces",
                          f"QUESTIONS:{source_id}:{code}", inspection_hashes["questions.csv"])
 
     db.execute("INSERT INTO metadata VALUES (?,?)", ("format", "autopilot_qa.v1"))
@@ -303,10 +319,11 @@ def split_routine_databases(master_path: Path) -> list[Path]:
         if path.exists():
             path.unlink()
     databases = {name: sqlite3.connect(path) for name, path in outputs.items()}
-    # Routine file schema version 4 (PRAGMA user_version), the same schema the app's in-place upgrade
+    # Routine file schema version 5 (PRAGMA user_version), the same schema the app's in-place upgrade
     # (core:persistence QuestionAnswerSchema) gives older files: remote-sync bookkeeping columns, the
     # 'compass' answer source, the sync_state table (version 2) and the qa_authoritative table of
-    # admin-corrected questions (version 3); version 4 only repairs keys in older files. Bundled rows leave the new columns and table empty. The
+    # admin-corrected questions (version 3); version 4 only repairs keys in older files and version 5 only
+    # renames old file-name banks to plain names (bank_name here is already plain). Bundled rows leave the new columns and table empty. The
     # compass_* names and the 'compass' value are shipped storage identifiers (the Cosmos service's former
     # name), kept unchanged so existing user files keep working; changing them needs an approved migration.
     schema = """
@@ -338,7 +355,7 @@ def split_routine_databases(master_path: Path) -> list[Path]:
           entry_id TEXT NOT NULL, revision INTEGER NOT NULL,
           PRIMARY KEY(bank_name, module, question_key)
         );
-        PRAGMA user_version = 4;
+        PRAGMA user_version = 5;
     """
     for database in databases.values():
         database.execute("PRAGMA foreign_keys = ON")

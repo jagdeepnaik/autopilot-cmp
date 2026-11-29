@@ -80,7 +80,7 @@ data class RoutineDraft(
     val answerAssessments: Boolean = false,
     val assessmentMode: AssessmentMode = AssessmentMode.Review,
     val learningOrder: LearningOrder = LearningOrder.AssessmentAfterModule,
-    val answerBankFile: String = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK_FILE,
+    val answerBank: String = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK,
     val answerQuizzes: Boolean = true,
     val autoDownloadCertificates: Boolean = false,
     /** OLP activity numbers, comma or line separated. */
@@ -106,10 +106,10 @@ data class DraftErrors(
     val rounds: String? = null,
     val waitAfterClick: String? = null,
     val playbackSpeed: String? = null,
-    val answerBankFile: String? = null,
+    val answerBank: String? = null,
     val studyHours: String? = null,
 ) {
-    val hasAny: Boolean get() = listOf(name, points, interval, randomExtra, limit, startDelay, rounds, waitAfterClick, playbackSpeed, answerBankFile, studyHours).any { it != null }
+    val hasAny: Boolean get() = listOf(name, points, interval, randomExtra, limit, startDelay, rounds, waitAfterClick, playbackSpeed, answerBank, studyHours).any { it != null }
 }
 
 internal const val MIN_INTERVAL_MILLIS = 10L
@@ -141,10 +141,10 @@ fun Routine.toDraft(): RoutineDraft = when (this) {
         rounds = rounds.toString(),
         watchVideos = watchVideos,
     )
-    is DgsELearningRoutine -> RoutineDraft(kind=kind,name=name,requiredHours=requiredHours.toString(),creditedHours=creditedHours.toString(),pixelsPerSecond=pixelsPerSecond,playbackSpeed=playbackSpeed,waitAfterClickSeconds=(waitAfterClickMillis/1000).toString(),answerBankFile=com.jagdeep.shared.answers.resolvedAnswerBankFileName(answerBankFile) ?: answerBankFile)
-    is CourseAutomationRoutine -> RoutineDraft(kind = RoutineKind.CourseAutomation, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBankFile = com.jagdeep.shared.answers.resolvedAnswerBankFileName(answerBankFile) ?: answerBankFile, answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates)
-    is OceanTGRoutine -> RoutineDraft(kind = kind, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), answerQuizzes = answerPracticeQuestions, answerBankFile = com.jagdeep.shared.answers.resolvedAnswerBankFileName(answerBankFile) ?: answerBankFile, oceanCourseCodes = courseCodes.joinToString(", "))
-    is MarineSamrajRoutine -> RoutineDraft(kind = kind, name = name, answerBankFile = answerBankFile, marineSamrajMaxPages = maxPages.toString(), marineSamrajClickDelaySeconds = (clickDelayMillis / 1_000).toString(), marineSamrajContinueSavedCollection = continueSavedCollection, marineSamrajIncludeBookmarks = includeBookmarks)
+    is DgsELearningRoutine -> RoutineDraft(kind=kind,name=name,requiredHours=requiredHours.toString(),creditedHours=creditedHours.toString(),pixelsPerSecond=pixelsPerSecond,playbackSpeed=playbackSpeed,waitAfterClickSeconds=(waitAfterClickMillis/1000).toString(),answerBank=com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank))
+    is CourseAutomationRoutine -> RoutineDraft(kind = RoutineKind.CourseAutomation, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank), answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates)
+    is OceanTGRoutine -> RoutineDraft(kind = kind, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), answerQuizzes = answerPracticeQuestions, answerBank = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank), oceanCourseCodes = courseCodes.joinToString(", "))
+    is MarineSamrajRoutine -> RoutineDraft(kind = kind, name = name, answerBank = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank), marineSamrajMaxPages = maxPages.toString(), marineSamrajClickDelaySeconds = (clickDelayMillis / 1_000).toString(), marineSamrajContinueSavedCollection = continueSavedCollection, marineSamrajIncludeBookmarks = includeBookmarks)
 }
 
 fun ClickRoutine.toDraft(): RoutineDraft {
@@ -201,10 +201,10 @@ fun RoutineDraft.validate(): DraftErrors = when (kind) {
         studyHours=if(requiredHours.toDoubleOrNull()?.let { it.isFinite() && it>0 && it<=1000 }==true && creditedHours.toDoubleOrNull()?.let { it.isFinite() && it>=0 && it<=requiredHours.toDouble() }==true) null else "Enter required hours (up to 1000) and credited hours from 0 to the required hours.",
         playbackSpeed=if(playbackSpeed in setOf(1.0,1.5,2.0)) null else "Choose 1×, 1.5× or 2×.",
         waitAfterClick=if(waitAfterClickSeconds.toLongOrNull()?.let { it in 1..86400 }==true) null else "Enter whole seconds from 1 to 86400.",
-        answerBankFile=if(com.jagdeep.shared.answers.resolvedAnswerBankFileName(answerBankFile)!=null) null else "Use a simple JSON file name.",
+        answerBank = answerBankError(answerBank),
     )
     RoutineKind.CourseAutomation -> DraftErrors(
-        answerBankFile = if (com.jagdeep.shared.answers.resolvedAnswerBankFileName(answerBankFile) == null) "Use a file name such as name-ver-1.0.json." else null,
+        answerBank = answerBankError(answerBank),
         name = nameError(),
         playbackSpeed = if (playbackSpeed in setOf(1.0, 1.5, 2.0)) null else "Choose 1×, 1.5× or 2×.",
         waitAfterClick = if (waitAfterClickSeconds.trim().toLongOrNull()?.let { it in 0..86_400 } == true) null else "Enter whole seconds from 0 to 86400.",
@@ -212,16 +212,20 @@ fun RoutineDraft.validate(): DraftErrors = when (kind) {
     RoutineKind.OceanTG -> DraftErrors(
         name = nameError(),
         points = if (oceanCodes().isEmpty()) "Enter at least one OLP activity code." else null,
-        answerBankFile = if (com.jagdeep.shared.answers.resolvedAnswerBankFileName(answerBankFile) == null) "Use a file name such as name-ver-1.0.json." else null,
+        answerBank = answerBankError(answerBank),
         waitAfterClick = if (waitAfterClickSeconds.trim().toLongOrNull()?.let { it in 0..86_400 } == true) null else "Enter whole seconds from 0 to 86400.",
     )
     RoutineKind.MarineSamraj -> DraftErrors(
         name = nameError(),
         points = if (marineSamrajMaxPages.trim().toIntOrNull()?.let { it in 1..1_000 } == true) null else "Use a page limit from 1 to 1000.",
         waitAfterClick = if (marineSamrajClickDelaySeconds.trim().toLongOrNull()?.let { it in 0..60 } == true) null else "Use whole seconds from 0 to 60.",
-        answerBankFile = if (com.jagdeep.shared.answers.resolvedAnswerBankFileName(answerBankFile) == null) "Use a simple JSON file name." else null,
+        answerBank = answerBankError(answerBank),
     )
 }
+
+/** A routine names its Q&A bank in the plain form (for example `sagarmeinyog-v1`), chosen from the Q&A databases. */
+private fun answerBankError(name: String): String? =
+    if (com.jagdeep.persistence.qa.QuestionAnswerBankNames.isPlain(com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(name))) null else "Choose a Q&A bank from the list."
 
 private fun RoutineDraft.nameError(): String? = when {
     name.isBlank() -> "Enter a name."
@@ -285,9 +289,9 @@ fun RoutineDraft.toRoutine(id: String): Routine = when (kind) {
         pixelsPerSecond = pixelsPerSecond.coerceIn(MIN_PIXELS_PER_SECOND, MAX_PIXELS_PER_SECOND),
         watchVideos = watchVideos,
     )
-    RoutineKind.DgsELearning -> DgsELearningRoutine(id,name.trim(),requiredHours.toDouble(),creditedHours.toDouble(),pixelsPerSecond.coerceIn(MIN_PIXELS_PER_SECOND,MAX_PIXELS_PER_SECOND),playbackSpeed,waitAfterClickSeconds.toLong()*1000,requireNotNull(com.jagdeep.shared.answers.resolvedAnswerBankFileName(answerBankFile)))
-    RoutineKind.CourseAutomation -> CourseAutomationRoutine(id = id, name = name.trim(), waitAfterClickMillis = waitAfterClickSeconds.trim().toLong() * 1000, playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBankFile = requireNotNull(com.jagdeep.shared.answers.resolvedAnswerBankFileName(answerBankFile)), answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates)
-    RoutineKind.OceanTG -> OceanTGRoutine(id, name.trim(), waitAfterClickSeconds.trim().toLong() * 1000, answerQuizzes, requireNotNull(com.jagdeep.shared.answers.resolvedAnswerBankFileName(answerBankFile)), oceanCodes())
+    RoutineKind.DgsELearning -> DgsELearningRoutine(id,name.trim(),requiredHours.toDouble(),creditedHours.toDouble(),pixelsPerSecond.coerceIn(MIN_PIXELS_PER_SECOND,MAX_PIXELS_PER_SECOND),playbackSpeed,waitAfterClickSeconds.toLong()*1000,com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank))
+    RoutineKind.CourseAutomation -> CourseAutomationRoutine(id = id, name = name.trim(), waitAfterClickMillis = waitAfterClickSeconds.trim().toLong() * 1000, playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank), answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates)
+    RoutineKind.OceanTG -> OceanTGRoutine(id, name.trim(), waitAfterClickSeconds.trim().toLong() * 1000, answerQuizzes, com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank), oceanCodes())
     RoutineKind.MarineSamraj -> MarineSamrajRoutine(
         id = id,
         name = name.trim(),
@@ -295,7 +299,7 @@ fun RoutineDraft.toRoutine(id: String): Routine = when (kind) {
         clickDelayMillis = marineSamrajClickDelaySeconds.trim().toLong() * 1_000,
         continueSavedCollection = marineSamrajContinueSavedCollection,
         includeBookmarks = marineSamrajIncludeBookmarks,
-        answerBankFile = requireNotNull(com.jagdeep.shared.answers.resolvedAnswerBankFileName(answerBankFile)),
+        answerBank = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank),
     )
 }
 
