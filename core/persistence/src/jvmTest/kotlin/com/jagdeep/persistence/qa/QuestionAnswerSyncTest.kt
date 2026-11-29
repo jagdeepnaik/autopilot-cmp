@@ -34,7 +34,14 @@ class QuestionAnswerSyncTest {
         }
     }
 
-    private fun store(installed: File, bundled: File = installed) = SqliteQuestionAnswerStore(installed) { bundled.inputStream() }
+    /**
+     * A store on [installed]. When that file doesn't exist yet, [seed] is copied there first: a routine file an earlier
+     * version seeded from its bundle (no Q&A file ships any more, and the store never creates one on its own).
+     */
+    private fun store(installed: File, seed: File = installed): SqliteQuestionAnswerStore {
+        if (!installed.exists()) seed.copyTo(installed)
+        return SqliteQuestionAnswerStore(installed)
+    }
 
     @Test fun given_an_old_schema_user_file_when_opened_then_it_is_upgraded_in_place_with_a_backup_and_no_data_lost() = runBlocking {
         val bundle = oldSchemaFile("bundle.db")
@@ -61,13 +68,19 @@ class QuestionAnswerSyncTest {
         BundledSQLiteDriver().open(backup.absolutePath).use { db -> assertEquals(3L, db.long("SELECT count(*) FROM qa_answers")) }
     }
 
-    @Test fun given_a_fresh_bundled_copy_when_opened_then_it_is_upgraded_without_a_backup() = runBlocking {
+    @Test fun given_a_file_seeded_by_an_earlier_version_when_opened_then_it_is_upgraded_with_a_backup_and_kept_as_legacy() = runBlocking {
         val bundle = oldSchemaFile("bundle.db")
         val installed = File(root, "olp.db")
+        val store = store(installed, bundle)
+        assertEquals(QuestionAnswerOrigin.BundledLegacy, store.origin())
         // The bundle's reviewed learned answer predates confirmation tracking, so it is never uploaded.
-        assertEquals(0, store(installed, bundle).pendingUploadCount())
-        BundledSQLiteDriver().open(installed.absolutePath).use { db -> assertEquals(QuestionAnswerSchema.VERSION, QuestionAnswerSchema.version(db)) }
-        assertTrue(root.listFiles()!!.none { it.name.endsWith(".bak") })
+        assertEquals(0, store.pendingUploadCount())
+        BundledSQLiteDriver().open(installed.absolutePath).use { db ->
+            assertEquals(QuestionAnswerSchema.VERSION, QuestionAnswerSchema.version(db))
+            assertEquals("bundled-legacy", db.text("SELECT value FROM metadata WHERE key='qa_source'"))
+        }
+        assertTrue(File(root, "olp.db.before-v${QuestionAnswerSchema.VERSION}.bak").isFile)
+        assertEquals(QuestionAnswerOrigin.BundledLegacy, store.origin())
     }
 
     @Test fun given_remote_entries_when_applied_then_new_questions_are_added_and_cosmos_answers_replace_local_ones() = runBlocking {
@@ -158,20 +171,12 @@ class QuestionAnswerSyncTest {
         assertTrue(store.entries("bank-v1")!!.none { it.question == "Elsewhere?" })
     }
 
-    @Test fun given_an_upgraded_file_when_the_bundle_changes_then_remote_answers_are_kept() = runBlocking {
-        var bundle = oldSchemaFile("bundle.db")
-        val store = SqliteQuestionAnswerStore(File(root, "smy.db")) { bundle.inputStream() }
-        store.applyRemote(listOf(remote("e9", "Later?", listOf("P", "Q"), listOf("Q"), 5)), "revision", 5)
-        val updated = File(root, "bundle2.db")
-        bundle.copyTo(updated)
-        BundledSQLiteDriver().open(updated.absolutePath).use { db ->
-            db.sql("INSERT INTO qa_questions VALUES(9,'bank-v1','Module','Later?','${keyOf("Later?", listOf("P", "Q"))}')")
-            db.sql("INSERT INTO qa_options VALUES(9,1,'P'), (9,2,'Q')")
-            db.sql("INSERT INTO qa_answers VALUES(9,'P','p','source',NULL,NULL)")
-        }
-        bundle = updated
-        assertEquals(listOf("Q"), store.entries("bank-v1")!!.single { it.question == "Later?" }.answers)
-        assertNull(store.syncValue("missing"))
+    @Test fun given_an_upgraded_file_when_the_app_starts_again_then_remote_answers_are_kept() = runBlocking {
+        val installed = File(root, "smy.db")
+        store(installed, oldSchemaFile("bundle.db")).applyRemote(listOf(remote("e9", "Later?", listOf("P", "Q"), listOf("Q"), 5)), "revision", 5)
+        val restarted = store(installed)
+        assertEquals(listOf("Q"), restarted.entries("bank-v1")!!.single { it.question == "Later?" }.answers)
+        assertNull(restarted.syncValue("missing"))
     }
 
     @Test fun given_a_version_2_user_file_when_opened_then_it_is_upgraded_to_the_current_version_with_a_backup_and_no_data_lost() = runBlocking {
@@ -229,15 +234,13 @@ class QuestionAnswerSyncTest {
         assertTrue(store.pendingUploads(100)!!.isEmpty())
     }
 
-    @Test fun given_a_synced_question_when_the_bundle_changes_or_the_app_starts_again_then_the_cosmos_answer_is_kept() = runBlocking {
-        var bundle = oldSchemaFile("bundle.db")
+    @Test fun given_a_synced_question_when_the_app_starts_again_then_the_cosmos_answer_is_kept() = runBlocking {
         val installed = File(root, "smy.db")
-        val store = SqliteQuestionAnswerStore(installed) { bundle.inputStream() }
+        val store = store(installed, oldSchemaFile("bundle.db"))
         store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10)), "revision", 10)
-        bundle = changedBundle(bundle)
         assertEquals(listOf("A"), store.entries("bank-v1")!!.single { it.question == "Bundled?" }.answers)
-        // A new start: a fresh store on the same file, and the legacy import's automatic save of the old answer.
-        val restarted = SqliteQuestionAnswerStore(installed) { bundle.inputStream() }
+        // A new start: a fresh store on the same file, and an automatic save of the old answer.
+        val restarted = store(installed)
         assertEquals(QuestionAnswerWriteResult.Saved,
             restarted.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true))
         assertEquals(listOf("A"), restarted.entries("bank-v1")!!.single { it.question == "Bundled?" }.answers)
@@ -245,15 +248,13 @@ class QuestionAnswerSyncTest {
     }
 
     @Test fun given_a_corrected_question_when_a_later_entry_without_the_flag_arrives_then_it_stays_authoritative() = runBlocking {
-        var bundle = oldSchemaFile("bundle.db")
-        val store = SqliteQuestionAnswerStore(File(root, "smy.db")) { bundle.inputStream() }
+        val store = store(File(root, "smy.db"), oldSchemaFile("bundle.db"))
         store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10, authoritative = true)), "revision", 10)
         // A user's own learned answer after the correction still gives way to the next remote revision.
         store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true, confirmed = true)
         assertEquals(RemoteApplyResult(updated = 1), store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 20)), "revision", 20))
         assertEquals(listOf("A"), store.entries("bank-v1")!!.single { it.question == "Bundled?" }.answers)
-        bundle = changedBundle(bundle)
-        val entry = store.entries("bank-v1")!!.single { it.question == "Bundled?" }
+        val entry = store(File(root, "smy.db")).entries("bank-v1")!!.single { it.question == "Bundled?" }
         assertEquals(listOf("A"), entry.answers)
         assertEquals("compass", entry.source)
     }
@@ -313,6 +314,8 @@ class QuestionAnswerSyncTest {
             db.sql("DELETE FROM qa_answers WHERE question_id=(SELECT id FROM qa_questions WHERE question_text='Bundled?')")
             db.sql("INSERT INTO qa_answers(question_id,answer_text,answer_key,source,learned_at,reviewed_at,submitted_at,submit_status,confirmed_at) " +
                 "SELECT id,'B','b','learned',100,100,100,'superseded',100 FROM qa_questions WHERE question_text='Bundled?'")
+            // That version never re-queued anything.
+            db.sql("DELETE FROM metadata WHERE key='superseded_requeued'")
         }
         val restarted = store(installed, bundle)
         val pending = restarted.pendingUploads(100)!!.single()
@@ -328,8 +331,7 @@ class QuestionAnswerSyncTest {
     }
 
     @Test fun given_a_retired_entry_when_applied_then_the_question_is_left_without_its_old_bundled_answer() = runBlocking {
-        var bundle = oldSchemaFile("bundle.db")
-        val store = SqliteQuestionAnswerStore(File(root, "smy.db")) { bundle.inputStream() }
+        val store = store(File(root, "smy.db"), oldSchemaFile("bundle.db"))
         store.applyRemote(listOf(
             remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10),
             remote("e2", "New?", listOf("P", "Q"), listOf("Q"), 11),
@@ -341,21 +343,15 @@ class QuestionAnswerSyncTest {
         assertEquals(2, result.removed)
         assertEquals(emptyList(), store.entries("bank-v1")!!.single { it.question == "Bundled?" }.answers)
         assertTrue(store.entries("bank-v1")!!.none { it.question == "New?" })
-        // A later bundle that carries both questions brings back neither answer.
-        bundle = changedBundle(bundle) { db ->
-            db.sql("INSERT INTO qa_questions VALUES(9,'bank-v1','Module','New?','${keyOf("New?", listOf("P", "Q"))}')")
-            db.sql("INSERT INTO qa_options VALUES(9,1,'P'), (9,2,'Q')")
-            db.sql("INSERT INTO qa_answers VALUES(9,'P','p','source',NULL,NULL)")
-        }
-        val entries = store.entries("bank-v1")!!
+        // A new start brings back neither answer.
+        val entries = store(File(root, "smy.db")).entries("bank-v1")!!
         assertEquals(emptyList(), entries.single { it.question == "Bundled?" }.answers)
         assertTrue(entries.none { it.question == "New?" })
         assertEquals(listOf("No"), entries.single { it.question == "Learned?" }.answers)
     }
 
     @Test fun given_learned_answers_for_questions_cosmos_lacks_when_a_full_download_is_applied_then_they_are_kept_and_queued() = runBlocking {
-        var bundle = oldSchemaFile("bundle.db")
-        val store = SqliteQuestionAnswerStore(File(root, "smy.db")) { bundle.inputStream() }
+        val store = store(File(root, "smy.db"), oldSchemaFile("bundle.db"))
         store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Mine?", listOf("Up", "Down"), "Up")), reviewed = true, confirmed = true)
         store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Seen?", listOf("Here", "There"), "There")), reviewed = false)
         // Cosmos has only the bundled question.
@@ -366,9 +362,8 @@ class QuestionAnswerSyncTest {
         assertEquals(listOf("There"), entries.getValue("Seen?").answers)
         assertEquals(listOf("No"), entries.getValue("Learned?").answers)
         assertEquals("Mine?", store.pendingUploads(100)!!.single().question)
-        // A later bundle merge leaves both the Cosmos answer and the learned ones alone.
-        bundle = changedBundle(bundle)
-        val merged = store.entries("bank-v1")!!.associateBy { it.question }
+        // A new start leaves both the Cosmos answer and the learned ones alone.
+        val merged = store(File(root, "smy.db")).entries("bank-v1")!!.associateBy { it.question }
         assertEquals(listOf("A"), merged.getValue("Bundled?").answers)
         assertEquals("compass", merged.getValue("Bundled?").source)
         assertEquals(listOf("Up"), merged.getValue("Mine?").answers)
@@ -474,13 +469,6 @@ class QuestionAnswerSyncTest {
         val payload = fold(QuestionAnswerText.normalize(question)) + "\u001f" + options.map { fold(QuestionAnswerText.normalizedOption(it)) }.sorted().joinToString("\u001e")
         return java.security.MessageDigest.getInstance("SHA-256").digest(payload.toByteArray()).joinToString("") { "%02x".format(it) }
     }
-
-    /** A copy of [bundle] with different contents, so the next open merges it again. */
-    private fun changedBundle(bundle: File, change: (SQLiteConnection) -> Unit = {}): File =
-        File(root, "bundle-${System.nanoTime()}.db").also { updated ->
-            bundle.copyTo(updated)
-            BundledSQLiteDriver().open(updated.absolutePath).use { db -> db.sql("INSERT OR REPLACE INTO metadata VALUES('build','${updated.name}')"); change(db) }
-        }
 
     /** A remote entry carrying this file's own keys, as the remote service returns them. */
     private fun remote(id: String, question: String, options: List<String>, answers: List<String>, revision: Long, retired: Boolean = false, bank: String = "bank-v1", authoritative: Boolean = false) =

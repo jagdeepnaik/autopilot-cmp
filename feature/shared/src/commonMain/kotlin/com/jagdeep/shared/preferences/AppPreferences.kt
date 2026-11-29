@@ -25,7 +25,15 @@ data class AppPreferences(
     /** Shows a live log of what the app is doing in Activity, in memory only. */
     val developerMode: Boolean = false,
     val assessmentSoundsEnabled: Boolean = true,
+    /**
+     * The answer to the offer, after the first Cosmos sign-in, to download the routine Q&A databases. Accepting is
+     * consent for ongoing Q&A sync; an installation that already had its Q&A files counts as accepted.
+     */
+    val qaDownload: QaDownloadChoice = QaDownloadChoice.NotAsked,
 )
+
+/** See [AppPreferences.qaDownload]. [Later] leaves a Download Q&A databases button in Settings → Cosmos sync. */
+enum class QaDownloadChoice { NotAsked, Accepted, Later }
 
 /**
  * The palette used until the user picks one in Settings. Change it here, and only here. A palette

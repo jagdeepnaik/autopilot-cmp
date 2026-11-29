@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Build the bundled routine Q&A databases (SQLite) from the reviewed audit sources in private/qa.
+"""Build the routine Q&A databases (SQLite) from the reviewed audit sources in private/qa: a developer tool.
 
 The audit sources (JSON and CSV exports) stay unchanged in private/qa as the record of where every
-bundled answer came from; they are read only here, at build time. The app never reads JSON: it ships
-and uses only the SQLite files this script writes. Each bank gets its plain name (the Q&A sync
+reviewed answer came from; they are read only here. The app ships no Q&A file (owner decision,
+29 November 2026): it downloads every entry from Cosmos. These files (private/qa/smy.db, olp.db,
+seagull.db, marinesamraj.db) are what Cosmos seeds its database from, with
+`npm run qa:import -- --bank <key> --file <path>`. Each bank gets its plain name (the Q&A sync
 contract's bank names, for example sagarmeinyog-v1), never a file name.
 """
 from __future__ import annotations
@@ -12,7 +14,6 @@ import csv
 import hashlib
 import json
 import os
-import shutil
 import re
 import sqlite3
 import unicodedata
@@ -22,7 +23,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 QA = ROOT / "private" / "qa"
 OUT = QA / "autopilot_qa.db"
-RUNTIME_RESOURCES = ROOT / "shared" / "src" / "jvmMain" / "resources" / "qa-routines"
 
 
 # The app's text rules (core:persistence QuestionAnswerText, and the Q&A sync contract's "text rules"),
@@ -30,7 +30,7 @@ RUNTIME_RESOURCES = ROOT / "shared" / "src" / "jvmMain" / "resources" / "qa-rout
 # Kotlin's Regex("\\s") and "\\d" are ASCII-only (java.util.regex defaults), Kotlin's trim() removes
 # Char.isWhitespace() characters, and lowercase() is plain Unicode lowercasing (Locale.ROOT), so
 # str.lower() is used, never str.casefold(): case folding changes the micro sign U+00B5 to U+03BC and
-# "ß" to "ss". shared's BundledQaKeysTest checks every bundled key against the app.
+# "ß" to "ss". shared's QaImportSourceKeysTest checks every key in these files against the app.
 _JAVA_WHITESPACE_RUN = re.compile(r"[ \t\n\x0b\f\r]+")
 _DISPLAY_LABEL = re.compile(r"^[0-9]+[.)][ \t\n\x0b\f\r]+")
 # Characters outside the Zs/Zl/Zp categories that Kotlin's Char.isWhitespace() also accepts.
@@ -312,8 +312,8 @@ def split_routine_databases(master_path: Path) -> list[Path]:
     """Create compact routine databases. Source files in private/qa remain the audit record."""
     master = sqlite3.connect(master_path)
     outputs = {name: QA / name for name in {routine_database_name(row[0]) for row in master.execute("SELECT DISTINCT routine FROM qa_question_sources")}}
-    # MarineSamraj public pages are learned at run time.  Bundle its empty routine database so
-    # every machine begins with the same schema and still keeps learned data in its own file.
+    # MarineSamraj public pages are learned at run time; its routine database is written empty, so Cosmos
+    # knows the bank and its schema matches the others.
     outputs.setdefault("marinesamraj.db", QA / "marinesamraj.db")
     for path in outputs.values():
         if path.exists():
@@ -387,9 +387,6 @@ def split_routine_databases(master_path: Path) -> list[Path]:
         database.execute("VACUUM")
         database.close()
     master.close()
-    RUNTIME_RESOURCES.mkdir(parents=True, exist_ok=True)
-    for path in outputs.values():
-        shutil.copy2(path, RUNTIME_RESOURCES / path.name)
     return sorted(outputs.values())
 
 

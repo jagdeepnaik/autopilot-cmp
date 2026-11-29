@@ -39,6 +39,20 @@ interface CosmosSync {
     /** Account and machine administration; works only while the signed-in account is the admin. */
     val admin: CosmosAdmin get() = NoCosmosAdmin
 
+    /**
+     * Downloads every routine Q&A database not yet on this computer from Cosmos (the first download; no Q&A file
+     * ships with the app). Each page is saved in one transaction with its cursor, so a cancelled or failed download
+     * continues where it stopped the next time this is called. Progress is [CosmosSyncState.qaDatabases]. Does
+     * nothing while signed out or while a download is running.
+     */
+    fun downloadQaDatabases() = Unit
+
+    /** Stops a running download; what was saved stays and the next download continues from there. */
+    fun cancelQaDownload() = Unit
+
+    /** Approved entries per bank key on Cosmos (`GET /api/qa/banks`), for the download offer; null when unknown. */
+    suspend fun qaBankSizes(): Map<String, Int>? = null
+
     companion object {
         /** The contract's shortest allowed password. */
         const val MIN_PASSWORD_LENGTH = 12
@@ -76,7 +90,53 @@ data class CosmosSyncState(
     val sessionEnd: CosmosSessionEnd? = null,
     /** Signed in with a temporary password: nothing syncs until a new password is chosen. */
     val passwordChangeRequired: Boolean = false,
+    /** The routine Q&A databases on this computer and the first download; empty where there are none (mobile). */
+    val qaDatabases: QaDatabasesState = QaDatabasesState(),
 )
+
+/** A routine Q&A database file: not there yet, partly downloaded, or ready for course routines. */
+enum class QaBankStatus { Missing, Partial, Ready }
+
+/** One Cosmos bank (the contract's key, for example `smy`) and its file on this computer. */
+data class QaBankFile(val bank: String, val status: QaBankStatus) {
+    val label: String get() = QaBanks.label(bank)
+}
+
+/**
+ * The first download of the routine Q&A databases. [banks] lists every bank this computer syncs; [downloading] is
+ * true while a download runs, with [currentBank] and [entriesDownloaded] (this download's entries so far).
+ * [problem] says why the last download stopped early ([cancelled] when the user stopped it).
+ */
+data class QaDatabasesState(
+    val banks: List<QaBankFile> = emptyList(),
+    val downloading: Boolean = false,
+    val currentBank: String? = null,
+    val entriesDownloaded: Int = 0,
+    val problem: CosmosSyncOutcome? = null,
+    val cancelled: Boolean = false,
+) {
+    /** Banks still to download (missing or partly downloaded). */
+    val needed: List<QaBankFile> get() = banks.filter { it.status != QaBankStatus.Ready }
+    val banksReady: Int get() = banks.count { it.status == QaBankStatus.Ready }
+    /** True once some bank was partly downloaded: the next download continues it. */
+    val partial: Boolean get() = banks.any { it.status == QaBankStatus.Partial }
+}
+
+/** The contract's four banks, in order, with their names and approximate sizes (used when Cosmos can't be asked). */
+object QaBanks {
+    val keys: List<String> = listOf("smy", "olp", "seagull", "marinesamraj")
+
+    fun label(bank: String): String = when (bank) {
+        "smy" -> "Sagar Mein Yog"
+        "olp" -> "Ocean Learning Platform"
+        "seagull" -> "Seagull CES"
+        "marinesamraj" -> "MarineSamraj"
+        else -> bank
+    }
+
+    /** Approximate entry counts (November 2026): about 59,000 in all. MarineSamraj starts empty and is learned. */
+    val approximateEntries: Map<String, Int> = mapOf("smy" to 700, "olp" to 24_500, "seagull" to 34_000, "marinesamraj" to 0)
+}
 
 enum class CosmosSignInResult {
     SignedIn, WrongEmailOrPassword, Offline, RateLimited, ServerTrouble, SecureStorageUnavailable, Unavailable,

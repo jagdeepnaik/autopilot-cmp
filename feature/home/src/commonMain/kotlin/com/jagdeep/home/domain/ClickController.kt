@@ -86,6 +86,12 @@ class ClickController(
 
     /** Short explanations for actions that couldn't happen, including from the hot key. */
     val messages: Flow<String> = mutableMessages.asSharedFlow()
+    private val mutableQaDatabasesNeeded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /**
+     * A course routine didn't start because its Q&A database isn't downloaded yet
+     * ([com.jagdeep.shared.answers.QA_DATABASES_NEEDED]); the app explains it and offers to open Settings → Cosmos sync.
+     */
+    val qaDatabasesNeeded: Flow<Unit> = mutableQaDatabasesNeeded.asSharedFlow()
 
     /** Pointer positions recorded with the capture hot key. */
     val captures: Flow<ScreenPoint> = mutableCaptures.asSharedFlow()
@@ -148,7 +154,9 @@ class ClickController(
     fun start(routine: Routine) {
         if (isActive) return
         if (routine !is ClickRoutine) {
-            page.start(routine)?.let(mutableMessages::tryEmit)
+            page.start(routine)?.let { refusal ->
+                if (refusal == com.jagdeep.shared.answers.QA_DATABASES_NEEDED) mutableQaDatabasesNeeded.tryEmit(Unit) else mutableMessages.tryEmit(refusal)
+            }
             return
         }
         live.log(LiveSource.Routine) { "Starting ${routine.name} (${routine.kind.label}) after ${routine.startDelaySeconds} s" }

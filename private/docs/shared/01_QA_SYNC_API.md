@@ -27,7 +27,7 @@ On this page:
 ```text
 AutoPilot (desktop) ──HTTPS──> cosmos.naikio.in /api ──> Cosmos backend (Express) ──> PostgreSQL
    local <routine>.db              ▲
-   (bundled + approved + learned)  └── Cosmos website: admins review submissions
+   (approved + learned)            └── Cosmos website: admins review submissions
 ```
 
 - All routes are under `/api` on `https://cosmos.naikio.in`. Requests and responses are JSON (`UTF-8`).
@@ -161,7 +161,8 @@ An **entry** is one question with its options and its accepted answers. Its iden
   call again with `after = nextAfter` while `hasMore` is `true`.
 - An unknown bank returns `404`.
 - AutoPilot stores downloaded entries in that routine's local database with `source = 'cosmos'` and their
-  `revision`, and uses them exactly like bundled answers: exact matches only, never fuzzy.
+  `revision`, and uses them with exact matches only, never fuzzy.
+- `GET /api/qa/banks`'s `entryCount` (approved entries) is what AutoPilot shows in its first-download dialog.
 
 ## Submitting learned answers
 
@@ -280,7 +281,7 @@ Problem kinds, computed by Cosmos with the text rules above:
   `"authoritative": true` in `Entry`. Retire and restore are recorded the same way.
 - **Cosmos is the source of truth for every entry** (owner decision, 28 November 2026). When AutoPilot applies any
   approved entry, its answers replace every local answer for that `(bankName, module, questionKey)`, whatever their
-  source (bundled, learned or earlier Cosmos rows), and a later bundle merge never brings the local answer back. Local
+  source (from an earlier bundled file, learned or earlier Cosmos rows), and nothing local brings it back. Local
   answers are used only for questions Cosmos does not have yet, and the confirmed ones are submitted for review.
   `authoritative` now only records that an admin corrected the entry (shown on the website); the app treats every
   approved entry the same way.
@@ -323,8 +324,13 @@ Errors are `{ "error": "<sentence a person can read>" }`, never a stack trace or
 - **Least data.** Submissions carry the question, options, chosen answer, module, times and app version. No page
   addresses, course-site accounts, screenshots or other page text.
 - **SQLite only, no JSON** (owner decision, 29 November 2026). AutoPilot reads and writes Q&A only in its SQLite
-  files (`~/.autopilot/databases/qa/<bank>.db`, seeded from the bundled files). It never creates, reads or imports a
-  JSON answer bank, and a new installation has no `answer-banks` folder. Cosmos stores Q&A only in PostgreSQL; JSON is
+  files (`~/.autopilot/databases/qa/<bank>.db`). It never creates, reads or imports a JSON answer bank, and a new
+  installation has no `answer-banks` folder.
+- **No Q&A ships with the app** (owner decision, 29 November 2026). A new installation creates each file empty, in the
+  current schema, and fills it from `GET /api/qa/banks/:bank/entries` from `after=0` with `limit=1000`, after the user
+  agrees in the dialog that follows the first Cosmos sign-in. Course routines refuse to start until their bank's file
+  is complete. An installation updated from an earlier version keeps its files (marked `bundled-legacy`) and syncs as
+  before. Cosmos stores Q&A only in PostgreSQL; JSON is
   only the wire format of this API.
 - **Contract changes** are made here first, then in Cosmos (routes, validation, tests) and AutoPilot (client,
   tests) in the same piece of work.

@@ -7,6 +7,8 @@ import com.jagdeep.home.domain.cosmos.CosmosApiException
 import com.jagdeep.home.domain.cosmos.CosmosBrowserLink
 import com.jagdeep.home.domain.cosmos.CosmosCreateAccountRequest
 import com.jagdeep.home.domain.cosmos.CosmosCreatedAccountResponse
+import com.jagdeep.home.domain.cosmos.CosmosBankSummary
+import com.jagdeep.home.domain.cosmos.CosmosBanksResponse
 import com.jagdeep.home.domain.cosmos.CosmosEntriesPage
 import com.jagdeep.home.domain.cosmos.CosmosMachineWire
 import com.jagdeep.home.domain.cosmos.CosmosMachinesPage
@@ -129,6 +131,9 @@ class KtorCosmosApi(
         call(HttpMethod.Get, listOf("qa", "banks", bank, "entries"), accessToken, query = mapOf("after" to after.toString(), "limit" to limit.coerceIn(1, 1_000).toString())) {
             decode(CosmosEntriesPage.serializer(), it)
         }
+
+    override suspend fun banks(accessToken: String): List<CosmosBankSummary> =
+        call(HttpMethod.Get, listOf("qa", "banks"), accessToken) { decode(CosmosBanksResponse.serializer(), it).banks }
 
     override suspend fun submit(accessToken: String, bank: String, submissions: List<CosmosSubmission>): List<CosmosSubmissionResult> {
         require(submissions.size in 1..100)

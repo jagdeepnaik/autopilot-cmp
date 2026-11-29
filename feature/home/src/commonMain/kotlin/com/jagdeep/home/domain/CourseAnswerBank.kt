@@ -129,6 +129,12 @@ sealed interface AnswerBankSaveResult {
 
 interface CourseAnswerBankStore : com.jagdeep.shared.answers.AnswerBankFiles {
     fun forName(name: String): CourseAnswerBankStore = this
+    /**
+     * True when the Q&A database that holds bank [name] is on this computer and complete: downloaded from Cosmos, or
+     * kept from an earlier version that shipped it. Course routines refuse to start until it is. Quick enough to call
+     * when a routine starts (a file check and, once per file, one small read).
+     */
+    fun databaseReady(name: String): Boolean = true
     suspend fun load(): CourseAnswerBank?
     suspend fun save(module: String, answer: CourseAnswer): AnswerBankSaveResult = AnswerBankSaveResult.Unavailable
     /** Collect a reference without materializing the entire growing bank as an assessment snapshot. */

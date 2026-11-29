@@ -8,6 +8,8 @@ import com.jagdeep.home.domain.ReviewedAnswer
 import com.jagdeep.persistence.qa.LearnedQuestionAnswer as PersistedLearnedAnswer
 import com.jagdeep.persistence.qa.QuestionAnswerWriteResult as PersistedWriteResult
 import com.jagdeep.persistence.qa.QuestionAnswerBankNames
+import com.jagdeep.persistence.qa.QuestionAnswerOrigin
+import com.jagdeep.shared.answers.QA_DATABASES_NEEDED
 import com.jagdeep.persistence.qa.SqliteQuestionAnswerStore
 import java.io.File
 import kotlinx.coroutines.sync.Mutex
@@ -16,10 +18,13 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Routes each bank to its routine's database; learned answers stay in that same database file. SQLite is the only
  * Q&A store (owner decision, 29 November 2026): nothing here creates, reads or imports a JSON answer bank.
+ *
+ * No Q&A file ships with the app (owner decision, 29 November 2026): a routine file exists only once the first
+ * download from Cosmos created it ([createRoutineDatabase]), or because an earlier version seeded it from its bundle.
+ * Until then reads find nothing and writes are unavailable; nothing here creates a file on its own.
  */
 class SqliteCourseAnswerBanks(
     private val databaseFolder: File,
-    private val bundledDatabase: (String) -> java.io.InputStream?,
     private val showFolder: suspend (File) -> Unit = {},
 ) : CourseAnswerBankStore {
     private val migration = Mutex()
@@ -35,6 +40,25 @@ class SqliteCourseAnswerBanks(
         prepare()
         return store(databaseName)
     }
+
+    /** Where the routine file [databaseName] came from ([QuestionAnswerOrigin]), after any pending migration. */
+    suspend fun routineOrigin(databaseName: String): QuestionAnswerOrigin =
+        routineStore(databaseName).let { store -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.origin() } }
+            .also { origin -> if (origin.usable) ready += databaseName }
+
+    /** Creates the routine file [databaseName] for the first download from Cosmos; an existing file is kept as it is. */
+    suspend fun createRoutineDatabase(databaseName: String): Boolean = routineStore(databaseName).createForDownload()
+
+    override fun databaseReady(name: String): Boolean {
+        val database = routineDatabase(QuestionAnswerBankNames.current(name))
+        // A file under an older name (kept from an earlier version) is moved into place by the first read.
+        if (!File(databaseFolder, database).isFile) { ready -= database; return hasLegacyName(database) }
+        if (database in ready) return true
+        return store(database).origin().usable.also { usable -> if (usable) ready += database }
+    }
+
+    /** Routine files known to be usable; a file only ever becomes usable, unless it is removed. */
+    private val ready: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     override val available = true
     override val folderPath get() = databaseFolder.absolutePath
 
@@ -63,12 +87,13 @@ class SqliteCourseAnswerBanks(
     }
     override suspend fun validate(name: String): String {
         val bank = QuestionAnswerBankNames.current(name)
+        if (!databaseReady(bank)) return QA_DATABASES_NEEDED
         return if (loadName(bank) == null) "$bank has no questions in the ${routineDatabase(bank)} database yet." else "$bank is ready."
     }
     override suspend fun openFolder(): String? { prepare(); databaseFolder.mkdirs(); showFolder(databaseFolder); return null }
 
     @Synchronized private fun store(name: String) = stores.getOrPut(name) {
-        SqliteQuestionAnswerStore(File(databaseFolder, name)) { bundledDatabase(name) }
+        SqliteQuestionAnswerStore(File(databaseFolder, name))
     }
     /** The routine file that holds [bank] (a plain name, the contract's table). */
     internal fun routineDatabase(bank: String) = when {
@@ -103,15 +128,11 @@ class SqliteCourseAnswerBanks(
         migrateRenamedRoutineDatabases()
         migrated = true
     }
+    private fun hasLegacyName(database: String) = LEGACY_NAMES[database].orEmpty().any { File(databaseFolder, it).isFile }
+
     /** Move local learned answers forward when the compact routine files are renamed. */
     private fun migrateRenamedRoutineDatabases() {
-        val legacyNames = mapOf(
-            SMY_DATABASE to listOf("smy_qa.db", "sagarmeinyog_qa.db"),
-            "olp.db" to listOf("olp_qa.db"),
-            "seagull.db" to listOf("seagull_qa.db"),
-            "marinesamraj.db" to listOf("marinesamraj_qa.db"),
-        )
-        legacyNames.forEach { (newName, oldNames) ->
+        LEGACY_NAMES.forEach { (newName, oldNames) ->
             val destination = File(databaseFolder, newName)
             val source = oldNames.asSequence().map { File(databaseFolder, it) }.firstOrNull(File::isFile) ?: return@forEach
             if (destination.exists()) return@forEach
@@ -125,5 +146,11 @@ class SqliteCourseAnswerBanks(
     internal companion object {
         const val SMY_DATABASE = "smy.db"
         val ROUTINE_DATABASES = listOf(SMY_DATABASE, "olp.db", "seagull.db", "marinesamraj.db")
+        private val LEGACY_NAMES = mapOf(
+            SMY_DATABASE to listOf("smy_qa.db", "sagarmeinyog_qa.db"),
+            "olp.db" to listOf("olp_qa.db"),
+            "seagull.db" to listOf("seagull_qa.db"),
+            "marinesamraj.db" to listOf("marinesamraj_qa.db"),
+        )
     }
 }

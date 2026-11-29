@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jagdeep.settings.ui.util.cosmosPendingText
 import com.jagdeep.settings.ui.util.cosmosStatusText
+import com.jagdeep.settings.ui.util.qaDatabasesText
 import com.jagdeep.settings.ui.util.runLogsText
 import com.jagdeep.shared.cosmos.CosmosSessionEnd
 import com.jagdeep.shared.cosmos.CosmosSync
@@ -67,6 +68,8 @@ internal fun CosmosSyncSection(
     onOpenCosmos: () -> Unit = {},
     onOpenAccounts: () -> Unit = {},
     onOpenMachines: () -> Unit = {},
+    onDownloadQa: () -> Unit = {},
+    onCancelQaDownload: () -> Unit = {},
 ) {
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     if (!state.available) {
@@ -88,7 +91,7 @@ internal fun CosmosSyncSection(
                 state.sessionEnd == CosmosSessionEnd.AccountDisabled -> "Your Cosmos account was disabled, so you were signed out. Ask the admin to enable it."
                 state.signInExpired -> "Your Cosmos session ended. Sign in again to keep syncing."
                 else -> "Off. Sign in to get answers approved on Cosmos and share the answers you confirm. Only questions, options, chosen answers and an anonymous ID for this computer are sent."
-            })
+            } + if (state.qaDatabases.needed.isNotEmpty()) " Course routines need the Q&A databases from Cosmos: sign in, then download them." else "")
         })
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true, enabled = !signingIn,
@@ -123,6 +126,7 @@ internal fun CosmosSyncSection(
     ListItem(colors = transparent, headlineContent = { Text("Your answers") },
         supportingContent = { Text(cosmosPendingText(state.pendingUploads)) },
         trailingContent = { TextButton(onClick = onSyncNow, enabled = !state.syncing) { Text(if (state.syncing) "Syncing…" else "Sync now") } })
+    QaDatabasesRow(state, onDownloadQa, onCancelQaDownload)
     ListItem(colors = transparent, headlineContent = { Text("Cosmos website") },
         supportingContent = { Text("Signs your default browser in to Cosmos on this computer.") },
         trailingContent = { TextButton(onClick = onOpenCosmos, enabled = !openingCosmos) { Text(if (openingCosmos) "Opening…" else "Open Cosmos") } })
@@ -163,6 +167,21 @@ private fun PasswordChangeRows(name: String, changing: Boolean, problem: String?
             Button(onClick = submit, enabled = canSubmit) { Text(if (changing) "Changing…" else "Change password") }
         }
     }
+}
+
+/** The routine Q&A databases: download them (the first time, or to continue), or follow a running download. */
+@Composable
+private fun QaDatabasesRow(state: CosmosSyncState, onDownload: () -> Unit, onCancel: () -> Unit) {
+    val qa = state.qaDatabases
+    if (qa.banks.isEmpty()) return
+    ListItem(colors = ListItemDefaults.colors(containerColor = Color.Transparent), headlineContent = { Text("Q&A databases") },
+        supportingContent = { Text(qaDatabasesText(qa), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
+        trailingContent = {
+            when {
+                qa.downloading -> TextButton(onClick = onCancel) { Text("Cancel") }
+                qa.needed.isNotEmpty() -> TextButton(onClick = onDownload) { Text(if (qa.partial || qa.banksReady > 0) "Continue download" else "Download Q&A databases") }
+            }
+        })
 }
 
 /** The routine run logs kept on this computer, and the folder they're in. */

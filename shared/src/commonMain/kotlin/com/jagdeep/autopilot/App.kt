@@ -23,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -95,6 +96,9 @@ fun App(
     // Explanations can come from the hot key, whichever tab is open.
     LaunchedEffect(services) { services.controller.messages.collect(toastHost::show) }
     LaunchedEffect(services) { services.displayWakeProblem.collect { problem -> problem?.let { toastHost.show(it) } } }
+    // A course routine refused for want of its Q&A database: explain, and offer the place to download it.
+    var qaDatabasesNeeded by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(services) { services.controller.qaDatabasesNeeded.collect { qaDatabasesNeeded = true } }
 
     // Null until the saved choice is read, so the app never flashes the wrong theme on launch.
     val appearance by remember(preferencesStore) { preferencesStore.data.map { it.themeMode to it.colorPalette } }
@@ -178,6 +182,10 @@ fun App(
                     ) { padding -> navHost(Modifier.fillMaxSize().padding(padding)) }
                 }
                 ToastHost(toastHost)
+                if (qaDatabasesNeeded) QaDatabasesNeededDialog(
+                    onOpenSettings = { qaDatabasesNeeded = false; navigator.navigate(RouteTopLevel.Settings) },
+                    onDismiss = { qaDatabasesNeeded = false },
+                )
             }
         }
     }
@@ -187,4 +195,16 @@ fun App(
 @Composable
 private fun AppLogo(size: Dp = 28.dp) {
     Image(painterResource(Res.drawable.autopilot_logo), contentDescription = null, modifier = Modifier.size(size))
+}
+
+/** Why a course routine didn't start, with the way to Settings → Cosmos sync, where the download is. */
+@Composable
+private fun QaDatabasesNeededDialog(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { androidx.compose.material3.Text("Q&A databases needed") },
+        text = { androidx.compose.material3.Text(com.jagdeep.shared.answers.QA_DATABASES_NEEDED) },
+        confirmButton = { androidx.compose.material3.Button(onClick = onOpenSettings) { androidx.compose.material3.Text("Open Cosmos sync") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text("Not now") } },
+    )
 }

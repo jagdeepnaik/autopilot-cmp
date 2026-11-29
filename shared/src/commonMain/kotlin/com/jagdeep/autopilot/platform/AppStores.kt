@@ -32,6 +32,7 @@ private val KEEP_DISPLAY_ON = booleanPreferencesKey("keep_display_on")
 private val KEEP_DISPLAY_ON_WHILE_APP_OPEN = booleanPreferencesKey("keep_display_on_while_app_open")
 private val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
 private val ASSESSMENT_SOUNDS = booleanPreferencesKey("assessment_sounds_enabled")
+private val QA_DOWNLOAD = stringPreferencesKey("qa_download_choice")
 internal val DOCUMENT_KEY = stringPreferencesKey("document")
 
 /** Absent or unknown values fall back to the model's defaults. */
@@ -50,6 +51,7 @@ internal fun readAppPreferences(stored: Preferences): AppPreferences {
         keepDisplayOnWhileAppOpen = stored[KEEP_DISPLAY_ON_WHILE_APP_OPEN] ?: defaults.keepDisplayOnWhileAppOpen,
         developerMode = stored[DEVELOPER_MODE] ?: defaults.developerMode,
         assessmentSoundsEnabled = stored[ASSESSMENT_SOUNDS] ?: defaults.assessmentSoundsEnabled,
+        qaDownload = enumOrDefault(stored[QA_DOWNLOAD], defaults.qaDownload),
     )
 }
 
@@ -66,6 +68,7 @@ internal fun writeAppPreferences(value: AppPreferences, stored: MutablePreferenc
     stored[KEEP_DISPLAY_ON_WHILE_APP_OPEN] = value.keepDisplayOnWhileAppOpen
     stored[DEVELOPER_MODE] = value.developerMode
     stored[ASSESSMENT_SOUNDS] = value.assessmentSoundsEnabled
+    stored[QA_DOWNLOAD] = value.qaDownload.name
 }
 
 private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =

@@ -253,6 +253,29 @@ class ClickControllerTest {
     }
 
     @Test
+    fun `given a course routine without its Q and A database when started then the app is asked to offer Cosmos sync`() = runTest {
+        val page = FakePageRunner().apply { refusal = com.jagdeep.shared.answers.QA_DATABASES_NEEDED }
+        val controller = controllerWithPage(page, helper)
+        val messages = mutableListOf<String>()
+        var offers = 0
+        backgroundScope.launch { controller.messages.collect { messages += it } }
+        backgroundScope.launch { controller.qaDatabasesNeeded.collect { offers++ } }
+        runCurrent()
+        controller.start(helper)
+        runCurrent()
+        assertEquals(1, offers)
+        // The dialog explains it; no toast repeats the same words.
+        assertEquals(emptyList(), messages)
+        assertEquals(RunState.Idle, controller.state.value)
+        // Other refusals stay toasts.
+        page.refusal = "Chrome isn't connected."
+        controller.start(helper)
+        runCurrent()
+        assertEquals(listOf("Chrome isn't connected."), messages)
+        assertEquals(1, offers)
+    }
+
+    @Test
     fun `given macOS hasn't allowed input when started then it explains and stays idle`() = runTest {
         automation.inputAccess = InputAccess.NeedsPermission
         val controller = controller()

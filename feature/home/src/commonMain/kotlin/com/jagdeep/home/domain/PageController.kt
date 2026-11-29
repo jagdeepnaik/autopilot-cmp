@@ -471,6 +471,7 @@ class PageController(
     private fun refusalCode(refusal: String): String = when {
         refusal == state.value.problem -> "bridgeProblem"
         refusal == NOT_CONNECTED -> "extensionNotConnected"
+        refusal == com.jagdeep.shared.answers.QA_DATABASES_NEEDED -> "qaDatabaseMissing"
         refusal == state.value.extension.warning -> "extensionNeedsReload"
         refusal.startsWith("Allow Accessibility") -> "accessibilityPermissionNeeded"
         else -> "notAChromeRoutine"
@@ -584,6 +585,8 @@ class PageController(
     }
 
     private fun startOrRefuse(routine: Routine): String? {
+        // No Q&A file ships with the app: a course routine waits until its bank's database is downloaded from Cosmos.
+        courseAnswerBank(routine)?.let { bank -> if (!answerBankStore.databaseReady(bank)) return com.jagdeep.shared.answers.QA_DATABASES_NEEDED }
         state.value.problem?.let { return it }
         if (!state.value.isConnected) return NOT_CONNECTED
         state.value.extension.warning?.let { return it }
@@ -660,6 +663,14 @@ class PageController(
             }
             is ClickRoutine -> "A click routine doesn't run in Chrome."
         }
+    }
+
+    /** The Q&A bank a course routine answers from; null for routines that use none (DGS, scroll and click). */
+    private fun courseAnswerBank(routine: Routine): String? = when (routine) {
+        is CourseAutomationRoutine -> routine.answerBank
+        is OceanTGRoutine -> routine.answerBank
+        is MarineSamrajRoutine -> routine.answerBank
+        is DgsELearningRoutine, is ScrollClickRoutine, is ClickRoutine -> null
     }
 
     suspend fun awaitStopped() {

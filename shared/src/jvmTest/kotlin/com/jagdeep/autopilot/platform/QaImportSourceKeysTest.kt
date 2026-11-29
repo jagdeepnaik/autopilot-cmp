@@ -1,32 +1,36 @@
 package com.jagdeep.autopilot.platform
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.jagdeep.persistence.qa.QuestionAnswerBankNames
 import com.jagdeep.persistence.qa.QuestionAnswerText
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Every key in the packaged routine Q&A files is the key the app computes at run time
- * ([QuestionAnswerText]), so an exact lookup always finds the bundled row. The files are built by
- * `private/scripts/build_qa_database.py`, which must reproduce these text rules exactly.
+ * The routine Q&A files `private/scripts/build_qa_database.py` writes to `private/qa/` (a developer tool; the app ships
+ * no Q&A file) are what Cosmos seeds its database from (`npm run qa:import`). Every key in them must be the key the app
+ * computes at run time ([QuestionAnswerText]), or the entries Cosmos serves from them would never match exactly.
  */
-class BundledQaKeysTest {
-    private val root = createTempDirectory("autopilot-bundled-qa-").toFile()
+class QaImportSourceKeysTest {
+    private val root = createTempDirectory("autopilot-qa-import-").toFile()
 
     @AfterTest fun cleanUp() { root.deleteRecursively() }
 
-    @Test fun `every bundled question key and answer key matches the app's text rules`() {
+    /** `private/qa` of this checkout (tests run in the module folder). */
+    private val sources: File = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
+        .map { File(it, "private/qa") }.first { File(it, "smy.db").isFile }
+
+    /** A temporary copy: the tracked file is never opened for writing. */
+    private fun copyOf(name: String): File = File(root, name).also { copy -> File(sources, name).copyTo(copy) }
+
+    @Test fun `every question key and answer key in the import files matches the app's text rules`() {
         var questions = 0
         listOf("smy.db", "olp.db", "seagull.db", "marinesamraj.db").forEach { name ->
-            // Read a temporary copy: the packaged resource is never opened for writing.
-            val copy = File(root, name)
-            assertNotNull(javaClass.getResourceAsStream("/qa-routines/$name"), "Missing $name").use { input -> copy.outputStream().use(input::copyTo) }
-            BundledSQLiteDriver().open(copy.absolutePath).use { db ->
+            BundledSQLiteDriver().open(copyOf(name).absolutePath).use { db ->
                 val questionMismatches = mutableListOf<String>()
                 val answerMismatches = mutableListOf<String>()
                 db.prepare("SELECT id,bank_name,module,question_text,question_key FROM qa_questions ORDER BY id").use { row ->
@@ -51,7 +55,18 @@ class BundledQaKeysTest {
                 assertEquals(emptyList(), answerMismatches, "answer_key differs from QuestionAnswerText.answerKey")
             }
         }
-        assertTrue(questions > 0, "No bundled questions were checked")
+        assertTrue(questions > 0, "No questions were checked")
+    }
+
+    @Test fun `the import files carry plain bank names in the current schema`() {
+        listOf("smy.db", "olp.db", "seagull.db", "marinesamraj.db").forEach { name ->
+            BundledSQLiteDriver().open(copyOf(name).absolutePath).use { db ->
+                db.prepare("PRAGMA user_version").use { row -> row.step(); assertEquals(5L, row.getLong(0), name) }
+                db.prepare("SELECT DISTINCT bank_name FROM qa_questions").use { row ->
+                    while (row.step()) row.getText(0).let { bank -> assertTrue(QuestionAnswerBankNames.isPlain(bank), "$name: $bank") }
+                }
+            }
+        }
     }
 
     @Test fun `the micro sign stays a micro sign in keys`() {

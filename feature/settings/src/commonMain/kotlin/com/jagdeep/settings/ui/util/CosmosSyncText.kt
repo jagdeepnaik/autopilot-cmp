@@ -48,3 +48,29 @@ internal fun timeAgo(elapsedMillis: Long): String {
         else -> (minutes / (24 * 60)).let { if (it == 1L) "1 day ago" else "$it days ago" }
     }
 }
+
+/** The Q&A databases row: what is on this computer, a running download's progress, or why it stopped. */
+internal fun qaDatabasesText(qa: com.jagdeep.shared.cosmos.QaDatabasesState): String {
+    val total = qa.banks.size
+    if (qa.downloading) {
+        val bank = qa.currentBank?.let { " (${com.jagdeep.shared.cosmos.QaBanks.label(it)})" }.orEmpty()
+        return "Downloading: ${qa.banksReady} of $total databases done, ${grouped(qa.entriesDownloaded)} entries so far$bank."
+    }
+    if (qa.needed.isEmpty()) return "All $total Q&A databases are on this computer. Course routines use them, and sync keeps them up to date."
+    val stopped = when {
+        qa.cancelled -> "Download stopped. "
+        qa.problem == CosmosSyncOutcome.Offline -> "Couldn't reach Cosmos, so the download stopped. "
+        qa.problem == CosmosSyncOutcome.StorageProblem -> "AutoPilot couldn't write the Q&A databases. Check that the .autopilot folder in your home folder can be changed. "
+        qa.problem == CosmosSyncOutcome.SignInNeeded -> "Sign in again to download. "
+        qa.problem != null -> "Cosmos had a problem, so the download stopped. "
+        else -> ""
+    }
+    val names = qa.needed.joinToString(", ") { it.label }
+    return if (qa.partial || qa.banksReady > 0) "$stopped${qa.banksReady} of $total databases are ready. Still to download: $names. It continues where it stopped."
+    else "${stopped}Course routines need the Q&A databases from Cosmos: $names."
+}
+
+/** About 24,500: a whole number with thousands separators, rounded to the nearest hundred from 1,000 up. */
+internal fun approximateCount(value: Int): String = if (value >= 1_000) "about ${grouped((value + 50) / 100 * 100)}" else grouped(value)
+
+internal fun grouped(value: Int): String = value.toString().reversed().chunked(3).joinToString(",").reversed()

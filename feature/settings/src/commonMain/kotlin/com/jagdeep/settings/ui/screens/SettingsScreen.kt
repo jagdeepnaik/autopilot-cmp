@@ -149,6 +149,7 @@ fun SettingsScreen(
                     changingPassword = state.cosmosChangingPassword, passwordProblem = state.cosmosPasswordProblem, onChangePassword = viewModel::changeCosmosPassword,
                     openingCosmos = state.cosmosOpeningBrowser, onOpenCosmos = viewModel::openCosmos,
                     onOpenAccounts = onOpenAccounts, onOpenMachines = onOpenMachines,
+                    onDownloadQa = viewModel::downloadQaDatabases, onCancelQaDownload = viewModel::cancelQaDownload,
                 )
             }
 
@@ -209,6 +210,9 @@ fun SettingsScreen(
                 else Text("Settings, routines and saved progress stay on this computer. Browser actions happen on the website you open. Only shortcut keys are monitored; typed text is not recorded. Each routine run is logged on this computer (steps and timings, never page text or answers). If you sign in to Cosmos sync, only Q&A answers, those run logs and an anonymous ID for this computer (for the admin's approval) are shared with Cosmos. AutoPilot also asks Cosmos whether a newer version is published.")
             })
         }
+    }
+    state.qaDownloadOffer?.let { offer ->
+        com.jagdeep.settings.ui.components.QaDownloadDialog(offer, onDownload = viewModel::acceptQaDownload, onLater = viewModel::postponeQaDownload)
     }
     if (setupOpen) AlertDialog(onDismissRequest = { setupOpen = false }, title = { Text("Chrome extension setup") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {

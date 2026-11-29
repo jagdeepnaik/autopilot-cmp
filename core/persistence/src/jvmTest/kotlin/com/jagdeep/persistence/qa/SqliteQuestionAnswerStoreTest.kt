@@ -3,43 +3,60 @@ package com.jagdeep.persistence.qa
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import java.io.File
 import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
+/** No Q&A file ships with the app: a routine file exists only once the first download from Cosmos creates it. */
 class SqliteQuestionAnswerStoreTest {
-    @Test fun given_bundled_database_when_reading_and_learning_then_answers_are_persisted_with_learned_source() = runBlocking {
-        val root = createTempDirectory("autopilot-qa-").toFile()
-        try {
-            val source = File(root, "source.db")
-            BundledSQLiteDriver().open(source.absolutePath).use { db ->
-                fun sql(value: String) = db.prepare(value).use { it.step() }
-                sql("CREATE TABLE qa_questions(id INTEGER PRIMARY KEY,bank_name TEXT NOT NULL,module TEXT NOT NULL,question_text TEXT NOT NULL,question_key TEXT NOT NULL,UNIQUE(bank_name,module,question_key))")
-                sql("CREATE TABLE qa_options(question_id INTEGER NOT NULL,position INTEGER NOT NULL,option_text TEXT NOT NULL,PRIMARY KEY(question_id,position))")
-                sql("CREATE TABLE qa_answers(question_id INTEGER NOT NULL,answer_text TEXT NOT NULL,answer_key TEXT NOT NULL,source TEXT NOT NULL,learned_at INTEGER,reviewed_at INTEGER,PRIMARY KEY(question_id,answer_key))")
-                sql("INSERT INTO qa_questions VALUES(1,'bank-v1','Module','Known?','key')")
-                sql("INSERT INTO qa_options VALUES(1,1,'A')")
-                sql("INSERT INTO qa_options VALUES(1,2,'B')")
-                sql("INSERT INTO qa_answers VALUES(1,'B','b','source',NULL,NULL)")
-            }
-            val updated = File(root, "updated.db")
-            source.copyTo(updated)
-            BundledSQLiteDriver().open(updated.absolutePath).use { db ->
-                fun sql(value: String) = db.prepare(value).use { it.step() }
-                sql("INSERT INTO qa_questions VALUES(2,'bank-v1','Module','Bundled later?','later')")
-                sql("INSERT INTO qa_options VALUES(2,1,'Yes')")
-                sql("INSERT INTO qa_options VALUES(2,2,'No')")
-                sql("INSERT INTO qa_answers VALUES(2,'Yes','yes','source',NULL,NULL)")
-            }
-            var bundled = source
-            val store = SqliteQuestionAnswerStore(File(root, "installed.db")) { bundled.inputStream() }
-            assertEquals(listOf("B"), store.entries("bank-v1")!!.single().answers)
-            bundled = updated
-            assertEquals(setOf("Known?", "Bundled later?"), store.entries("bank-v1")!!.map { it.question }.toSet())
-            assertEquals(QuestionAnswerWriteResult.Saved, store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Learned?", listOf("One", "Two"), "Two")), reviewed = false))
-            val learned = store.entries("bank-v1")!!.single { it.question == "Learned?" }
-            assertEquals(listOf("Two"), learned.answers)
-            assertEquals("learned", learned.source)
-        } finally { root.deleteRecursively() }
+    private val root = createTempDirectory("autopilot-qa-").toFile()
+
+    @AfterTest fun cleanUp() { root.deleteRecursively() }
+
+    @Test fun without_a_file_nothing_is_read_written_or_created() = runBlocking {
+        val file = File(root, "smy.db")
+        val store = SqliteQuestionAnswerStore(file)
+        assertEquals(QuestionAnswerOrigin.Missing, store.origin())
+        assertFalse(store.origin().usable)
+        assertNull(store.entries("sagarmeinyog-v1"))
+        assertEquals(emptyList(), store.bankNames())
+        assertEquals(QuestionAnswerWriteResult.Unavailable,
+            store.save("sagarmeinyog-v1", listOf(LearnedQuestionAnswer("Module", "Q?", listOf("A", "B"), "B")), reviewed = true, confirmed = true))
+        assertNull(store.applyRemote(emptyList(), "cosmos_revision", 5))
+        assertNull(store.pendingUploadCount())
+        assertFalse(file.exists())
+        assertTrue(root.listFiles()!!.isEmpty(), "Nothing written: ${root.list()!!.toList()}")
+    }
+
+    @Test fun a_created_file_has_the_current_schema_and_is_partial_until_its_last_page() = runBlocking {
+        val file = File(root, "olp.db")
+        val store = SqliteQuestionAnswerStore(file)
+        assertTrue(store.createForDownload())
+        assertEquals(QuestionAnswerOrigin.CosmosPartial, store.origin())
+        BundledSQLiteDriver().open(file.absolutePath).use { db ->
+            assertEquals(QuestionAnswerSchema.VERSION, QuestionAnswerSchema.version(db))
+            val tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").use { row -> buildList { while (row.step()) add(row.getText(0)) } }
+            assertEquals(listOf("metadata", "qa_answers", "qa_authoritative", "qa_options", "qa_questions", "sync_state"), tables)
+        }
+        assertEquals(0L, store.syncValue("cosmos_revision")?.toLong() ?: 0L)
+        val question = "What is the minimum?"
+        val options = listOf("Two", "Three")
+        val entry = RemoteQuestionAnswer("e1", "oceantg-v1", "Module 1", question, QuestionAnswerText.questionKey(question, options), options,
+            listOf(KeyedAnswer("Three", QuestionAnswerText.answerKey("Three"))), revision = 4)
+        store.applyRemote(listOf(entry), "cosmos_revision", 4)
+        assertEquals(QuestionAnswerOrigin.CosmosPartial, store.origin())
+        store.applyRemote(emptyList(), "cosmos_revision", 4, complete = true)
+        assertEquals(QuestionAnswerOrigin.CosmosComplete, store.origin())
+        assertTrue(store.origin().usable)
+        // Creating again keeps the file and everything in it.
+        assertTrue(store.createForDownload())
+        assertEquals(listOf("Three"), store.entries("oceantg-v1")!!.single().answers)
+        // The cursor was not cleared by the one-off repairs an existing file gets: a new file needs none of them.
+        assertEquals("4", SqliteQuestionAnswerStore(file).syncValue("cosmos_revision"))
+        assertTrue(root.listFiles()!!.none { it.name.endsWith(".bak") || it.name.endsWith(".tmp") })
     }
 }

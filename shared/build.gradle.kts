@@ -122,7 +122,7 @@ kotlin {
 
         jvmTest.dependencies {
             implementation(compose.desktop.uiTestJUnit4)
-            // BundledQaKeysTest reads the packaged routine Q&A files.
+            // QaImportSourceKeysTest reads the Q&A files the build script writes to private/qa (Cosmos imports them).
             implementation(libs.androidx.sqlite.bundled)
         }
         jvmMain { resources.srcDir(generateCosmosConfig) }

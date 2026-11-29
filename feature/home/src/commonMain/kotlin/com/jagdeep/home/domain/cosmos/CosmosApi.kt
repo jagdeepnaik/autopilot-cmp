@@ -13,6 +13,8 @@ interface CosmosApi {
     suspend fun refresh(refreshToken: String): CosmosSession
     suspend fun logout(refreshToken: String)
     suspend fun entries(accessToken: String, bank: String, after: Long, limit: Int): CosmosEntriesPage
+    /** `GET /api/qa/banks`: each bank's highest revision and approved entry count. */
+    suspend fun banks(accessToken: String): List<CosmosBankSummary> = throw CosmosApiException.NotFound()
     suspend fun submit(accessToken: String, bank: String, submissions: List<CosmosSubmission>): List<CosmosSubmissionResult>
 
     /** `POST /api/diagnostics/runs` with [body] (a [RunLogUploadBody]) gzipped; returns `stored` or `duplicate`. */
@@ -102,6 +104,9 @@ sealed class CosmosApiException(message: String) : Exception(message) {
 
 @Serializable data class CosmosEntriesPage(val entries: List<CosmosEntry>, val nextAfter: Long, val hasMore: Boolean)
 
+@Serializable data class CosmosBankSummary(val bank: String, val revision: Long = 0, val entryCount: Int = 0)
+@Serializable data class CosmosBanksResponse(val banks: List<CosmosBankSummary>)
+
 @Serializable data class CosmosSubmission(
     val clientId: String,
     val bankName: String,
@@ -156,6 +161,15 @@ interface CosmosQaStore {
     suspend fun lastRevision(bank: String): Long?
     /** Applies one page and advances the bank's cursor to [nextAfter] in the same transaction. */
     suspend fun apply(bank: String, entries: List<CosmosEntry>, nextAfter: Long): Boolean
+    /**
+     * Like [apply]; [complete] marks the first download's last page in the same transaction, after which course
+     * routines may use the file.
+     */
+    suspend fun apply(bank: String, entries: List<CosmosEntry>, nextAfter: Long, complete: Boolean): Boolean = apply(bank, entries, nextAfter)
+    /** Whether [bank]'s file is on this computer and complete; sync touches only [QaBankStatus.Ready] files. */
+    suspend fun status(bank: String): com.jagdeep.shared.cosmos.QaBankStatus = com.jagdeep.shared.cosmos.QaBankStatus.Ready
+    /** Creates [bank]'s empty file for the first download (an existing file is kept); false when it couldn't. */
+    suspend fun create(bank: String): Boolean = true
     /** Confirmed answers not yet sent, oldest first; null when the file is unavailable. */
     suspend fun pending(bank: String, limit: Int): List<CosmosSubmission>?
     /** Maps client id to its outcome (a Cosmos status, or a local reason it can't be sent). */

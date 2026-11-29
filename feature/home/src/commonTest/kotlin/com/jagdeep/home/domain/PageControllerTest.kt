@@ -180,6 +180,33 @@ class PageControllerTest {
         controller.stop(); runCurrent()
     }
 
+    @Test fun `course routines refuse to start until their Q and A database is downloaded, then start`() = runTest {
+        var downloaded = false
+        val asked = mutableListOf<String>()
+        val files = object : CourseAnswerBankStore {
+            override suspend fun load(): CourseAnswerBank? = null
+            override fun databaseReady(name: String): Boolean { asked += name; return downloaded }
+        }
+        val controller = PageController(desktop,bridge,MutableStateFlow(AppPreferences()),backgroundScope,history,{currentTime},{"run"},answerBankStore=files)
+        runCurrent()
+        listOf<Routine>(
+            CourseAutomationRoutine("smy","Sagar Mein Yog"),
+            OceanTGRoutine("olp","Ocean Learning Platform"),
+            MarineSamrajRoutine("ms","MarineSamraj"),
+        ).forEach { routine ->
+            assertEquals(com.jagdeep.shared.answers.QA_DATABASES_NEEDED, controller.start(routine), routine.name)
+            assertNull(controller.state.value.activity)
+        }
+        assertEquals(listOf("sagarmeinyog-v1", "oceantg-v1", "marinesamraj-public-v1"), asked)
+        // DGS uses no bank, so it starts whether or not the databases are downloaded.
+        assertNull(controller.start(DgsELearningRoutine("dgs","DGS"))); runCurrent()
+        controller.stop(); runCurrent()
+        downloaded = true
+        assertNull(controller.start(CourseAutomationRoutine("smy","Sagar Mein Yog"))); runCurrent()
+        assertTrue(controller.state.value.activity is PageActivity.Automation)
+        controller.stop(); runCurrent()
+    }
+
     private class FakeBridge : LocalBridge {
         override val connected = MutableStateFlow(true)
         override val problem = MutableStateFlow<String?>(null)

@@ -22,7 +22,9 @@ class MarineSamrajReferenceStoreTest {
                 ).forEach { sql -> db.prepare(sql).use { it.step() } }
             }
             val folder = File(root, "qa")
-            val banks = SqliteCourseAnswerBanks(folder, { seed.inputStream() })
+            // A routine file an earlier version seeded from its bundle (no Q&A file ships any more).
+            seed.copyTo(File(folder, "marinesamraj.db"))
+            val banks = SqliteCourseAnswerBanks(folder)
             val selected = banks.forName(MARINESAMRAJ_ANSWER_BANK)
             val answer = "Published reference. ".repeat(9000)
             repeat(7) { index -> assertTrue(selected.saveReference("Public references", CourseAnswer("Question $index", listOf(answer, "Reference answer"), answer))) }
@@ -30,7 +32,7 @@ class MarineSamrajReferenceStoreTest {
             val last = CourseAnswer("Final question", listOf("Final reference.", "Reference answer"), "Final reference.")
             assertTrue(selected.saveReference("Public references", last))
             assertTrue(selected.saveReference("Public references", last))
-            val reader = SqliteQuestionAnswerStore(File(folder, "marinesamraj.db")) { seed.inputStream() }
+            val reader = SqliteQuestionAnswerStore(File(folder, "marinesamraj.db"))
             val entries = assertNotNull(reader.entries(MARINESAMRAJ_ANSWER_BANK))
             assertEquals(8, entries.size)
             assertEquals(answer, entries.first().answers.single())

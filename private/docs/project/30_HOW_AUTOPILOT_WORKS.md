@@ -117,7 +117,7 @@ To add a kind: add a `Routine` subtype and a `RoutineKind` entry, teach `Routine
 3. **`AppServices`** creates, in order:
    - the preference stores, for settings (`DesktopDataPaths` first moves any older files into the `~/.autopilot` subfolders, never overwriting)
    - `DesktopAutomation`, which starts the hot-key polling loop
-   - the routine repository, the history store, the routine Q&A databases (each seeded from its bundled SQLite file) and the course-progress repository (`autopilot.db`)
+   - the routine repository, the history store, the routine Q&A databases (`~/.autopilot/databases/qa/`; none ships with the app, see [Q&A databases: the first download](#qa-databases-the-first-download)) and the course-progress repository (`autopilot.db`)
    - `LocalBridge`, which starts the HTTP server on `127.0.0.1:47613`
    - `PageController`, which runs Chrome routines and publishes its first state to the extension
    - `ClickController`
@@ -430,9 +430,8 @@ Sync is opt-in and desktop only: nothing reaches the network until you sign in t
 
 - **Signing in.** Email and password go once to `POST /api/auth/app/login`, with this computer's hashed machine ID (see [Cosmos accounts and machines](#cosmos-accounts-and-machines)); the password isn't kept. The refresh token is stored only in platform secure storage (macOS Keychain, Windows DPAPI in `~/.autopilot/secure/`, or the Linux Secret Service); the 15-minute access token lives only in memory. On a `401` the app refreshes once (the refresh token rotates, so the new one is saved before it's used; a lost refresh reply is retried once with the same token, which Cosmos accepts for 60 seconds) and retries; if Cosmos refuses again, the session is wiped and Settings asks you to sign in again. **Sign out** wipes the token and tells Cosmos when it's reachable.
 - **Order.** For each bank the app first sends its waiting answers (see Uploading), then downloads, so a confirmed answer that differs from Cosmos reaches the admin's review before Cosmos's answer replaces it on this computer.
-- **Downloading.** For each bank (`smy`, `olp`, `seagull`, `marinesamraj`) the app asks for entries after the last revision it saw, 500 at a time, and stores them in that routine's `.db` with `source = 'compass'` (an already-shipped storage value kept from the service's former name, like the `compass_*` columns), under the entry's own `bankName`, `module` and `questionKey` (the file's `qa_questions` identity; an entry whose key doesn't match its question and options is skipped). Each page and its revision cursor (`sync_state` key `cosmos_revision`; the former `compass_revision` cursor is ignored, so the first sync after the rename downloads every approved entry again) are saved in one transaction; a full first download (about 58,000 entries for OLP and Seagull together) takes a few seconds of file work on top of the network time. A retired entry removes only what Cosmos added.
+- **Downloading.** For each bank (`smy`, `olp`, `seagull`, `marinesamraj`) whose file is on this computer and complete (see the next section; a missing or partly downloaded file is left to the first download), the app asks for entries after the last revision it saw, 500 at a time, and stores them in that routine's `.db` with `source = 'compass'` (an already-shipped storage value kept from the service's former name, like the `compass_*` columns), under the entry's own `bankName`, `module` and `questionKey` (the file's `qa_questions` identity; an entry whose key doesn't match its question and options is skipped). Each page and its revision cursor (`sync_state` key `cosmos_revision`; the former `compass_revision` cursor is ignored, so the first sync after the rename downloads every approved entry again) are saved in one transaction. A retired entry removes only what Cosmos added.
 - **Cosmos is the source of truth** for every approved entry (owner decision, 28 November 2026), whether or not it carries `authoritative: true` (an admin corrected it on the Cosmos website, or approved a submission; the flag is still read but no longer changes anything). An entry's answers replace every local answer for that `bankName`, `module` and `questionKey`, bundled, learned or earlier Cosmos rows alike, in the same transaction as the rest of the page. A learned answer removed this way is never uploaded. Local answers stay in use only for questions Cosmos has no entry for: those learned answers are kept, and the confirmed ones are still uploaded. The question is recorded in the file's `qa_authoritative` table (schema version 3; the name is kept from when only corrections were recorded), which outlives the question row, so:
-    - a later bundle merge (an app update) skips it and never brings the old bundled answer back;
     - an automatic save (practice-quiz feedback, a reference) never replaces the Cosmos answer and is never uploaded;
     - an answer you confirm yourself ("Save and continue" or the post-attempt review) that disagrees with the entry is used on this computer and queued for upload like any other confirmed answer, with its own `clientId`. Cosmos answers `conflict`, which marks it sent, and the admin sees both answers in Q&A review ([disagreeing with Cosmos](../shared/01_QA_SYNC_API.md));
     - until the admin acts, your answer stays in use: if the same revision of the entry (or an older one) is downloaded again, for example after the cursor is reset, the question is skipped and your answer kept. The app compares the entry's `revision` with the one recorded in `qa_authoritative`. The next newer revision of that entry (the admin changed the answer, approved your submission, rejected it, which also gives the entry a new revision, or touched the entry again) replaces your answer;
@@ -448,13 +447,62 @@ Sync is opt-in and desktop only: nothing reaches the network until you sign in t
   (`QuestionAnswerBankNames`, `core:persistence`, the contract's table and rule).
 - **Keys.** `questionKey` and `answerKey` follow the contract's text rules, implemented once in `QuestionAnswerText`
   (`core:persistence`): lowercasing is plain Unicode lowercasing (Kotlin `lowercase()`), not case folding, so the micro
-  sign `µ` stays `µ`. `private/scripts/build_qa_database.py` reproduces the same rules for the bundled files (Python
-  `lower()`, never `casefold()`), and `BundledQaKeysTest` (`shared`) checks every bundled key against
+  sign `µ` stays `µ`. `private/scripts/build_qa_database.py` reproduces the same rules for the files Cosmos imports
+  (Python `lower()`, never `casefold()`), and `QaImportSourceKeysTest` (`shared`) checks every key in them against
   `QuestionAnswerText`. Earlier bundles used case folding, so 15 questions with `µ` had keys the app never
   looked up; schema version 4 repairs the keys in existing user files (see the table below).
 - **Uploading.** Learned answers you confirmed yourself (saved with **Save and continue**, or reviewed after an attempt; recorded as `confirmed_at`) get a permanent `client_id` and go up in batches of up to 100, with their file's `bankName`, `questionKey` and `answerKey`. Answers from practice-quiz feedback and answers learned before this change are not uploaded. `pending`, `duplicate`, `already_known` and `conflict` all mark the answer sent, so retries never send it twice. Unreviewed reference captures are never uploaded.
 - **When.** At sign-in, at launch when a session is saved, about 10 seconds after a routine saves a confirmed answer, and on **Sync now**. Network and server failures retry with back-off (2 s, 4 s), `429` waits for `Retry-After`, and a failed sync tries again later (1, 5, 15, then 60 minutes). A sync never pauses a routine; routines keep reading the same files, and both sides wait for each other's short write transactions.
 - **Where.** `CosmosSyncEngine` (`feature:home` `domain/cosmos`) holds the rules; `KtorCosmosApi` and `SqliteCosmosQaStore` (`data/cosmos`, desktop) do the HTTP and file work; `shared` wires them with the address from the build's `cosmosUrl` and the `X-AutoPilot-App-Version` SemVer identity. Settings sees only the `CosmosSync` contract in `feature:shared`.
+
+### Q&A databases: the first download
+
+No Q&A database ships with the app (owner decision, 29 November 2026): all Q&A lives on Cosmos for signed-in users.
+`shared/src/jvmMain/resources/` has no database (`QaSqliteOnlyTest` checks it), and nothing seeds, merges or checks a
+bundled file. Desktop only: Android has no course routines and no Cosmos sync, and shows nothing of this.
+
+- **The offer.** Right after the first sign-in that leaves sync usable (or after a temporary password is changed),
+  Settings checks the four routine files. If any is missing or unfinished and you haven't answered before, one dialog
+  lists Sagar Mein Yog, Ocean Learning Platform, Seagull CES and MarineSamraj with approximate entry counts (from
+  `GET /api/qa/banks`, or the built-in `QaBanks` counts when Cosmos can't be asked: about 700, 24,500, 34,000 and 0)
+  and offers **Download now** or **Later**. The answer is stored in settings (`AppPreferences.qaDownload`:
+  `NotAsked`, `Accepted` or `Later`, key `qa_download_choice`). Accepting is consent for ongoing Q&A sync; a later
+  sign-in with an unfinished download continues it. **Later** (or closing the dialog) is remembered, and
+  **Settings → Cosmos sync → Q&A databases** keeps a **Download Q&A databases** button. An installation whose four
+  files are all there is never asked and is recorded as `Accepted`, since it already synced.
+- **The download** (`CosmosSyncEngine.downloadQaDatabases`). For each bank whose file isn't complete, it creates the
+  file if missing (`SqliteQuestionAnswerStore.createForDownload`: `QuestionAnswerSchema.create` writes the full
+  version-5 schema into `.<name>.creating.tmp`, which is then moved into place, so a half-written file is never used)
+  and asks the entries feed from the file's cursor (revision 0 for a new file) in pages of 1,000, the contract's
+  largest. Entries carry the question, options (by position) and accepted answers with the file's own keys, so each
+  page is applied exactly like a sync page: one transaction with its cursor. The bank's last page (`hasMore: false`)
+  also writes `cosmos_download_complete = '1'` in that transaction; a bank Cosmos doesn't know (`404`) is marked
+  complete and stays empty. Settings shows the progress (databases ready, entries so far, the current bank) and
+  **Cancel**. A cancel, a failure (offline, server trouble, sign-in needed) or quitting the app leaves every saved
+  page in place; **Continue download** carries on from the cursor. Measured against a local fake feed: 58,200 entries
+  in 60 pages took about 2 seconds of app and file work on an Apple-silicon Mac, writing about 45 MB; the real time
+  is mostly the network (roughly 50 MB of JSON).
+- **"Downloaded".** Each routine file's `metadata.qa_source` says where it came from (`QuestionAnswerOrigin`,
+  `core:persistence`):
+
+    | File | `qa_source` | Course routines |
+    | --- | --- | --- |
+    | Missing | (none) | Refuse to start |
+    | Created by the first download | `cosmos`, no `cosmos_download_complete` | Refuse to start (partial) |
+    | Downloaded completely | `cosmos` and `cosmos_download_complete = '1'` | Use it |
+    | Seeded by an earlier version from its bundle | `bundled-legacy` (written the first time this version opens a file without `qa_source`) | Use it, signed in or not |
+
+  Course routines (Sagar Mein Yog, OLP, Seagull and MarineSamraj; DGS uses no bank) check their bank's file when they
+  start (`CourseAnswerBankStore.databaseReady`, a file check and one small read, remembered once usable) and refuse
+  with "Sign in to Cosmos and download the Q&A databases first (Settings → Cosmos sync)."; the app shows it in a dialog
+  with **Open Cosmos sync**, which opens Settings. Click and scroll routines are unaffected. Normal sync works only on
+  usable files, so it never creates a file or fills a partial one, and nothing is ever deleted or re-created to
+  "download again".
+- **Updating an existing installation.** Its files are already there, so nothing is downloaded: they are marked
+  `bundled-legacy` and keep syncing as before, from their own cursor, with every learned answer kept.
+- **The developer tool.** `python3 private/scripts/build_qa_database.py` still builds `private/qa/smy.db`, `olp.db`,
+  `seagull.db` and `marinesamraj.db` from the reviewed sources, for Cosmos's `npm run qa:import`; they are never
+  packaged.
 
 ### Cosmos accounts and machines
 
@@ -642,7 +690,7 @@ On desktop, everything is in `~/.autopilot/` (`%USERPROFILE%\.autopilot\` on Win
 | `history/run_history.preferences_pb` | The newest 200 runs | DataStore, one JSON document |
 | `databases/autopilot.db` | Saved course progress: user profiles, lessons, videos, assessment results, DGS study time | Room (`AppRoomDatabase`, schema version 1) |
 | `databases/course-progress.db` | The older progress database. Imported into `autopilot.db` on its first open and kept as a backup | SQLite |
-| `databases/qa/` | One writable bundled-and-learned Q&A database per routine. Older files are upgraded in place after a `<file>.before-v<version>.bak` copy; version 4 recomputes every stored `question_key` and `answer_key` with the app's rule, merging a row into a correctly keyed duplicate (learned answers win over bundled, Cosmos entries recorded in `qa_authoritative` over both); version 5 renames old file-name banks to plain names (`sagarmeinyog-ver-1.0.json` → `sagarmeinyog-v1`, `ces_qa.db` → `ces-qa-v1`, the Q&A sync contract's table) in `qa_questions` and `qa_authoritative`, merging the same way | SQLite (`PRAGMA user_version` 5) |
+| `databases/qa/` | One writable Q&A database per routine (Cosmos entries and learned answers), created by the first download or kept from an earlier version; `metadata.qa_source` says which. Older files are upgraded in place after a `<file>.before-v<version>.bak` copy; version 4 recomputes every stored `question_key` and `answer_key` with the app's rule, merging a row into a correctly keyed duplicate (learned answers win over bundled, Cosmos entries recorded in `qa_authoritative` over both); version 5 renames old file-name banks to plain names (`sagarmeinyog-ver-1.0.json` → `sagarmeinyog-v1`, `ces_qa.db` → `ces-qa-v1`, the Q&A sync contract's table) in `qa_questions` and `qa_authoritative`, merging the same way | SQLite (`PRAGMA user_version` 5) |
 | `extensions/chrome/` | The unpacked Chrome extension, rewritten at every start | Files |
 | `logs/` | Debug-run logs (Windows debug launcher) | Text |
 
@@ -760,7 +808,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ./gradlew iosSimulatorA
 | Storage | `PreferencesRoutineRepositoryTest`, `ActivityTest` | Saving and reading back |
 | Link | `JvmLocalBridgeTest` | Long polling and header checks |
 | Screens | `*ScreenUiTest`, `HomeScreensUiTest` | What each state shows. Set `UI_TEST_SHOT_DIR` to save images |
-| Wiring | `AppWiringTest`, `BrowserExtensionTest`, `BundledAnswerBankTest` | Registration, extension ID, port agreement, permissions and packaged routine Q&A databases |
+| Wiring | `AppWiringTest`, `BrowserExtensionTest`, `QaSqliteOnlyTest`, `QaImportSourceKeysTest` | Registration, extension ID, port agreement, permissions; no packaged Q&A database and nothing created without a download; keys of the files Cosmos imports |
 | Browser | `shared` `integration/` (`LiveChromeExtensionTest`, `LiveCourseAutomationTest`, `ProgressCollectorBrowserTest`, `DgsCollectorBrowserTest`) | The extension's scripts in a real browser engine |
 
 Two tests are opt-in because they do real things:

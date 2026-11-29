@@ -12,8 +12,8 @@ import java.io.File
  * `sync_state` table. SQLite can't change a CHECK constraint in place, so `qa_answers` is rebuilt.
  *
  * Version 3 adds `qa_authoritative`: the questions an admin corrected in the remote service. Their
- * remote answers replace every local answer, and the record outlives the question row, so a later
- * bundle merge or an automatic save never brings the old answer back. Since Cosmos became the source of truth for
+ * remote answers replace every local answer, and the record outlives the question row, so an automatic save never
+ * brings the old answer back (bundle merges, which it also guarded against, ended in 1.9.0). Since Cosmos became the source of truth for
  * every approved entry, the table records every question an applied entry owns, not only corrections (no schema change).
  *
  * Version 4 repairs keys: every `question_key` and `answer_key` is recomputed with [QuestionAnswerText],
@@ -41,8 +41,8 @@ internal object QuestionAnswerSchema {
     fun version(db: SQLiteConnection): Int = db.prepare("PRAGMA user_version").use { row -> if (row.step()) row.getLong(0).toInt() else 0 }
 
     /**
-     * Upgrades [db] (the file [databaseFile]) to [VERSION]. [backup] is false only for a file that was
-     * just copied from the bundle and holds no user data yet.
+     * Upgrades [db] (the file [databaseFile]) to [VERSION]. [backup] is false only for a file that holds no user
+     * data yet (tests build such files).
      */
     fun upgrade(db: SQLiteConnection, databaseFile: File, backup: Boolean) {
         val from = version(db)
@@ -54,6 +54,39 @@ internal object QuestionAnswerSchema {
             db.exec(AUTHORITATIVE_TABLE)
             if (from < 4) repairKeys(db)
             if (from < 5) renameBanks(db)
+            db.exec("PRAGMA user_version = $VERSION")
+            db.exec("COMMIT")
+        } catch (error: Throwable) {
+            runCatching { db.exec("ROLLBACK") }
+            throw error
+        }
+    }
+
+    /**
+     * Writes the complete current schema into [db], an empty file the app is creating for the first download from
+     * Cosmos (owner decision, 29 November 2026: no Q&A file ships with the app). It is the schema
+     * `private/scripts/build_qa_database.py` writes and [upgrade] gives older files, at [VERSION].
+     */
+    fun create(db: SQLiteConnection) {
+        db.exec("BEGIN IMMEDIATE")
+        try {
+            db.exec("CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            db.exec(
+                "CREATE TABLE qa_questions (id INTEGER PRIMARY KEY, bank_name TEXT NOT NULL, module TEXT NOT NULL, " +
+                    "question_text TEXT NOT NULL, question_key TEXT NOT NULL, " +
+                    "compass_entry_id TEXT, compass_revision INTEGER, compass_created INTEGER NOT NULL DEFAULT 0, " +
+                    "UNIQUE(bank_name, module, question_key))",
+            )
+            db.exec("CREATE INDEX qa_questions_compass_entry ON qa_questions(compass_entry_id)")
+            db.exec(
+                "CREATE TABLE qa_options (question_id INTEGER NOT NULL REFERENCES qa_questions(id) ON DELETE CASCADE, " +
+                    "position INTEGER NOT NULL, option_text TEXT NOT NULL, PRIMARY KEY(question_id, position))",
+            )
+            db.exec(ANSWERS_TABLE)
+            db.exec("CREATE UNIQUE INDEX qa_answers_client_id ON qa_answers(client_id)")
+            db.exec(SYNC_STATE_TABLE)
+            db.exec(AUTHORITATIVE_TABLE)
+            db.exec("INSERT INTO metadata(key,value) VALUES ('format','autopilot-routine-qa.v1')")
             db.exec("PRAGMA user_version = $VERSION")
             db.exec("COMMIT")
         } catch (error: Throwable) {

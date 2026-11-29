@@ -20,6 +20,9 @@ import com.jagdeep.shared.cosmos.CosmosSync
 import com.jagdeep.shared.cosmos.CosmosSyncOutcome
 import com.jagdeep.shared.cosmos.CosmosSyncState
 import com.jagdeep.shared.cosmos.CosmosTemporaryPassword
+import com.jagdeep.shared.cosmos.QaBankFile
+import com.jagdeep.shared.cosmos.QaBankStatus
+import com.jagdeep.shared.cosmos.QaDatabasesState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +82,7 @@ class CosmosSyncEngine(
     private var runLogRetry: Job? = null
     private var runLogFailures = 0
     private var machineIdentity: MachineIdentity? = null
+    private var qaDownload: Job? = null
 
     /** Restores a saved session and syncs once; call once at app start. */
     fun start() {
@@ -100,6 +104,7 @@ class CosmosSyncEngine(
         }
         scope.launch {
             val saved = runCatching { credentials.data.first() }.getOrNull()
+            refreshQaDatabases()
             refreshPendingCount()
             refreshRunLogCount()
             // A sign-in that finished first has already asked for its own sync.
@@ -150,6 +155,8 @@ class CosmosSyncEngine(
             return CosmosSignInResult.SignedIn
         }
         log("Signed in to Cosmos")
+        // Settings reads which Q&A databases are missing as soon as sign-in returns, to offer the first download.
+        refreshQaDatabases()
         syncNow()
         uploadRunLogs()
         return CosmosSignInResult.SignedIn
@@ -199,6 +206,7 @@ class CosmosSyncEngine(
             catch (_: Exception) { false }
         }
         mutableState.update { it.copy(passwordChangeRequired = false) }
+        refreshQaDatabases()
         log("Changed the Cosmos password")
         if (!stored) log("Couldn't update the saved Cosmos session; sign in again if syncing stops")
         syncNow()
@@ -270,6 +278,7 @@ class CosmosSyncEngine(
         wire.firstSeenAt, wire.lastSeenAt, wire.approvedAt, wire.account?.id, wire.account?.name, wire.account?.email)
 
     override suspend fun signOut() {
+        qaDownload?.cancel()
         retryLater?.cancel()
         debounce?.cancel()
         currentSync?.cancel()
@@ -356,6 +365,8 @@ class CosmosSyncEngine(
         var sent = 0
         val outcome = try {
             for (bank in local.banks) {
+                // Only complete files sync; the first download ([downloadQaDatabases]) fills the others.
+                if (local.status(bank) != QaBankStatus.Ready) continue
                 // Upload first: a confirmed answer reaches the admin's review before Cosmos's answer replaces it here.
                 sent += push(bank)
                 downloaded += pull(bank)
@@ -395,6 +406,96 @@ class CosmosSyncEngine(
             retryLater = scope.launch { delay(wait); syncNow() }
         } else if (outcome == CosmosSyncOutcome.Synced) failures = 0
     }
+
+    override fun downloadQaDatabases() {
+        if (qaDownload?.isActive == true) return
+        qaDownload = scope.launch { downloadQaDatabasesOnce() }
+    }
+
+    override fun cancelQaDownload() { qaDownload?.cancel() }
+
+    /** Waits for a running download to end (tests). */
+    internal suspend fun awaitQaDownload() { qaDownload?.join() }
+
+    override suspend fun qaBankSizes(): Map<String, Int>? {
+        if (state.value.account == null || state.value.passwordChangeRequired) return null
+        return try { authed(networkAttempts = 1) { token -> api.banks(token) }.associate { it.bank to it.entryCount } }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { null }
+    }
+
+    /**
+     * The first download: creates each missing routine file (empty, current schema) and fills it from the entries
+     * feed from revision 0, [DOWNLOAD_PAGE_SIZE] entries a page (the contract's largest). Each page is one
+     * transaction with its cursor, and the last page also marks the file complete, so a cancelled or failed download
+     * leaves a consistent file that the next download continues. Complete files are skipped.
+     */
+    private suspend fun downloadQaDatabasesOnce() {
+        if (runCatching { credentials.data.first() }.getOrNull() == null || state.value.passwordChangeRequired) {
+            updateQa { it.copy(problem = CosmosSyncOutcome.SignInNeeded, cancelled = false) }
+            return
+        }
+        updateQa { it.copy(downloading = true, currentBank = null, entriesDownloaded = 0, problem = null, cancelled = false) }
+        log("Q&A databases: download started")
+        val outcome = try {
+            for (bank in local.banks) {
+                if (local.status(bank) == QaBankStatus.Ready) continue
+                if (!local.create(bank)) throw StorageProblem()
+                updateQa { it.copy(currentBank = bank) }
+                refreshQaDatabases()
+                downloadBank(bank)
+                refreshQaDatabases()
+            }
+            CosmosSyncOutcome.Synced
+        } catch (cancelled: CancellationException) {
+            updateQa { it.copy(downloading = false, currentBank = null, cancelled = true) }
+            log("Q&A databases: download stopped; it continues where it stopped next time")
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { refreshQaDatabases() }
+            throw cancelled
+        } catch (_: SignInNeeded) { CosmosSyncOutcome.SignInNeeded }
+        catch (_: PasswordChangeNeeded) { CosmosSyncOutcome.SignInNeeded }
+        catch (_: StorageProblem) { CosmosSyncOutcome.StorageProblem }
+        catch (error: CosmosApiException) { when (error) {
+            is CosmosApiException.Offline -> CosmosSyncOutcome.Offline
+            is CosmosApiException.RateLimited -> CosmosSyncOutcome.RateLimited
+            else -> CosmosSyncOutcome.ServerTrouble
+        } }
+        catch (_: Exception) { CosmosSyncOutcome.ServerTrouble }
+        refreshQaDatabases()
+        updateQa { it.copy(downloading = false, currentBank = null, problem = outcome.takeIf { it != CosmosSyncOutcome.Synced }) }
+        val entries = state.value.qaDatabases.entriesDownloaded
+        log(if (outcome == CosmosSyncOutcome.Synced) "Q&A databases: download finished, $entries entries" else "Q&A databases: download stopped after $entries entries: $outcome")
+        refreshPendingCount()
+    }
+
+    private suspend fun downloadBank(bank: String) {
+        var after = local.lastRevision(bank) ?: throw StorageProblem()
+        repeat(MAX_DOWNLOAD_PAGES) {
+            val page = try { authed { token -> api.entries(token, bank, after, DOWNLOAD_PAGE_SIZE) } }
+            catch (_: CosmosApiException.NotFound) {
+                // Cosmos has no such bank (yet): the file stays empty, and later syncs fill it like any other.
+                if (!local.apply(bank, emptyList(), after, complete = true)) throw StorageProblem()
+                return
+            }
+            val next = maxOf(after, page.nextAfter)
+            val last = !page.hasMore || next == after
+            if (!local.apply(bank, page.entries.filter { it.bank == bank }, next, complete = last)) throw StorageProblem()
+            updateQa { it.copy(entriesDownloaded = it.entriesDownloaded + page.entries.size) }
+            if (last) return
+            after = next
+        }
+        throw StorageProblem()
+    }
+
+    /** Reads which routine Q&A files exist and are complete. */
+    private suspend fun refreshQaDatabases() {
+        val banks = try { local.banks.map { bank -> QaBankFile(bank, local.status(bank)) } }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { return }
+        updateQa { it.copy(banks = banks) }
+    }
+
+    private fun updateQa(change: (QaDatabasesState) -> QaDatabasesState) = mutableState.update { it.copy(qaDatabases = change(it.qaDatabases)) }
 
     private suspend fun pull(bank: String): Int {
         var after = local.lastRevision(bank) ?: throw StorageProblem()
@@ -547,6 +648,9 @@ class CosmosSyncEngine(
 
     private companion object {
         const val PAGE_SIZE = 500
+        /** The contract's largest page, for the first download (about 59 pages for 58,000 entries). */
+        const val DOWNLOAD_PAGE_SIZE = 1_000
+        const val MAX_DOWNLOAD_PAGES = 10_000
         const val BATCH_SIZE = 100
         const val RUN_LOG_BATCH = 20
         const val MAX_PAGES = 1_000

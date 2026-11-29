@@ -43,7 +43,7 @@ class QuestionAnswerBankRenameTest {
 
     @Test fun a_version_4_file_renames_every_table_keeps_answers_and_learned_state_and_keeps_a_backup() = runBlocking {
         val installed = version4File("smy.db")
-        val store = SqliteQuestionAnswerStore(installed) { plainBundle().inputStream() }
+        val store = SqliteQuestionAnswerStore(installed)
 
         // Everything reads under the new names.
         val entries = store.entries("sagarmeinyog-v1")!!.associateBy { it.question }
@@ -58,7 +58,7 @@ class QuestionAnswerBankRenameTest {
         driver.open(installed.absolutePath).use { db ->
             assertEquals(QuestionAnswerSchema.VERSION, QuestionAnswerSchema.version(db))
             assertEquals(5, QuestionAnswerSchema.VERSION)
-            assertEquals(setOf("sagarmeinyog-v1", "ces-qa-v1", "bank-v1"), db.texts("SELECT DISTINCT bank_name FROM qa_questions"))
+            assertEquals(setOf("sagarmeinyog-v1", "ces-qa-v1"), db.texts("SELECT DISTINCT bank_name FROM qa_questions"))
             assertEquals(setOf("sagarmeinyog-v1"), db.texts("SELECT DISTINCT bank_name FROM qa_authoritative"))
             assertEquals(1L, db.long("SELECT count(*) FROM qa_questions WHERE question_text='Twin?'"))
             // Learned, confirmed and upload state stay with the answer.
@@ -84,11 +84,10 @@ class QuestionAnswerBankRenameTest {
 
     @Test fun renaming_is_idempotent_and_writes_one_backup() = runBlocking {
         val installed = version4File("olp.db")
-        val bundle = plainBundle()
-        SqliteQuestionAnswerStore(installed) { bundle.inputStream() }.entries("sagarmeinyog-v1")
+        SqliteQuestionAnswerStore(installed).entries("sagarmeinyog-v1")
         val first = snapshot(installed)
         // A restart, and an explicit second upgrade, change nothing.
-        SqliteQuestionAnswerStore(installed) { bundle.inputStream() }.entries("sagarmeinyog-v1")
+        SqliteQuestionAnswerStore(installed).entries("sagarmeinyog-v1")
         driver.open(installed.absolutePath).use { db -> QuestionAnswerSchema.upgrade(db, installed, backup = true) }
         assertEquals(first, snapshot(installed))
         assertEquals(listOf("olp.db.before-v5.bak"), root.listFiles()!!.map { it.name }.filter { it.endsWith(".bak") })
@@ -120,15 +119,6 @@ class QuestionAnswerBankRenameTest {
             db.sql("INSERT OR REPLACE INTO sync_state VALUES('cosmos_revision','7')")
             db.sql("INSERT OR REPLACE INTO metadata VALUES('superseded_requeued','1')")
             db.sql("INSERT OR REPLACE INTO metadata VALUES('cosmos_owns_entries','1')")
-        }
-    }
-
-    /** A bundle in the current schema with plain names only. */
-    private fun plainBundle(): File = File(root, "bundle-${System.nanoTime()}.db").also { file ->
-        driver.open(file.absolutePath).use { db ->
-            createCurrentSchema(db, file)
-            question(db, 1, "bank-v1", "From the bundle?", listOf("P", "Q"))
-            db.sql("INSERT INTO qa_answers(question_id,answer_text,answer_key,source) VALUES(1,'P','p','source')")
         }
     }
 

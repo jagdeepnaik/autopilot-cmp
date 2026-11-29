@@ -9,12 +9,14 @@ import com.jagdeep.home.domain.cosmos.CosmosSubmission
 import com.jagdeep.persistence.qa.KeyedAnswer
 import com.jagdeep.persistence.qa.PendingQuestionAnswer
 import com.jagdeep.persistence.qa.QuestionAnswerBankNames
+import com.jagdeep.persistence.qa.QuestionAnswerOrigin
+import com.jagdeep.shared.cosmos.QaBankStatus
 import com.jagdeep.persistence.qa.RemoteQuestionAnswer
 
 /**
  * Maps each Cosmos bank to its routine Q&A file. Entries are stored under their own `bankName`,
- * `module` and `questionKey` (the file's identity), so routines use them exactly like bundled
- * answers: exact matches only.
+ * `module` and `questionKey` (the file's identity), so routines use them with exact matches only.
+ * A bank's file exists only after the first download created it ([create]) or an earlier version seeded it.
  */
 class SqliteCosmosQaStore(
     private val files: SqliteCourseAnswerBanks,
@@ -27,7 +29,17 @@ class SqliteCosmosQaStore(
         return store.syncValue(REVISION_KEY)?.toLongOrNull() ?: if (store.pendingUploadCount() == null) null else 0L
     }
 
-    override suspend fun apply(bank: String, entries: List<CosmosEntry>, nextAfter: Long): Boolean {
+    override suspend fun apply(bank: String, entries: List<CosmosEntry>, nextAfter: Long): Boolean = apply(bank, entries, nextAfter, complete = false)
+
+    override suspend fun status(bank: String): QaBankStatus = when (files.routineOrigin(file(bank))) {
+        QuestionAnswerOrigin.Missing -> QaBankStatus.Missing
+        QuestionAnswerOrigin.CosmosPartial -> QaBankStatus.Partial
+        QuestionAnswerOrigin.BundledLegacy, QuestionAnswerOrigin.CosmosComplete -> QaBankStatus.Ready
+    }
+
+    override suspend fun create(bank: String): Boolean = files.createRoutineDatabase(file(bank))
+
+    override suspend fun apply(bank: String, entries: List<CosmosEntry>, nextAfter: Long, complete: Boolean): Boolean {
         val values = entries.map { entry ->
             RemoteQuestionAnswer(
                 entryId = entry.id,
@@ -43,7 +55,7 @@ class SqliteCosmosQaStore(
                 authoritative = entry.authoritative,
             )
         }
-        return files.routineStore(file(bank)).applyRemote(values, REVISION_KEY, nextAfter) != null
+        return files.routineStore(file(bank)).applyRemote(values, REVISION_KEY, nextAfter, complete) != null
     }
 
     override suspend fun pending(bank: String, limit: Int): List<CosmosSubmission>? =

@@ -26,7 +26,7 @@ class SqliteCosmosQaStoreTest {
 
     @AfterTest fun cleanUp() { root.deleteRecursively() }
 
-    /** An empty routine file in the shipped schema (before sync). */
+    /** An empty routine file in the schema earlier versions shipped (before sync). */
     private fun emptyBundle(): File = File(root, "bundle.db").also { file ->
         if (file.exists()) return@also
         BundledSQLiteDriver().open(file.absolutePath).use { db ->
@@ -38,7 +38,12 @@ class SqliteCosmosQaStoreTest {
         }
     }
 
-    private fun banks() = SqliteCourseAnswerBanks(File(root, "qa"), { emptyBundle().inputStream() })
+    /** An installation that already has its four routine files (seeded by an earlier version from its bundle). */
+    private fun banks(): SqliteCourseAnswerBanks {
+        val folder = File(root, "qa").apply { mkdirs() }
+        listOf("smy.db", "olp.db", "seagull.db", "marinesamraj.db").forEach { name -> File(folder, name).let { if (!it.exists()) emptyBundle().copyTo(it) } }
+        return SqliteCourseAnswerBanks(folder)
+    }
 
     private val options = listOf("Two", "Three")
 
