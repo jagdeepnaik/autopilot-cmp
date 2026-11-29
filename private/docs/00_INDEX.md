@@ -14,6 +14,7 @@ Start with the group you need. All links are local to this repository.
 - [Home server setup](common/09_SET_UP_HOME_SERVER_AND_WINDOWS_VM.md)
 - [Mac-local VM setup](common/10_SET_UP_MAC_LOCAL_BUILD_VMS.md)
 - [CMP project and dev standard](common/01_CMP_PROJECT_STANDARD_AND_MIGRATION.md)
+- [Signing in to Cosmos and sessions (shared with Cosmos, read-only copy)](shared/04_SIGN_IN_AND_SESSIONS.md)
 - [Git guide](common/02_GIT_GUIDE.md)
 - [Detailed SSH tutorial and config explanation](common/03_UNDERSTAND_SSH_AND_KEYS.md)
 
