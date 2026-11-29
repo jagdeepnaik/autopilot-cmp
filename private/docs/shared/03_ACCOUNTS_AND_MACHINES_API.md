@@ -90,8 +90,23 @@ again. It is a convenience only: the website does not need it.
 - A temporary password (`mustChangePassword`) must be changed first, on the website (`POST
   /api/auth/change-password`) or in the app.
 - Forgotten password: the email-code reset works from any browser and never reveals whether an account exists.
-- Website sessions end when the account is disabled, when the admin resets its password, or when the account holder
-  changes the password (other sessions only). Approving or revoking a machine affects app sessions only.
+- Each sign-in on the website (password, the one-time link, or the new session after a password change) starts a
+  **website session** for that browser, held in the `cosmos_token` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` in
+  production). Like a Google account on a device (owner decision, 29 November 2026), a website session has no absolute
+  limit: it stays signed in while the browser is used and ends after 180 days without use. Cosmos renews it on use (at
+  most every 10 minutes) by answering with a fresh `cosmos_token` cookie for the same session; only the cookie is
+  renewed, never a Bearer token.
+- Website sessions end when that browser signs out, when it is signed out from Settings → Signed-in browsers, when the
+  account is disabled, when the admin resets its password, or when the account holder changes or resets the password
+  (all website sessions, including after a password change in the app). Approving or revoking a machine affects app
+  sessions only.
+- Settings → Signed-in browsers (the account's own sessions only, website sessions only; an app token answers `403`):
+    - `GET /api/auth/sessions` answers `{ "sessions": [{ "id", "label", "signedInAt", "lastUsedAt", "current" }] }`,
+      the most recently used first; `label` is the browser and system (for example "Chrome on macOS"); the full
+      browser string and the IP address are never stored.
+    - `DELETE /api/auth/sessions/{id}` answers `204`, or `404` when it is not one of the account's live sessions;
+      signing out the current browser also clears its cookie.
+    - `DELETE /api/auth/sessions/others` answers `{ "signedOut": <count> }` and keeps the current browser signed in.
 
 ## Admin routes (website and app)
 
