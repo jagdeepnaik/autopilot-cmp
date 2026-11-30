@@ -160,7 +160,9 @@ scp_retry() {
     [ -n "$jump" ] && options+=(-o "ProxyCommand=ssh -o ControlPath=none -o ServerAliveInterval=10 -W %h:%p $jump")
     rm -f "$local_file"
     for attempt in $(seq 1 30); do
-        printf 'reget "%s" "%s"\n' "$remote" "$local_file" | sftp "${options[@]}" -b - "$host" >/dev/null 2>&1 && return 0
+        # sftp keeps the remote file's mode (owner-only from Windows); downloads must be world-readable.
+        printf 'reget "%s" "%s"\n' "$remote" "$local_file" | sftp "${options[@]}" -b - "$host" >/dev/null 2>&1 \
+            && chmod 644 "$local_file" && return 0
         echo "Copy attempt $attempt of 30 stopped at $( [ -f "$local_file" ] && wc -c <"$local_file" | tr -d ' ' || echo 0) bytes; resuming." >&2
         sleep 3
     done
@@ -1397,7 +1399,7 @@ pstep "Upload $version to $server"
 local names=() name
 while IFS=$'\t' read -r _ _ name _ _ _; do names+=("$stage/$name"); done <"$files_tsv"
 ssh "$server" "mkdir -p '$downloads_dir/${version:?}.uploading'" || pfail "couldn't create the upload folder on $server."
-rsync -a --checksum "${names[@]}" "$server:$downloads_dir/$version.uploading/" || pfail "the upload to $server failed; the published manifest is unchanged."
+rsync -a --chmod=D755,F644 --checksum "${names[@]}" "$server:$downloads_dir/$version.uploading/" || pfail "the upload to $server failed; the published manifest is unchanged."
 # The new folder replaces any older copy of this version, then the manifest is swapped in one rename. Both steps hold
 # .publish.lock, which Cosmos's downloads-prune job (deleting releases the admin removed) also takes.
 ssh "$server" "set -e; cd '$downloads_dir'; exec 9>.publish.lock; flock -w 60 9
