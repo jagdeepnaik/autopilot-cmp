@@ -5,6 +5,11 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Sign in to Cosmos first.** AutoPilot now opens on **Sign in to Cosmos** and shows nothing else until it is signed in, on Mac, Windows, Linux and Android, because Cosmos keeps the Q&A every app uses. The same screen asks for a new password after a temporary one, offers **Try again** while the admin hasn't approved this computer yet, and says why a session ended. Once signed in the app works offline; signing out, or Cosmos ending the session (30 days unused, 90 days after signing in, the computer removed, the account disabled), brings the screen back, and your routines, history and answers stay.
+- **The Q&A databases download by themselves** right after signing in, with progress and **Cancel** in Settings → Cosmos sync; a stopped download carries on at the next start, or with **Continue download**. The Download now / Later question is gone.
+- **Android signs in too.** The phone signs in to Cosmos like a computer and needs the admin's approval once (it counts towards the account's computer limit). Its sign-in is sealed with a key held in the Android Keystore. Course routines are still desktop only, so the phone downloads no Q&A.
+- A computer without secure storage for the sign-in (Linux without a keyring) shows what to install instead of opening.
+
 ## [1.9.1] - 2026-11-30
 
 - Android: the APK is now signed with AutoPilot's own release key instead of a debug key. **Install once by uninstalling the old AutoPilot first** (Android refuses an update signed with a different key; uninstalling removes the phone's routines and history). Later updates install over it as usual.

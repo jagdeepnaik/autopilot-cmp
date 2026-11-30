@@ -1,9 +1,36 @@
 package com.jagdeep.autopilot.platform
 
+import com.jagdeep.home.data.cosmos.KtorCosmosApi
 import com.jagdeep.home.domain.CourseAnswerBankStore
+import com.jagdeep.home.domain.cosmos.CosmosCredentials
+import com.jagdeep.home.domain.cosmos.CosmosSyncEngine
+import com.jagdeep.home.domain.cosmos.NoCosmosQaStore
+import com.jagdeep.persistence.preferences.AndroidKeystoreSecretBackend
+import com.jagdeep.persistence.preferences.SystemSecurePreferencesStore
 import com.jagdeep.shared.cosmos.CosmosSync
 import com.jagdeep.shared.cosmos.NoCosmosSync
+import io.ktor.client.engine.android.Android
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 
-// Course routines (and their Q&A files) are desktop only for now.
-internal actual fun createCosmosSync(answerBanks: CourseAnswerBankStore, scope: CoroutineScope, runLogs: RunLogServices, log: (String) -> Unit): CosmosSync = NoCosmosSync
+/**
+ * The Cosmos sign-in on Android, required before the app can be used (as on desktop). Course routines and their Q&A
+ * files are desktop only for now, so the phone syncs no Q&A ([NoCosmosQaStore]) and downloads nothing.
+ */
+internal actual fun createCosmosSync(answerBanks: CourseAnswerBankStore, scope: CoroutineScope, runLogs: RunLogServices, log: (String) -> Unit): CosmosSync {
+    val url = AndroidBuildInfo.COSMOS_URL.takeIf(KtorCosmosApi::isAllowedBaseUrl) ?: return NoCosmosSync
+    // The refresh token goes only to a file sealed with a key held in the Android Keystore: never to plain preferences.
+    val secret = AndroidKeystoreSecretBackend(File(AndroidPlatform.context.filesDir, "secure/cosmos-refresh-token.bin"), "autopilot_cosmos")
+    val engine = CosmosSyncEngine(
+        api = KtorCosmosApi(url, AndroidBuildInfo.BUILD_IDENTITY, Android.create()),
+        local = NoCosmosQaStore,
+        credentials = SystemSecurePreferencesStore(secret, CosmosCredentials.serializer()),
+        scope = scope,
+        now = System::currentTimeMillis,
+        deviceName = "AutoPilot on Android",
+        log = log,
+        machine = createMachineIdentifierSource(),
+    )
+    engine.start()
+    return engine
+}

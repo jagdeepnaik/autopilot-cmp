@@ -211,9 +211,6 @@ fun SettingsScreen(
             })
         }
     }
-    state.qaDownloadOffer?.let { offer ->
-        com.jagdeep.settings.ui.components.QaDownloadDialog(offer, onDownload = viewModel::acceptQaDownload, onLater = viewModel::postponeQaDownload)
-    }
     if (setupOpen) AlertDialog(onDismissRequest = { setupOpen = false }, title = { Text("Chrome extension setup") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("1. Choose Show extension folder below.")

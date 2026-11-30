@@ -4,7 +4,7 @@
 
 This document follows the app from launch to the last click: what each part does, how the parts talk to each other, and how the app talks to Chrome. For setup and build commands, see the [README](../../../README.md) and [one-command builds](20_ONE_COMMAND_BUILDS.md).
 
-Updated 28 November 2026 for Cosmos Q&A sync (Cosmos is the source of truth for every approved entry), accounts and machines (the service was renamed from Compass); 13 November 2026 for the `shared` / `androidApp` / `desktopApp` layout, the course routines (Sagar Mein Yog automation, DGS E-Learning) and the `~/.autopilot` data folder. The web page helper and course helper routines were retired on 9 November 2026.
+Updated 1 December 2026 for the required Cosmos sign-in (the app's first screen, on desktop and Android); 28 November 2026 for Cosmos Q&A sync (Cosmos is the source of truth for every approved entry), accounts and machines (the service was renamed from Compass); 13 November 2026 for the `shared` / `androidApp` / `desktopApp` layout, the course routines (Sagar Mein Yog automation, DGS E-Learning) and the `~/.autopilot` data folder. The web page helper and course helper routines were retired on 9 November 2026.
 
 ## Contents
 
@@ -426,7 +426,11 @@ Each step is in the run log: `recovery.reloadRequested` (how long it stalled, ti
 
 ### Cosmos Q&A sync
 
-Sync is opt-in and desktop only: nothing reaches the network until you sign in to Cosmos under **Settings → Cosmos sync**. The contract is [the Q&A sync API](../shared/01_QA_SYNC_API.md).
+**The sign-in comes first** (owner decision, 1 December 2026). Cosmos keeps the Q&A every app uses, so until the app is signed in it shows only the **Sign in to Cosmos** screen, on Mac, Windows, Linux and Android; nothing about Q&A reaches the network before. The contracts are [the Q&A sync API](../shared/01_QA_SYNC_API.md) and [sign-in and sessions](../shared/04_SIGN_IN_AND_SESSIONS.md).
+
+- **The screen.** `App` (`shared`) asks `cosmosGate(state)` (`feature:settings` `domain/CosmosSignInModel.kt`): **Waiting** until the engine has read the saved sign-in (`CosmosSyncState.restored`, so the screen never flashes for a saved one), **SignIn** while there's no account, a new password is required, or the computer has no secure storage, otherwise **Open**. `CosmosSignInScreen` (`feature:settings` `ui/`) signs in, offers **Try again** while the computer waits for approval (the password stays in its field on screen only), asks for a new password after a temporary one, says why a session ended (expired, computer removed, account disabled), and on a computer without secure storage says what to install. On desktop it sits in `DesktopFrame`, which keeps the toolbar row's window buttons and dragging. `CosmosSignInModel` keeps the requests and the same messages as Settings; each finished request clears the password field.
+- **Offline.** Signed in, the app opens without a connection and syncs when it can. Only **Sign out** (Settings), or Cosmos ending the session (30 days unused, 90 days after the sign-in, a revoked computer, a disabled account), brings the screen back. The routines, history and Q&A files stay.
+- **Platforms.** Desktop as below. Android signs in exactly the same way (see [Cosmos accounts and machines](#cosmos-accounts-and-machines)); it has no course routines, so it syncs no Q&A (`NoCosmosQaStore`). iOS has no Cosmos yet and opens as before (`NoCosmosSync`, `signInRequired = false`).
 
 - **Signing in.** Email and password go once to `POST /api/auth/app/login`, with this computer's hashed machine ID (see [Cosmos accounts and machines](#cosmos-accounts-and-machines)); the password isn't kept. The refresh token is stored only in platform secure storage (macOS Keychain, Windows DPAPI in `~/.autopilot/secure/`, or the Linux Secret Service); the 15-minute access token lives only in memory. On a `401` the app refreshes once (the refresh token rotates, so the new one is saved before it's used; a lost refresh reply is retried once with the same token, which Cosmos accepts for 60 seconds) and retries; if Cosmos refuses again, the session is wiped and Settings asks you to sign in again. **Sign out** wipes the token and tells Cosmos when it's reachable.
 - **Order.** For each bank the app first sends its waiting answers (see Uploading), then downloads, so a confirmed answer that differs from Cosmos reaches the admin's review before Cosmos's answer replaces it on this computer.
@@ -459,17 +463,14 @@ Sync is opt-in and desktop only: nothing reaches the network until you sign in t
 
 No Q&A database ships with the app (owner decision, 29 November 2026): all Q&A lives on Cosmos for signed-in users.
 `shared/src/jvmMain/resources/` has no database (`QaSqliteOnlyTest` checks it), and nothing seeds, merges or checks a
-bundled file. Desktop only: Android has no course routines and no Cosmos sync, and shows nothing of this.
+bundled file. Desktop only: Android has no course routines, so it downloads nothing.
 
-- **The offer.** Right after the first sign-in that leaves sync usable (or after a temporary password is changed),
-  Settings checks the four routine files. If any is missing or unfinished and you haven't answered before, one dialog
-  lists Sagar Mein Yog, Ocean Learning Platform, Seagull CES and MarineSamraj with approximate entry counts (from
-  `GET /api/qa/banks`, or the built-in `QaBanks` counts when Cosmos can't be asked: about 700, 24,500, 34,000 and 0)
-  and offers **Download now** or **Later**. The answer is stored in settings (`AppPreferences.qaDownload`:
-  `NotAsked`, `Accepted` or `Later`, key `qa_download_choice`). Accepting is consent for ongoing Q&A sync; a later
-  sign-in with an unfinished download continues it. **Later** (or closing the dialog) is remembered, and
-  **Settings → Cosmos sync → Q&A databases** keeps a **Download Q&A databases** button. An installation whose four
-  files are all there is never asked and is recorded as `Accepted`, since it already synced.
+- **Automatic** (owner decision, 1 December 2026). The engine downloads every missing or unfinished file by itself: right
+  after a sign-in that leaves sync usable, right after a temporary password is changed, and at start with a saved
+  sign-in (so a cancelled, failed or interrupted download carries on). Nothing is asked. **Settings → Cosmos sync →
+  Q&A databases** shows the progress, **Cancel**, and **Continue download** for a download that stopped. The old
+  Download now / Later offer and its stored answer (`AppPreferences.qaDownload`, key `qa_download_choice`) are no
+  longer used; the key is still read so older settings load.
 - **The download** (`CosmosSyncEngine.downloadQaDatabases`). For each bank whose file isn't complete, it creates the
   file if missing (`SqliteQuestionAnswerStore.createForDownload`: `QuestionAnswerSchema.create` writes the full
   version-5 schema into `.<name>.creating.tmp`, which is then moved into place, so a half-written file is never used)
@@ -509,11 +510,11 @@ bundled file. Desktop only: Android has no course routines and no Cosmos sync, a
 Cosmos accounts are made only by the admin, and each works only on computers the admin approved. The contract is [accounts and machines](../shared/03_ACCOUNTS_AND_MACHINES_API.md).
 
 - **This computer's ID.** Sign-in sends `machineId`, the lowercase hex SHA-256 of `autopilot-machine-v1:` plus the computer's own identifier (macOS `IOPlatformUUID` from `ioreg`, Windows `MachineGuid` from the registry, Linux `/etc/machine-id`, Android `ANDROID_ID`), and `platform`. The raw identifier never leaves the computer, and neither it nor the hash is logged. `MachineIdentity` (`feature:home` `domain/cosmos`) hashes; `DesktopMachineIdentifier` and the Android source (`shared` `platform/MachineIdentifier*.kt`) read the identifier.
-- **Approval.** A computer the admin hasn't approved gets `MACHINE_PENDING`: Settings says it's waiting and offers **Try again** (the password stays in its field on screen only). `MACHINE_REVOKED` and `ACCOUNT_DISABLED` at sign-in, or later on any request or refresh, end the session and Settings says why.
-- **Temporary passwords.** After signing in with one (`mustChangePassword`), nothing syncs until **Settings → Cosmos sync** changes it (`POST /api/auth/app/change-password`, at least 12 characters; neither password is kept). A `PASSWORD_CHANGE_REQUIRED` answer later shows the same form.
+- **Approval.** A computer the admin hasn't approved gets `MACHINE_PENDING`: the sign-in screen says it's waiting and offers **Try again** (the password stays in its field on screen only). `MACHINE_REVOKED` and `ACCOUNT_DISABLED` at sign-in, or later on any request or refresh, end the session and the sign-in screen says why.
+- **Temporary passwords.** After signing in with one (`mustChangePassword`), the app stays on the sign-in screen until the new password is chosen there (`POST /api/auth/app/change-password`, at least 12 characters; neither password is kept). A `PASSWORD_CHANGE_REQUIRED` answer later shows the same form.
 - **Open Cosmos.** Signed in, **Open Cosmos** asks `POST /api/auth/app/browser-link` once and opens the returned one-time link in the default browser (`java.awt.Desktop` on desktop, an `ACTION_VIEW` intent on Android). The link is accepted only on the same site as the Cosmos address, and is never logged, shown or kept.
 - **Admin pages.** Only for the admin (`role` `admin`, kept with the session): **Settings → Accounts** (search, filter, create with a machine limit of 1 to 20 and a temporary password shown once with **Copy**, edit name and limit, disable or enable, reset password) and **Settings → Machines** (waiting computers first, approve or revoke; a `409` explains the account's machine limit). `CosmosAccountsViewModel`, `CosmosMachinesViewModel` and their screens are in `feature:settings`; they use only the `CosmosAdmin` contract in `feature:shared`, which the engine implements. Writes are sent once, never retried, so a lost reply can't create an account twice.
-- **Mobile.** Course routines and Cosmos sync are desktop only for now, so Android has the machine ID and browser opening ready but doesn't offer sign-in yet.
+- **Android.** Signs in like a computer (`shared` `platform/CosmosSyncFactory.android.kt`): `KtorCosmosApi` with Ktor's Android engine (the client lives in `feature:home` `src/jvmAndAndroidMain`, compiled into both the desktop and Android builds), the device label "AutoPilot on Android", `ANDROID_ID` hashed as above, and the refresh token sealed by `AndroidKeystoreSecretBackend` (`core:persistence`): a random AES-256-GCM key in the Android Keystore (alias `autopilot_cosmos`) encrypts it into `files/secure/cosmos-refresh-token.bin` in the app's private storage, written to a temporary file and moved into place. The phone counts towards the account's machine limit, and syncs no Q&A.
 
 ### Routine run logs (diagnostics)
 
@@ -750,7 +751,7 @@ The log is `LiveLog` in `feature:shared`, implemented by `MemoryLiveLog` in `sha
 
 ## 15. Privacy and security
 
-**One opt-in outside connection.** The app and extension contact nothing but each other, on this computer, until you sign in to Cosmos sync. Then the desktop app also talks to Cosmos over HTTPS, and only about Q&A banks: it downloads approved answers and sends the answers you confirmed, with their question, options, module, times and the app version, plus the sanitised run logs, the hashed ID of this computer for the admin's approval and, for the admin only, account administration. There's no analytics or telemetry. See [Cosmos Q&A sync](#cosmos-qa-sync) and [Cosmos accounts and machines](#cosmos-accounts-and-machines).
+**One outside connection: Cosmos.** The app needs a Cosmos sign-in before it can be used (since 1 December 2026), so its first screen sends your email, password (once, never kept) and the hashed ID of this computer or phone to Cosmos over HTTPS. Apart from that, and the update check, the app and extension contact nothing but each other on this computer. Signed in, the desktop app talks to Cosmos only about Q&A banks: it downloads approved answers and sends the answers you confirmed, with their question, options, module, times and the app version, plus the sanitised run logs, the hashed ID of this computer for the admin's approval and, for the admin only, account administration. There's no analytics or telemetry. See [Cosmos Q&A sync](#cosmos-qa-sync) and [Cosmos accounts and machines](#cosmos-accounts-and-machines).
 
 **What reaches the app from a page:**
 

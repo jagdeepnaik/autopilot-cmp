@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the Cosmos–AutoPilot hub: `~/Projects/Agents/CosmosAutoPilotHub/docs/shared/04_SIGN_IN_AND_SESSIONS.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 29 November 2026, against the Cosmos backend and website and the AutoPilot app (sources are named in
+Last checked: 1 December 2026, against the Cosmos backend and website and the AutoPilot app (sources are named in
 Part 2). Owner: Cosmos (the server owns sign-in; AutoPilot adapts to it).
 
 How every person signs in to Cosmos and out again, on every kind of computer and phone, and what happens behind the
@@ -57,9 +57,9 @@ Nobody can create their own Cosmos account: there is no "Create account" anywher
 | Where | What you sign in with | Needs the admin's approval of the computer? |
 | --- | --- | --- |
 | The **Cosmos website**, `https://cosmos.naikio.in`, in any browser: Mac, Windows or Linux computer, Android phone, iPhone or iPad | Email and password | No. The website works from any browser |
-| The **AutoPilot app** on macOS, Windows or Linux, under **Settings → Cosmos sync** | Email and password | Yes. Each computer is approved once per account |
+| The **AutoPilot app** on macOS, Windows, Linux or Android: its first screen, required before anything else | Email and password | Yes. Each computer or phone is approved once per account |
 | **Open Cosmos** in a signed-in AutoPilot app | Nothing more: the app signs your default browser in for you | The app itself must already be signed in on an approved computer |
-| The **AutoPilot app on Android** (and iPhone) | Not offered yet: the app has no Cosmos sync section on phones | Not applicable |
+| The **AutoPilot app on iPhone** | Not built yet | Not applicable |
 
 The website and the app are signed in **separately**. Signing in to one does not sign in the other (except Open
 Cosmos, which signs in the browser on purpose), and signing out of one does not sign out the other.
@@ -131,16 +131,22 @@ From the account menu (**Change password**) or **Settings → Change password**:
 twice (at least 12 characters, different from the current one). Every other browser and every AutoPilot app of the
 account is signed out; this browser carries on with a new session.
 
-### The AutoPilot app on a computer
+### The AutoPilot app on a computer or phone
 
-Cosmos sync is **opt-in**: the app contacts Cosmos only after you sign in, and it works fully without it.
+AutoPilot needs a Cosmos account (owner decision, 1 December 2026): Cosmos holds the Q&A that every app uses, so the
+app opens on the Cosmos sign-in and shows nothing else until it is signed in, on Mac, Windows, Linux and Android
+alike. Once signed in it works offline (see [Staying signed in](#staying-signed-in)). Before 1 December 2026 sign-in
+was optional, under Settings.
 
 #### Signing in
 
-1. Open **Settings → Cosmos sync**.
+1. Open AutoPilot. Without a sign-in it shows only the **Sign in to Cosmos** screen.
 2. Enter the Cosmos email and password; choose **Sign in**.
-3. If this computer is approved for the account, Settings shows **Signed in to Cosmos as <name>**, with **Sync now**,
-   **Open Cosmos** and **Sign out**, and the first sync starts. The admin also sees **Accounts** and **Machines**.
+3. If this computer is approved for the account, the app opens. **Settings → Cosmos sync** shows **Signed in to
+   Cosmos as <name>**, with **Sync now**, **Open Cosmos** and **Sign out**, and the first sync starts. The admin also
+   sees **Accounts** and **Machines**.
+4. On a computer, the first sign-in also downloads the Q&A databases at once (no question asked), with progress,
+   **Cancel** and **Continue**. Android has no course routines yet, so nothing is downloaded there.
 
 The password is sent once and never kept. Only an anonymous ID for the computer (a one-way hash) goes with it.
 
@@ -148,8 +154,9 @@ The password is sent once and never kept. Only an anonymous ID for the computer 
 
 The first sign-in from a new computer (each account counts its own computers) records the computer as **waiting**:
 
-- Settings says "This computer is waiting for the admin's approval. Ask the admin to approve it, then choose Try
-  again." The password stays in its field (on screen only) and the button becomes **Try again**. Nothing is synced.
+- The sign-in screen says "This computer is waiting for the admin's approval. Ask the admin to approve it, then
+  choose Try again." The password stays in its field (on screen only) and the button becomes **Try again**. The app
+  stays on this screen and nothing is synced.
 - The admin sees the computer on the **Machines** page (website or app), waiting computers first, labelled with the
   account and, for example, "AutoPilot on macOS".
 - Once approved, **Try again** signs in at once. The app does not keep asking by itself.
@@ -177,7 +184,7 @@ The first sign-in from a new computer (each account counts its own computers) re
 
 #### Temporary password in the app
 
-After signing in with a temporary password, Settings shows **Choose a new Cosmos password**: the current (temporary)
+After signing in with a temporary password, the sign-in screen shows **Choose a new Cosmos password**: the current (temporary)
 password and a new one of at least 12 characters. Nothing syncs until it is changed. Changing it signs out every
 browser and every other app of the account; this app stays signed in. The app offers this form only while a new
 password is required; to change a password at any other time, use the website.
@@ -186,15 +193,18 @@ password is required; to change a password at any other time, use the website.
 
 - The app keeps its sign-in in the computer's own secure storage (the macOS Keychain, Windows' protected storage for
   your Windows user, or the Linux keyring), so it stays signed in across restarts and updates.
+- Starting without a connection is fine: the app opens with the answers already on the computer and syncs when
+  Cosmos can be reached.
 - Each time it syncs it renews the sign-in. If AutoPilot does not reach Cosmos for **30 days**, or **90 days** after
-  the sign-in in any case, Settings says "Your Cosmos session ended. Sign in again to keep syncing." Signing in again
-  on an approved computer is immediate.
+  the sign-in in any case, or the admin revokes the computer or disables the account, the app goes back to the sign-in
+  screen with "Your Cosmos session ended. Sign in again." The routines, history and answers on the computer are kept.
+  Signing in again on an approved computer is immediate.
 
 #### Signing out
 
 **Settings → Cosmos sync → Sign out** removes the sign-in from this computer at once and tells Cosmos when it can be
-reached. Nothing else is touched: the routine files, learned answers and run logs stay on the computer, and the
-website stays signed in.
+reached, and the app returns to the sign-in screen. Nothing else is touched: the routine files, learned answers and
+run logs stay on the computer, and the website stays signed in.
 
 ### Open Cosmos from the app
 
@@ -209,9 +219,9 @@ computer's default browser already signed in to the website, without typing the 
 ### Android and iPhone
 
 - **The website** works in any phone browser, exactly as on a computer.
-- **The AutoPilot app on Android** has no Cosmos sync section yet: course routines and Cosmos sync are desktop only.
-  The app can already compute its computer ID and open the browser, ready for later, but it offers no sign-in. It
-  still checks Cosmos's public downloads list for updates, which needs no sign-in.
+- **The AutoPilot app on Android** signs in exactly as on a computer, as its first screen, and the phone is approved
+  by the admin like a computer (it counts towards the account's machine limit). Course routines are desktop only, so
+  the phone downloads no Q&A databases; it still checks Cosmos's downloads list for updates.
 - **iPhone and iPad:** no Cosmos sync and no computer ID.
 
 ### What the admin can do
@@ -541,7 +551,7 @@ revoked and `session_version` raised; `204`. The session in use carries on.
 
 #### Sign-in results in the app
 
-| Cosmos answer | `CosmosSignInResult` | Settings shows |
+| Cosmos answer | `CosmosSignInResult` | The sign-in screen shows |
 | --- | --- | --- |
 | `200` | `SignedIn` | Signed in (or the password form when `mustChangePassword`) |
 | `401`, or another `4xx` | `WrongEmailOrPassword` | That email and password don't match a Cosmos account… |
@@ -561,10 +571,10 @@ Messages: `feature/settings/src/commonMain/…/settings/domain/SettingsViewModel
 
 | What happens | The app |
 | --- | --- |
-| Refresh answers `401` (expired, idle, revoked, reused, machine revoked, account disabled) | Clears the token from secure storage; Settings: "Your Cosmos session ended. Sign in again to keep syncing." |
+| Refresh answers `401` (expired, idle, revoked, reused, machine revoked, account disabled) | Clears the token from secure storage and returns to the sign-in screen: "Your Cosmos session ended. Sign in again." Local data is kept |
 | Refresh reply lost (no answer) | One retry with the same token, accepted by Cosmos within 60 seconds |
 | New refresh token cannot be saved | Sync fails and retries later; the stored token is now retired, so it works only within the 60-second grace; after that Cosmos treats it as reuse, revokes the session, and the app asks to sign in again |
-| Secure storage cannot be read at start | Treated as no saved session: Settings shows signed out |
+| Secure storage cannot be read at start | Treated as no saved session: the sign-in screen |
 | Access token refused, refresh succeeds | The call is repeated once with the new token |
 
 #### Where the app stores its sign-in
@@ -579,10 +589,12 @@ Messages: `feature/settings/src/commonMain/…/settings/domain/SettingsViewModel
 | macOS | Login Keychain, generic password, service `AutoPilot Cosmos`, account `refresh-token`, through `/usr/bin/security` | The value is Base64-encoded and sent on standard input, never as a process argument; a save is read back to confirm it (`MacKeychainSecretBackend`) |
 | Windows | `~/.autopilot/secure/AutoPilot_Cosmos-refresh-token.dpapi`, encrypted with DPAPI for the signed-in Windows user | Written to a temporary file, then moved atomically (`WindowsDpapiSecretBackend`) |
 | Linux | Secret Service through `/usr/bin/secret-tool`, attributes `service=AutoPilot Cosmos`, `account=refresh-token` | Only when `secret-tool` exists and is executable; value on standard input (`LinuxSecretToolBackend`) |
-| Android, iOS | Nothing: Cosmos sync is not created (`NoCosmosSync`) | |
+| Android | A random AES-256-GCM key in the Android Keystore (alias `autopilot_cosmos`, never leaves the Keystore) encrypts the value into a file in the app's private storage | Written to a temporary file, then moved atomically; uninstalling the app removes both |
+| iOS | Nothing: Cosmos sync is not created (`NoCosmosSync`) | |
 
 There is deliberately **no fallback** to an ordinary file or preferences. Without a backend (for example Linux without
-`secret-tool`) sync is shown as unavailable (`UnavailableCosmosSync`). Each storage command has a 15-second limit.
+`secret-tool`) the sign-in screen says AutoPilot can't keep a sign-in on this computer and names what to install
+(`UnavailableCosmosSync`), and the app can't be used until it can. Each storage command has a 15-second limit.
 
 #### Sign-out in the app
 

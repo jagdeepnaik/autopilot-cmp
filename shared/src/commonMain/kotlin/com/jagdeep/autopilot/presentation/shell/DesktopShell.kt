@@ -140,6 +140,42 @@ internal fun DesktopShell(
     }
 }
 
+/**
+ * The desktop window before the app opens (the Cosmos sign-in screen): the same frame and toolbar row as
+ * [DesktopShell], so the window buttons and dragging keep working, with only the app's name in the row.
+ */
+@Composable
+internal fun DesktopFrame(
+    toolbarStartInset: Dp,
+    toolbarDragArea: @Composable (@Composable () -> Unit) -> Unit,
+    toolbarHeight: Dp = DesktopToolbarHeight,
+    appIcon: @Composable () -> Unit = {},
+    appName: String = "",
+    windowControls: @Composable () -> Unit = {},
+    toolbarBlankAreaModifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().background(colors.surfaceContainer)) {
+        toolbarDragArea {
+            Row(
+                Modifier.fillMaxWidth().height(toolbarHeight).padding(start = toolbarStartInset + 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                appIcon()
+                Text(appName, style = MaterialTheme.typography.titleSmall, color = colors.onSurface, maxLines = 1)
+                Spacer(toolbarBlankAreaModifier.weight(1f).height(toolbarHeight))
+                windowControls()
+            }
+        }
+        Box(
+            Modifier.weight(1f).fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp)
+                .clip(RoundedCornerShape(10.dp)).background(colors.surface),
+        ) { content() }
+    }
+}
+
 @Composable
 private fun Toolbar(
     state: ShellUiState,

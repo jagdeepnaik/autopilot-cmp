@@ -26,13 +26,14 @@ data class AppPreferences(
     val developerMode: Boolean = false,
     val assessmentSoundsEnabled: Boolean = true,
     /**
-     * The answer to the offer, after the first Cosmos sign-in, to download the routine Q&A databases. Accepting is
-     * consent for ongoing Q&A sync; an installation that already had its Q&A files counts as accepted.
+     * The answer to the old offer, after the first Cosmos sign-in, to download the routine Q&A databases. No longer
+     * read since 1.10.0: the Cosmos sign-in is required and the databases download by themselves. Kept so settings
+     * saved by earlier versions still read the same.
      */
     val qaDownload: QaDownloadChoice = QaDownloadChoice.NotAsked,
 )
 
-/** See [AppPreferences.qaDownload]. [Later] leaves a Download Q&A databases button in Settings → Cosmos sync. */
+/** See [AppPreferences.qaDownload] (no longer read). */
 enum class QaDownloadChoice { NotAsked, Accepted, Later }
 
 /**

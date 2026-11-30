@@ -75,7 +75,9 @@ kotlin {
             }
         }
 
+        // The secure store's generic part, shared by the desktop and Android builds (iOS has no secure store yet).
         androidMain {
+            kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
             dependencies {
                 // Room Database
                 implementation(libs.androidx.room.sqlite.wrapper)
@@ -89,6 +91,7 @@ kotlin {
         }
 
         jvmMain {
+            kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
             dependencies {
                 // Windows DPAPI for SystemSecurePreferencesStore.
                 implementation(libs.jna.platform)

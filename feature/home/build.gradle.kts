@@ -26,9 +26,14 @@ kotlin {
             implementation(project(":core:ui"))
             implementation(project(":feature:shared"))
         }
-        jvmMain.dependencies {
-            // Cosmos Q&A sync client (the engine is supplied by the desktop app).
-            implementation(libs.ktor.client.core)
+        // The Cosmos HTTP client (KtorCosmosApi), shared by the desktop and Android builds; each app supplies the engine.
+        jvmMain {
+            kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
+            dependencies { implementation(libs.ktor.client.core) }
+        }
+        androidMain {
+            kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
+            dependencies { implementation(libs.ktor.client.core) }
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

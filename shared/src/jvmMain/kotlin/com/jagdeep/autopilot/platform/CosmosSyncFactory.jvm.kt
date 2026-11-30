@@ -64,7 +64,11 @@ private fun desktopName(): String {
     }
 }
 
-/** Desktop without platform secure storage: sync is shown as unavailable rather than storing tokens unsafely. */
+/**
+ * Desktop without platform secure storage: the sign-in can't be kept safely, so the sign-in screen says what to
+ * install and the app can't be used until then (sign-in is required), rather than storing tokens unsafely.
+ */
 private object UnavailableCosmosSync : CosmosSync by NoCosmosSync {
-    override val state: StateFlow<CosmosSyncState> = MutableStateFlow(CosmosSyncState(available = false))
+    override val state: StateFlow<CosmosSyncState> =
+        MutableStateFlow(CosmosSyncState(available = false, signInRequired = true, restored = true))
 }

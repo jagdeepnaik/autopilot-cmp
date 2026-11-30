@@ -41,8 +41,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Downloads approved Cosmos answers into the routine Q&A files and uploads the answers the user
- * confirmed. Opt-in and offline-first: it does nothing until the user signs in, every failure just
- * waits for the next attempt, and it never touches a running routine (routines keep reading the same
+ * confirmed. The app requires its sign-in before anything else (the sign-in screen); once signed in it is
+ * offline-first: every failure just waits for the next attempt, and it never touches a running routine (routines keep reading the same
  * files, which only ever gain exact, approved entries).
  *
  * The access token lives only in memory; the refresh token only in [credentials] (platform secure
@@ -65,7 +65,7 @@ class CosmosSyncEngine(
     /** This computer's identifier; only its hash ([MachineIdentity]) is sent, with every sign-in. */
     private val machine: MachineIdentifierSource = NoMachineIdentifier,
 ) : CosmosSync {
-    private val mutableState = MutableStateFlow(CosmosSyncState(available = true))
+    private val mutableState = MutableStateFlow(CosmosSyncState(available = true, signInRequired = true))
     override val state: StateFlow<CosmosSyncState> = mutableState.asStateFlow()
 
     private val requests = Channel<Unit>(Channel.CONFLATED)
@@ -111,7 +111,11 @@ class CosmosSyncEngine(
             if (saved != null && state.value.account == null) {
                 mutableState.update { it.copy(account = CosmosAccount(saved.userName, saved.role), passwordChangeRequired = saved.mustChangePassword) }
                 syncNow()
+                // A download that was cancelled, failed or interrupted by quitting carries on.
+                if (!saved.mustChangePassword) downloadQaDatabasesIfNeeded()
             }
+            // The sign-in screen waits for this, so a saved sign-in never shows it for a moment.
+            mutableState.update { it.copy(restored = true) }
             // Runs that ended while the app was closed, or while signed out.
             if (saved != null) uploadRunLogs()
         }
@@ -155,8 +159,9 @@ class CosmosSyncEngine(
             return CosmosSignInResult.SignedIn
         }
         log("Signed in to Cosmos")
-        // Settings reads which Q&A databases are missing as soon as sign-in returns, to offer the first download.
+        // Cosmos is the source of truth: the routine Q&A databases download at once (owner decision, 1 December 2026).
         refreshQaDatabases()
+        downloadQaDatabasesIfNeeded()
         syncNow()
         uploadRunLogs()
         return CosmosSignInResult.SignedIn
@@ -207,6 +212,7 @@ class CosmosSyncEngine(
         }
         mutableState.update { it.copy(passwordChangeRequired = false) }
         refreshQaDatabases()
+        downloadQaDatabasesIfNeeded()
         log("Changed the Cosmos password")
         if (!stored) log("Couldn't update the saved Cosmos session; sign in again if syncing stops")
         syncNow()
@@ -413,6 +419,11 @@ class CosmosSyncEngine(
     }
 
     override fun cancelQaDownload() { qaDownload?.cancel() }
+
+    /** Starts the download when a routine file is missing or unfinished (none on a device without routines). */
+    private fun downloadQaDatabasesIfNeeded() {
+        if (state.value.qaDatabases.needed.isNotEmpty()) downloadQaDatabases()
+    }
 
     /** Waits for a running download to end (tests). */
     internal suspend fun awaitQaDownload() { qaDownload?.join() }

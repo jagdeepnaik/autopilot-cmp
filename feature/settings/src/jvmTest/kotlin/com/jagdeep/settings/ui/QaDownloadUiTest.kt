@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.jagdeep.automation.InputAccess
 import com.jagdeep.automation.InputAccessGate
@@ -48,19 +49,13 @@ class QaDownloadUiTest {
         override suspend fun qaBankSizes() = mapOf("smy" to 689, "olp" to 24_464, "seagull" to 33_963, "marinesamraj" to 0)
     }
 
-    @Test fun after_the_first_sign_in_the_dialog_lists_the_banks_and_later_leaves_the_settings_button() = runDesktopComposeUiTest(1000, 2400) {
+    @Test fun after_the_first_sign_in_no_dialog_asks_and_the_settings_button_downloads() = runDesktopComposeUiTest(1000, 2400) {
         val sync = FakeSync()
         val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, cosmosSync = sync)
         setContent { AppTheme(darkTheme = false) { SettingsScreen(vm, {}, "1.0.0") } }
         onNodeWithText("Email").performScrollTo().performTextInput("person@example.com")
         onNodeWithText("Password").performTextInput("test-password")
         onNodeWithText("Sign in").performClick()
-        waitForIdle()
-        onNodeWithText("Download the Q&A databases?").assertExists()
-        listOf("Sagar Mein Yog", "Ocean Learning Platform", "Seagull CES", "MarineSamraj").forEach { onNodeWithText(it).assertExists() }
-        onNodeWithText("about 24,500 entries").assertExists()
-        onNodeWithText("689 entries").assertExists()
-        onNodeWithText("Later").performClick()
         waitForIdle()
         onNodeWithText("Download the Q&A databases?").assertDoesNotExist()
         assertEquals(0, sync.downloads)
@@ -70,22 +65,10 @@ class QaDownloadUiTest {
         // A running download shows its progress and can be cancelled.
         sync.state.value = sync.state.value.copy(qaDatabases = sync.state.value.qaDatabases.copy(downloading = true, currentBank = "smy", entriesDownloaded = 500))
         waitForIdle()
-        onNodeWithText("Downloading: 0 of 4 databases done, 500 entries so far (Sagar Mein Yog).").performScrollTo().assertExists()
+        // The view model picks the change up on its own dispatcher, so wait for the row rather than for idle.
+        val progress = "Downloading: 0 of 4 databases done, 500 entries so far (Sagar Mein Yog)."
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(progress, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Cancel").performClick()
         assertEquals(1, sync.cancels)
-    }
-
-    @Test fun download_now_starts_the_download() = runDesktopComposeUiTest(1000, 2400) {
-        val sync = FakeSync()
-        val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, cosmosSync = sync)
-        setContent { AppTheme(darkTheme = false) { SettingsScreen(vm, {}, "1.0.0") } }
-        onNodeWithText("Email").performScrollTo().performTextInput("person@example.com")
-        onNodeWithText("Password").performTextInput("test-password")
-        onNodeWithText("Sign in").performClick()
-        waitForIdle()
-        onNodeWithText("Download now").performClick()
-        waitForIdle()
-        assertEquals(1, sync.downloads)
-        onNodeWithText("Download the Q&A databases?").assertDoesNotExist()
     }
 }

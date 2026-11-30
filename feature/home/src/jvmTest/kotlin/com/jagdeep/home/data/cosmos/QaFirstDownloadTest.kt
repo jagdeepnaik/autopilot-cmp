@@ -86,14 +86,15 @@ class QaFirstDownloadTest {
         override fun rawIdentifier() = "TEST-UUID"
     }
 
-    private class Setup(val banks: SqliteCourseAnswerBanks, val api: FeedApi, val engine: CosmosSyncEngine)
+    private class Setup(val banks: SqliteCourseAnswerBanks, val api: FeedApi, val engine: CosmosSyncEngine, val credentials: Credentials)
 
     private fun setup(feed: Map<String, List<CosmosEntry>>): Setup {
         val banks = SqliteCourseAnswerBanks(folder)
         val api = FeedApi(feed)
-        val engine = CosmosSyncEngine(api, SqliteCosmosQaStore(banks), Credentials(), scope, now = System::currentTimeMillis,
+        val credentials = Credentials()
+        val engine = CosmosSyncEngine(api, SqliteCosmosQaStore(banks), credentials, scope, now = System::currentTimeMillis,
             deviceName = "AutoPilot on test", sleep = {}, machine = Machine)
-        return Setup(banks, api, engine)
+        return Setup(banks, api, engine, credentials)
     }
 
     private var revision = 0L
@@ -119,18 +120,38 @@ class QaFirstDownloadTest {
 
     private suspend fun download(setup: Setup) = withTimeout(120_000) { setup.engine.downloadQaDatabases(); setup.engine.awaitQaDownload() }
 
-    @Test fun a_new_installation_has_no_files_and_sync_alone_creates_none() = runBlocking {
+    @Test fun a_new_installation_has_no_files_until_it_signs_in_then_signing_in_downloads_every_database() = runBlocking {
         val setup = setup(smallFeed())
         setup.engine.start()
-        signIn(setup)
-        assertEquals(List(4) { QaBankStatus.Missing }, setup.engine.state.value.qaDatabases.banks.map { it.status })
-        // Sync after sign-in (without the user's choice) downloads nothing and creates no file.
-        withTimeout(10_000) { setup.engine.state.first { it.lastOutcome != null } }
-        assertEquals(CosmosSyncOutcome.Synced, setup.engine.state.value.lastOutcome)
+        withTimeout(10_000) { setup.engine.state.first { it.restored } }
+        // Signed out: nothing is created and nothing is asked of Cosmos.
         assertTrue(setup.api.requests.isEmpty())
         assertFalse(folder.exists() && folder.listFiles()!!.any { it.extension == "db" })
-        listOf("sagarmeinyog-v1", "oceantg-v1", "olp-apk-03-v1", "ces-qa-v1", "marinesamraj-public-v1").forEach { assertFalse(setup.banks.databaseReady(it), it) }
         assertEquals(QA_DATABASES_NEEDED, setup.banks.validate("sagarmeinyog-v1"))
+        // Cosmos is the source of truth: the first sign-in downloads every bank without being asked (1 December 2026).
+        signIn(setup)
+        withTimeout(120_000) { setup.engine.awaitQaDownload() }
+        assertEquals(List(4) { QaBankStatus.Ready }, setup.engine.state.value.qaDatabases.banks.map { it.status })
+        assertTrue(setup.api.requests.isNotEmpty())
+        assertTrue(setup.banks.databaseReady("sagarmeinyog-v1"))
+    }
+
+    @Test fun a_saved_sign_in_continues_an_unfinished_download_at_start() = runBlocking {
+        val feed = smallFeed()
+        val first = setup(feed)
+        first.api.failAfterPages = 1
+        signIn(first)
+        withTimeout(120_000) { first.engine.awaitQaDownload() }
+        assertTrue(first.engine.state.value.qaDatabases.needed.isNotEmpty())
+        // The next start, with the saved sign-in, carries on where it stopped.
+        val credentials = first.credentials
+        val api = FeedApi(feed)
+        val engine = CosmosSyncEngine(api, SqliteCosmosQaStore(SqliteCourseAnswerBanks(folder)), credentials, scope,
+            now = System::currentTimeMillis, deviceName = "AutoPilot on test", sleep = {}, machine = Machine)
+        engine.start()
+        withTimeout(10_000) { engine.state.first { it.restored } }
+        withTimeout(120_000) { engine.state.first { !it.qaDatabases.downloading && it.qaDatabases.needed.isEmpty() } }
+        assertEquals(List(4) { QaBankStatus.Ready }, engine.state.value.qaDatabases.banks.map { it.status })
     }
 
     @Test fun the_first_download_builds_every_database_from_the_feed_with_the_app_keys() = runBlocking {

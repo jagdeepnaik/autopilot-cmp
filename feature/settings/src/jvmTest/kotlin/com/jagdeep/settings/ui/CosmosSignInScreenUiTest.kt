@@ -1,0 +1,100 @@
+package com.jagdeep.settings.ui
+
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import com.jagdeep.settings.domain.CosmosGate
+import com.jagdeep.settings.domain.cosmosGate
+import com.jagdeep.shared.cosmos.CosmosAccount
+import com.jagdeep.shared.cosmos.CosmosPasswordChangeResult
+import com.jagdeep.shared.cosmos.CosmosSessionEnd
+import com.jagdeep.shared.cosmos.CosmosSignInResult
+import com.jagdeep.shared.cosmos.CosmosSync
+import com.jagdeep.shared.cosmos.CosmosSyncState
+import com.jagdeep.ui.themes.AppTheme
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** The required Cosmos sign-in that comes before the app (owner decision, 1 December 2026). */
+@OptIn(ExperimentalTestApi::class)
+class CosmosSignInScreenUiTest {
+    private class FakeSync(state: CosmosSyncState = CosmosSyncState(available = true, signInRequired = true, restored = true)) : CosmosSync {
+        override val state = MutableStateFlow(state)
+        val results = ArrayDeque<CosmosSignInResult>()
+        val attempts = mutableListOf<Pair<String, String>>()
+        var passwordChanges = 0
+        var signOuts = 0
+        override suspend fun signIn(email: String, password: String): CosmosSignInResult {
+            attempts += email to password
+            val result = results.removeFirstOrNull() ?: CosmosSignInResult.SignedIn
+            if (result == CosmosSignInResult.SignedIn) state.value = state.value.copy(account = CosmosAccount("Asha"))
+            return result
+        }
+        override suspend fun changePassword(currentPassword: String, newPassword: String): CosmosPasswordChangeResult {
+            passwordChanges++
+            state.value = state.value.copy(passwordChangeRequired = false)
+            return CosmosPasswordChangeResult.Changed
+        }
+        override suspend fun signOut() { signOuts++; state.value = state.value.copy(account = null, passwordChangeRequired = false) }
+        override fun syncNow() = Unit
+        override fun answersChanged() = Unit
+    }
+
+    @Test fun the_gate_opens_only_when_signed_in_and_never_flashes_while_the_saved_sign_in_loads() {
+        val required = CosmosSyncState(available = true, signInRequired = true)
+        assertEquals(CosmosGate.Waiting, cosmosGate(required))
+        assertEquals(CosmosGate.SignIn, cosmosGate(required.copy(restored = true)))
+        assertEquals(CosmosGate.SignIn, cosmosGate(required.copy(restored = true, account = CosmosAccount("Asha"), passwordChangeRequired = true)))
+        assertEquals(CosmosGate.Open, cosmosGate(required.copy(restored = true, account = CosmosAccount("Asha"))))
+        // No secure storage on this computer: the screen says so, and the app stays closed.
+        assertEquals(CosmosGate.SignIn, cosmosGate(CosmosSyncState(available = false, signInRequired = true, restored = true)))
+        // A platform without Cosmos (iOS for now) opens as before.
+        assertEquals(CosmosGate.Open, cosmosGate(CosmosSyncState()))
+    }
+
+    @Test fun a_wrong_password_is_explained_and_a_waiting_computer_offers_try_again_with_the_password_kept() = runDesktopComposeUiTest(800, 1000) {
+        val sync = FakeSync().apply { results += CosmosSignInResult.WrongEmailOrPassword; results += CosmosSignInResult.MachinePending }
+        setContent { AppTheme(darkTheme = false) { CosmosSignInScreen(sync, "AutoPilot", { Text("logo") }) } }
+        onNodeWithText("Sign in to Cosmos").assertExists()
+        onNodeWithText("Sign in").assertIsNotEnabled()
+        onNodeWithText("Email").performTextInput("asha@example.com")
+        onNodeWithText("Password").performTextInput("wrong-password")
+        onNodeWithText("Sign in").performClick()
+        waitForIdle()
+        onNodeWithText("That email and password don't match a Cosmos account. Check them and try again.").assertExists()
+        onNodeWithText("Password").performTextInput("right-password")
+        onNodeWithText("Sign in").performClick()
+        waitForIdle()
+        onNodeWithText("This computer is waiting for the admin's approval. Ask the admin to approve it, then choose Try again.").assertExists()
+        // The password stays (on screen only) so Try again can resend it.
+        onNodeWithText("Try again").performClick()
+        waitForIdle()
+        assertEquals(listOf("asha@example.com" to "right-password", "asha@example.com" to "right-password"), sync.attempts.drop(1))
+    }
+
+    @Test fun an_ended_session_says_why_and_a_temporary_password_is_changed_here() = runDesktopComposeUiTest(800, 1000) {
+        val sync = FakeSync(CosmosSyncState(available = true, signInRequired = true, restored = true, signInExpired = true, sessionEnd = CosmosSessionEnd.MachineRevoked))
+        setContent { AppTheme(darkTheme = false) { CosmosSignInScreen(sync, "AutoPilot", { Text("logo") }) } }
+        onNodeWithText("The admin removed this computer from your Cosmos account, so you were signed out. Ask the admin to approve it again.").assertExists()
+        sync.state.value = sync.state.value.copy(account = CosmosAccount("Asha"), passwordChangeRequired = true, signInExpired = false, sessionEnd = null)
+        waitForIdle()
+        onNodeWithText("Choose a new Cosmos password").assertExists()
+        onNodeWithText("Current password").performTextInput("temporary-pass")
+        onNodeWithText("New password").performTextInput("a-new-long-password")
+        onNodeWithText("Change password").performClick()
+        waitForIdle()
+        assertEquals(1, sync.passwordChanges)
+    }
+
+    @Test fun without_secure_storage_the_screen_says_what_to_install() = runDesktopComposeUiTest(800, 1000) {
+        val sync = FakeSync(CosmosSyncState(available = false, signInRequired = true, restored = true))
+        setContent { AppTheme(darkTheme = false) { CosmosSignInScreen(sync, "AutoPilot", { Text("logo") }) } }
+        onNodeWithText("AutoPilot can't keep a sign-in here").assertExists()
+        onNodeWithText("Email").assertDoesNotExist()
+    }
+}

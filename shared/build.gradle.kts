@@ -103,6 +103,9 @@ kotlin {
             implementation(libs.ui.tooling.preview)
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.core.ktx)
+            // Cosmos sign-in: the platform's HTTPS engine for feature:home's client.
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.android)
         }
 
         jvmMain.dependencies {

@@ -5,9 +5,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Opt-in Q&A sync with Cosmos: the routine Q&A banks, plus sanitised routine run logs for
- * diagnosing stuck routines. Course automation owns the engine;
- * Settings shows its state and signs in and out. Holds no credentials: tokens never leave the engine.
+ * Cosmos: the account the app requires before anything else (owner decision, 1 December 2026; the sign-in screen in
+ * App), the routine Q&A banks it keeps in step, and the sanitised routine run logs for diagnosing stuck routines.
+ * Course automation owns the engine; the sign-in screen and Settings show its state and sign in and out. Holds no
+ * credentials: tokens never leave the engine.
  */
 interface CosmosSync {
     val state: StateFlow<CosmosSyncState>
@@ -72,8 +73,15 @@ enum class CosmosSyncOutcome { Synced, Offline, ServerTrouble, RateLimited, Sign
 enum class CosmosSessionEnd { Expired, MachineRevoked, AccountDisabled }
 
 data class CosmosSyncState(
-    /** False where sync isn't offered (mobile, or no secure storage on this desktop). */
+    /** False where sync isn't offered (iOS, or no secure storage on this computer). */
     val available: Boolean = false,
+    /**
+     * True where the app may be used only once signed in to Cosmos (desktop and Android). With [available] false as
+     * well, this computer can't keep a sign-in (no secure storage) and the app can't be used until it can.
+     */
+    val signInRequired: Boolean = false,
+    /** True once the saved sign-in (if any) has been read at start, so the sign-in screen never flashes for it. */
+    val restored: Boolean = false,
     val account: CosmosAccount? = null,
     val syncing: Boolean = false,
     val lastSyncAtMillis: Long? = null,

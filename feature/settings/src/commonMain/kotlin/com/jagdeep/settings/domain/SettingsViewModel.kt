@@ -49,15 +49,8 @@ data class SettingsUiState(
     val runLogsAvailable: Boolean = false,
     /** A newer published build of this app, offered in About; null when there's none or the check failed. */
     val update: com.jagdeep.shared.update.AppUpdate? = null,
-    /** The offer to download the routine Q&A databases, shown once right after the first sign-in; null otherwise. */
-    val qaDownloadOffer: QaDownloadOffer? = null,
 )
 
-/** The first-download dialog: every bank with its approximate number of entries. */
-data class QaDownloadOffer(val banks: List<QaDownloadOfferBank>) {
-    val totalEntries: Int get() = banks.sumOf { it.entries }
-}
-data class QaDownloadOfferBank(val bank: String, val label: String, val entries: Int)
 
 private enum class HotKeyJob(val description: String, val keyIn: (AppPreferences) -> HotKey) {
     Toggle("starting and stopping", AppPreferences::toggleHotKey),
@@ -125,7 +118,6 @@ class SettingsViewModel(
             catch (_: Exception) { com.jagdeep.shared.cosmos.CosmosSignInResult.ServerTrouble }
             mutableState.update { it.copy(cosmosSigningIn = false, cosmosSignInProblem = cosmosSignInProblem(result),
                 cosmosMachinePending = result == com.jagdeep.shared.cosmos.CosmosSignInResult.MachinePending, cosmosPasswordProblem = null) }
-            if (result == com.jagdeep.shared.cosmos.CosmosSignInResult.SignedIn && !cosmosSync.state.value.passwordChangeRequired) offerQaDownload()
             if (result == com.jagdeep.shared.cosmos.CosmosSignInResult.SignedIn) mutableMessages.send(
                 if (cosmosSync.state.value.passwordChangeRequired) "Signed in to Cosmos. Choose a new password to start syncing."
                 else "Signed in to Cosmos. Syncing answers now.",
@@ -149,8 +141,7 @@ class SettingsViewModel(
             catch (_: Exception) { com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.ServerTrouble }
             mutableState.update { it.copy(cosmosChangingPassword = false, cosmosPasswordProblem = cosmosPasswordProblem(result)) }
             if (result == com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.Changed) {
-                offerQaDownload()
-                mutableMessages.send("Password changed. Syncing answers now.")
+                                mutableMessages.send("Password changed. Syncing answers now.")
             }
         }
     }
@@ -176,64 +167,12 @@ class SettingsViewModel(
     fun syncCosmosNow() = cosmosSync.syncNow()
 
     /**
-     * Right after signing in: an installation without its Q&A databases is offered the download once (the choice is
-     * remembered). One that already has them counts as consented, since it already synced; one that accepted earlier
-     * continues an unfinished download.
+     * The Download Q&A databases (or Continue download) button. The engine downloads by itself after signing in, and
+     * carries on at start; this is for a download that was cancelled or stopped.
      */
-    private suspend fun offerQaDownload() {
-        val qa = cosmosSync.state.value.qaDatabases
-        if (qa.banks.isEmpty()) return
-        val choice = preferencesStore.data.first().qaDownload
-        when {
-            qa.needed.isEmpty() -> if (choice == com.jagdeep.shared.preferences.QaDownloadChoice.NotAsked) rememberQaDownload(com.jagdeep.shared.preferences.QaDownloadChoice.Accepted)
-            choice == com.jagdeep.shared.preferences.QaDownloadChoice.Accepted -> cosmosSync.downloadQaDatabases()
-            choice == com.jagdeep.shared.preferences.QaDownloadChoice.Later -> Unit
-            else -> {
-                val sizes = try { cosmosSync.qaBankSizes() } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { null }
-                val banks = qa.banks.map { file ->
-                    QaDownloadOfferBank(file.bank, file.label, sizes?.get(file.bank) ?: com.jagdeep.shared.cosmos.QaBanks.approximateEntries[file.bank] ?: 0)
-                }
-                mutableState.update { it.copy(qaDownloadOffer = QaDownloadOffer(banks)) }
-            }
-        }
-    }
-
-    /** Download now: accepting is consent for ongoing Q&A sync, and is remembered. */
-    fun acceptQaDownload() {
-        mutableState.update { it.copy(qaDownloadOffer = null) }
-        viewModelScope.launch {
-            rememberQaDownload(com.jagdeep.shared.preferences.QaDownloadChoice.Accepted)
-            cosmosSync.downloadQaDatabases()
-        }
-    }
-
-    /** Later: remembered, so the offer isn't shown again; Settings keeps a Download Q&A databases button. */
-    fun postponeQaDownload() {
-        mutableState.update { it.copy(qaDownloadOffer = null) }
-        viewModelScope.launch {
-            rememberQaDownload(com.jagdeep.shared.preferences.QaDownloadChoice.Later)
-            mutableMessages.send("You can download the Q&A databases any time in Settings → Cosmos sync.")
-        }
-    }
-
-    /** The Download Q&A databases (or Continue download) button. */
-    fun downloadQaDatabases() {
-        viewModelScope.launch {
-            rememberQaDownload(com.jagdeep.shared.preferences.QaDownloadChoice.Accepted)
-            cosmosSync.downloadQaDatabases()
-        }
-    }
+    fun downloadQaDatabases() = cosmosSync.downloadQaDatabases()
 
     fun cancelQaDownload() = cosmosSync.cancelQaDownload()
-
-    private suspend fun rememberQaDownload(choice: com.jagdeep.shared.preferences.QaDownloadChoice) {
-        try {
-            val saved = preferencesStore.data.first()
-            if (saved.qaDownload == choice) return
-            preferencesStore.save(saved.copy(qaDownload = choice))
-        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { mutableMessages.send("Couldn't save your choice. It will be asked again next time you sign in.") }
-    }
 
     fun signOutOfCosmos() {
         viewModelScope.launch {

@@ -177,6 +177,18 @@ interface CosmosQaStore {
     suspend fun pendingCount(): Int
 }
 
+/** A device without routine Q&A files (Android for now): the sign-in and run logs work, and there is nothing to sync. */
+object NoCosmosQaStore : CosmosQaStore {
+    override val banks: List<String> = emptyList()
+    override suspend fun lastRevision(bank: String): Long? = null
+    override suspend fun apply(bank: String, entries: List<CosmosEntry>, nextAfter: Long) = false
+    override suspend fun status(bank: String) = com.jagdeep.shared.cosmos.QaBankStatus.Missing
+    override suspend fun create(bank: String) = false
+    override suspend fun pending(bank: String, limit: Int): List<CosmosSubmission>? = null
+    override suspend fun markSubmitted(bank: String, statuses: Map<String, String>) = false
+    override suspend fun pendingCount() = 0
+}
+
 /** The browser-link reply; [url] carries a one-time secret in its fragment and is never logged. */
 @Serializable data class CosmosBrowserLink(val url: String, val expiresIn: Long? = null) {
     override fun toString() = "CosmosBrowserLink(expiresIn=$expiresIn)"

@@ -5,7 +5,9 @@ import com.jagdeep.autopilot.platform.createRoutineFiles
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -29,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.rememberCoroutineScope
+import com.jagdeep.autopilot.presentation.shell.DesktopFrame
 import com.jagdeep.autopilot.presentation.shell.DesktopShell
 import com.jagdeep.autopilot.presentation.shell.DesktopToolbarHeight
 import com.jagdeep.autopilot.presentation.shell.ShellModel
@@ -54,6 +57,9 @@ import com.jagdeep.ui.navigation.Navigator
 import com.jagdeep.ui.navigation.RouteTopLevel
 import com.jagdeep.ui.themes.AppTheme
 import com.jagdeep.ui.themes.Palette
+import com.jagdeep.settings.domain.CosmosGate
+import com.jagdeep.settings.domain.cosmosGate
+import com.jagdeep.settings.ui.CosmosSignInScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.painterResource
@@ -116,6 +122,32 @@ fun App(
         // The desktop shell's frame colour, so a title bar joins the toolbar below it.
         SideEffect { onThemeApplied(darkTheme, scheme.surfaceContainer, scheme.onSurface) }
         Surface(Modifier.fillMaxSize()) {
+            // Cosmos sign-in comes first (owner decision, 1 December 2026): nothing else shows until the app is signed
+            // in, and signing out or Cosmos ending the session brings this screen back. Local data stays either way.
+            val cosmos by services.cosmosSync.state.collectAsState()
+            val gate = cosmosGate(cosmos)
+            if (gate != CosmosGate.Open) {
+                val screen: @Composable () -> Unit = {
+                    if (gate == CosmosGate.SignIn) {
+                        CosmosSignInScreen(services.cosmosSync, AppConfig.APP_NAME, { AppLogo(56.dp) }, Modifier.fillMaxSize())
+                    }
+                }
+                if (isDesktopPlatform()) {
+                    DesktopFrame(
+                        toolbarStartInset = toolbarStartInset,
+                        toolbarDragArea = toolbarDragArea,
+                        toolbarHeight = toolbarHeight,
+                        appIcon = { AppLogo(20.dp) },
+                        appName = AppConfig.APP_NAME,
+                        windowControls = windowControls,
+                        toolbarBlankAreaModifier = toolbarBlankAreaModifier,
+                        content = screen,
+                    )
+                } else {
+                    Box(Modifier.fillMaxSize().safeDrawingPadding()) { screen() }
+                }
+                return@Surface
+            }
             CompositionLocalProvider(
                 LocalTopAppBarManager provides topAppBarManager,
                 LocalToastManager provides toastHost,

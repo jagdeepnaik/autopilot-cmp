@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the Cosmos–AutoPilot hub: `~/Projects/Agents/CosmosAutoPilotHub/docs/shared/01_QA_SYNC_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 28 November 2026. Owner: Cosmos (the server owns the contract; AutoPilot adapts to it).
+Last checked: 1 December 2026. Owner: Cosmos (the server owns the contract; AutoPilot adapts to it).
 
 AutoPilot desktop apps share their routine question-and-answer banks through Cosmos (`https://cosmos.naikio.in`).
 Every app downloads the **approved** answers; answers an app learns go to Cosmos as **submissions**, which an admin
@@ -31,7 +31,10 @@ AutoPilot (desktop) ──HTTPS──> cosmos.naikio.in /api ──> Cosmos back
 ```
 
 - All routes are under `/api` on `https://cosmos.naikio.in`. Requests and responses are JSON (`UTF-8`).
-- Sync is **opt-in**: AutoPilot does nothing on the network until the user signs in to Cosmos in Settings.
+- AutoPilot requires a Cosmos sign-in as its first screen, on every platform (owner decision, 1 December 2026; see
+  [04_SIGN_IN_AND_SESSIONS.md](04_SIGN_IN_AND_SESSIONS.md#the-autopilot-app-on-a-computer-or-phone)). Before it, the
+  app sends nothing about Q&A; after the first sign-in on a computer it downloads every bank at once. Signed in, it
+  works offline with the answers already on the computer.
 - AutoPilot sends `X-AutoPilot-App-Version: <SemVer identity>` (for example `1.1.0+build.165.ga542753`) on every
   request. Cosmos records it with submissions; it never rejects a request because of it (yet).
 
