@@ -10,8 +10,9 @@ Two more connections between AutoPilot and Cosmos, both using the app sign-in fr
 - **Routine diagnostics:** AutoPilot writes a detailed log of every routine run to a local file and, when signed in,
   uploads finished runs to Cosmos, where admins read them to fix stuck routines (Chrome needing a refresh, a video
   that never plays).
-- **Downloads:** every AutoPilot release is published to Cosmos, and signed-in accounts download the installers from
-  the Cosmos website.
+- **Downloads:** Cosmos serves the installers of two products: every AutoPilot release, for the admin and the accounts
+  the admin allowed, and the admin's own Cosmos app, for the admin only. Accounts download them from the Cosmos
+  website.
 
 On this page:
 
@@ -94,30 +95,51 @@ filterable list and, for one run, a timeline with level and source filters, high
 
 ## Downloads
 
-Signed-in accounts only (website cookie or app token).
+Two products, each with its own releases (owner decision, 30 November 2026): **AutoPilot** (`autopilot`) and the
+admin's **Cosmos app** (`cosmos-app`; platforms `android` apk, `ios` ipa, `macos` dmg, `windows` msi, `linux` deb).
+Both use the same `Release` shape and the same file rules.
 
-| Route | Response |
-| --- | --- |
-| `GET /api/downloads/autopilot` | `{ "latest": Release, "previous": [Release] }` (up to 2 previous releases) or `404` before the first release |
-| `GET /api/downloads/autopilot/files/:version/:fileName` | The file, `Content-Disposition: attachment` |
-| `DELETE /api/admin/downloads/autopilot/:version` | Admin only. `200 { "deletion": { "version": "1.1.0", "requestedAt": "…", "doneAt": null } }`; `404` when the manifest does not list the version; `409` when it is the only release left. Asking again answers the same record |
+**Who may download:**
 
-**Update check** (public, no sign-in, so a signed-out app can still learn about updates):
+- **AutoPilot:** the admin, and accounts whose `canDownloadAutoPilot` is on
+  ([03_ACCOUNTS_AND_MACHINES_API.md](03_ACCOUNTS_AND_MACHINES_API.md#accounts); off by default, the admin turns it on
+  per account). Any other signed-in account gets `403 { "error": "Ask the admin to let this account download
+  AutoPilot.", "code": "DOWNLOAD_NOT_ALLOWED" }` for the list and every file, and the website's Downloads page shows
+  that sentence instead of the files.
+- **Cosmos app:** the admin only. Everyone else gets `404 { "error": "Not found" }` for every one of its routes (as for
+  a route that does not exist) and never sees it on the website.
+- Checked against the account as stored now, never the token.
 
-| Route | Response `200` |
-| --- | --- |
-| `GET /api/app/:platform` | `{ "platform": "windows", "version": "1.1.0", "build": 170, "commit": "fadd6e3", "releasedAt": "…", "downloadUrl": "https://cosmos.naikio.in/downloads" }` |
+| Route | Who | Response |
+| --- | --- | --- |
+| `GET /api/downloads/autopilot` | the admin and allowed accounts (website cookie or app token) | `{ "latest": Release, "previous": [Release] }` (up to 2 previous) or `404` before the first release; `403 DOWNLOAD_NOT_ALLOWED` |
+| `GET /api/downloads/autopilot/files/:version/:fileName` | the same | The file, `Content-Disposition: attachment`; `403 DOWNLOAD_NOT_ALLOWED` |
+| `DELETE /api/admin/downloads/autopilot/:version` | the admin | `200 { "deletion": { "version": "1.1.0", "requestedAt": "…", "doneAt": null } }`; `404` when the manifest does not list the version; `409` when it is the only release left. Asking again answers the same record |
+| `GET /api/downloads/cosmos-app` | the admin | As AutoPilot's list; `404` for everyone else |
+| `GET /api/downloads/cosmos-app/files/:version/:fileName` | the admin | As AutoPilot's files; `404` for everyone else |
+| `DELETE /api/admin/downloads/cosmos-app/:version` | the admin | As AutoPilot's deletion; `404` for everyone else |
 
-- `:platform` is `windows`, `macos`, `linux` or `android`; `404` when the latest release has no file for it or nothing
-  is published yet. It answers only these fields (never file paths or hashes), with `Cache-Control: public, max-age=300`.
+**Update checks:**
+
+| Route | Who | Response `200` |
+| --- | --- | --- |
+| `GET /api/app/:platform` | public, no sign-in (so a signed-out AutoPilot can still learn about updates) | AutoPilot's: `{ "platform": "windows", "version": "1.1.0", "build": 170, "commit": "fadd6e3", "releasedAt": "…", "downloadUrl": "https://cosmos.naikio.in/downloads" }`, `Cache-Control: public, max-age=300` |
+| `GET /api/app/cosmos-app/:platform` | the Cosmos admin app only: an app session of client `cosmos-admin` held by the admin | The Cosmos app's, the same six fields, `Cache-Control: private, no-store`. No token answers `404`, a token that fails answers `401` (refresh it), and any other caller answers `404` |
+
+- `GET /api/app/:platform` takes `windows`, `macos`, `linux` or `android`; `GET /api/app/cosmos-app/:platform` takes
+  those and `ios`. Each answers `404` when the product's latest release has no file for that platform or nothing is
+  published yet. They answer only these fields (never file paths or hashes). AutoPilot's update check answers every
+  caller, also an account not allowed to download AutoPilot (it reveals only version and build); its `downloadUrl`
+  still opens the Downloads page, which says what to do.
 - The app compares the server's `build` with its own build number (the commit count): if the server's is higher it
   shows "Update available: <version> (<build>)" with an **Install** button that opens `downloadUrl`. If the call fails,
   answers `404` or has no build number, it shows nothing.
-- **Deleting a release** (admin, to free the server's disk; owner decision, 29 November 2026): Cosmos records it and
-  from that moment leaves the version out of every answer above, the update check included. When the latest is
+- **Deleting a release** (admin, to free the server's disk; owner decision, 29 November 2026), per product: Cosmos
+  records it and from that moment leaves the version out of every answer above for that product, its update check
+  included. When the latest is
   deleted, the newest remaining release becomes `latest`, and a deleted release's files answer `404`. The response
   shapes do not change. Within a minute the server's prune job removes the version from `manifest.json` and deletes its
-  folder. The last remaining release cannot be deleted. A deleted version number stays hidden for good, so a release is
+  folder. The last remaining release of a product cannot be deleted. A deleted version number stays hidden for good, so a release is
   never republished under it.
 
 `Release`:
@@ -141,25 +163,30 @@ Signed-in accounts only (website cookie or app token).
 - `sha256` is the full 64-character lowercase hex digest and `bytes` the real size; a manifest that breaks either rule
   makes the list answer `503`.
 - `platform` is `windows`, `macos`, `linux`, `android` or `ios`; a platform without a file in a release is left out
-  (iOS has no installable file outside the App Store).
-- The website shows the latest release first with each file's size, SHA-256 and minimum system, and how to install it
-  (for Android: install over USB or allow the source; Play Protect may block apps that use Accessibility services).
+  (AutoPilot has no iOS file; the Cosmos app's iOS file is an ad-hoc `.ipa` for registered devices).
+- The website shows each product's latest release first with each file's size, SHA-256 and minimum system, and how to
+  install it (Android: install over USB or allow the source, and for AutoPilot, Play Protect may block apps that use
+  Accessibility services; Cosmos app on iOS: install on a registered iPhone or iPad from Finder or Apple
+  Configurator). The admin sees AutoPilot, then "Cosmos app (admin only)".
 
 ## Publishing a release
 
-- **Where files live on the server:** `/srv/sites/cosmos/downloads/autopilot/<version>/` with one `manifest.json`
-  at `/srv/sites/cosmos/downloads/autopilot/manifest.json` (the shape of the `GET` response above). The app
-  container mounts `/srv/sites/cosmos/downloads` read-only; the Cosmos app never writes there (only the host prune job
-  below does, for releases the admin deleted).
-- **Who builds what:** the Mac builds the DMG and the Android APK; **Legion** builds the Windows MSI (never the home
-  server, which only serves); a Linux VM (on Legion or the Mac, not the home server) builds the DEB. Every build comes
-  from the pushed release commit.
-- **How:** AutoPilot's `./dev publish` (run by `./dev version patch|minor|major` after it tags and pushes) builds or
-  fetches every installer, checks each SHA-256, copies the new version folder to the server over SSH, then replaces
-  `manifest.json` atomically (write a temporary file, then rename). It keeps the three newest version folders and
-  deletes older ones. A platform that fails to build is reported and left out; the rest are still published.
-- **Lock:** while it replaces `manifest.json` and deletes old version folders, `./dev publish` holds
-  `flock -w 60 /srv/sites/cosmos/downloads/autopilot/.publish.lock` on the server. Cosmos's prune job
-  (`scripts/server/downloads-prune.sh`, a systemd timer on the host, not the app container) takes the same lock to
-  remove deleted releases, and on every run it removes every deleted version again, so a publish that read the
-  manifest before a deletion and writes it back is corrected within a minute; Cosmos hides the version meanwhile.
+- **Where files live on the server:** one folder per product under `/srv/sites/cosmos/downloads/`: `autopilot/` and
+  `cosmos-app/`, each with `<version>/` folders and one `manifest.json` (the shape of the `GET` response above). The
+  app container mounts `/srv/sites/cosmos/downloads` read-only; the Cosmos app never writes there (only the host prune
+  job below does, for releases the admin deleted).
+- **Who builds what:** the Mac builds the DMG and the Android APK (and the Cosmos app's iOS `.ipa`); **Legion** builds
+  the Windows MSI (never the home server, which only serves); a Linux VM (on Legion or the Mac, not the home server)
+  builds the DEB. Every build comes from the release commit. Android APKs are signed with each app's own release key
+  (`~/Projects/AndroidStudio/Keystore/<App>.jks`, password in the macOS Keychain).
+- **How:** each product's publisher (AutoPilot's `./dev publish`, run by `./dev version patch|minor|major` after it
+  tags and pushes; the Cosmos app's own `./dev publish`) builds or fetches every installer, checks each SHA-256, copies
+  the new version folder to `<product>/` on the server over SSH, then replaces `<product>/manifest.json` atomically
+  (write a temporary file, then rename). It keeps the three newest version folders and deletes older ones. A platform
+  that fails to build is reported and left out; the rest are still published.
+- **Lock:** while it replaces `manifest.json` and deletes old version folders, the publisher holds
+  `flock -w 60 /srv/sites/cosmos/downloads/<product>/.publish.lock` on the server. Cosmos's prune job
+  (`scripts/server/downloads-prune.sh`, a systemd timer on the host, not the app container) handles each product in
+  turn under the same per-product lock to remove deleted releases. On every run it removes every deleted version
+  again, so a publish that read the manifest before a deletion and writes it back is corrected within a minute; Cosmos
+  hides the version meanwhile.

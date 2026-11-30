@@ -36,6 +36,9 @@ On this page:
   (`mustChangePassword`), on the website or in the app.
 - An account is `active` or `disabled`. Disabling ends all its sessions and machine links at once.
 - The admin can reset an account's password (a new temporary password, shown once) and change its machine limit.
+- **Can download AutoPilot** (`canDownloadAutoPilot`, owner decision 30 November 2026): off for every new and existing
+  account until the admin turns it on per account (in create or edit). The admin can always download AutoPilot,
+  whatever is stored. What it controls: [02_DIAGNOSTICS_AND_DOWNLOADS_API.md](02_DIAGNOSTICS_AND_DOWNLOADS_API.md#downloads).
 
 ## Machines
 
@@ -131,8 +134,8 @@ Responses never include password hashes or tokens.
 | --- | --- |
 | `GET /api/admin/accounts?status=&q=&page=&pageSize=` | `{ "accounts": [Account], "page", "pageSize", "total" }` |
 | `GET /api/admin/accounts/:id` | `{ "account": Account }` (the same `Account` as a list item); `404` when unknown |
-| `POST /api/admin/accounts` | `{ "name", "email", "machineLimit" }` → `201 { "account": Account, "temporaryPassword" }` (shown once) |
-| `PATCH /api/admin/accounts/:id` | `{ "name"?, "machineLimit"?, "status"? }` → `{ "account": Account }` |
+| `POST /api/admin/accounts` | `{ "name", "email", "machineLimit", "canDownloadAutoPilot"? }` (default `false`) → `201 { "account": Account, "temporaryPassword" }` (shown once) |
+| `PATCH /api/admin/accounts/:id` | `{ "name"?, "machineLimit"?, "status"?, "canDownloadAutoPilot"? }` (at least one) → `{ "account": Account }` |
 | `POST /api/admin/accounts/:id/reset-password` | `{ "temporaryPassword" }` (shown once; ends the account's sessions) |
 | `GET /api/admin/machines?status=pending&page=&pageSize=` | `{ "machines": [Machine & { "account": { "id", "name", "email" } }], "page", "pageSize", "total" }` |
 | `POST /api/admin/machines/:id/approve` | `{ "machine": Machine }`; `409` beyond the account's limit |
@@ -144,11 +147,13 @@ Responses never include password hashes or tokens.
 - A revoked machine can be approved again (subject to the limit).
 
 `Account`: `{ "id", "name", "email", "role", "status", "machineLimit", "approvedMachines", "pendingMachines",
-"mustChangePassword", "createdAt", "lastSignInAt" }`. `Machine`: the record above.
+"mustChangePassword", "canDownloadAutoPilot", "createdAt", "lastSignInAt" }` (`canDownloadAutoPilot` is always `true` for
+the admin). `Machine`: the record above.
 
 ## Errors
 
 As in the Q&A contract: `{ "error": "<sentence>", "code"?: "<CODE>" }`, rate limits on sign-in, password changes,
 browser links and admin writes, and no account enumeration (sign-in answers the same for an unknown email as for a
 wrong password, before any machine check reveals anything). Codes: `ACCOUNT_DISABLED`, `MACHINE_PENDING`,
-`MACHINE_REVOKED`, `MACHINE_LIMIT_REACHED`, `PASSWORD_CHANGE_REQUIRED` and `ADMIN_ONLY` (the Cosmos admin app only).
+`MACHINE_REVOKED`, `MACHINE_LIMIT_REACHED`, `PASSWORD_CHANGE_REQUIRED` `ADMIN_ONLY` (the Cosmos admin app only) and
+`DOWNLOAD_NOT_ALLOWED` (downloads, see 02).
