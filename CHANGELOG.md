@@ -5,6 +5,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Your answers help correct Cosmos.** About once an hour, after a sync, AutoPilot sends Cosmos the answers in which it differs from Cosmos (only those, with whether you confirmed them) as your account's copy. The admin and AutoPilot reviewers compare everyone's copies and decide the right answer; every app then gets it on its next sync. Settings says "Cosmos updated N answers" after a sync that changed some.
+- **Signed out promptly.** While signed in, AutoPilot checks in with Cosmos every 15 minutes, so a password changed or reset elsewhere, a removed computer or a disabled account brings back the sign-in screen within 15 minutes, even when the app is idle.
+- **iPhone-style back button** on every screen: the chevron and "Back".
+
 ## [1.10.0] - 2026-11-30
 
 - **Sign in to Cosmos first.** AutoPilot now opens on **Sign in to Cosmos** and shows nothing else until it is signed in, on Mac, Windows, Linux and Android, because Cosmos keeps the Q&A every app uses. The same screen asks for a new password after a temporary one, offers **Try again** while the admin hasn't approved this computer yet, and says why a session ended. Once signed in the app works offline; signing out, or Cosmos ending the session (30 days unused, 90 days after signing in, the computer removed, the account disabled), brings the screen back, and your routines, history and answers stay.

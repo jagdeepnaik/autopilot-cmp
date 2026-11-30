@@ -123,7 +123,7 @@ class CosmosSyncSettingsTest {
     @Test fun given_sync_states_then_the_status_reads_as_plain_words() {
         val now = 10 * 60 * 60_000L
         val synced = CosmosSyncState(available = true, account = CosmosAccount("T"), lastSyncAtMillis = now - 5 * 60_000, lastOutcome = CosmosSyncOutcome.Synced, lastDownloaded = 12, lastSent = 1)
-        assertEquals("Last synced 5 minutes ago. Received 12 approved answers, sent 1 answer.", cosmosStatusText(synced, now))
+        assertEquals("Last synced 5 minutes ago. Cosmos updated 12 answers; sent 1 answer for review.", cosmosStatusText(synced, now))
         assertEquals("Last synced just now. Everything is up to date.", cosmosStatusText(synced.copy(lastSyncAtMillis = now, lastDownloaded = 0, lastSent = 0), now))
         assertEquals("Couldn't reach Cosmos. AutoPilot keeps working and tries again later. Last synced 5 minutes ago.", cosmosStatusText(synced.copy(lastOutcome = CosmosSyncOutcome.Offline), now))
         assertEquals("Syncing answers with Cosmos…", cosmosStatusText(synced.copy(syncing = true), now))

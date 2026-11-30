@@ -16,6 +16,8 @@ interface CosmosApi {
     /** `GET /api/qa/banks`: each bank's highest revision and approved entry count. */
     suspend fun banks(accessToken: String): List<CosmosBankSummary> = throw CosmosApiException.NotFound()
     suspend fun submit(accessToken: String, bank: String, submissions: List<CosmosSubmission>): List<CosmosSubmissionResult>
+    /** One part of this account's copy of [bank] (06_QA_COPIES_AND_REVIEW_API.md); a server without copies answers 404. */
+    suspend fun sendCopy(accessToken: String, bank: String, part: CosmosCopyPart): CosmosCopyReceipt = throw CosmosApiException.NotFound()
 
     /** `POST /api/diagnostics/runs` with [body] (a [RunLogUploadBody]) gzipped; returns `stored` or `duplicate`. */
     suspend fun uploadRun(accessToken: String, body: String): String
@@ -107,6 +109,37 @@ sealed class CosmosApiException(message: String) : Exception(message) {
 @Serializable data class CosmosBankSummary(val bank: String, val revision: Long = 0, val entryCount: Int = 0)
 @Serializable data class CosmosBanksResponse(val banks: List<CosmosBankSummary>)
 
+/**
+ * A question this app answers differently from Cosmos (or Cosmos has no approved entry for), with this app's answer.
+ * [kind] is `confirmed` (the user confirmed it), `learned` (seen right on a page) or `automatic` (any other save).
+ */
+@Serializable data class CosmosCopyDifference(
+    val bankName: String,
+    val module: String,
+    val question: String,
+    val questionKey: String,
+    val options: List<CosmosOption>,
+    val answer: CosmosAnswer,
+    val kind: String,
+) {
+    /** The contract's limits (as for submissions, with at most 12 options); a difference outside them isn't sent. */
+    fun fitsContract(): Boolean = bankName.isNotBlank() && bankName.length <= 200 && module.isNotBlank() && module.length <= 200 &&
+        question.isNotBlank() && question.length <= 4_000 && questionKey.matches(HEX_KEY) && options.size <= 12 &&
+        options.all { it.text.isNotBlank() && it.text.length <= 1_000 } &&
+        answer.text.isNotBlank() && answer.text.length <= 1_000 && answer.answerKey.isNotBlank() && answer.answerKey.length <= 1_000
+
+    private companion object { val HEX_KEY = Regex("^[0-9a-f]{64}$") }
+}
+
+/** One part of a copy: [copyId] is the same for all [parts]; at most [COPY_PART_SIZE] differences a part. */
+@Serializable data class CosmosCopyPart(val copyId: String, val part: Int, val parts: Int, val differences: List<CosmosCopyDifference>)
+
+@Serializable data class CosmosCopyReceipt(val received: Int, val complete: Boolean)
+
+/** The contract's largest part, and its most parts (so at most 10,000 differences a copy). */
+const val COPY_PART_SIZE = 500
+const val COPY_MAX_PARTS = 20
+
 @Serializable data class CosmosSubmission(
     val clientId: String,
     val bankName: String,
@@ -175,6 +208,11 @@ interface CosmosQaStore {
     /** Maps client id to its outcome (a Cosmos status, or a local reason it can't be sent). */
     suspend fun markSubmitted(bank: String, statuses: Map<String, String>): Boolean
     suspend fun pendingCount(): Int
+    /** This file's differences from Cosmos, for the account's copy; null when the file is unavailable. */
+    suspend fun differences(bank: String): List<CosmosCopyDifference>? = emptyList()
+    /** A small value kept in [bank]'s file (the copy's fingerprint and time); null when absent or unavailable. */
+    suspend fun copyState(bank: String, key: String): String? = null
+    suspend fun setCopyState(bank: String, key: String, value: String): Boolean = false
 }
 
 /** A device without routine Q&A files (Android for now): the sign-in and run logs work, and there is nothing to sync. */

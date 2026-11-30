@@ -5,6 +5,7 @@ import com.jagdeep.home.data.cosmos.KtorCosmosApi
 import com.jagdeep.home.data.cosmos.SqliteCosmosQaStore
 import com.jagdeep.home.domain.CourseAnswerBankStore
 import com.jagdeep.home.domain.cosmos.CosmosCredentials
+import com.jagdeep.home.domain.cosmos.COSMOS_CHECK_EVERY_MILLIS
 import com.jagdeep.home.domain.cosmos.CosmosSyncEngine
 import com.jagdeep.persistence.preferences.SystemSecurePreferencesStore
 import com.jagdeep.persistence.preferences.systemSecretBackend
@@ -45,6 +46,8 @@ internal actual fun createCosmosSync(answerBanks: CourseAnswerBankStore, scope: 
         log = log,
         runLogs = runLogs.outbox,
         machine = createMachineIdentifierSource(),
+        // Learns within 15 minutes that Cosmos ended the session, and brings the sign-in screen back.
+        checkEveryMillis = COSMOS_CHECK_EVERY_MILLIS,
     )
     scope.launch { files.reviewedSaves.collect { engine.answersChanged() } }
     // Each finished run is uploaded shortly after it ends (when signed in).

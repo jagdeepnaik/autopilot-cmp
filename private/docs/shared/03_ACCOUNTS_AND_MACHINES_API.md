@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the Cosmos–AutoPilot hub: `~/Projects/Agents/CosmosAutoPilotHub/docs/shared/03_ACCOUNTS_AND_MACHINES_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 28 November 2026. Owner: Cosmos (the server owns the contract; AutoPilot adapts to it).
+Last checked: 1 December 2026. Owner: Cosmos (the server owns the contract; AutoPilot adapts to it).
 
 Cosmos accounts are created only by the admin. Apps that sign in to Cosmos (AutoPilot, and other apps later) work
 only on the machines the admin approved; the Cosmos website is independent of any app and signs in with email and
@@ -39,6 +39,9 @@ On this page:
 - **Can download AutoPilot** (`canDownloadAutoPilot`, owner decision 30 November 2026): off for every new and existing
   account until the admin turns it on per account (in create or edit). The admin can always download AutoPilot,
   whatever is stored. What it controls: [02_DIAGNOSTICS_AND_DOWNLOADS_API.md](02_DIAGNOSTICS_AND_DOWNLOADS_API.md#downloads).
+- **AutoPilot reviewer** (`canReviewQa`, owner decision 1 December 2026): off by default; the admin turns it on for at
+  most three accounts. A reviewer may review submissions and correct the Q&A database on the website, and nothing else
+  of the admin's. What it controls: [06_QA_COPIES_AND_REVIEW_API.md](06_QA_COPIES_AND_REVIEW_API.md).
 
 ## Machines
 
@@ -134,8 +137,8 @@ Responses never include password hashes or tokens.
 | --- | --- |
 | `GET /api/admin/accounts?status=&q=&page=&pageSize=` | `{ "accounts": [Account], "page", "pageSize", "total" }` |
 | `GET /api/admin/accounts/:id` | `{ "account": Account }` (the same `Account` as a list item); `404` when unknown |
-| `POST /api/admin/accounts` | `{ "name", "email", "machineLimit", "canDownloadAutoPilot"? }` (default `false`) → `201 { "account": Account, "temporaryPassword" }` (shown once) |
-| `PATCH /api/admin/accounts/:id` | `{ "name"?, "machineLimit"?, "status"?, "canDownloadAutoPilot"? }` (at least one) → `{ "account": Account }` |
+| `POST /api/admin/accounts` | `{ "name", "email", "machineLimit", "canDownloadAutoPilot"?, "canReviewQa"? }` (both default `false`) → `201 { "account": Account, "temporaryPassword" }` (shown once) |
+| `PATCH /api/admin/accounts/:id` | `{ "name"?, "machineLimit"?, "status"?, "canDownloadAutoPilot"?, "canReviewQa"? }` (at least one; a fourth reviewer is `409 REVIEWER_LIMIT_REACHED`) → `{ "account": Account }` |
 | `POST /api/admin/accounts/:id/reset-password` | `{ "temporaryPassword" }` (shown once; ends the account's sessions) |
 | `GET /api/admin/machines?status=pending&page=&pageSize=` | `{ "machines": [Machine & { "account": { "id", "name", "email" } }], "page", "pageSize", "total" }` |
 | `POST /api/admin/machines/:id/approve` | `{ "machine": Machine }`; `409` beyond the account's limit |
@@ -147,8 +150,8 @@ Responses never include password hashes or tokens.
 - A revoked machine can be approved again (subject to the limit).
 
 `Account`: `{ "id", "name", "email", "role", "status", "machineLimit", "approvedMachines", "pendingMachines",
-"mustChangePassword", "canDownloadAutoPilot", "createdAt", "lastSignInAt" }` (`canDownloadAutoPilot` is always `true` for
-the admin). `Machine`: the record above.
+"mustChangePassword", "canDownloadAutoPilot", "canReviewQa", "createdAt", "lastSignInAt" }` (`canDownloadAutoPilot` and
+`canReviewQa` are always `true` for the admin; older clients ignore `canReviewQa`). `Machine`: the record above.
 
 ## Errors
 

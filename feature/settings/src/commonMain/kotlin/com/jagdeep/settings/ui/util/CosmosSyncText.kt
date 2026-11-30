@@ -34,7 +34,10 @@ internal fun runLogsText(waiting: Int, signedIn: Boolean, syncAvailable: Boolean
 
 private fun syncedCounts(downloaded: Int, sent: Int): String = when {
     downloaded == 0 && sent == 0 -> "Everything is up to date."
-    else -> "Received ${count(downloaded, "approved answer")}, sent ${count(sent, "answer")}."
+    // Cosmos's own wording for what changed: its answers are the source of truth (06_QA_COPIES_AND_REVIEW_API.md).
+    sent == 0 -> "Cosmos updated ${count(downloaded, "answer")}."
+    downloaded == 0 -> "Sent ${count(sent, "answer")} for review."
+    else -> "Cosmos updated ${count(downloaded, "answer")}; sent ${count(sent, "answer")} for review."
 }
 
 private fun count(value: Int, noun: String) = if (value == 1) "1 $noun" else "$value ${noun}s"

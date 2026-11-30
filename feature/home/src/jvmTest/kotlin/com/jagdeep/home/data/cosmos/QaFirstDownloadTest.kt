@@ -6,6 +6,8 @@ import com.jagdeep.home.domain.cosmos.CosmosAnswer
 import com.jagdeep.home.domain.cosmos.CosmosApi
 import com.jagdeep.home.domain.cosmos.CosmosApiException
 import com.jagdeep.home.domain.cosmos.CosmosBankSummary
+import com.jagdeep.home.domain.cosmos.CosmosCopyPart
+import com.jagdeep.home.domain.cosmos.CosmosCopyReceipt
 import com.jagdeep.home.domain.cosmos.CosmosCredentials
 import com.jagdeep.home.domain.cosmos.CosmosEntriesPage
 import com.jagdeep.home.domain.cosmos.CosmosEntry
@@ -17,6 +19,7 @@ import com.jagdeep.home.domain.cosmos.CosmosSyncEngine
 import com.jagdeep.home.domain.cosmos.CosmosUser
 import com.jagdeep.home.domain.cosmos.MachineIdentifierSource
 import com.jagdeep.persistence.preferences.SecurePreferencesStore
+import com.jagdeep.persistence.qa.LearnedQuestionAnswer
 import com.jagdeep.persistence.qa.QuestionAnswerText
 import com.jagdeep.shared.answers.QA_DATABASES_NEEDED
 import com.jagdeep.shared.cosmos.CosmosSignInResult
@@ -73,6 +76,13 @@ class QaFirstDownloadTest {
         }
         override suspend fun submit(accessToken: String, bank: String, submissions: List<CosmosSubmission>) = submissions.map { CosmosSubmissionResult(it.clientId, "pending") }
         override suspend fun uploadRun(accessToken: String, body: String) = "stored"
+        val copies = mutableListOf<Pair<String, CosmosCopyPart>>()
+        @Volatile var copiesSupported = true
+        override suspend fun sendCopy(accessToken: String, bank: String, part: CosmosCopyPart): CosmosCopyReceipt {
+            if (!copiesSupported) throw CosmosApiException.NotFound()
+            synchronized(copies) { copies += bank to part }
+            return CosmosCopyReceipt(part.part, part.part == part.parts)
+        }
     }
 
     private class Credentials : SecurePreferencesStore<CosmosCredentials> {
@@ -152,6 +162,57 @@ class QaFirstDownloadTest {
         withTimeout(10_000) { engine.state.first { it.restored } }
         withTimeout(120_000) { engine.state.first { !it.qaDatabases.downloading && it.qaDatabases.needed.isEmpty() } }
         assertEquals(List(4) { QaBankStatus.Ready }, engine.state.value.qaDatabases.banks.map { it.status })
+    }
+
+    @Test fun answers_cosmos_lacks_are_sent_as_the_account_copy_once_and_again_only_when_they_change() = runBlocking {
+        var clock = 1_000_000L
+        val banks = SqliteCourseAnswerBanks(folder)
+        val api = FeedApi(smallFeed())
+        val engine = CosmosSyncEngine(api, SqliteCosmosQaStore(banks), Credentials(), scope, now = { clock },
+            deviceName = "AutoPilot on test", sleep = {}, machine = Machine, newCopyId = { "4b0c2f4e-1111-4222-8333-444455556666" })
+        engine.start()
+        withTimeout(10_000) { engine.state.first { it.restored } }
+        assertEquals(CosmosSignInResult.SignedIn, engine.signIn("person@example.com", "test-password"))
+        withTimeout(120_000) { engine.awaitQaDownload() }
+        // Each sync happens a moment later, so its time tells it apart from the one before.
+        suspend fun syncOnce() {
+            clock += 1
+            val at = clock
+            engine.syncNow()
+            withTimeout(30_000) { engine.state.first { !it.syncing && it.lastSyncAtMillis == at } }
+        }
+        syncOnce()
+        // Everything came from Cosmos: no difference, so nothing is sent.
+        assertTrue(api.copies.isEmpty())
+        // A question Cosmos has no entry for, learned here.
+        val learned = LearnedQuestionAnswer("Module 9", "A question only this computer has seen?", listOf("Red", "Blue"), "Blue")
+        banks.routineStore("smy.db").save("sagarmeinyog-v1", listOf(learned), reviewed = true, confirmed = true)
+        clock += 1
+        syncOnce()
+        val (bank, part) = api.copies.single()
+        assertEquals("smy", bank)
+        assertEquals(1 to 1, part.part to part.parts)
+        assertEquals(listOf("Blue" to "confirmed"), part.differences.map { it.answer.text to it.kind })
+        assertEquals(listOf("Red", "Blue"), part.differences.single().options.sortedBy { it.position }.map { it.text })
+        // Unchanged: not sent again.
+        clock += 10 * 60_000L
+        syncOnce()
+        assertEquals(1, api.copies.size)
+        // Changed within the hour: waits; after the hour: sent.
+        banks.routineStore("smy.db").save("sagarmeinyog-v1", listOf(learned.copy(question = "Another question only here?")), reviewed = true, confirmed = false)
+        clock += 60_000
+        syncOnce()
+        assertEquals(1, api.copies.size)
+        clock += 60 * 60_000L
+        syncOnce()
+        assertEquals(2, api.copies.size)
+        assertEquals(2, api.copies.last().second.differences.size)
+        // A Cosmos without copies (an older server) changes nothing for the sync.
+        api.copiesSupported = false
+        banks.routineStore("smy.db").save("sagarmeinyog-v1", listOf(learned.copy(question = "A third question?")), reviewed = true, confirmed = false)
+        clock += 2 * 60 * 60_000L
+        syncOnce()
+        assertEquals(CosmosSyncOutcome.Synced, engine.state.value.lastOutcome)
     }
 
     @Test fun the_first_download_builds_every_database_from_the_feed_with_the_app_keys() = runBlocking {

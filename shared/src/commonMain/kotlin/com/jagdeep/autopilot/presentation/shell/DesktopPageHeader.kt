@@ -25,7 +25,8 @@ private object CompactPageHeader : SingleRowTopAppBarOverride {
     @Composable
     override fun SingleRowTopAppBarOverrideScope.SingleRowTopAppBar() {
         Row(modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { navigationIcon() }
+            // Sized by its content: the back button (chevron and "Back") is wider than an icon.
+            Box(Modifier.heightIn(min = 24.dp), contentAlignment = Alignment.Center) { navigationIcon() }
             Box(Modifier.semantics { heading() }) {
                 ProvideTextStyle(MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)) { title() }
             }

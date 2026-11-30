@@ -1,7 +1,10 @@
 package com.jagdeep.home.data.cosmos
 
 import com.jagdeep.home.data.SqliteCourseAnswerBanks
+import com.jagdeep.home.domain.cosmos.COPY_MAX_PARTS
+import com.jagdeep.home.domain.cosmos.COPY_PART_SIZE
 import com.jagdeep.home.domain.cosmos.CosmosAnswer
+import com.jagdeep.home.domain.cosmos.CosmosCopyDifference
 import com.jagdeep.home.domain.cosmos.CosmosEntry
 import com.jagdeep.home.domain.cosmos.CosmosOption
 import com.jagdeep.home.domain.cosmos.CosmosQaStore
@@ -65,6 +68,24 @@ class SqliteCosmosQaStore(
         statuses.isEmpty() || files.routineStore(file(bank)).markUploads(statuses, now())
 
     override suspend fun pendingCount(): Int = BANK_FILES.values.sumOf { files.routineStore(it).pendingUploadCount() ?: 0 }
+
+    override suspend fun differences(bank: String): List<CosmosCopyDifference>? =
+        files.routineStore(file(bank)).differences(COPY_PART_SIZE * COPY_MAX_PARTS)?.map { value ->
+            CosmosCopyDifference(
+                bankName = QuestionAnswerBankNames.current(value.bankName),
+                module = value.module,
+                question = value.question,
+                questionKey = value.questionKey,
+                options = value.options.mapIndexed { index, option -> CosmosOption(index + 1, option) },
+                answer = CosmosAnswer(value.answer, value.answerKey),
+                kind = value.kind,
+            )
+        }
+
+    override suspend fun copyState(bank: String, key: String): String? = files.routineStore(file(bank)).syncValue(key)
+
+    override suspend fun setCopyState(bank: String, key: String, value: String): Boolean =
+        files.routineStore(file(bank)).setSyncValue(key, value)
 
     private fun file(bank: String) = requireNotNull(BANK_FILES[bank]) { "Unknown Cosmos bank" }
 

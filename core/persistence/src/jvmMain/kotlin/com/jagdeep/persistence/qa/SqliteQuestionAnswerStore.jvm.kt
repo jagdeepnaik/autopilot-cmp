@@ -36,6 +36,22 @@ data class RemoteQuestionAnswer(
     val retired: Boolean = false,
     val authoritative: Boolean = false,
 )
+/**
+ * An answer this file holds that Cosmos doesn't hold for its question (Cosmos has no approved entry, or approved other
+ * answers). [kind] is `confirmed` (the user confirmed it), `learned` (seen right on a page) or `automatic` (any other
+ * save, including answers left by an old bundled file).
+ */
+data class QuestionAnswerDifference(
+    val bankName: String,
+    val module: String,
+    val question: String,
+    val questionKey: String,
+    val options: List<String>,
+    val answer: String,
+    val answerKey: String,
+    val kind: String,
+)
+
 data class RemoteApplyResult(val added: Int = 0, val updated: Int = 0, val removed: Int = 0, val skipped: Int = 0)
 
 /** A learned answer the user confirmed, with the stable id that makes uploading it idempotent. */
@@ -336,6 +352,28 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
             }
             PendingQuestionAnswer(clientId, values[8] as String, values[3] as String, values[4] as String, values[9] as String, optionsFor(db, questionId),
                 values[5] as String, values[1] as String, values[6] as Long?, values[7] as Long?)
+        }
+    }
+
+    /**
+     * Every answer that differs from Cosmos, for this account's copy (06_QA_COPIES_AND_REVIEW_API.md), confirmed ones
+     * first, at most [limit]. Cosmos's own rows (`source = 'compass'`) are never differences.
+     */
+    suspend fun differences(limit: Int): List<QuestionAnswerDifference>? = read { db ->
+        val rows = db.prepare(
+            "SELECT q.id,q.bank_name,q.module,q.question_text,q.question_key,a.answer_text,a.answer_key," +
+                "CASE WHEN a.confirmed_at IS NOT NULL THEN 'confirmed' WHEN a.source='learned' THEN 'learned' ELSE 'automatic' END " +
+                "FROM qa_answers a JOIN qa_questions q ON q.id=a.question_id " +
+                "WHERE a.source<>'compass' AND NOT EXISTS (SELECT 1 FROM qa_answers c WHERE c.question_id=a.question_id " +
+                "AND c.source='compass' AND c.answer_key=a.answer_key) " +
+                "ORDER BY CASE WHEN a.confirmed_at IS NOT NULL THEN 0 WHEN a.source='learned' THEN 1 ELSE 2 END,q.id,a.answer_key LIMIT ?",
+        ).use { row ->
+            row.bindLong(1, limit.toLong())
+            buildList { while (row.step()) add(listOf(row.getLong(0), row.getText(1), row.getText(2), row.getText(3), row.getText(4), row.getText(5), row.getText(6), row.getText(7))) }
+        }
+        rows.map { values ->
+            QuestionAnswerDifference(values[1] as String, values[2] as String, values[3] as String, values[4] as String,
+                optionsFor(db, values[0] as Long), values[5] as String, values[6] as String, values[7] as String)
         }
     }
 

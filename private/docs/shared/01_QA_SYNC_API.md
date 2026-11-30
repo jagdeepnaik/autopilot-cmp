@@ -216,7 +216,8 @@ Response `200`, one result per submission in the same order:
 
 ## Reviewing submissions (Cosmos website)
 
-Admin only (`role = admin`), checked on the server for every request.
+The admin or an AutoPilot reviewer ([06_QA_COPIES_AND_REVIEW_API.md](06_QA_COPIES_AND_REVIEW_API.md#the-reviewer-permission)),
+checked on the server for every request.
 
 | Route | Purpose |
 | --- | --- |
@@ -259,7 +260,7 @@ never shows the submitter's email or tokens.
 
 ## Correcting the database (admin)
 
-Admins browse every bank on the Cosmos website, find problems and correct entries in place. A correction is an ordinary
+The admin or an AutoPilot reviewer (the admin wins: [06](06_QA_COPIES_AND_REVIEW_API.md#deciding)). Admins browse every bank on the Cosmos website, find problems and correct entries in place. A correction is an ordinary
 entry change: it gets a new `revision`, so every app picks it up on its next sync.
 
 | Route | Purpose |

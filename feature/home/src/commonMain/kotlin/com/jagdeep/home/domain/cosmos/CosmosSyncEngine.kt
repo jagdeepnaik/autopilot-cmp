@@ -1,5 +1,7 @@
 package com.jagdeep.home.domain.cosmos
 
+import com.jagdeep.home.domain.Sha256
+
 import com.jagdeep.persistence.preferences.SecurePreferencesStore
 import com.jagdeep.shared.cosmos.CosmosAccount
 import com.jagdeep.shared.cosmos.CosmosAccountQuery
@@ -39,6 +41,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** How often a signed-in app checks in with Cosmos when nothing else made it (15 minutes). */
+const val COSMOS_CHECK_EVERY_MILLIS: Long = 15 * 60_000
+
 /**
  * Downloads approved Cosmos answers into the routine Q&A files and uploads the answers the user
  * confirmed. The app requires its sign-in before anything else (the sign-in screen); once signed in it is
@@ -60,6 +65,16 @@ class CosmosSyncEngine(
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     private val debounceMillis: Long = 10_000,
     private val retryLaterMillis: List<Long> = listOf(60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000),
+    /**
+     * While signed in, a sync this often even when nothing changed here: it brings Cosmos's changes, and it is how the
+     * app learns that Cosmos ended the session (password changed or reset, computer revoked, account disabled), so the
+     * sign-in screen comes back within this time. The apps pass [COSMOS_CHECK_EVERY_MILLIS]; null (tests) turns it off.
+     */
+    private val checkEveryMillis: Long? = null,
+    /** At most one copy of a bank this often (06_QA_COPIES_AND_REVIEW_API.md: at most once an hour). */
+    private val copyEveryMillis: Long = 60 * 60_000,
+    /** A new copy's id (a UUID); replaceable in tests. */
+    private val newCopyId: () -> String = ::randomUuid,
     /** Finished routine run logs to upload (diagnostics contract); none on platforms without them. */
     private val runLogs: RunLogOutbox = NoRunLogOutbox,
     /** This computer's identifier; only its hash ([MachineIdentity]) is sent, with every sign-in. */
@@ -93,6 +108,14 @@ class CosmosSyncEngine(
                 val job = scope.launch { syncOnce() }
                 currentSync = job
                 job.join()
+            }
+        }
+        checkEveryMillis?.let { every ->
+            scope.launch {
+                while (true) {
+                    delay(every)
+                    if (state.value.account != null) syncNow()
+                }
             }
         }
         scope.launch {
@@ -390,6 +413,8 @@ class CosmosSyncEngine(
             else -> CosmosSyncOutcome.ServerTrouble
         } }
         catch (_: Exception) { CosmosSyncOutcome.ServerTrouble }
+        // The account's copy of each bank (only what differs from Cosmos) follows a successful sync, before it counts as done.
+        if (outcome == CosmosSyncOutcome.Synced) sendCopies()
         val pending = runCatching { local.pendingCount() }.getOrDefault(state.value.pendingUploads)
         mutableState.update { current ->
             if (current.account == null && outcome == CosmosSyncOutcome.SignInNeeded && !current.signInExpired) current.copy(syncing = false, pendingUploads = pending)
@@ -411,6 +436,39 @@ class CosmosSyncEngine(
             failures++
             retryLater = scope.launch { delay(wait); syncNow() }
         } else if (outcome == CosmosSyncOutcome.Synced) failures = 0
+    }
+
+    /**
+     * Sends each complete bank's differences from Cosmos as this account's copy (06_QA_COPIES_AND_REVIEW_API.md) when
+     * they changed since the last copy (a fingerprint kept in the file), at most once an hour a bank. A server without
+     * copies (404), or any failure, just waits for a later sync; a copy never stops a sync or a routine.
+     */
+    private suspend fun sendCopies() {
+        for (bank in local.banks) {
+            try {
+                if (local.status(bank) != QaBankStatus.Ready) continue
+                val differences = (local.differences(bank) ?: continue).filter(CosmosCopyDifference::fitsContract)
+                val fingerprint = Sha256.hex(differences.joinToString("\n") {
+                    "${it.bankName}\t${it.module}\t${it.questionKey}\t${it.answer.answerKey}\t${it.kind}"
+                }.encodeToByteArray())
+                val sent = local.copyState(bank, COPY_SENT_KEY)
+                if (sent == fingerprint) continue
+                // Nothing to send and nothing sent before: just remember it.
+                if (sent == null && differences.isEmpty()) { local.setCopyState(bank, COPY_SENT_KEY, fingerprint); continue }
+                val lastAt = local.copyState(bank, COPY_SENT_AT_KEY)?.toLongOrNull()
+                if (lastAt != null && now() - lastAt < copyEveryMillis) continue
+                val copyId = newCopyId()
+                val parts = differences.chunked(COPY_PART_SIZE).ifEmpty { listOf(emptyList()) }.take(COPY_MAX_PARTS)
+                parts.forEachIndexed { index, chunk ->
+                    authed(networkAttempts = 1) { token -> api.sendCopy(token, bank, CosmosCopyPart(copyId, index + 1, parts.size, chunk)) }
+                }
+                local.setCopyState(bank, COPY_SENT_KEY, fingerprint)
+                local.setCopyState(bank, COPY_SENT_AT_KEY, now().toString())
+                log("Cosmos copy of $bank: ${differences.size} differences sent")
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: CosmosApiException.NotFound) { return }
+            catch (_: Exception) { log("Cosmos copy of $bank not sent; it is tried again after a later sync"); return }
+        }
     }
 
     override fun downloadQaDatabases() {
@@ -658,6 +716,8 @@ class CosmosSyncEngine(
     private class StorageProblem : Exception()
 
     private companion object {
+        const val COPY_SENT_KEY = "cosmos_copy_fingerprint"
+        const val COPY_SENT_AT_KEY = "cosmos_copy_sent_at"
         const val PAGE_SIZE = 500
         /** The contract's largest page, for the first download (about 59 pages for 58,000 entries). */
         const val DOWNLOAD_PAGE_SIZE = 1_000
@@ -676,4 +736,13 @@ class CosmosSyncEngine(
         const val REJECTED = "rejected"
         val RETRYABLE = setOf(CosmosSyncOutcome.Offline, CosmosSyncOutcome.ServerTrouble, CosmosSyncOutcome.RateLimited)
     }
+}
+
+/** A random version-4 UUID, as the contract's copy id. */
+internal fun randomUuid(): String {
+    val bytes = kotlin.random.Random.nextBytes(16)
+    bytes[6] = ((bytes[6].toInt() and 0x0f) or 0x40).toByte()
+    bytes[8] = ((bytes[8].toInt() and 0x3f) or 0x80).toByte()
+    val hex = bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+    return "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}"
 }

@@ -3,6 +3,7 @@ package com.jagdeep.autopilot.platform
 import com.jagdeep.home.data.cosmos.KtorCosmosApi
 import com.jagdeep.home.domain.CourseAnswerBankStore
 import com.jagdeep.home.domain.cosmos.CosmosCredentials
+import com.jagdeep.home.domain.cosmos.COSMOS_CHECK_EVERY_MILLIS
 import com.jagdeep.home.domain.cosmos.CosmosSyncEngine
 import com.jagdeep.home.domain.cosmos.NoCosmosQaStore
 import com.jagdeep.persistence.preferences.AndroidKeystoreSecretBackend
@@ -30,6 +31,8 @@ internal actual fun createCosmosSync(answerBanks: CourseAnswerBankStore, scope: 
         deviceName = "AutoPilot on Android",
         log = log,
         machine = createMachineIdentifierSource(),
+        // Learns within 15 minutes that Cosmos ended the session, and brings the sign-in screen back.
+        checkEveryMillis = COSMOS_CHECK_EVERY_MILLIS,
     )
     engine.start()
     return engine
