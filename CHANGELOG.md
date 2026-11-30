@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-11-30
+
 - **Your answers help correct Cosmos.** About once an hour, after a sync, AutoPilot sends Cosmos the answers in which it differs from Cosmos (only those, with whether you confirmed them) as your account's copy. The admin and AutoPilot reviewers compare everyone's copies and decide the right answer; every app then gets it on its next sync. Settings says "Cosmos updated N answers" after a sync that changed some.
 - **Signed out promptly.** While signed in, AutoPilot checks in with Cosmos every 15 minutes, so a password changed or reset elsewhere, a removed computer or a disabled account brings back the sign-in screen within 15 minutes, even when the app is idle.
 - **iPhone-style back button** on every screen: the chevron and "Back".
