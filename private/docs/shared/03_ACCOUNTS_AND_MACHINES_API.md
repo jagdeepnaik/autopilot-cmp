@@ -43,7 +43,7 @@ On this page:
   identifier>`: macOS `IOPlatformUUID`, Windows `HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid`, Linux
   `/etc/machine-id`, Android `Settings.Secure.ANDROID_ID`. Only the hash leaves the computer.
 - **Machine record** (per account): `id`, `machineId`, `label` (the app's device name, for example `AutoPilot on
-  MacBook`), `platform` (`windows`, `macos`, `linux`, `android`), `status` (`pending`, `approved`, `revoked`),
+  MacBook`), `platform` (`windows`, `macos`, `linux`, `android`, `ios`), `status` (`pending`, `approved`, `revoked`),
   `firstSeenAt`, `lastSeenAt`, `approvedAt`. The same physical machine may appear under several accounts.
 - **Limit:** an account may have at most its machine limit of `approved` machines. Approving beyond it answers `409`;
   the admin raises the limit or revokes another machine first. Pending machines don't count.
@@ -51,7 +51,21 @@ On this page:
 
 ## Signing in from the app
 
-`POST /api/auth/app/login` now takes `{ "email", "password", "deviceName", "machineId", "platform" }`.
+`POST /api/auth/app/login` takes `{ "email", "password", "deviceName", "machineId", "platform", "client"? }`.
+
+- `platform` is `windows`, `macos`, `linux`, `android` or `ios`.
+- `client` names the app: `"autopilot"` (the default when absent; AutoPilot sends none) or `"cosmos-admin"` (the
+  Cosmos admin app for Android, iOS and desktop, owner decision 30 November 2026). Any other value answers `400`.
+- Order of checks: the password (`401 { "error": "Invalid email or password" }`, the same for an unknown email whatever
+  the `client`); a disabled account (`403 ACCOUNT_DISABLED`); for `"cosmos-admin"`, an account whose role is not
+  `admin` answers `403 { "error": "Only the Cosmos admin can use this app.", "code": "ADMIN_ONLY" }` and nothing is
+  recorded (no machine, no session); then the machine as below. The admin's own new device is approved at once, as for
+  AutoPilot.
+- The Cosmos admin app computes `machineId` with the prefix `"cosmos-app-machine-v1:"` (AutoPilot:
+  `"autopilot-machine-v1:"`), so the two apps on one computer are separate machines. It sends
+  `X-Cosmos-App-Version: <SemVer identity>` on every request instead of `X-AutoPilot-App-Version`; Cosmos stores it
+  with the session and updates it on each refresh. Its sign-ins are counted separately (`admin_app_sign_in`), and
+  AutoPilot's figures in Analytics leave its sessions out.
 
 - Approved machine: `200 AppSession` as before, plus `"machine": { "id", "status": "approved" }` and
   `"mustChangePassword": boolean`.
@@ -116,6 +130,7 @@ Responses never include password hashes or tokens.
 | Route | Purpose |
 | --- | --- |
 | `GET /api/admin/accounts?status=&q=&page=&pageSize=` | `{ "accounts": [Account], "page", "pageSize", "total" }` |
+| `GET /api/admin/accounts/:id` | `{ "account": Account }` (the same `Account` as a list item); `404` when unknown |
 | `POST /api/admin/accounts` | `{ "name", "email", "machineLimit" }` → `201 { "account": Account, "temporaryPassword" }` (shown once) |
 | `PATCH /api/admin/accounts/:id` | `{ "name"?, "machineLimit"?, "status"? }` → `{ "account": Account }` |
 | `POST /api/admin/accounts/:id/reset-password` | `{ "temporaryPassword" }` (shown once; ends the account's sessions) |
@@ -135,4 +150,5 @@ Responses never include password hashes or tokens.
 
 As in the Q&A contract: `{ "error": "<sentence>", "code"?: "<CODE>" }`, rate limits on sign-in, password changes,
 browser links and admin writes, and no account enumeration (sign-in answers the same for an unknown email as for a
-wrong password, before any machine check reveals anything).
+wrong password, before any machine check reveals anything). Codes: `ACCOUNT_DISABLED`, `MACHINE_PENDING`,
+`MACHINE_REVOKED`, `MACHINE_LIMIT_REACHED`, `PASSWORD_CHANGE_REQUIRED` and `ADMIN_ONLY` (the Cosmos admin app only).

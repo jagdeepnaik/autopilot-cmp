@@ -101,7 +101,8 @@ An **entry** is one question with its options and its accepted answers. Its iden
     The rule for any other old name: drop `.json` or `.db`, turn `-ver-<major>.<minor>` into `-v<major>`, and replace
     `_` with `-`. **Compatibility:** Cosmos accepts an old name anywhere a `bankName` is sent and stores the new one. It
     answers old names to an app whose `X-AutoPilot-App-Version` is below `1.9.0` (or missing), so an older app keeps
-    syncing, and new names to 1.9.0 and later. The website shows only new names.
+    syncing, and new names to 1.9.0 and later. Sessions of the Cosmos admin app (`client: "cosmos-admin"`) always
+    get the new names, whatever `X-AutoPilot-App-Version` they send or omit. The website shows only new names.
 - **`questionKey`** is AutoPilot's key for a question **and its set of options**: the SHA-256 (lowercase hex) of the
   normalised question, `U+001F`, then the normalised option texts sorted and joined with `U+001E`. So two questions
   with the same wording but different options are different entries.

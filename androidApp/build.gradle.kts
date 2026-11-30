@@ -22,12 +22,19 @@ dependencies {
     debugImplementation(libs.ui.tooling)
 }
 
-// Release signing comes from the git-ignored keystore.properties at the project root.
-// Without it (for example on CI) the release APK is built unsigned.
+// Release signing comes from the git-ignored keystore.properties at the project root (storeFile, keyAlias and either
+// keychainService, read from the macOS Keychain, or storePassword/keyPassword). Without it (for example on CI) the
+// release APK is built unsigned.
 val keystoreProperties = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
+
+// The release key's password, only in the macOS Keychain (~/Projects/AndroidStudio/Keystore/AutoPilot.txt).
+val keychainPassword: Provider<String> = providers.exec {
+    commandLine("security", "find-generic-password", "-s", keystoreProperties.getProperty("keychainService") ?: "", "-w")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.trim() }
 
 val gitCommitCount: Provider<Int> = providers.exec {
     commandLine("git", "rev-list", "--count", "HEAD")
@@ -63,9 +70,12 @@ android {
         if (keystoreProperties.isNotEmpty()) {
             create("release") {
                 storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
+                val password = keystoreProperties.getProperty("storePassword")
+                    ?: keychainPassword.get().takeIf { it.isNotEmpty() }
+                    ?: error("keystore.properties: no storePassword, and keychainService isn't in the Keychain")
+                storePassword = password
                 keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+                keyPassword = keystoreProperties.getProperty("keyPassword") ?: password
             }
         }
     }

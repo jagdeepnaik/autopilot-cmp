@@ -82,6 +82,7 @@ Admin only, checked on the server.
 | Route | Purpose |
 | --- | --- |
 | `GET /api/diagnostics/runs?routineKind=&outcome=&page=&pageSize=` | `{ "runs": [RunSummary], "page", "pageSize", "total" }`, newest first, `pageSize` at most 50 |
+| `GET /api/diagnostics/runs/:id` | `{ "run": RunSummary }` (the same as a list item); `404` when unknown |
 | `GET /api/diagnostics/runs/:id/events?level=&source=&after=&limit=` | `{ "events": [Event], "nextAfter", "hasMore" }`, in `seq` order, `limit` at most 1,000 |
 | `GET /api/diagnostics/runs/:id/download` | The whole run as `<runId>.jsonl` |
 | `DELETE /api/diagnostics/runs/:id` | Deletes a run; `204` |

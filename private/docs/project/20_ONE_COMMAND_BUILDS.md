@@ -89,7 +89,7 @@ Signed-in Cosmos accounts download AutoPilot from the Cosmos website. `./dev pub
 | Platform | Built on | File |
 | --- | --- | --- |
 | macOS | this Mac (`:desktopApp:packageReleaseDmg`) | `AutoPilot-<major>.<minor>.<build>.dmg` |
-| Android | this Mac: `:androidApp:assembleRelease` when `keystore.properties` exists; otherwise the debug-signed APK, labelled `-debug` | `AutoPilot-<version>-<build>.apk` |
+| Android | this Mac: `:androidApp:assembleRelease`, signed with the release key `~/Projects/AndroidStudio/Keystore/AutoPilot.jks` (alias `autopilot`; `keystore.properties` names it and the Keychain entry `com.jagdeep.autopilot.android-app-signing` holds the password; since 30 November 2026). Without `keystore.properties` it falls back to the debug-signed APK, labelled `-debug` | `AutoPilot-<version>-<build>.apk` |
 | Windows | Legion (`./dev build legion`), copied and hash-checked | `AutoPilot-<major>.<minor>.<build>.msi` |
 | Linux | Legion's x86-64 Debian 13 VM `legion-linux` (`./dev build legion-linux`, SSH host `home-legion-debian1` through Legion), copied and hash-checked; if that fails, the home server builds it (`./dev build home-server`, low priority) so every release ships for Linux. The Mac's Linux VM is ARM, so its DEB would not install on x86-64 PCs | `autopilot_<major>.<minor>.<build>_amd64.deb` |
 

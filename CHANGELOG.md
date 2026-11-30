@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- Android: the APK is now signed with AutoPilot's own release key instead of a debug key. **Install once by uninstalling the old AutoPilot first** (Android refuses an update signed with a different key; uninstalling removes the phone's routines and history). Later updates install over it as usual.
+
 ## [1.9.0] - 2026-11-29
 
 - Q&A is SQLite only: the app no longer reads, imports or creates JSON answer banks. The start-up import from `~/.autopilot/answer-banks` (which ran on every start), **Import JSON with this name** and the old JSON file store are gone; a new installation has no `answer-banks` folder, and an existing one is left as it is and no longer read. Settings shows the **Q&A database folder** instead.
