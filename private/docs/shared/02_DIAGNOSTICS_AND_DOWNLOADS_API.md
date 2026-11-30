@@ -182,7 +182,9 @@ Both use the same `Release` shape and the same file rules.
 - **How:** each product's publisher (AutoPilot's `./dev publish`, run by `./dev version patch|minor|major` after it
   tags and pushes; the Cosmos app's own `./dev publish`) builds or fetches every installer, checks each SHA-256, copies
   the new version folder to `<product>/` on the server over SSH, then replaces `<product>/manifest.json` atomically
-  (write a temporary file, then rename). It keeps the three newest version folders and deletes older ones. A platform
+  (write a temporary file, then rename). It keeps only the newest version folder and deletes older ones, and the
+  manifest lists no previous releases (owner decision, 30 November 2026: only the latest release of each product is
+  offered). A platform
   that fails to build is reported and left out; the rest are still published.
 - **Lock:** while it replaces `manifest.json` and deletes old version folders, the publisher holds
   `flock -w 60 /srv/sites/cosmos/downloads/<product>/.publish.lock` on the server. Cosmos's prune job
