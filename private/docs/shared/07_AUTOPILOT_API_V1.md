@@ -4,8 +4,10 @@
 
 Last checked: 1 December 2026. Owner: Cosmos (the server owns the contract; AutoPilot adapts to it).
 
-Every app that signs in to Cosmos has its own namespace (owner decision, 1 December 2026), so a new app, or a new
-version of one, never changes another app's routes. AutoPilot's is **`/api/apps/autopilot/v1`**. Its routes are the
+Every app that Cosmos serves has its own namespace (owner decision, 1 December 2026), so a new app, or a new version of
+one, never changes another app's routes. The one exception is the Cosmos app: it is the admin's twin of the Cosmos
+website and uses the website's API (`/api/…`), with screens for every connected app's administration (standing rule
+in the hub's `CLAUDE.md`). AutoPilot's is **`/api/apps/autopilot/v1`**. Its routes are the
 same as the shared ones before it, with the same bodies, answers and errors; only the path changes. The contracts for
 what each route does stay where they are: [01_QA_SYNC_API.md](01_QA_SYNC_API.md),
 [02_DIAGNOSTICS_AND_DOWNLOADS_API.md](02_DIAGNOSTICS_AND_DOWNLOADS_API.md),
@@ -15,7 +17,7 @@ what each route does stay where they are: [01_QA_SYNC_API.md](01_QA_SYNC_API.md)
 ## The rules
 
 - **Only AutoPilot's own sessions.** A signed-in route here accepts only an app token from an AutoPilot sign-in
-  (`app_sessions.client = 'autopilot'`). The Cosmos app's token, or a website token, gets
+  (`app_sessions.client = 'autopilot'`). The Cosmos app's token (which uses `/api/…`), or a website token, gets
   `403 { "code": "WRONG_APP" }`; no token, `401`.
 - **Signing in here signs in as AutoPilot.** `POST …/auth/login` sets `client` to `autopilot`; a body naming another app
   is `400 { "code": "WRONG_APP" }`.

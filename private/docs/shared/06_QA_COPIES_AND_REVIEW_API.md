@@ -25,12 +25,12 @@ On this page:
 
 ## The reviewer permission
 
-- `canReviewQa` on an account ([03_ACCOUNTS_AND_MACHINES_API.md](03_ACCOUNTS_AND_MACHINES_API.md#admin-routes)): in
+- `canReviewQa` on an account ([03_ACCOUNTS_AND_MACHINES_API.md](03_ACCOUNTS_AND_MACHINES_API.md#admin-routes-website-and-app)): in
   `Account`, and in `PATCH /api/admin/accounts/:id` and `POST /api/admin/accounts` bodies (`boolean`, optional, default
   `false`). Turning it on for a fourth account answers `409 { "code": "REVIEWER_LIMIT_REACHED" }`. The admin always has
   it and can't be given or refused it (`400`). A disabled account keeps the flag but can't sign in.
 - `GET /api/auth/me` adds `"canReviewQa": boolean` (true for the admin).
-- **Q&A review routes** ([01_QA_SYNC_API.md](01_QA_SYNC_API.md#reviewing-submissions-admin) and
+- **Q&A review routes** ([01_QA_SYNC_API.md](01_QA_SYNC_API.md#reviewing-submissions-cosmos-website) and
   [correcting the database](01_QA_SYNC_API.md#correcting-the-database-admin)): `GET /api/qa/submissions`, `POST
   …/approve`, `POST …/reject`, `GET /api/qa/entries`, `GET /api/qa/entries/:id`, `PATCH /api/qa/entries/:id`, `POST
   …/retire`, `POST …/restore`, `GET /api/qa/problems`, and the routes on this page, accept the admin or a reviewer. The

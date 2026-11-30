@@ -17,7 +17,7 @@ On this page:
     - [Who signs in](#who-signs-in)
     - [Where you can sign in](#where-you-can-sign-in)
     - [The Cosmos website](#the-cosmos-website)
-    - [The AutoPilot app on a computer](#the-autopilot-app-on-a-computer)
+    - [The AutoPilot app on a computer or phone](#the-autopilot-app-on-a-computer-or-phone)
     - [Open Cosmos from the app](#open-cosmos-from-the-app)
     - [Android and iPhone](#android-and-iphone)
     - [What the admin can do](#what-the-admin-can-do)
