@@ -21,9 +21,9 @@ internal actual fun createUpdateCheck(scope: CoroutineScope): UpdateCheck {
     return UpdateChecker(scope, buildNumberOf(AndroidBuildInfo.BUILD_IDENTITY), System::currentTimeMillis) { latestAndroidBuild(base) }
 }
 
-/** `GET <base>/api/app/android` with the app-version header; null on 404 or any failure. */
+/** `GET <base>/api/apps/autopilot/v1/update/android` (07_AUTOPILOT_API_V1.md) with the app-version header; null on 404 or any failure. */
 private suspend fun latestAndroidBuild(base: String): LatestBuild? = withContext(Dispatchers.IO) {
-    val connection = URL("$base/api/app/android").openConnection() as HttpURLConnection
+    val connection = URL("$base/api/apps/autopilot/v1/update/android").openConnection() as HttpURLConnection
     try {
         connection.connectTimeout = 15_000
         connection.readTimeout = 15_000

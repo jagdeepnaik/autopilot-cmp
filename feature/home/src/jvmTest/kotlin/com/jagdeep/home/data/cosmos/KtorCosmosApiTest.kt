@@ -43,7 +43,7 @@ class KtorCosmosApiTest {
         assertEquals("Tester", result.user.name)
         val request = requests.single()
         assertEquals(HttpMethod.Post, request.method)
-        assertEquals("https://cosmos.test/api/auth/app/login", request.url.toString())
+        assertEquals("https://cosmos.test/api/apps/autopilot/v1/auth/login", request.url.toString())
         assertEquals("1.1.0+build.7.gabc1234", request.headers[KtorCosmosApi.APP_VERSION_HEADER])
         assertEquals(null, request.headers[HttpHeaders.Authorization])
         val body = Json.parseToJsonElement(request.bodyText()).jsonObject
@@ -74,7 +74,7 @@ class KtorCosmosApiTest {
         val result = api { respond("", HttpStatusCode.NoContent) }.changePassword("test-access", "temporary-one", "a-new-long-password")
         assertEquals(null, result)
         val request = requests.single()
-        assertEquals("https://cosmos.test/api/auth/app/change-password", request.url.toString())
+        assertEquals("https://cosmos.test/api/apps/autopilot/v1/auth/change-password", request.url.toString())
         assertEquals("Bearer test-access", request.headers[HttpHeaders.Authorization])
         assertEquals(setOf("currentPassword", "newPassword"), Json.parseToJsonElement(request.bodyText()).jsonObject.keys)
         val renewed = api { json(session) }.changePassword("test-access", "temporary-one", "a-new-long-password")
@@ -85,7 +85,7 @@ class KtorCosmosApiTest {
         val link = api { json("""{"url":"https://cosmos.test/link#secret-token","expiresIn":60}""") }.browserLink("test-access")
         assertEquals("https://cosmos.test/link#secret-token", link.url)
         assertFalse(link.toString().contains("secret-token"))
-        assertEquals("https://cosmos.test/api/auth/app/browser-link", requests.last().url.toString())
+        assertEquals("https://cosmos.test/api/apps/autopilot/v1/auth/browser-link", requests.last().url.toString())
         assertEquals(HttpMethod.Post, requests.last().method)
         assertFailsWith<CosmosApiException.ServerTrouble> { api { json("""{"url":"https://elsewhere.test/link#t","expiresIn":60}""") }.browserLink("test-access") }
         assertFailsWith<CosmosApiException.ServerTrouble> { api { json("""{"url":"http://cosmos.test/link#t","expiresIn":60}""") }.browserLink("test-access") }
@@ -97,17 +97,17 @@ class KtorCosmosApiTest {
         val machine = """{"id":"m_1","machineId":"${"d".repeat(64)}","label":"AutoPilot on Windows","platform":"windows","status":"pending","firstSeenAt":"2026-11-28T10:00:00.000Z","lastSeenAt":"2026-11-28T10:00:00.000Z","approvedAt":null,"account":{"id":"a_1","name":"Asha","email":"asha@example.com"}}"""
         val api = api { request ->
             when (request.url.encodedPath) {
-                "/api/admin/accounts" -> if (request.method == HttpMethod.Post) json("""{"account":$account,"temporaryPassword":"temp-pass-123"}""", HttpStatusCode.Created)
+                "/api/apps/autopilot/v1/admin/accounts" -> if (request.method == HttpMethod.Post) json("""{"account":$account,"temporaryPassword":"temp-pass-123"}""", HttpStatusCode.Created)
                     else json("""{"accounts":[$account],"page":1,"pageSize":50,"total":1}""")
-                "/api/admin/accounts/a_1" -> json("""{"account":$account}""")
-                "/api/admin/accounts/a_1/reset-password" -> json("""{"temporaryPassword":"temp-pass-456"}""")
-                "/api/admin/machines" -> json("""{"machines":[$machine],"page":1,"pageSize":50,"total":1}""")
-                "/api/admin/machines/m_1/approve" -> json("""{"error":"The account has reached its machine limit."}""", HttpStatusCode.Conflict)
+                "/api/apps/autopilot/v1/admin/accounts/a_1" -> json("""{"account":$account}""")
+                "/api/apps/autopilot/v1/admin/accounts/a_1/reset-password" -> json("""{"temporaryPassword":"temp-pass-456"}""")
+                "/api/apps/autopilot/v1/admin/machines" -> json("""{"machines":[$machine],"page":1,"pageSize":50,"total":1}""")
+                "/api/apps/autopilot/v1/admin/machines/m_1/approve" -> json("""{"error":"The account has reached its machine limit."}""", HttpStatusCode.Conflict)
                 else -> json("""{"machine":$machine}""")
             }
         }
         assertEquals("Asha", api.adminAccounts("test-access", "active", "asha", 1, 50).accounts.single().name)
-        assertEquals("https://cosmos.test/api/admin/accounts?status=active&q=asha&page=1&pageSize=50", requests.last().url.toString())
+        assertEquals("https://cosmos.test/api/apps/autopilot/v1/admin/accounts?status=active&q=asha&page=1&pageSize=50", requests.last().url.toString())
         val created = api.adminCreateAccount("test-access", com.jagdeep.home.domain.cosmos.CosmosCreateAccountRequest("Asha", "asha@example.com", 2))
         assertEquals("temp-pass-123", created.temporaryPassword)
         assertFalse(created.toString().contains("temp-pass-123"))
@@ -117,11 +117,11 @@ class KtorCosmosApiTest {
         assertEquals(setOf("status"), Json.parseToJsonElement(requests.last().bodyText()).jsonObject.keys)
         assertEquals("temp-pass-456", api.adminResetPassword("test-access", "a_1"))
         val machines = api.adminMachines("test-access", "pending", 1, 50)
-        assertEquals("https://cosmos.test/api/admin/machines?status=pending&page=1&pageSize=50", requests.last().url.toString())
+        assertEquals("https://cosmos.test/api/apps/autopilot/v1/admin/machines?status=pending&page=1&pageSize=50", requests.last().url.toString())
         assertEquals("Asha", machines.machines.single().account?.name)
         assertFailsWith<CosmosApiException.Conflict> { api.adminApproveMachine("test-access", "m_1") }
         assertEquals("m_1", api.adminRevokeMachine("test-access", "m_1").id)
-        assertEquals("https://cosmos.test/api/admin/machines/m_1/revoke", requests.last().url.toString())
+        assertEquals("https://cosmos.test/api/apps/autopilot/v1/admin/machines/m_1/revoke", requests.last().url.toString())
     }
 
     @Test fun given_hostile_urls_then_only_this_site_counts_as_the_same_site() {
@@ -146,7 +146,7 @@ class KtorCosmosApiTest {
         // A server that predates admin corrections leaves the flag out: not authoritative.
         assertFalse(result.entries.single().authoritative)
         val request = requests.single()
-        assertEquals("https://cosmos.test/api/qa/banks/smy/entries?after=1000&limit=500", request.url.toString())
+        assertEquals("https://cosmos.test/api/apps/autopilot/v1/qa/banks/smy/entries?after=1000&limit=500", request.url.toString())
         assertEquals("Bearer test-access", request.headers[HttpHeaders.Authorization])
     }
 
@@ -212,7 +212,7 @@ class KtorCosmosApiTest {
         assertEquals("stored", status)
         val request = requests.single()
         assertEquals(HttpMethod.Post, request.method)
-        assertEquals("https://cosmos.test/api/diagnostics/runs", request.url.toString())
+        assertEquals("https://cosmos.test/api/apps/autopilot/v1/diagnostics/runs", request.url.toString())
         assertEquals("Bearer test-access", request.headers[HttpHeaders.Authorization])
         assertEquals("1.1.0+build.7.gabc1234", request.headers[KtorCosmosApi.APP_VERSION_HEADER])
         val content = request.body as io.ktor.http.content.OutgoingContent.ByteArrayContent
@@ -231,7 +231,7 @@ class KtorCosmosApiTest {
     @Test fun given_the_update_check_when_called_then_it_asks_without_a_token_and_404_means_nothing_published() = runBlocking {
         val latest = api { json("""{"platform":"macos","version":"1.1.1","build":171,"commit":"abc1234","releasedAt":"2026-11-28T12:00:00.000Z","downloadUrl":"https://cosmos.test/downloads"}""") }.latestBuild("macos")
         assertEquals(com.jagdeep.shared.update.LatestBuild("1.1.1", 171, "https://cosmos.test/downloads"), latest)
-        assertEquals("https://cosmos.test/api/app/macos", requests.last().url.toString())
+        assertEquals("https://cosmos.test/api/apps/autopilot/v1/update/macos", requests.last().url.toString())
         assertEquals(null, requests.last().headers[HttpHeaders.Authorization])
         assertEquals(null, api { json("""{"error":"Not found"}""", HttpStatusCode.NotFound) }.latestBuild("linux"))
     }

@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- AutoPilot now talks to its own namespace on Cosmos, `/api/apps/autopilot/v1` (contract 07), where only AutoPilot's sign-ins are accepted. Nothing changes for you; older AutoPilot builds keep working on the shared paths.
+
 ## [1.11.0] - 2026-11-30
 
 - **Your answers help correct Cosmos.** About once an hour, after a sync, AutoPilot sends Cosmos the answers in which it differs from Cosmos (only those, with whether you confirmed them) as your account's copy. The admin and AutoPilot reviewers compare everyone's copies and decide the right answer; every app then gets it on its next sync. Settings says "Cosmos updated N answers" after a sync that changed some.

@@ -45,6 +45,12 @@ import kotlinx.serialization.json.Json
  * `X-AutoPilot-App-Version`. Responses are mapped to [CosmosApiException]s without their bodies, so
  * nothing the server sends (or any token) reaches logs or the UI.
  */
+/**
+ * AutoPilot's own namespace on Cosmos (07_AUTOPILOT_API_V1.md): only AutoPilot's sessions are accepted there. Every
+ * path below is relative to it, for example `auth/login` or `qa/banks/smy/entries`.
+ */
+internal val NAMESPACE = listOf("api", "apps", "autopilot", "v1")
+
 class KtorCosmosApi(
     baseUrl: String,
     private val appVersion: String,
@@ -65,17 +71,17 @@ class KtorCosmosApi(
     init { require(isAllowedBaseUrl(base)) { "Cosmos URL must use HTTPS" } }
 
     override suspend fun login(email: String, password: String, deviceName: String, machineId: String, platform: String): CosmosSession =
-        call(HttpMethod.Post, listOf("auth", "app", "login"), body = encode(LoginRequest.serializer(), LoginRequest(email, password, deviceName.take(60), machineId, platform))) { decode(CosmosSession.serializer(), it) }
+        call(HttpMethod.Post, listOf("auth", "login"), body = encode(LoginRequest.serializer(), LoginRequest(email, password, deviceName.take(60), machineId, platform))) { decode(CosmosSession.serializer(), it) }
 
     override suspend fun changePassword(accessToken: String, currentPassword: String, newPassword: String): CosmosSession? =
-        call(HttpMethod.Post, listOf("auth", "app", "change-password"), accessToken,
+        call(HttpMethod.Post, listOf("auth", "change-password"), accessToken,
             body = encode(ChangePasswordRequest.serializer(), ChangePasswordRequest(currentPassword, newPassword))) { text ->
             // The contract doesn't fix the reply: a new session is used when Cosmos sends one.
             if (text.isBlank()) null else runCatching { decode(CosmosSession.serializer(), text) }.getOrNull()
         }
 
     override suspend fun browserLink(accessToken: String): CosmosBrowserLink =
-        call(HttpMethod.Post, listOf("auth", "app", "browser-link"), accessToken, body = "{}") { decode(CosmosBrowserLink.serializer(), it) }
+        call(HttpMethod.Post, listOf("auth", "browser-link"), accessToken, body = "{}") { decode(CosmosBrowserLink.serializer(), it) }
             // Only a link to this same Cosmos is ever opened.
             .also { if (!isSameSite(it.url)) throw CosmosApiException.ServerTrouble(200) }
 
@@ -124,10 +130,10 @@ class KtorCosmosApi(
     }
 
     override suspend fun refresh(refreshToken: String): CosmosSession =
-        call(HttpMethod.Post, listOf("auth", "app", "refresh"), body = encode(RefreshRequest.serializer(), RefreshRequest(refreshToken))) { decode(CosmosSession.serializer(), it) }
+        call(HttpMethod.Post, listOf("auth", "refresh"), body = encode(RefreshRequest.serializer(), RefreshRequest(refreshToken))) { decode(CosmosSession.serializer(), it) }
 
     override suspend fun logout(refreshToken: String) =
-        call(HttpMethod.Post, listOf("auth", "app", "logout"), body = encode(RefreshRequest.serializer(), RefreshRequest(refreshToken))) { }
+        call(HttpMethod.Post, listOf("auth", "logout"), body = encode(RefreshRequest.serializer(), RefreshRequest(refreshToken))) { }
 
     override suspend fun entries(accessToken: String, bank: String, after: Long, limit: Int): CosmosEntriesPage =
         call(HttpMethod.Get, listOf("qa", "banks", bank, "entries"), accessToken, query = mapOf("after" to after.toString(), "limit" to limit.coerceIn(1, 1_000).toString())) {
@@ -159,13 +165,13 @@ class KtorCosmosApi(
     }
 
     /**
-     * The public update check, `GET /api/app/:platform` (no sign-in); null when nothing is published
+     * The public update check, `GET …/update/:platform` (no sign-in); null when nothing is published
      * for [platform] (404). Other failures throw, and the caller shows nothing.
      */
     suspend fun latestBuild(platform: String): com.jagdeep.shared.update.LatestBuild? {
         require(platform in setOf("windows", "macos", "linux", "android"))
         return try {
-            call(HttpMethod.Get, listOf("app", platform)) { decode(LatestBuildResponse.serializer(), it) }
+            call(HttpMethod.Get, listOf("update", platform)) { decode(LatestBuildResponse.serializer(), it) }
                 .let { com.jagdeep.shared.update.LatestBuild(it.version, it.build, it.downloadUrl) }
         } catch (_: CosmosApiException.NotFound) { null }
     }
@@ -219,7 +225,7 @@ class KtorCosmosApi(
 
     private fun HttpRequestBuilder.url(path: List<String>, query: Map<String, String>) {
         url.takeFrom(URLBuilder(base).apply {
-            appendPathSegments(listOf("api") + path)
+            appendPathSegments(NAMESPACE + path)
             query.forEach { (key, value) -> parameters.append(key, value) }
         })
     }
