@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-11-30
+
 - Android: the APK is now signed with AutoPilot's own release key instead of a debug key. **Install once by uninstalling the old AutoPilot first** (Android refuses an update signed with a different key; uninstalling removes the phone's routines and history). Later updates install over it as usual.
 
 ## [1.9.0] - 2026-11-29
