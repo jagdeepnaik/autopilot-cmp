@@ -1176,7 +1176,7 @@ publish_main() {
 #             linux (DEB, Legion's x86-64 Debian VM legion-linux; the home server only as a fallback)
 #
 # The home server only serves the files: /srv/sites/cosmos/downloads/autopilot/<version>/ plus
-# manifest.json, replaced atomically. The three newest version folders are kept. It ends by asking
+# manifest.json, replaced atomically. Only the newest version folder is kept (owner decision, 30 November 2026). It ends by asking
 # Cosmos's public update check for each published platform and printing "Published <version> (<build>)".
 set -euo pipefail
 
@@ -1263,7 +1263,7 @@ if [ "$dry_run" -eq 1 ]; then
     if skipped windows; then plan "windows: skipped"; else plan "windows: ./dev build legion$( [ "$tests" -eq 1 ] || echo ' --no-tests') on Legion ($legion_host), then copy and verify AutoPilot-$package.msi"; fi
     if skipped linux; then plan "linux: skipped"; else plan "linux: ./dev build legion-linux$( [ "$tests" -eq 1 ] || echo ' --no-tests') on Legion's Debian VM ($linux_host) (home server if that fails), then copy and verify autopilot_${package}_amd64.deb"; fi
     plan "upload: rsync to $server:$downloads_dir/$version.uploading/, rename it to $version/, then write manifest.json.tmp and mv it over manifest.json"
-    plan "prune: keep the three newest version folders in $server:$downloads_dir"
+    plan "prune: keep only the newest version folder in $server:$downloads_dir"
     plan "check: GET $cosmos_url/api/app/<platform> for each published platform, then print \"Published $version ($build)\""
     # The manifest uses installers already built on this Mac, if any (their sizes and hashes are real).
     local dmg apk
@@ -1379,7 +1379,8 @@ try:
 except Exception:
     current = {}
 older = ([current["latest"]] if isinstance(current.get("latest"), dict) else []) + [r for r in current.get("previous", []) if isinstance(r, dict)]
-previous = [r for r in older if r.get("version") != release["version"]][:2]
+previous = []  # only the newest release is offered (owner decision, 30 November 2026)
+del older
 json.dump({"latest": release, "previous": previous}, open(os.environ["OUT"], "w", encoding="utf-8"), indent=2)
 PY
 
@@ -1404,7 +1405,7 @@ rm -rf './${version:?}.previous'; if [ -d './$version' ]; then mv './$version' '
 mv './$version.uploading' './$version'; rm -rf './${version:?}.previous'
 cat > manifest.json.tmp" <"$manifest" || pfail "couldn't write the manifest on $server."
 ssh "$server" "set -e; cd '$downloads_dir'; exec 9>.publish.lock; flock -w 60 9; mv manifest.json.tmp manifest.json
-ls -1d */ 2>/dev/null | tr -d / | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\$' | sort -V | head -n -3 | while read -r old; do rm -rf -- \"./\$old\"; echo \"Removed old release \$old\"; done" \
+ls -1d */ 2>/dev/null | tr -d / | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\$' | sort -V | head -n -1 | while read -r old; do rm -rf -- \"./\$old\"; echo \"Removed old release \$old\"; done" \
     || pfail "couldn't replace the manifest on $server."
 local sha
 ssh "$server" "cd '$downloads_dir/$version' && sha256sum -- *" | while read -r sha name; do

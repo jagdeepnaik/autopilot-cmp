@@ -96,7 +96,7 @@ Signed-in Cosmos accounts download AutoPilot from the Cosmos website. `./dev pub
 - It needs a clean `main` that matches GitHub: every machine builds the pushed release commit. The home server builds only the DEB, and only when Legion's Debian VM fails; otherwise it only serves `/srv/sites/cosmos/downloads/autopilot/`.
 - Files are staged in `~/Downloads/AutoPilot/Publish/<version>/`. Each gets its size and full SHA-256; a platform that fails to build or copy is reported and left out, and the rest are still published.
 - The release notes are the `## [<version>]` section of `CHANGELOG.md`, or the commit subjects since the previous `v*` tag.
-- On the server the version folder is uploaded as `<version>.uploading` and renamed into place, then `manifest.json` (this release plus up to two previous ones) is written as `manifest.json.tmp` and renamed over the old one. Only the three newest version folders are kept.
+- On the server the version folder is uploaded as `<version>.uploading` and renamed into place, then `manifest.json` (this release only, no previous ones) is written as `manifest.json.tmp` and renamed over the old one. Only the newest version folder is kept (owner decision, 30 November 2026).
 - Last, it asks `https://cosmos.naikio.in/api/app/<platform>` for each published platform and prints `Published <version> (<build>)`, with a warning for any platform where Cosmos disagrees.
 
 ## Run from the project root
