@@ -18,6 +18,7 @@ On this page:
 - [Submitting learned answers](#submitting-learned-answers)
 - [Reviewing submissions (Cosmos website)](#reviewing-submissions-cosmos-website)
 - [Correcting the database (admin)](#correcting-the-database-admin)
+- [Downloading the databases (admin)](#downloading-the-databases-admin)
 - [Seeding the server](#seeding-the-server)
 - [Errors](#errors)
 - [Rules both sides follow](#rules-both-sides-follow)
@@ -297,6 +298,25 @@ Problem kinds, computed by Cosmos with the text rules above:
   gives the entry a new revision (its answers unchanged), so the next sync puts Cosmos's answer back on that computer;
   **approving** adds the answer (or the admin corrects the entry on the Q&A database page), which also gives a new
   revision. Automatic saves never do this: only answers the user confirmed.
+
+## Downloading the databases (admin)
+
+The admin can download the approved entries as AutoPilot routine databases (owner decision, 1 December 2026), on the
+Cosmos website's Q&A database page and in the Cosmos app's. Anyone else gets `403`; reviewers do not get them.
+
+| Route | Response `200` |
+| --- | --- |
+| `GET /api/admin/qa/databases/:bank` | `<bank>.db`, `Content-Type: application/vnd.sqlite3` |
+| `GET /api/admin/qa/databases` | `cosmos-qa-databases-<YYYY-MM-DD>.zip`, `Content-Type: application/zip`: one `<bank>.db` per bank |
+
+- An unknown bank returns `404`. A bank with no approved entries still gets a file, with no questions.
+- Each file has AutoPilot's current layout (schema version 5, `PRAGMA user_version = 5`, `metadata.format =
+  autopilot-routine-qa.v1`) and is built from the approved entries at the moment of the request. Retired entries are
+  left out. Every answer is stored as a bundled one (`source = 'source'`), and `sync_state` and `qa_authoritative`
+  are empty, so `npm run qa:import` reads the file back unchanged.
+- `metadata` also holds `bank`, `cosmos_revision` (the bank's highest revision) and `exported_at` (ISO 8601).
+- The files are a snapshot for the admin, not a sync: AutoPilot never downloads them, and the sync above stays the
+  only way apps receive entries.
 
 ## Seeding the server
 
