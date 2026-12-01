@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-01
+
 - **SMY progress per module:** each module's real video count (finished videos of all, including those finished
   earlier on the site), quizzes done of the module's quizzes, quiz answers learned, assessment attempts and best
   score, shown on the run screen and in saved progress, and sent to Cosmos about a second after each video, quiz and
