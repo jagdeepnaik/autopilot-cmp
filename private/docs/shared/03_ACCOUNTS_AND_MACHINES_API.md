@@ -42,6 +42,20 @@ On this page:
 - **AutoPilot reviewer** (`canReviewQa`, owner decision 1 December 2026): off by default; the admin turns it on for at
   most three accounts. A reviewer may review submissions and correct the Q&A database on the website, and nothing else
   of the admin's. What it controls: [06_QA_COPIES_AND_REVIEW_API.md](06_QA_COPIES_AND_REVIEW_API.md).
+- **Account types** (owner decision, 1 December 2026): the admin creates an account by choosing its type, a preset of
+  the permissions above, grouped by the service it is for. Cosmos owns the list; the website and the Cosmos app show
+  it from `GET /api/admin/account-types`, so a new service's types need no change in either. For now:
+
+    | `key` | Name | `canDownloadAutoPilot` | `canReviewQa` |
+    | --- | --- | --- | --- |
+    | `autopilot-user` | AutoPilot User | `true` | `false` |
+    | `autopilot-reviewer` | AutoPilot Reviewer | `true` | `true` (at most three) |
+
+    An account's `accountType` is the type whose permissions match it exactly, or `null` (the admin, or a mix no type
+    has). Changing the permissions later in edit changes the type shown.
+- **First password** (owner decision, 1 December 2026): when creating an account the admin may set it, usually with
+  the password generator on the website or in the Cosmos app (made on the device, at least 12 characters). Without
+  one Cosmos makes one up and shows it once. Either way the account must choose its own at its first sign-in.
 
 ## Machines
 
@@ -137,7 +151,8 @@ Responses never include password hashes or tokens.
 | --- | --- |
 | `GET /api/admin/accounts?status=&q=&page=&pageSize=` | `{ "accounts": [Account], "page", "pageSize", "total" }` |
 | `GET /api/admin/accounts/:id` | `{ "account": Account }` (the same `Account` as a list item); `404` when unknown |
-| `POST /api/admin/accounts` | `{ "name", "email", "machineLimit", "canDownloadAutoPilot"?, "canReviewQa"? }` (both default `false`) → `201 { "account": Account, "temporaryPassword" }` (shown once) |
+| `GET /api/admin/account-types` | `{ "accountTypes": [{ "key", "name", "service", "description", "canDownloadAutoPilot", "canReviewQa", "available" }] }`; `available` is `false` while the type cannot go to one more account (all reviewer places taken) |
+| `POST /api/admin/accounts` | `{ "name", "email", "machineLimit", "accountType"?, "password"?, "canDownloadAutoPilot"?, "canReviewQa"? }` → `201 { "account": Account, "temporaryPassword"? }`. `accountType` sets both permissions and is never sent with them (`400`); without it both default `false`. `password` (12 to 1,024 characters) is the first password; without it Cosmos makes one up and returns it once as `temporaryPassword`. A fourth reviewer is `409 REVIEWER_LIMIT_REACHED` |
 | `PATCH /api/admin/accounts/:id` | `{ "name"?, "machineLimit"?, "status"?, "canDownloadAutoPilot"?, "canReviewQa"? }` (at least one; a fourth reviewer is `409 REVIEWER_LIMIT_REACHED`) → `{ "account": Account }` |
 | `POST /api/admin/accounts/:id/reset-password` | `{ "temporaryPassword" }` (shown once; ends the account's sessions) |
 | `GET /api/admin/machines?status=pending&page=&pageSize=` | `{ "machines": [Machine & { "account": { "id", "name", "email" } }], "page", "pageSize", "total" }` |
@@ -150,8 +165,9 @@ Responses never include password hashes or tokens.
 - A revoked machine can be approved again (subject to the limit).
 
 `Account`: `{ "id", "name", "email", "role", "status", "machineLimit", "approvedMachines", "pendingMachines",
-"mustChangePassword", "canDownloadAutoPilot", "canReviewQa", "createdAt", "lastSignInAt" }` (`canDownloadAutoPilot` and
-`canReviewQa` are always `true` for the admin; older clients ignore `canReviewQa`). `Machine`: the record above.
+"mustChangePassword", "canDownloadAutoPilot", "canReviewQa", "accountType", "createdAt", "lastSignInAt" }`
+(`canDownloadAutoPilot` and `canReviewQa` are always `true` for the admin; `accountType` is a type's `key` or `null`;
+older clients ignore `canReviewQa` and `accountType`). `Machine`: the record above.
 
 ## Errors
 
