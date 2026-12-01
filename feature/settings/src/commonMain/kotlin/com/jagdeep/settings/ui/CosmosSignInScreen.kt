@@ -33,7 +33,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.jagdeep.settings.ui.components.PasswordField
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.jagdeep.settings.domain.CosmosSignInModel
@@ -132,10 +132,8 @@ private fun SignInForm(
     })
     OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true, enabled = !signingIn,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
-    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, enabled = !signingIn,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { submit() }))
+    PasswordField(password, { password = it }, "Password", enabled = !signingIn, imeAction = ImeAction.Done, modifier = Modifier.fillMaxWidth(),
+        onDone = { submit() })
     Problem(problem)
     Button(onClick = submit, enabled = canSubmit, modifier = Modifier.fillMaxWidth()) {
         Text(when { signingIn -> "Signing in…"; machinePending -> "Try again"; else -> "Sign in" })
@@ -157,13 +155,9 @@ private fun NewPasswordForm(name: String, changing: Boolean, finished: Int, prob
     LaunchedEffect(finished) { if (finished > 0) { current = ""; new = "" } }
     Title("Choose a new Cosmos password")
     Explanation("Signed in as $name with a temporary password. Choose your own password to start using AutoPilot.")
-    OutlinedTextField(current, { current = it }, Modifier.fillMaxWidth(), label = { Text("Current password") }, singleLine = true, enabled = !changing,
-        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next))
-    OutlinedTextField(new, { new = it }, Modifier.fillMaxWidth(), label = { Text("New password") }, singleLine = true, enabled = !changing,
-        supportingText = { Text("At least ${CosmosSync.MIN_PASSWORD_LENGTH} characters.") },
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { submit() }))
+    PasswordField(current, { current = it }, "Current password", enabled = !changing, imeAction = ImeAction.Next, modifier = Modifier.fillMaxWidth())
+    PasswordField(new, { new = it }, "New password", enabled = !changing, imeAction = ImeAction.Done, modifier = Modifier.fillMaxWidth(),
+        supportingText = "At least ${CosmosSync.MIN_PASSWORD_LENGTH} characters.", onDone = { submit() })
     Problem(problem)
     Button(onClick = submit, enabled = canSubmit, modifier = Modifier.fillMaxWidth()) { Text(if (changing) "Changing…" else "Change password") }
     TextButton(onClick = onSignOut) { Text("Sign out") }

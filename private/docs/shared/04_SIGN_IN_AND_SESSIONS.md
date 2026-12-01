@@ -89,8 +89,10 @@ password give the same message, so the page never reveals which emails have acco
 
 #### First sign-in with a temporary password
 
-A new account, and an account whose password the admin reset, has a **temporary password**. After signing in with it
-the website shows only **Set your own password**: enter the temporary password as the current one and a new password
+**Since 1 December 2026 (owner decision) the password the admin gives is the account's own**: a new account, or one
+whose password the admin reset, signs in with it on the website and in AutoPilot and is never asked to change it. It
+can be changed later in Settings. What follows applies only to an account still flagged from before (`mustChangePassword`).
+After signing in with such a password the website shows only **Set your own password**: enter the temporary password as the current one and a new password
 of at least 12 characters twice. Nothing else opens until it is done (**Sign out** is still offered). Choosing the new
 password signs out every other browser and every AutoPilot app of the account; this browser stays signed in with a
 fresh session. The temporary password can also be replaced in the AutoPilot app instead (see below).
@@ -184,7 +186,8 @@ The first sign-in from a new computer (each account counts its own computers) re
 
 #### Temporary password in the app
 
-After signing in with a temporary password, the sign-in screen shows **Choose a new Cosmos password**: the current (temporary)
+The password the admin gives is used as given (see above). Only for an account still flagged from before 1 December
+2026, after signing in the sign-in screen shows **Choose a new Cosmos password**: the current (temporary)
 password and a new one of at least 12 characters. Nothing syncs until it is changed. Changing it signs out every
 browser and every other app of the account; this app stays signed in. The app offers this form only while a new
 password is required; to change a password at any other time, use the website.
@@ -231,8 +234,8 @@ Machines**:
 
 | Action | Effect on signing in |
 | --- | --- |
-| **Create an account** (name, email, machine limit 1 to 20) | A temporary password is shown once, with **Copy** in the app. Give it to the person privately; they must replace it at the first sign-in |
-| **Reset a password** | A new temporary password, shown once. Every browser and every app of the account is signed out |
+| **Create an account** (name, email, machine limit 1 to 20, account type) | The admin sets the password (with the generator) or Cosmos makes one up and shows it once, with **Copy**. Give it to the person privately; they sign in with it as given |
+| **Reset a password** | A new password, shown once and used as given. Every browser and every app of the account is signed out |
 | **Disable** an account | Every browser and every app of the account is signed out at once, and it can no longer sign in anywhere. The admin's own account cannot be disabled |
 | **Enable** it again | It can sign in again (nothing that was signed out comes back) |
 | **Change the machine limit** | It cannot go below the account's approved computers |

@@ -5,6 +5,9 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- Cosmos sign-in: the password the admin gives is used as given, with no request to change it, and every password
+  field has an eye button to show or hide what was typed.
+
 ## [1.12.1] - 2026-12-01
 
 - The back button is the iPhone-style chevron alone, without the word "Back", on every screen except Home.

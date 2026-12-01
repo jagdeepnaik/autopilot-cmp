@@ -31,11 +31,13 @@ On this page:
 ## Accounts
 
 - Open registration is removed: `POST /api/auth/register` answers `404`, and the website has no "Create account".
-- The admin creates each account with a name, an email, a **machine limit** (default 1, at most 20) and a temporary
-  password shown once to the admin. The account must choose a new password at its first sign-in
-  (`mustChangePassword`), on the website or in the app.
+- The admin creates each account with a name, an email, a **machine limit** (default 1, at most 20) and a password
+  (the admin's own, or one Cosmos makes up and shows once). **The password the admin gives is the account's password**
+  (owner decision, 1 December 2026): AutoPilot and the website sign in with it and never ask to change it. The account may change it
+  later in Settings on the website. `mustChangePassword` stays only for accounts flagged before that decision.
 - An account is `active` or `disabled`. Disabling ends all its sessions and machine links at once.
-- The admin can reset an account's password (a new temporary password, shown once) and change its machine limit.
+- The admin can reset an account's password (a new one Cosmos makes up, shown once and used as given; the reset ends
+  the account's sessions) and change its machine limit.
 - **Can download AutoPilot** (`canDownloadAutoPilot`, owner decision 30 November 2026): off for every new and existing
   account until the admin turns it on per account (in create or edit). The admin can always download AutoPilot,
   whatever is stored. What it controls: [02_DIAGNOSTICS_AND_DOWNLOADS_API.md](02_DIAGNOSTICS_AND_DOWNLOADS_API.md#downloads).
@@ -55,7 +57,8 @@ On this page:
     has). Changing the permissions later in edit changes the type shown.
 - **First password** (owner decision, 1 December 2026): when creating an account the admin may set it, usually with
   the password generator on the website or in the Cosmos app (made on the device, at least 12 characters). Without
-  one Cosmos makes one up and shows it once. Either way the account must choose its own at its first sign-in.
+  one Cosmos makes one up and shows it once. Either way the account signs in with it as given and is never asked to
+  change it.
 
 ## Machines
 
@@ -121,8 +124,8 @@ again. It is a convenience only: the website does not need it.
 - `POST /api/auth/login` takes `{ "email", "password" }` from any browser. An unknown email and a wrong password both
   answer `401 { "error": "Invalid email or password" }`; a disabled account answers `403 { "code":
   "ACCOUNT_DISABLED" }` only after a correct password. No machine or app is involved.
-- A temporary password (`mustChangePassword`) must be changed first, on the website (`POST
-  /api/auth/change-password`) or in the app.
+- An account still flagged `mustChangePassword` (only accounts created before 1 December 2026) must change it first,
+  on the website (`POST /api/auth/change-password`) or in the app. New and reset passwords are never flagged.
 - Forgotten password: the email-code reset works from any browser and never reveals whether an account exists.
 - Each sign-in on the website (password, the one-time link, or the new session after a password change) starts a
   **website session** for that browser, held in the `cosmos_token` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` in
