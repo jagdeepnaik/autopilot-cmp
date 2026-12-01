@@ -68,7 +68,9 @@ reviewer sees every profile, any other AutoPilot account only its own. Only a su
                     "quizzesTotal": 2,
                     "assessmentPassed": true,
                     "assessmentBestScore": 90,
-                    "certificateSaved": true
+                    "certificateSaved": true,
+                    "quizAnswersLearned": 3,
+                    "assessmentAttempts": 2
                 }
             ]
         }
@@ -79,6 +81,13 @@ reviewer sees every profile, any other AutoPilot account only its own. Only a su
 - `displayName` 1 to 200 characters; `checkedAt` ISO 8601, not more than 5 minutes in the future; `modules` 1 to 10,
   each module at most once; counts are whole numbers 0 to 500, a `…Completed` never above its `…Total`;
   `assessmentBestScore` 0 to 100 or `null`. Unknown fields are `400`.
+- Added 2 December 2026 (owner decision), optional, `0` when left out (older apps):
+    - `quizAnswersLearned`: the quiz answers the module's quizzes taught or corrected from the site's feedback, 0 to
+      10,000;
+    - `assessmentAttempts`: the assessment attempts whose result AutoPilot saw, 0 to 1,000.
+- What AutoPilot counts: `videosTotal` and `videosCompleted` are the module page's own video rows and those finished
+  on the site (never fewer than the videos it watched); `quizzesTotal` is the page's quiz count (never fewer than the
+  quizzes completed). It sends a profile about a second after each video, quiz or assessment result it records.
 - `200 { "saved": <profiles> }`. Sending the same progress again changes nothing. A module older than what Cosmos has
   is ignored; the display name follows the newest send.
 - Cosmos records which account and computer sent each profile, and when.
@@ -108,6 +117,8 @@ reviewer sees every profile, any other AutoPilot account only its own. Only a su
     "videosCompleted": 22,
     "videosTotal": 40,
     "assessmentsPassed": 4,
+    "quizAnswersLearned": 7,
+    "assessmentAttempts": 6,
     "certificatesSaved": 3,
     "lastCheckedAt": "2026-12-01T09:12:00.000Z",
     "lastSyncedAt": "2026-12-01T09:12:05.000Z",
@@ -126,7 +137,8 @@ reviewer sees every profile, any other AutoPilot account only its own. Only a su
 
 `ProfileDetail` is a `ProfileSummary` plus `"modules"`: all ten modules in the order above, each `{ "module",
 "videosCompleted", "videosTotal", "quizzesCompleted", "quizzesTotal", "assessmentPassed", "assessmentBestScore",
-"certificateSaved", "complete", "progress", "checkedAt" }` (`progress` 0 to 100; a module never sent has zeros,
+"certificateSaved", "quizAnswersLearned", "assessmentAttempts", "complete", "progress", "checkedAt" }` (`progress` 0
+to 100; a module never sent has zeros,
 `false`, `null` score and `null` `checkedAt`).
 
 - `sources` lists every account and computer that sent the profile, newest first. A deleted account or computer is

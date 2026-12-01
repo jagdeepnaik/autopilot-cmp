@@ -55,7 +55,8 @@ class KtorCosmosApiTest {
         assertEquals(setOf("profileKey", "displayName", "checkedAt", "modules"), sent.keys)
         val modules = sent["modules"]!!.jsonArray.map { it.jsonObject }
         assertEquals(
-            setOf("module", "videosCompleted", "videosTotal", "quizzesCompleted", "quizzesTotal", "assessmentPassed", "assessmentBestScore", "certificateSaved"),
+            setOf("module", "videosCompleted", "videosTotal", "quizzesCompleted", "quizzesTotal", "assessmentPassed", "assessmentBestScore", "certificateSaved",
+                "quizAnswersLearned", "assessmentAttempts"),
             modules[0].keys,
         )
         assertEquals("90.0", modules[0]["assessmentBestScore"].toString())

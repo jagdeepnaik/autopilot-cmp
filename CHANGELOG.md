@@ -5,6 +5,19 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **SMY progress per module:** each module's real video count (finished videos of all, including those finished
+  earlier on the site), quizzes done of the module's quizzes, quiz answers learned, assessment attempts and best
+  score, shown on the run screen and in saved progress, and sent to Cosmos about a second after each video, quiz and
+  assessment.
+- **Quiz corrections:** when a practice quiz shows the correct answer, it replaces a wrong saved one (a Cosmos answer
+  included) and goes to Cosmos for review.
+- **Stalled page:** with no progress for 5 minutes (was 10), the Chrome tab is reloaded, in a chapter quiz too, never
+  during a module assessment.
+- **Certificates:** at the end of a run with automatic certificates, once all ten assessments are passed, AutoPilot
+  checks that all ten certificates are in the profile's folder and sends that to Cosmos.
+- The SMY routine no longer offers a Q&A bank choice; it always uses the SMY bank from Cosmos. Older routine files
+  still open.
+
 ## [1.16.0] - 2026-12-01
 
 - **Routines are back on Android.** The Android app has Routines and Activity again (the auto-clicker), next to SMY

@@ -91,15 +91,19 @@ internal fun CourseProgressHistory(accounts: List<LearningAccount>, summary: Cou
 
 @Composable
 private fun ProgressModuleOverview(history: CourseProgressSummary) {
+    // The same counts that go to Cosmos (smyModules): videos, quizzes and the assessment per module.
+    val counted = com.jagdeep.home.domain.cosmos.smyModules(history.records).associateBy { it.module }
     val modules = SAGAR_MEIN_YOG_MODULES.map { module ->
-        val normalized = CourseAnswerBank.normalize(module)
-        val video = history.records.filter { it.kind == "module-videos" && CourseAnswerBank.normalize(it.course) == normalized }.maxByOrNull { it.observedAt }
-        val assessment = history.records.filter { it.kind == "assessment" && CourseAnswerBank.normalize(it.course) == normalized }.maxByOrNull { it.observedAt }
+        val own = history.records.filter { com.jagdeep.home.domain.cosmos.smyModuleOf(it.course) == module }
+        val video = own.filter { it.kind == "module-videos" }.maxByOrNull { it.observedAt }
+        val assessment = own.filter { it.kind == "assessment" }.maxByOrNull { it.observedAt }
+        val counts = counted[module]
         ModuleOverview(
             name = module,
-            videos = video?.status == "completed",
-            assessment = assessment?.status == "passed",
+            videos = video?.status == "completed" || (counts != null && counts.videosTotal > 0 && counts.videosCompleted >= counts.videosTotal),
+            assessment = counts?.assessmentPassed == true,
             durationMillis = detailMetric(video?.details.orEmpty(), "durationMillis") + detailMetric(assessment?.details.orEmpty(), "durationMillis"),
+            counts = counts,
         )
     }
     Text(
@@ -108,15 +112,30 @@ private fun ProgressModuleOverview(history: CourseProgressSummary) {
     )
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         modules.forEach { module ->
+            val counts = module.counts
             Text(
-                "${module.name} · videos ${if (module.videos) "complete" else "incomplete"} · assessment ${if (module.assessment) "passed" else "not passed"}",
+                if (counts == null) {
+                    "${module.name} · not started"
+                } else {
+                    "${module.name} · videos ${counts.videosCompleted}/${counts.videosTotal} · quizzes ${counts.quizzesCompleted}/${counts.quizzesTotal}" +
+                        (if (counts.quizAnswersLearned > 0) " (${counts.quizAnswersLearned} answers learned)" else "") +
+                        " · assessment ${if (module.assessment) "passed" else "not passed"}" +
+                        (if (counts.assessmentAttempts > 0) ", ${counts.assessmentAttempts} attempt${if (counts.assessmentAttempts == 1) "" else "s"}" else "") +
+                        (counts.assessmentBestScore?.let { ", best ${it.toInt()}%" } ?: "")
+                },
                 style = MaterialTheme.typography.bodySmall,
             )
         }
     }
 }
 
-private data class ModuleOverview(val name: String, val videos: Boolean, val assessment: Boolean, val durationMillis: Long)
+private data class ModuleOverview(
+    val name: String,
+    val videos: Boolean,
+    val assessment: Boolean,
+    val durationMillis: Long,
+    val counts: com.jagdeep.home.domain.cosmos.CosmosSmyModule? = null,
+)
 
 private fun formatDuration(millis: Long): String {
     val totalSeconds = millis / 1000

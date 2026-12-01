@@ -203,8 +203,8 @@ fun RoutineDraft.validate(): DraftErrors = when (kind) {
         waitAfterClick=if(waitAfterClickSeconds.toLongOrNull()?.let { it in 1..86400 }==true) null else "Enter whole seconds from 1 to 86400.",
         answerBank = answerBankError(answerBank),
     )
+    // The SMY routine always uses the SMY bank from Cosmos: nothing to choose, nothing to check here.
     RoutineKind.CourseAutomation -> DraftErrors(
-        answerBank = answerBankError(answerBank),
         name = nameError(),
         playbackSpeed = if (playbackSpeed in setOf(1.0, 1.5, 2.0)) null else "Choose 1×, 1.5× or 2×.",
         waitAfterClick = if (waitAfterClickSeconds.trim().toLongOrNull()?.let { it in 0..86_400 } == true) null else "Enter whole seconds from 0 to 86400.",
@@ -290,7 +290,7 @@ fun RoutineDraft.toRoutine(id: String): Routine = when (kind) {
         watchVideos = watchVideos,
     )
     RoutineKind.DgsELearning -> DgsELearningRoutine(id,name.trim(),requiredHours.toDouble(),creditedHours.toDouble(),pixelsPerSecond.coerceIn(MIN_PIXELS_PER_SECOND,MAX_PIXELS_PER_SECOND),playbackSpeed,waitAfterClickSeconds.toLong()*1000,com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank))
-    RoutineKind.CourseAutomation -> CourseAutomationRoutine(id = id, name = name.trim(), waitAfterClickMillis = waitAfterClickSeconds.trim().toLong() * 1000, playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank), answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates)
+    RoutineKind.CourseAutomation -> CourseAutomationRoutine(id = id, name = name.trim(), waitAfterClickMillis = waitAfterClickSeconds.trim().toLong() * 1000, playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK, answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates)
     RoutineKind.OceanTG -> OceanTGRoutine(id, name.trim(), waitAfterClickSeconds.trim().toLong() * 1000, answerQuizzes, com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank), oceanCodes())
     RoutineKind.MarineSamraj -> MarineSamrajRoutine(
         id = id,

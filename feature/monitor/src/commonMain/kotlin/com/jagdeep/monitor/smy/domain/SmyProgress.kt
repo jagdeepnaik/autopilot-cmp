@@ -49,6 +49,9 @@ data class SmyModule(
     val progress: Int,
     /** Null when AutoPilot never sent this module. */
     val checkedAt: String?,
+    /** Quiz answers learned or corrected from the site's feedback, and assessment attempts (2 December 2026). */
+    val quizAnswersLearned: Int = 0,
+    val assessmentAttempts: Int = 0,
 )
 
 data class SmyProfile(

@@ -567,16 +567,20 @@ class CosmosSyncEngine(
     }
 
     /**
-     * SMY progress was saved (a check or refresh finished): sync shortly, which sends the profiles that changed. Does
+     * SMY progress was saved (a video, quiz or assessment finished): sync shortly, which sends the profiles that changed. Does
      * nothing on the network while signed out.
      */
     fun smyProgressChanged() {
-        debounce?.cancel()
-        debounce = scope.launch {
-            delay(debounceMillis)
+        // Sent at once after each video, quiz and assessment (owner decision, 2 December 2026): a second gathers the
+        // records one page saves together. Offline, the next sync sends it.
+        smyDebounce?.cancel()
+        smyDebounce = scope.launch {
+            delay(SMY_SEND_AFTER_MILLIS)
             syncNow()
         }
     }
+
+    private var smyDebounce: Job? = null
 
     /**
      * Sends each SMY profile whose summary changed since it was last sent (a fingerprint per profile key), at most
@@ -844,6 +848,8 @@ class CosmosSyncEngine(
     private class StorageProblem : Exception()
 
     private companion object {
+        /** How long a burst of SMY progress saves is gathered before it is sent. */
+        const val SMY_SEND_AFTER_MILLIS = 1_000L
         const val COPY_SENT_KEY = "cosmos_copy_fingerprint"
         const val COPY_SENT_AT_KEY = "cosmos_copy_sent_at"
         const val PAGE_SIZE = 500

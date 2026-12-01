@@ -68,6 +68,8 @@ internal fun ApiSmyModule.toModule() = SmyModule(
     assessmentBestScore = assessmentBestScore,
     certificateSaved = certificateSaved,
     complete = complete,
+    quizAnswersLearned = quizAnswersLearned,
+    assessmentAttempts = assessmentAttempts,
     progress = progress.coerceIn(0, 100),
     checkedAt = checkedAt,
 )

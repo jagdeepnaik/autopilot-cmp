@@ -267,11 +267,16 @@ private fun ModuleCard(module: SmyModule) {
         SupportingText(
             listOf(
                 "Videos ${module.videosCompleted}/${module.videosTotal}",
-                "Quizzes ${module.quizzesCompleted}/${module.quizzesTotal}",
-                if (module.assessmentPassed) {
+                "Quizzes ${module.quizzesCompleted}/${module.quizzesTotal}" +
+                    if (module.quizAnswersLearned > 0) " (${module.quizAnswersLearned} answers learned)" else "",
+                (if (module.assessmentPassed) {
                     "Assessment passed (${scoreLabel(module.assessmentBestScore)})"
                 } else {
                     "Assessment not passed (${scoreLabel(module.assessmentBestScore)})"
+                }) + if (module.assessmentAttempts > 0) {
+                    ", ${module.assessmentAttempts} attempt${if (module.assessmentAttempts == 1) "" else "s"}"
+                } else {
+                    ""
                 },
                 if (module.certificateSaved) "Certificate saved" else "No certificate",
             ).joinToString(" · "),

@@ -29,6 +29,10 @@ import kotlinx.serialization.Serializable
     val assessmentPassed: Boolean,
     val assessmentBestScore: Double?,
     val certificateSaved: Boolean,
+    /** Quiz answers this module's quizzes taught or corrected (owner decision, 2 December 2026). */
+    val quizAnswersLearned: Int = 0,
+    /** Assessment attempts whose result page this computer saw. */
+    val assessmentAttempts: Int = 0,
 )
 
 /** [profileKey] is this app's key for the profile (`sagarmeinyog:<normalised name>`); Cosmos keeps only its hash. */
@@ -42,7 +46,7 @@ import kotlinx.serialization.Serializable
     val fingerprint: String get() = Sha256.hex(
         (listOf(profileKey, displayName, checkedAt) + modules.map {
             "${it.module}|${it.videosCompleted}/${it.videosTotal}|${it.quizzesCompleted}/${it.quizzesTotal}|" +
-                "${it.assessmentPassed}|${it.assessmentBestScore}|${it.certificateSaved}"
+                "${it.assessmentPassed}|${it.assessmentBestScore}|${it.certificateSaved}|${it.quizAnswersLearned}|${it.assessmentAttempts}"
         }).joinToString("\n").encodeToByteArray(),
     )
 }
@@ -57,9 +61,13 @@ internal const val SMY_ACCOUNT_PREFIX = "sagarmeinyog:"
 
 /**
  * Builds one profile's summary from its stored records, or null when it has no SMY module records. Per module (only
- * modules with at least one record): videos are the lesson records (completed of all; a "module videos completed"
- * record alone counts as all done), quizzes the quiz records completed or passed of all, the assessment passed when any
- * attempt passed, with the best score of any attempt, and the certificate saved when this computer has it.
+ * modules with at least one record; a record belongs to the catalogue module its title names, see [smyModuleOf]):
+ * - videos: the module page's own counts (`module-counts`: every video row and those finished on the site), never
+ *   fewer than the lessons this computer watched; a "module videos completed" record counts as all done;
+ * - quizzes: completed of the module's quizzes (the page's quiz count, never fewer than the quizzes completed), and the
+ *   quiz answers learned or corrected from the site's feedback;
+ * - the assessment: passed when any attempt passed, the best score of any attempt, and the attempts seen;
+ * - the certificate saved when this computer has it.
  */
 fun smyProfileSummary(
     account: LearningAccount,
@@ -67,36 +75,10 @@ fun smyProfileSummary(
     hasCertificate: (CourseCertificateTarget) -> Boolean,
 ): CosmosSmyProfile? {
     if (!account.key.startsWith(SMY_ACCOUNT_PREFIX) || account.displayName.isBlank()) return null
-    val byModule = records.groupBy { CourseAnswerBank.normalize(it.course) }
-    val modules = SAGAR_MEIN_YOG_MODULES.mapNotNull { module ->
-        val own = byModule[CourseAnswerBank.normalize(module)].orEmpty()
-            .filter { it.kind in MODULE_KINDS }
-        if (own.isEmpty()) return@mapNotNull null
-        val lessons = own.filter { it.kind == "lesson" }
-        val videosAllDone = own.any { it.kind == "module-videos" && it.status == "completed" }
-        var videosTotal = lessons.size
-        var videosCompleted = lessons.count { it.status == "completed" }
-        if (videosAllDone) {
-            // The module page said every video is done: the lesson rows may be older than that.
-            if (videosTotal == 0) videosTotal = 1
-            videosCompleted = videosTotal
-        }
-        val quizzes = own.filter { it.kind == "quiz" }
-        val assessments = own.filter { it.kind == "assessment" }
-        val passed = assessments.any { it.status == "passed" }
-        CosmosSmyModule(
-            module = module,
-            videosCompleted = videosCompleted.coerceAtMost(COUNT_MAX),
-            videosTotal = videosTotal.coerceAtMost(COUNT_MAX),
-            quizzesCompleted = quizzes.count { it.status in DONE_QUIZ }.coerceAtMost(COUNT_MAX),
-            quizzesTotal = quizzes.size.coerceAtMost(COUNT_MAX),
-            assessmentPassed = passed,
-            assessmentBestScore = assessments.mapNotNull { it.score }.filter { it.isFinite() }.maxOrNull()?.coerceIn(0.0, 100.0),
-            certificateSaved = passed && hasCertificate(CourseCertificateTarget(account.displayName, module)),
-        )
-    }
+    val modules = smyModules(records) { module -> hasCertificate(CourseCertificateTarget(account.displayName, module)) }
     if (modules.isEmpty()) return null
-    val checkedAt = account.checkedAt.takeIf { it > 0 } ?: records.maxOf { it.observedAt }
+    // The newest record: an old progress check's time must never hide newer progress (Cosmos keeps the newest).
+    val checkedAt = maxOf(account.checkedAt, records.maxOf { it.observedAt })
     return CosmosSmyProfile(
         profileKey = account.key.take(300),
         displayName = account.displayName.trim().take(200),
@@ -105,7 +87,56 @@ fun smyProfileSummary(
     )
 }
 
-private val MODULE_KINDS = setOf("lesson", "module-videos", "quiz", "assessment")
+/** Each catalogue module that has records, with its counts (the rules on [smyProfileSummary]). */
+fun smyModules(records: List<LearningRecord>, hasCertificate: (String) -> Boolean = { false }): List<CosmosSmyModule> {
+    val byModule = records.filter { it.kind in MODULE_KINDS }.groupBy { smyModuleOf(it.course) }
+    return SAGAR_MEIN_YOG_MODULES.mapNotNull { module ->
+        val own = byModule[module].orEmpty()
+        if (own.isEmpty()) return@mapNotNull null
+        val counts = own.filter { it.kind == "module-counts" }.maxByOrNull { it.observedAt }?.details.orEmpty()
+        val lessons = own.filter { it.kind == "lesson" }
+        val videosAllDone = own.any { it.kind == "module-videos" && it.status == "completed" }
+        var videosTotal = maxOf(detailCount(counts, "videosTotal"), lessons.size)
+        var videosCompleted = maxOf(detailCount(counts, "videosCompleted"), lessons.count { it.status == "completed" })
+        if (videosAllDone) {
+            // The module page said every video is done: the lesson rows may be older than that.
+            if (videosTotal == 0) videosTotal = 1
+            videosCompleted = videosTotal
+        }
+        val quizzes = own.filter { it.kind == "quiz" }
+        val quizzesCompleted = quizzes.count { it.status in DONE_QUIZ }
+        val assessments = own.filter { it.kind == "assessment" }
+        val passed = assessments.any { it.status == "passed" }
+        CosmosSmyModule(
+            module = module,
+            videosCompleted = videosCompleted.coerceAtMost(videosTotal).coerceAtMost(COUNT_MAX),
+            videosTotal = videosTotal.coerceAtMost(COUNT_MAX),
+            quizzesCompleted = quizzesCompleted.coerceAtMost(COUNT_MAX),
+            quizzesTotal = maxOf(detailCount(counts, "quizzesTotal"), quizzes.size).coerceAtMost(COUNT_MAX),
+            assessmentPassed = passed,
+            assessmentBestScore = assessments.mapNotNull { it.score }.filter { it.isFinite() }.maxOrNull()?.coerceIn(0.0, 100.0),
+            certificateSaved = passed && hasCertificate(module),
+            quizAnswersLearned = own.count { it.kind == "quiz-learned" }.coerceAtMost(COUNT_MAX),
+            assessmentAttempts = assessments.size.coerceAtMost(COUNT_MAX),
+        )
+    }
+}
+
+private val MODULE_KINDS = setOf("lesson", "module-videos", "module-counts", "quiz", "quiz-learned", "assessment")
+
+/** A `name=number` line of a record's details; 0 when absent. */
+private fun detailCount(details: String, name: String): Int =
+    Regex("(?:^|\\n)$name=([0-9]+)").find(details)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
+/**
+ * The catalogue module a record's title names: the same title, or one that contains it, such as "Module 1: Emotional
+ * Wellness". Null when it names none (or more than one).
+ */
+fun smyModuleOf(title: String): String? {
+    val normalized = CourseAnswerBank.normalize(title)
+    SAGAR_MEIN_YOG_MODULES.firstOrNull { CourseAnswerBank.normalize(it) == normalized }?.let { return it }
+    return SAGAR_MEIN_YOG_MODULES.filter { normalized.contains(CourseAnswerBank.normalize(it)) }.singleOrNull()
+}
 private val DONE_QUIZ = setOf("completed", "passed")
 
 /** What the sync engine sends, and what it remembers was sent (a fingerprint per profile key). */

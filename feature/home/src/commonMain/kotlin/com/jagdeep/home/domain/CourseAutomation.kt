@@ -81,6 +81,9 @@ internal data class CourseCommand(
     val reloadPageRequest: Long = 0,
 )
 
+/** A chapter quiz's start control: "Quiz", "Start Quiz", "Take Quiz" or "Begin Quiz". */
+private val QUIZ_CONTROL = Regex("(?:(?:Start|Take|Begin)\\s+)?Quiz", RegexOption.IGNORE_CASE)
+
 internal data class CourseCompletion(
     val key: String,
     val course: String,
@@ -142,6 +145,8 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             .forEach { completedLessonPages.add(it.details) }
         savedPassedTitles = summary?.records.orEmpty().filter { it.kind == "assessment" && it.status == "passed" && hasCertificate(it.course) }
             .map { CourseAnswerBank.normalize(it.course) }.toSet()
+        passedSmyModules = records.filter { it.kind == "assessment" && it.status == "passed" }
+            .mapNotNull { com.jagdeep.home.domain.cosmos.smyModuleOf(it.course) }.toSet()
         savedFailedTitles = summary?.records.orEmpty().filter { it.kind == "assessment" && it.status == "failed" }
             .map { CourseAnswerBank.normalize(it.course) }.toSet() - savedPassedTitles
     }
@@ -282,6 +287,8 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     // The run is inside an assessment or quiz, from the moment one is opened until a navigation page after its result
     // (or the dashboard or a video lesson). No page reload happens while it is set ([recoveryBlocker]).
     private var inAssessmentFlow = false
+    /** The flow in progress is a chapter quiz, not a module assessment: a stalled quiz may be reloaded. */
+    private var quizFlow = false
     private var assessmentResultSeen = false
     private var focusedModule: String? = null
     private var focusedAction: CourseModuleAction? = null
@@ -393,22 +400,27 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
 
     /**
      * Why reloading the course tab now could be unsafe or pointless, or null when it's safe: a wait for
-     * the user, a timed wait, an assessment or quiz in progress, or a pending action that could submit.
+     * the user, a timed wait, a module assessment in progress, or a pending action that could submit. A stalled
+     * chapter quiz may be reloaded (owner decision, 2 December 2026); a module assessment never is.
      */
-    internal fun recoveryBlocker(now: Long): String? = when {
+    internal fun recoveryBlocker(now: Long): String? {
+        val inQuiz = quizFlow && (inAssessmentFlow || currentView == CourseView.Assessment)
+        return when {
         completed -> "completed"
         approval != null -> "approval"
         manualAnswer != null -> "manualAnswer"
         failure != null -> "failure"
         attention != null -> "attention"
-        currentView == CourseView.Assessment -> "assessment"
-        inAssessmentFlow -> "assessment"
+        currentView == CourseView.Assessment && !inQuiz -> "assessment"
+        inAssessmentFlow && !inQuiz -> "assessment"
         assessmentPass || waitingForAssessmentPass -> "assessmentPass"
-        // Only normal module navigation is ever reloaded: the dashboard, a module page or a video lesson.
-        currentView !in setOf(CourseView.Dashboard, CourseView.Course, CourseView.Lesson) -> "notNavigation"
+        // Otherwise only normal module navigation is reloaded: the dashboard, a module page or a video lesson.
+        currentView !in setOf(CourseView.Dashboard, CourseView.Course, CourseView.Lesson) &&
+            !(inQuiz && currentView == CourseView.Assessment) -> "notNavigation"
         action?.let { it.kind != "click" && it.kind != "play" && it.kind != "courseDashboard" } == true -> "assessmentAction"
         now < nextActionAt -> "timedWait"
         else -> null
+        }
     }
 
     /**
@@ -489,11 +501,13 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         }
         currentView = view
         if (view == CourseView.Assessment || snapshot.assessment != null) inAssessmentFlow = true
+        snapshot.assessment?.let { quizFlow = it.quiz }
         if (inAssessmentFlow && snapshot.assessment?.result != null) assessmentResultSeen = true
         if (inAssessmentFlow && (view == CourseView.Dashboard || view == CourseView.Lesson ||
                 (view == CourseView.Course && assessmentResultSeen))) {
             inAssessmentFlow = false
             assessmentResultSeen = false
+            quizFlow = false
         }
         if (action != null) {
             if (now - pendingAt > 15_000) {
@@ -526,6 +540,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             val key = "$pageId:${snapshot.document}:${element.id}:$kind"
             if (!repeat && !attempted.add(key)) { detail = "Waiting for the page to change. Stop and start again if it stays here."; return }
             if (kind.startsWith("assessment") || kind.startsWith("quiz")) { inAssessmentFlow = true; assessmentResultSeen = false }
+            if (kind == "quizOpen") quizFlow = true
             action = CourseAction(++sequence, snapshot.document, element.id, kind, element.label.takeIf {
                 kind.startsWith("assessment") || kind == "quizOpen" || kind in setOf("certificateDownload", "certificateClose")
             }, restart = restart)
@@ -993,6 +1008,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 issue(assessment, "assessmentOpen", "Opening the selected $module assessment.")
                 return
             }
+            recordModuleCounts(snapshot, path)
             // Completed rows change their button to Rewatch video on the live site. Keep them in
             // the row order so completing Part 3 cannot make Part 4 inherit Part 3's fallback key.
             if (path !in videoFinishedCourses) {
@@ -1170,12 +1186,65 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 completed = true
                 detail = if (learningOrder == LearningOrder.VideosFirst && !assessmentPass) "All available videos finished. No unfinished assessments are enabled for this run."
                     else if (answerAssessments) "Available modules and assessments finished." else "Available course videos finished. Quizzes and assessments remain manual."
+                checkAllCertificates()
             }
         }
         else detail = if (elements.any { it.label.trim().equals("Try again", true) })
             "The website could not load the course list. Use Try again in Chrome when the site is available."
         else "Waiting for available courses. If the list is empty, check the website for a loading or connection error."
     }
+
+    /**
+     * The module's real counts as its page shows them (owner decision, 2 December 2026): every video row (Watch,
+     * Resume or Rewatch video, whether its chapter is open or not), the ones already finished on the site, and the
+     * chapter quizzes it offers. Counts only grow, so a page showing one chapter never lowers what another showed. A
+     * change is saved as a `module-counts` progress record, which goes to Cosmos with the module's progress.
+     */
+    private fun recordModuleCounts(snapshot: CourseSnapshot, path: String) {
+        val title = moduleTitles[path] ?: currentModule ?: return
+        val rows = snapshot.elements.filter {
+            it.label.equals("Watch video", true) || it.label.equals("Rewatch video", true) || it.label.equals("Resume video", true)
+        }
+        if (rows.isEmpty()) return
+        val finished = rows.count { it.label.equals("Rewatch video", true) || done(it.context) || it.href in completedLessonPages }
+        val quizzes = snapshot.elements.count { it.label.trim().matches(QUIZ_CONTROL) }
+        val previous = moduleCounts[path] ?: ModuleCounts(0, 0, 0)
+        val counts = ModuleCounts(maxOf(previous.videosTotal, rows.size), maxOf(previous.videosCompleted, finished), maxOf(previous.quizzesTotal, quizzes))
+        if (counts == previous) return
+        moduleCounts[path] = counts
+        pendingCompletions["module-counts:$path"] = CourseCompletion(
+            "module-counts:$path", title, "module-counts", "Module counts",
+            "$path\nvideosTotal=${counts.videosTotal}\nvideosCompleted=${counts.videosCompleted.coerceAtMost(counts.videosTotal)}\nquizzesTotal=${counts.quizzesTotal}",
+        )
+    }
+
+    /**
+     * The end of an SMY run with automatic certificates (owner decision, 2 December 2026): once all ten module
+     * assessments are passed, confirm that the profile's folder holds all ten certificates, and record the check so
+     * the progress (each module's certificate saved) goes to Cosmos at once. Missing ones are named for the user.
+     */
+    private fun checkAllCertificates() {
+        if (!isSmyCatalogueActive || !autoDownloadCertificates || !certificateTrackingActive) return
+        if (!SAGAR_MEIN_YOG_MODULES.all { it in passedSmyModules }) return
+        val missing = SAGAR_MEIN_YOG_MODULES.filterNot(::hasCertificate)
+        val present = SAGAR_MEIN_YOG_MODULES.size - missing.size
+        pendingCompletions["certificates-check"] = CourseCompletion(
+            "certificates-check", "Sagar Mein Yog", "certificates-check",
+            if (missing.isEmpty()) "All certificates saved" else "Certificates missing",
+            "present=$present\nmissing=${missing.joinToString(",")}",
+        )
+        detail = if (missing.isEmpty()) {
+            "All 10 module assessments passed and all 10 certificates are in the profile folder. Cosmos is updated."
+        } else {
+            "All 10 module assessments passed, but the profile folder has $present of 10 certificates. Missing: ${missing.joinToString()}. Download them from the site."
+        }
+    }
+
+    private var passedSmyModules: Set<String> = emptySet()
+
+    private data class ModuleCounts(val videosTotal: Int, val videosCompleted: Int, val quizzesTotal: Int)
+
+    private val moduleCounts = mutableMapOf<String, ModuleCounts>()
 
     private fun done(text: String) = text.contains("completed", true) && !Regex("not started|in progress|not completed|incomplete", RegexOption.IGNORE_CASE).containsMatchIn(text)
     private fun isChapter(element: CourseElement) = Regex("\\bmaterial\\s*s?\\b|\\bchapter\\b", RegexOption.IGNORE_CASE).containsMatchIn(element.label)

@@ -27,6 +27,8 @@ data class ApiSmyModule(
     val complete: Boolean = false,
     val progress: Int = 0,
     val checkedAt: String? = null,
+    val quizAnswersLearned: Int = 0,
+    val assessmentAttempts: Int = 0,
 )
 
 /** A `ProfileSummary`; a `ProfileDetail` also carries [modules]. */

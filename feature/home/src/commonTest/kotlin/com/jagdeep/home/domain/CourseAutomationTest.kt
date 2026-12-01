@@ -269,6 +269,43 @@ class CourseAutomationTest {
         assertEquals("after-reload", runner.action?.document)
     }
 
+    @Test fun `a stalled chapter quiz may be reloaded, a module assessment never`() {
+        val crumb = CourseElement("crumb", tag = "a", href = course, label = "Wellness")
+        val question = CourseQuestion("q", "Which option is correct?", listOf(CourseOption("a", "First"), CourseOption("b", "Second")))
+        val quiz = CourseAutomationSession("session", answerQuizzes = false)
+        quiz.read(CourseSnapshot("session", "quiz", "$course/test/quiz1", elements = listOf(crumb),
+            assessment = CourseAssessment("Wellness", listOf(question), quiz = true)), 0)
+        assertNull(quiz.recoveryBlocker(60_000), "A stuck chapter quiz is reloaded after the stall time")
+
+        val assessment = CourseAutomationSession("session", answerAssessments = true)
+        assessment.read(CourseSnapshot("session", "test", "$course/test/attempt", elements = listOf(crumb),
+            assessment = CourseAssessment("Wellness", listOf(question))), 0)
+        assertNotNull(assessment.recoveryBlocker(60_000), "A module assessment is never reloaded")
+    }
+
+    @Test fun `the module page's real video and quiz counts are recorded, and they only grow`() {
+        val runner = CourseAutomationSession("session")
+        val card = CourseElement("card", tag = "a", href = course, courseTitle = "Emotional Wellness", context = "Open course")
+        runner.read(snapshot("/dashboard", card), 0)
+        val rows = arrayOf(
+            CourseElement("r1", label = "Rewatch video", href = "$course/l1", context = "Part:1 Completed"),
+            CourseElement("r2", label = "Watch video", href = "$course/l2", context = "Part:2 Not Started"),
+            CourseElement("r3", label = "Watch video", href = "$course/l3", context = "Part:3 Not Started", visible = false),
+            CourseElement("q1", tag = "button", label = "Start Quiz", visible = false),
+            CourseElement("q2", tag = "button", label = "Start Quiz", visible = false),
+        )
+        runner.read(snapshot(course, *rows, document = "module"), 10_000)
+        val counts = runner.pendingCompletions["module-counts:$course"]
+        assertNotNull(counts)
+        assertEquals("Emotional Wellness", counts.course)
+        assertTrue("videosTotal=3" in counts.details && "videosCompleted=1" in counts.details && "quizzesTotal=2" in counts.details, counts.details)
+
+        // A page showing fewer rows (one chapter open) never lowers the counts.
+        runner.pendingCompletions.clear()
+        runner.read(snapshot(course, rows[0], document = "module-2"), 20_000)
+        assertNull(runner.pendingCompletions["module-counts:$course"])
+    }
+
     @Test fun `recovery never reloads an assessment, a wait for the user or a timed wait`() {
         val runner = CourseAutomationSession("session", waitAfterClickMillis = 10_000, answerAssessments = true)
         val watch = CourseElement("watch", label = "Watch video", href = lesson, context = "Part:1 Not Started")

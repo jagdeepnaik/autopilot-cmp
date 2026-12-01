@@ -173,9 +173,10 @@ class PageControllerTest {
         }
         val controller = PageController(desktop,bridge,MutableStateFlow(AppPreferences()),backgroundScope,history,{currentTime},{"run"},answerBankStore=files)
         runCurrent()
+        // An older saved routine naming another bank still runs on the SMY bank (owner decision, 2 December 2026).
         assertNull(controller.start(CourseAutomationRoutine("r","Named",answerAssessments=true,answerBank="fleet-v1")))
         runCurrent()
-        assertEquals("fleet-v1",selected)
+        assertEquals("sagarmeinyog-v1",selected)
         assertTrue(loaded)
         controller.stop(); runCurrent()
     }
@@ -661,11 +662,11 @@ class PageControllerTest {
         advanceTimeBy(16_000); send(page)
         assertNull(lastCommand().courseAutomation!!.action)
         assertEquals(0, lastCommand().courseAutomation!!.reloadPageRequest)
-        advanceTimeBy(9 * 60_000L); runCurrent()
-        assertEquals(0, lastCommand().courseAutomation!!.reloadPageRequest, "No reload before 10 minutes without progress")
+        advanceTimeBy(4 * 60_000L); runCurrent()
+        assertEquals(0, lastCommand().courseAutomation!!.reloadPageRequest, "No reload before 5 minutes without progress")
         advanceTimeBy(45_000); runCurrent()
         val request = lastCommand().courseAutomation!!.reloadPageRequest
-        assertTrue(request > 0, "No progress for 10 minutes on a module page asks the extension to reload the tab")
+        assertTrue(request > 0, "No progress for 5 minutes on a module page asks the extension to reload the tab")
 
         bridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(), CourseWireEvent("smyPageReloaded", session, request = request, success = true)))
         runCurrent()

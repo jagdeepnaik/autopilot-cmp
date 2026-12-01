@@ -53,6 +53,10 @@ data class CourseModuleStatus(
     val quizzesComplete: Boolean = false,
     val quizzesCompleted: Int = 0,
     val quizzesTotal: Int = 0,
+    val videosCompleted: Int = 0,
+    val videosTotal: Int = 0,
+    val quizAnswersLearned: Int = 0,
+    val assessmentAttempts: Int = 0,
 )
 
 internal fun detailMetric(details: String, name: String): Long =

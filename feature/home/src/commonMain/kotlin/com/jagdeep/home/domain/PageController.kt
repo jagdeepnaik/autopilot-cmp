@@ -599,7 +599,8 @@ class PageController(
                 null
             }
             is CourseAutomationRoutine -> {
-                val bankFile = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(routine.answerBank)
+                // Always the SMY bank, whatever an older saved routine named (owner decision, 2 December 2026).
+                val bankFile = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK
                 activeAnswerBankStore = answerBankStore.forName(bankFile)
                 lastCourseInventoryAt = now()
                 quizLearningProblem = null
@@ -667,7 +668,7 @@ class PageController(
 
     /** The Q&A bank a course routine answers from; null for routines that use none (DGS, scroll and click). */
     private fun courseAnswerBank(routine: Routine): String? = when (routine) {
-        is CourseAutomationRoutine -> routine.answerBank
+        is CourseAutomationRoutine -> com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK
         is OceanTGRoutine -> routine.answerBank
         is MarineSamrajRoutine -> routine.answerBank
         is DgsELearningRoutine, is ScrollClickRoutine, is ClickRoutine -> null
@@ -1331,7 +1332,9 @@ class PageController(
                             val previous = existing?.answer
                             if (previous == null || CourseAnswerBank.optionText(previous) != CourseAnswerBank.optionText(correct.text)) {
                                 val result = try {
-                                    activeAnswerBankStore.saveReviewed(module, listOf(ReviewedAnswer(
+                                    // The site's own feedback is the correct answer (owner decision, 2 December 2026): it
+                                    // replaces the saved one, a Cosmos answer included, and goes to Cosmos for review.
+                                    activeAnswerBankStore.saveConfirmed(module, listOf(ReviewedAnswer(
                                         CourseAnswer(question.text, question.options.map { it.text }, correct.text), previous)))
                                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                                 catch (_: Exception) { AnswerBankSaveResult.Unavailable }
@@ -1345,6 +1348,10 @@ class PageController(
                                     quizLearningStatusUntil = now() + 5_000
                                     if (existing == null) quizNewQuestions++ else quizUpdatedQuestions++
                                     quizSavedAnswers++
+                                    // Counted per module for the progress sent to Cosmos (quizAnswersLearned).
+                                    val learnedKey = "quiz-learned:" + runLogQuestionKey(question.text, question.options.map { it.text })
+                                    runner.pendingCompletions[learnedKey] = CourseCompletion(learnedKey, module, "quiz-learned",
+                                        if (existing == null) "New quiz answer" else "Corrected quiz answer", "")
                                     live.log(LiveSource.Routine) { "Saved practice quiz answer for $module: ${question.text.take(120)}" }
                                 } else {
                                     quizLearningProblem = "Quiz answer could not be saved to the answer bank ($result). Check the selected bank file."
@@ -1461,21 +1468,30 @@ class PageController(
         val profile = summary?.displayName ?: return SAGAR_MEIN_YOG_MODULES.map { CourseModuleStatus(it, false, false, false) }
         val records = summary.records
         return SAGAR_MEIN_YOG_MODULES.map { module ->
-            val normalized = CourseAnswerBank.normalize(module)
-            val videos = records.any { it.kind == "module-videos" && it.status == "completed" && CourseAnswerBank.normalize(it.course) == normalized }
-            val passed = records.any { it.kind == "assessment" && it.status == "passed" && CourseAnswerBank.normalize(it.course) == normalized }
+            val own = records.filter { com.jagdeep.home.domain.cosmos.smyModuleOf(it.course) == module }
+            val counts = own.filter { it.kind == "module-counts" }.maxByOrNull { it.observedAt }?.details.orEmpty()
+            fun count(name: String) = Regex("(?:^|\\n)$name=([0-9]+)").find(counts)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            val videos = own.any { it.kind == "module-videos" && it.status == "completed" } ||
+                (count("videosTotal") > 0 && count("videosCompleted") >= count("videosTotal"))
+            val passed = own.any { it.kind == "assessment" && it.status == "passed" }
             val certificate = passed && certificateStore.hasCertificate(CourseCertificateTarget(profile, module))
-            val assessment = records.filter { it.kind == "assessment" && CourseAnswerBank.normalize(it.course) == normalized }
-                .maxByOrNull { it.observedAt }
+            val attempts = own.filter { it.kind == "assessment" }
+            val assessment = attempts.maxByOrNull { it.observedAt }
             val details = assessment?.details.orEmpty()
             fun metric(name: String) = Regex("(?:^|\\n)$name=([0-9]+)").find(details)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            val video = records.filter { it.kind == "module-videos" && CourseAnswerBank.normalize(it.course) == normalized }
-                .maxByOrNull { it.observedAt }
-            val quizzes = records.filter { it.kind == "quiz" && CourseAnswerBank.normalize(it.course) == normalized }
+            val video = own.filter { it.kind == "module-videos" }.maxByOrNull { it.observedAt }
+            val quizzes = own.filter { it.kind == "quiz" }
             val completedQuizzes = quizzes.count { it.status in setOf("completed", "passed") }
+            val quizzesTotal = maxOf(count("quizzesTotal"), quizzes.size)
+            val lessons = own.count { it.kind == "lesson" && it.status == "completed" }
+            val videosTotal = maxOf(count("videosTotal"), lessons)
             CourseModuleStatus(module, videos, passed, certificate, assessment?.score, metric("automaticAnswers"), metric("manualAnswers"),
                 detailMetric(video?.details.orEmpty(), "durationMillis"), detailMetric(details, "durationMillis"),
-                quizzes.isNotEmpty() && completedQuizzes == quizzes.size, completedQuizzes, quizzes.size)
+                quizzesTotal > 0 && completedQuizzes >= quizzesTotal, completedQuizzes, quizzesTotal,
+                videosCompleted = if (videos) videosTotal else maxOf(count("videosCompleted"), lessons).coerceAtMost(videosTotal),
+                videosTotal = videosTotal,
+                quizAnswersLearned = own.count { it.kind == "quiz-learned" },
+                assessmentAttempts = attempts.size)
         }
     }
 

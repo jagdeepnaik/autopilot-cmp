@@ -55,13 +55,44 @@ class SmyProgressTest {
         assertEquals("2026-11-30T00:53:20Z", profile.checkedAt)
         assertEquals(listOf("Emotional Wellness", "Physical Wellness"), profile.modules.map { it.module })
         assertEquals(
-            CosmosSmyModule("Emotional Wellness", 2, 3, 2, 3, assessmentPassed = true, assessmentBestScore = 90.0, certificateSaved = true),
+            CosmosSmyModule("Emotional Wellness", 2, 3, 2, 3, assessmentPassed = true, assessmentBestScore = 90.0, certificateSaved = true,
+                assessmentAttempts = 3),
             profile.modules[0],
         )
         assertEquals(
-            CosmosSmyModule("Physical Wellness", 1, 1, 0, 0, assessmentPassed = false, assessmentBestScore = null, certificateSaved = false),
+            CosmosSmyModule("Physical Wellness", 1, 1, 0, 0, assessmentPassed = false, assessmentBestScore = null, certificateSaved = false,
+                assessmentAttempts = 1),
             profile.modules[1],
         )
+    }
+
+    @Test fun given_the_module_page_counts_and_learned_answers_then_the_real_totals_are_sent() {
+        fun counts(total: Int, done: Int, quizzes: Int, at: Long) = LearningRecord(anu.key, "module-counts:/dashboard/courses/1", "Module 1: Emotional Wellness",
+            "module-counts", "Module counts", "completed", details = "/dashboard/courses/1\nvideosTotal=$total\nvideosCompleted=$done\nquizzesTotal=$quizzes",
+            observedAt = at)
+        val rows = listOf(
+            counts(12, 4, 3, 1_795_000_000_000),
+            counts(12, 7, 3, 1_795_000_100_000),
+            record("Emotional Wellness", "lesson", "completed", "l1"),
+            record("Emotional Wellness", "quiz", "completed", "q1"),
+            record("Emotional Wellness", "quiz-learned", "completed", "quiz-learned:k1"),
+            record("Emotional Wellness", "quiz-learned", "completed", "quiz-learned:k2"),
+            record("Emotional Wellness", "assessment", "failed", "a1", 40.0),
+        )
+        val module = smyProfileSummary(anu, rows) { false }!!.modules.single()
+        assertEquals(CosmosSmyModule("Emotional Wellness", 7, 12, 1, 3, assessmentPassed = false, assessmentBestScore = 40.0,
+            certificateSaved = false, quizAnswersLearned = 2, assessmentAttempts = 1), module)
+    }
+
+    @Test fun given_a_title_that_contains_the_module_then_it_counts_for_that_module() {
+        assertEquals("Emotional Wellness", smyModuleOf("Module 1: Emotional Wellness"))
+        assertEquals("Social Wellness", smyModuleOf("  social   wellness "))
+        assertNull(smyModuleOf("Course Assessment"))
+    }
+
+    @Test fun given_an_old_check_time_then_newer_progress_still_wins() {
+        val profile = smyProfileSummary(anu.copy(checkedAt = 1_000), records) { false }!!
+        assertEquals("2026-11-18T11:06:40Z", profile.checkedAt)
     }
 
     @Test fun given_a_dgs_profile_or_one_without_smy_records_then_there_is_no_summary() {

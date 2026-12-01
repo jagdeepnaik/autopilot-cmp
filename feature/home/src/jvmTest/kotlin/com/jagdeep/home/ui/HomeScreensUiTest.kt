@@ -66,6 +66,23 @@ class HomeScreensUiTest {
         }
     }
 
+    @Test fun `the SMY routine has no Q&A bank choice`() = runDesktopComposeUiTest(1000,800) {
+        val files=object : com.jagdeep.shared.answers.AnswerBankFiles {
+            override val available=true
+            override val folderPath="/example/databases/qa"
+            override suspend fun names(routineBank:String):List<String> = listOf("fleet-v1","sagarmeinyog-v1")
+            override suspend fun validate(name:String):String = "ready"
+            override suspend fun openFolder():String? = null
+        }
+        val vm=RoutineEditorViewModel(null,controller(),FakeRoutineRepository(RoutineLibrary()),{"new"},RoutineKind.CourseAutomation,files)
+        setContent { AppTheme { RoutineEditorScreen(vm,onBack={}) } }
+        waitForIdle()
+        onNodeWithText("Q&A bank").assertDoesNotExist()
+        onNodeWithText("Check bank and reload list").assertDoesNotExist()
+        onNodeWithText("Open Q&A database folder").assertDoesNotExist()
+        onNodeWithText("Answer chapter quizzes").assertExists()
+    }
+
     @Test fun `routine picks a bank from its Q&A database and validates without starting a run`() = runDesktopComposeUiTest(1000,800) {
         var validated: String? = null
         var listedFor: String? = null
@@ -77,13 +94,14 @@ class HomeScreensUiTest {
             override suspend fun validate(name:String):String {validated=name;return "fleet-v1 is ready."}
             override suspend fun openFolder():String? { opened++;return null }
         }
-        val vm=RoutineEditorViewModel(null,controller(),FakeRoutineRepository(RoutineLibrary()),{"new"},RoutineKind.CourseAutomation,files)
+        // OLP still chooses its bank; the SMY routine has no bank choice (see the test below).
+        val vm=RoutineEditorViewModel(null,controller(),FakeRoutineRepository(RoutineLibrary()),{"new"},RoutineKind.OceanTG,files)
         setContent { AppTheme { RoutineEditorScreen(vm,onBack={}) } }
         waitUntil { vm.state.value.answerBankNames.isNotEmpty() && !vm.state.value.answerBankBusy }
-        runOnIdle { assertEquals(com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK,listedFor) }
+        runOnIdle { assertEquals("oceantg-v1",listedFor) }
         // No typed file name: the bank is chosen from the names the database holds.
         onNodeWithText("File name").assertDoesNotExist()
-        onNodeWithText(com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK).performScrollTo().performClick()
+        onNodeWithText("oceantg-v1").performScrollTo().performClick()
         onNodeWithText("fleet-v1").performClick()
         runOnIdle {
             assertEquals("fleet-v1",vm.state.value.draft.answerBank)

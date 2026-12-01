@@ -182,9 +182,11 @@ private fun CourseModuleProgress(
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(module.module, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Video: ${if (module.videosComplete) "complete" else "not complete"} · " +
-                            "Quizzes: ${if (module.quizzesTotal > 0) "${module.quizzesCompleted}/${module.quizzesTotal}" else if (module.quizzesComplete) "complete" else "not started"} · " +
-                            "Assessment: ${if (module.assessmentPassed) "passed" else "not passed"} · " +
+                        "Videos: ${if (module.videosTotal > 0) "${module.videosCompleted}/${module.videosTotal}" else if (module.videosComplete) "complete" else "not started"} · " +
+                            "Quizzes: ${if (module.quizzesTotal > 0) "${module.quizzesCompleted}/${module.quizzesTotal}" else if (module.quizzesComplete) "complete" else "not started"}" +
+                            (if (module.quizAnswersLearned > 0) " (${module.quizAnswersLearned} answers learned)" else "") + " · " +
+                            "Assessment: ${if (module.assessmentPassed) "passed" else "not passed"}" +
+                            (if (module.assessmentAttempts > 0) " (${module.assessmentAttempts} attempt${if (module.assessmentAttempts == 1) "" else "s"})" else "") + " · " +
                             "Score: ${module.assessmentScore?.let { "${it.toInt()}%" } ?: "—"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

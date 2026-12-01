@@ -135,7 +135,7 @@ fun RoutineEditorScreen(viewModel: RoutineEditorViewModel, onBack: () -> Unit) {
                     ChoiceSetting("Playback speed",draft.playbackSpeed,listOf(Triple(1.0,"1×","Default"),Triple(1.5,"1.5×",null),Triple(2.0,"2×","When the player supports it. Study hours still use real time."))) { speed -> update { it.copy(playbackSpeed=speed) } }
                     NumberField("Wait at page bottom (seconds)",draft.waitAfterClickSeconds,errors.waitAfterClick,{ value -> update { it.copy(waitAfterClickSeconds=value) } },Modifier.fillMaxWidth().padding(horizontal=16.dp))
                     Group("Assessment answer bank · reserved")
-                    Text("Assessments are manual for now. You can prepare a separate JSON bank here for a future update.",Modifier.padding(horizontal=16.dp),style=MaterialTheme.typography.bodySmall)
+                    Text("Assessments are manual for now. A Q&A bank chosen here is kept for a future update.",Modifier.padding(horizontal=16.dp),style=MaterialTheme.typography.bodySmall)
                     AnswerBankOptions(state,viewModel)
                     Group("Before starting")
                     Text("Sign in at https://dgsstcwlms.aduacademy.in/form/studenthome in a single Chrome tab. Open the course and E-BOOK yourself, then start the routine. Keep Chrome in front while reading. The routine slowly scrolls, waits for videos to finish, then uses Next. It reads forward from the page you opened. At the last page, it returns to the first page and repeats while study time remains. Each page gets at least 30 seconds. Login, facial verification, unavailable videos and unchanged navigation pause the routine for you. Stop at any time.",Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
@@ -180,7 +180,7 @@ fun RoutineEditorScreen(viewModel: RoutineEditorViewModel, onBack: () -> Unit) {
                         )
                         ChoiceSetting("Assessment mode",draft.assessmentMode,modes) { mode -> update { it.copy(assessmentMode=mode) } }
                     }
-                    AnswerBankOptions(state,viewModel)
+                    // No Q&A bank choice: SMY always uses the SMY bank that Cosmos keeps current (owner decision, 2 December 2026).
                     Group("Help and history")
                     Text("Sign in to Sagar Mein Yog in Chrome and leave the course tab in front while running. Choose Save to apply changes.", modifier = Modifier.padding(horizontal = 16.dp),style=MaterialTheme.typography.bodySmall)
                     com.jagdeep.home.ui.components.CourseAutomationGuide()
