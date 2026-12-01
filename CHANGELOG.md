@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-01
+
 - The back button is the iPhone-style chevron alone, without the word "Back", on every screen except Home.
 
 ## [1.12.0] - 2026-11-30
