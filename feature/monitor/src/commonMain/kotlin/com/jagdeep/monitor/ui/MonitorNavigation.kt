@@ -63,7 +63,8 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, cosmos
         val list: SmyListViewModel = viewModel(key = "$account-smy", factory = viewModelFactory { initializer { SmyListViewModel(smy) } })
         SmyProgressScreen(
             list,
-            onBack = null,
+            // Every tab but the first has a back arrow to it: on Android Routines comes first, elsewhere this tab.
+            onBack = if (routinesHere) navigator::goBack else null,
             onOpenProfile = { navigator.navigate(RouteMonitor.SmyProfile(it.id, it.displayName)) },
             onOpenAccount = if (routinesHere) ({ navigator.navigate(RouteMonitor.Accounts) }) else null,
         )
@@ -78,7 +79,7 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, cosmos
             database = viewModel(key = "$account-database", factory = viewModelFactory { initializer { DatabaseViewModel(qa) } }),
             copies = viewModel(key = "$account-copies", factory = viewModelFactory { initializer { CopiesViewModel(qa) } }),
             initialTab = 0,
-            onBack = null,
+            onBack = navigator::goBack,
             onOpenEntry = { navigator.navigate(RouteMonitor.QaEntry(it)) },
         )
     }
@@ -86,7 +87,7 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, cosmos
         val entry: EntryViewModel = viewModel(key = "$account-entry-${route.id}", factory = viewModelFactory { initializer { EntryViewModel(route.id, qa) } })
         EntryScreen(entry, onBack = navigator::goBack, onOpenEntry = { navigator.navigate(RouteMonitor.QaEntry(it)) })
     }
-    entry<RouteMonitor.Account> { AccountScreen(cosmos, routinesHere) }
+    entry<RouteMonitor.Account> { AccountScreen(cosmos, routinesHere, onBack = navigator::goBack) }
     entry<RouteMonitor.Accounts> { AccountScreen(cosmos, routinesHere, onBack = navigator::goBack) }
 }
 

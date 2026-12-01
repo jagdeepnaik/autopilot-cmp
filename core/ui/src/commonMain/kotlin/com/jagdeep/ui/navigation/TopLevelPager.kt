@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * The top-level routes as horizontal pages (phones). Swiping drags the neighbouring route in with
- * the finger and settles on it; tapping a navigation item or going back scrolls the pager instead.
+ * the finger and settles on it; tapping a navigation item or going back jumps the pager there instead.
  *
  * Swiping is only enabled while the current route is at the root of its stack, so a swipe never
  * leaves a flow (for example a send or pairing screen) half-way. Back at the root of a route other
@@ -48,12 +48,14 @@ fun TopLevelPager(
     val topAppBar = LocalTopAppBarManager.current
     val detachedTopAppBar = remember { MutableStateFlow(TopAppBarState()) }
 
-    // Navigation from elsewhere (navigation items, back) moves the pager.
+    // Navigation from elsewhere (navigation items, back) moves the pager. It jumps rather than slides: sliding
+    // composed every page on the way, each loading its data, and the frames that took held back the navigation
+    // item's highlight until the data had loaded (owner report, 2 December 2026).
     LaunchedEffect(currentIndex) {
         if (pagerState.currentPage == currentIndex && !pagerState.isScrollInProgress) return@LaunchedEffect
         scrollingTo = currentIndex
         try {
-            pagerState.animateScrollToPage(currentIndex)
+            pagerState.scrollToPage(currentIndex)
         } finally {
             scrollingTo = null
         }

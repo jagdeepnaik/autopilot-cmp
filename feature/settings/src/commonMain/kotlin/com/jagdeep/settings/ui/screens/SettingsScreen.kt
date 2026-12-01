@@ -206,7 +206,7 @@ fun SettingsScreen(
                     })
             }
             ListItem(colors = transparent(), headlineContent = { Text("Privacy") }, supportingContent = {
-                if (!desktop) Text("Settings, routines and diagnostic logs stay on this phone. Cosmos sync isn't available on Android yet.")
+                if (!desktop) Text("Settings, routines and diagnostic logs stay on this phone. Only your Cosmos sign-in and what the monitor shows come from Cosmos.")
                 else Text("Settings, routines and saved progress stay on this computer. Browser actions happen on the website you open. Only shortcut keys are monitored; typed text is not recorded. Each routine run is logged on this computer (steps and timings, never page text or answers). If you sign in to Cosmos sync, only Q&A answers, those run logs and an anonymous ID for this computer (for the admin's approval) are shared with Cosmos. AutoPilot also asks Cosmos whether a newer version is published.")
             })
         }

@@ -1,29 +1,75 @@
 package com.jagdeep.monitor.smy.ui.screens
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jagdeep.monitor.kit.BadgeTone
+import com.jagdeep.monitor.kit.Choice
+import com.jagdeep.monitor.kit.ChoiceChips
+import com.jagdeep.monitor.kit.ContentSidePadding
+import com.jagdeep.monitor.kit.EmptyState
+import com.jagdeep.monitor.kit.ErrorState
+import com.jagdeep.monitor.kit.Loadable
+import com.jagdeep.monitor.kit.LoadingState
+import com.jagdeep.monitor.kit.MonitorTopBar
+import com.jagdeep.monitor.kit.PageControls
+import com.jagdeep.monitor.kit.ReadableLazyColumn
+import com.jagdeep.monitor.kit.ReloadWhenShownAgain
+import com.jagdeep.monitor.kit.SearchField
+import com.jagdeep.monitor.kit.SectionHeader
+import com.jagdeep.monitor.kit.StatusBadge
+import com.jagdeep.monitor.kit.SupportingText
+import com.jagdeep.monitor.kit.UsageBar
+import com.jagdeep.monitor.kit.UsageLevel
 import com.jagdeep.monitor.kit.formatDateTime
 import com.jagdeep.monitor.smy.domain.NOT_CHECKED
 import com.jagdeep.monitor.smy.domain.SMY_MODULE_COUNT
@@ -32,31 +78,12 @@ import com.jagdeep.monitor.smy.domain.SmyModule
 import com.jagdeep.monitor.smy.domain.SmyProfile
 import com.jagdeep.monitor.smy.domain.SmyProfileViewModel
 import com.jagdeep.monitor.smy.domain.SmySort
+import com.jagdeep.monitor.smy.domain.SmySource
 import com.jagdeep.monitor.smy.domain.SmyStatus
 import com.jagdeep.monitor.smy.domain.label
 import com.jagdeep.monitor.smy.domain.scoreLabel
-import com.jagdeep.monitor.kit.MonitorTopBar
-import com.jagdeep.monitor.kit.BadgeTone
-import com.jagdeep.monitor.kit.Choice
-import com.jagdeep.monitor.kit.ChoiceChips
-import com.jagdeep.monitor.kit.ContentSidePadding
-import com.jagdeep.monitor.kit.EmptyState
-import com.jagdeep.monitor.kit.ErrorState
-import com.jagdeep.monitor.kit.ListDivider
-import com.jagdeep.monitor.kit.LoadingState
 import com.jagdeep.ui.components.LocalTopAppBarManager
-import com.jagdeep.monitor.kit.PageControls
-import com.jagdeep.monitor.kit.ReadableLazyColumn
-import com.jagdeep.monitor.kit.RecordListItem
-import com.jagdeep.monitor.kit.ReloadWhenShownAgain
-import com.jagdeep.monitor.kit.SearchField
-import com.jagdeep.monitor.kit.SectionCard
-import com.jagdeep.monitor.kit.StatusBadge
-import com.jagdeep.monitor.kit.SupportingText
 import com.jagdeep.ui.components.TopAppBarState
-import com.jagdeep.monitor.kit.UsageBar
-import com.jagdeep.monitor.kit.Loadable
-import com.jagdeep.monitor.kit.UsageLevel
 
 /** Every SMY profile AutoPilot apps sent, lowest progress first; open one for its ten modules. */
 @Composable
@@ -115,15 +142,6 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
             )
         }
-        // An AutoPilot user sees only their own computers' profiles, and may narrow to one computer.
-        if (!state.everyone) {
-            item {
-                SupportingText(
-                    "Profiles your computers sent, with each person's progress from every computer.",
-                    modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 4.dp),
-                )
-            }
-        }
         if (state.computers.size > 1 || state.computer != null) {
             item {
                 ChoiceChips(
@@ -132,6 +150,15 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
                     state.computer,
                     viewModel::setComputer,
                     modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+        }
+        // An AutoPilot user sees only their own computers' profiles.
+        if (!state.everyone) {
+            item {
+                SupportingText(
+                    "Profiles your computers sent, with each person's progress from every computer.",
+                    modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 4.dp),
                 )
             }
         }
@@ -155,23 +182,7 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
                     }
                 }
                 items(page.items, key = { it.id }) { profile ->
-                    RecordListItem(
-                        headline = profile.displayName,
-                        overline = listOfNotNull(
-                            "${profile.progress} %",
-                            "${profile.modulesComplete} of $SMY_MODULE_COUNT modules",
-                            formatDateTime(profile.lastCheckedAt)?.let { "checked $it" },
-                        ).joinToString(" · "),
-                        supporting = listOf(
-                            "Videos ${profile.videosCompleted}/${profile.videosTotal}",
-                            "${profile.assessmentsPassed} assessments passed",
-                            profile.sources.joinToString(", ") { it.label() }.ifBlank { null },
-                        ).filterNotNull().joinToString(" · "),
-                        below = { ProgressLine(profile.progress, "${profile.displayName}: ${profile.progress} %") },
-                        trailing = { StatusBadgeFor(profile.status) },
-                        onClick = { onOpenProfile(profile) },
-                    )
-                    ListDivider()
+                    ProfileCard(profile, onClick = { onOpenProfile(profile) })
                 }
                 item { PageControls(page.info, viewModel::previousPage, viewModel::nextPage) }
             }
@@ -179,7 +190,50 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
     }
 }
 
-/** One profile: where it stands, who sent it, and each of the ten modules. */
+/** One person in the list: who, how far, the ten modules at a glance, and the figures that matter. */
+@Composable
+private fun ProfileCard(profile: SmyProfile, onClick: () -> Unit) {
+    OutlinedCard(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Initials(profile.displayName, size = 44.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        profile.displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    StatusBadgeFor(profile.status)
+                }
+                ProgressRing(profile.progress, size = 56.dp, description = "${profile.displayName}: ${profile.progress} %")
+            }
+            ModuleStrip(profile.modulesComplete)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile("Videos", "${profile.videosCompleted}/${profile.videosTotal}", Icons.Outlined.PlayCircle)
+                StatTile("Assessments", "${profile.assessmentsPassed}/$SMY_MODULE_COUNT", Icons.AutoMirrored.Outlined.Assignment)
+                StatTile("Certificates", "${profile.certificatesSaved}/$SMY_MODULE_COUNT", Icons.Outlined.WorkspacePremium)
+            }
+            val footer = listOfNotNull(
+                profile.sources.joinToString(", ") { it.label() }.ifBlank { null },
+                formatDateTime(profile.lastCheckedAt)?.let { "checked $it" },
+            ).joinToString(" · ")
+            if (footer.isNotBlank()) {
+                Text(
+                    footer,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** One profile: who they are, every figure, the computers that sent it, and each of the ten modules step by step. */
 @Composable
 fun SmyProfileScreen(viewModel: SmyProfileViewModel, title: String, onBack: () -> Unit) {
     val bars = LocalTopAppBarManager.current
@@ -202,95 +256,332 @@ fun SmyProfileContent(viewModel: SmyProfileViewModel) {
     ReadableLazyColumn {
         when (val profile = state.profile) {
             Loadable.Loading -> {
-                state.summary?.let { summary -> item { Summary(summary) } }
+                state.summary?.let { summary -> item { ProfileHeader(summary) } }
                 item { LoadingState() }
             }
 
             is Loadable.Failed -> item { ErrorState(profile.message, viewModel::refresh) }
 
             is Loadable.Loaded -> {
-                item { Summary(profile.value) }
-                items(profile.value.modules, key = { it.module }) { module -> ModuleCard(module) }
+                val value = profile.value
+                item { ProfileHeader(value) }
+                item { ProfileFigures(value) }
+                if (value.sources.isNotEmpty()) {
+                    item { SectionHeader("Sent from") }
+                    items(value.sources, key = { "${it.accountName}-${it.machineLabel}" }) { SourceRow(it) }
+                }
+                item { SectionHeader("Modules") }
+                itemsIndexed(value.modules, key = { _, module -> module.module }) { index, module ->
+                    ModuleCard(index + 1, module)
+                }
             }
         }
     }
 }
 
+/** The person: initials, name, status, overall ring and the ten modules as a strip. */
 @Composable
-private fun Summary(profile: SmyProfile) {
+private fun ProfileHeader(profile: SmyProfile) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Initials(profile.displayName, size = 64.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    profile.displayName,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() },
+                )
+                StatusBadgeFor(profile.status)
+                Text(
+                    formatDateTime(profile.lastCheckedAt)?.let { "Last checked $it" } ?: NOT_CHECKED,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            ProgressRing(profile.progress, size = 76.dp, description = "Overall progress: ${profile.progress} %")
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ModuleStrip(profile.modulesComplete)
+            Text(
+                "${profile.modulesComplete} of $SMY_MODULE_COUNT modules complete",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Every figure for the person, summed from the modules where the summary doesn't carry it. */
+@Composable
+private fun ProfileFigures(profile: SmyProfile) {
+    val modules = profile.modules
+    val quizzesDone = modules.sumOf { it.quizzesCompleted }
+    val quizzesTotal = modules.sumOf { it.quizzesTotal }
+    val learned = modules.sumOf { it.quizAnswersLearned }
+    val attempts = modules.sumOf { it.assessmentAttempts }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                "${profile.progress} %",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            StatusBadgeFor(profile.status)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatTile("Videos", "${profile.videosCompleted}/${profile.videosTotal}", Icons.Outlined.PlayCircle)
+            StatTile("Quizzes", "$quizzesDone/$quizzesTotal", Icons.Outlined.Quiz)
+            StatTile("Answers learned", "$learned", Icons.Outlined.Lightbulb)
         }
-        ProgressLine(profile.progress, "Overall progress: ${profile.progress} %")
-        SupportingText(
-            listOf(
-                "${profile.modulesComplete} of $SMY_MODULE_COUNT modules complete",
-                "Videos ${profile.videosCompleted}/${profile.videosTotal}",
-                "${profile.assessmentsPassed} assessments passed",
-                "${profile.certificatesSaved} certificates saved",
-            ).joinToString(" · "),
-        )
-        formatDateTime(profile.lastCheckedAt)?.let { SupportingText("Last checked $it") }
-        profile.sources.forEach { source ->
-            SupportingText(
-                listOfNotNull("From ${source.label()}", formatDateTime(source.lastSyncedAt)?.let { "synced $it" })
-                    .joinToString(", "),
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatTile("Assessments passed", "${profile.assessmentsPassed}/$SMY_MODULE_COUNT", Icons.AutoMirrored.Outlined.Assignment)
+            StatTile("Attempts", "$attempts", Icons.AutoMirrored.Outlined.Assignment)
+            StatTile("Certificates", "${profile.certificatesSaved}/$SMY_MODULE_COUNT", Icons.Outlined.WorkspacePremium)
+        }
+    }
+}
+
+/** An account and computer that sent this profile, and when it last synced. */
+@Composable
+private fun SourceRow(source: SmySource) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Outlined.Computer,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(source.machineLabel.ifBlank { "A computer" }, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                listOfNotNull(
+                    source.accountName.ifBlank { null },
+                    platformName(source.platform),
+                    formatDateTime(source.lastSyncedAt)?.let { "synced $it" },
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
+/** One module: its number, name and progress, then its four steps (videos, quizzes, assessment, certificate). */
 @Composable
-private fun ModuleCard(module: SmyModule) {
-    SectionCard(
-        title = module.module,
-        icon = Icons.Outlined.School,
-        subtitle = formatDateTime(module.checkedAt)?.let { "Checked $it" } ?: NOT_CHECKED,
-        modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 6.dp),
-        trailing = {
-            StatusBadge(
-                if (module.complete) "Complete" else "${module.progress} %",
-                if (module.complete) BadgeTone.Positive else BadgeTone.Neutral,
+private fun ModuleCard(number: Int, module: SmyModule) {
+    OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ModuleNumber(number, module.complete)
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+                    Text(module.module, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        formatDateTime(module.checkedAt)?.let { "Checked $it" } ?: NOT_CHECKED,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                StatusBadge(
+                    if (module.complete) "Complete" else "${module.progress} %",
+                    if (module.complete) BadgeTone.Positive else BadgeTone.Neutral,
+                )
+            }
+            UsageBar(
+                module.progress / 100f,
+                UsageLevel.Normal,
+                Modifier.semantics { contentDescription = "${module.module}: ${module.progress} %" },
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StepTile(
+                    "Videos",
+                    "${module.videosCompleted}/${module.videosTotal}",
+                    Icons.Outlined.PlayCircle,
+                    done = module.videosTotal > 0 && module.videosCompleted >= module.videosTotal,
+                )
+                StepTile(
+                    "Quizzes",
+                    "${module.quizzesCompleted}/${module.quizzesTotal}",
+                    Icons.Outlined.Quiz,
+                    done = module.quizzesTotal > 0 && module.quizzesCompleted >= module.quizzesTotal,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StepTile(
+                    "Assessment",
+                    when {
+                        module.assessmentPassed -> "Passed, ${scoreLabel(module.assessmentBestScore)}"
+                        module.assessmentBestScore != null -> "Best ${scoreLabel(module.assessmentBestScore)}"
+                        else -> "Not taken"
+                    },
+                    Icons.AutoMirrored.Outlined.Assignment,
+                    done = module.assessmentPassed,
+                )
+                StepTile(
+                    "Certificate",
+                    if (module.certificateSaved) "Saved" else "Not yet",
+                    Icons.Outlined.WorkspacePremium,
+                    done = module.certificateSaved,
+                )
+            }
+            val extras = listOfNotNull(
+                module.quizAnswersLearned.takeIf { it > 0 }?.let { "$it quiz answer${plural(it)} learned" },
+                module.assessmentAttempts.takeIf { it > 0 }?.let { "$it assessment attempt${plural(it)}" },
+            )
+            if (extras.isNotEmpty()) {
+                Text(
+                    extras.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** A step of a module: tinted and ticked when done. */
+@Composable
+private fun RowScope.StepTile(label: String, value: String, icon: ImageVector, done: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        color = if (done) scheme.secondaryContainer else scheme.surfaceContainerHigh,
+        contentColor = if (done) scheme.onSecondaryContainer else scheme.onSurface,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {
+            contentDescription = "$label: $value${if (done) ", done" else ""}"
         },
     ) {
-        ProgressLine(module.progress, "${module.module}: ${module.progress} %")
-        SupportingText(
-            listOf(
-                "Videos ${module.videosCompleted}/${module.videosTotal}",
-                "Quizzes ${module.quizzesCompleted}/${module.quizzesTotal}" +
-                    if (module.quizAnswersLearned > 0) " (${module.quizAnswersLearned} answers learned)" else "",
-                (if (module.assessmentPassed) {
-                    "Assessment passed (${scoreLabel(module.assessmentBestScore)})"
-                } else {
-                    "Assessment not passed (${scoreLabel(module.assessmentBestScore)})"
-                }) + if (module.assessmentAttempts > 0) {
-                    ", ${module.assessmentAttempts} attempt${if (module.assessmentAttempts == 1) "" else "s"}"
-                } else {
-                    ""
-                },
-                if (module.certificateSaved) "Certificate saved" else "No certificate",
-            ).joinToString(" · "),
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(if (done) Icons.Outlined.CheckCircle else icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Column {
+                Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Text(
+                    value,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** A figure with its label, on a tinted tile. */
+@Composable
+private fun RowScope.StatTile(label: String, value: String, icon: ImageVector) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "$label: $value" },
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+            )
+        }
+    }
+}
+
+/** The ten modules as ten segments, the completed ones filled. */
+@Composable
+private fun ModuleStrip(complete: Int) {
+    val filled = MaterialTheme.colorScheme.primary
+    val empty = MaterialTheme.colorScheme.surfaceContainerHighest
+    Row(
+        Modifier.fillMaxWidth().clearAndSetSemantics {
+            contentDescription = "$complete of $SMY_MODULE_COUNT modules complete"
+        },
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        repeat(SMY_MODULE_COUNT) { index ->
+            Box(
+                Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp))
+                    .background(if (index < complete) filled else empty),
+            )
+        }
+    }
+}
+
+/** A module's number on a circle, or a tick once it's complete. */
+@Composable
+private fun ModuleNumber(number: Int, complete: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(36.dp).clip(CircleShape)
+            .background(if (complete) scheme.secondaryContainer else scheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (complete) {
+            Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = scheme.onSecondaryContainer)
+        } else {
+            Text(
+                "$number",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+/** The person's initials on a tinted circle. */
+@Composable
+private fun Initials(name: String, size: Dp) {
+    val letters = name.split(' ').filter(String::isNotBlank).take(2).joinToString("") { it.take(1) }.uppercase()
+    Box(
+        Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            letters.ifBlank { "?" },
+            style = if (size >= 60.dp) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
 }
 
+/** A full ring filled to [percent], the figure in the middle. */
 @Composable
-private fun ProgressLine(percent: Int, description: String) {
-    UsageBar(
-        percent / 100f,
-        UsageLevel.Normal,
-        Modifier.padding(top = 4.dp).semantics { contentDescription = description },
-    )
+private fun ProgressRing(percent: Int, size: Dp, description: String) {
+    val fill = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    Box(
+        Modifier.size(size).clearAndSetSemantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = (size / 9).toPx()
+            val inset = stroke / 2
+            val arc = Size(this.size.width - stroke, this.size.height - stroke)
+            val style = Stroke(width = stroke, cap = StrokeCap.Round)
+            drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = style)
+            val share = (percent / 100f).coerceIn(0f, 1f)
+            if (share > 0f) drawArc(fill, -90f, 360f * share, false, Offset(inset, inset), arc, style = style)
+        }
+        Text(
+            "$percent %",
+            style = if (size >= 70.dp) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
 }
 
 @Composable
@@ -304,3 +595,15 @@ private fun StatusBadgeFor(status: SmyStatus) {
         },
     )
 }
+
+private fun platformName(platform: String): String? = when (platform.lowercase()) {
+    "" -> null
+    "macos" -> "Mac"
+    "windows" -> "Windows"
+    "linux" -> "Linux"
+    "android" -> "Android"
+    "ios" -> "iPhone"
+    else -> platform
+}
+
+private fun plural(count: Int) = if (count == 1) "" else "s"
