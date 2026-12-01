@@ -19,6 +19,12 @@ interface CosmosApi {
     /** One part of this account's copy of [bank] (06_QA_COPIES_AND_REVIEW_API.md); a server without copies answers 404. */
     suspend fun sendCopy(accessToken: String, bank: String, part: CosmosCopyPart): CosmosCopyReceipt = throw CosmosApiException.NotFound()
 
+    /**
+     * `PUT …/smy/profiles` (08_SMY_PROGRESS_API.md): each SMY profile's summary per module, 1 to
+     * [SMY_PROFILES_PER_REQUEST] a request; returns how many Cosmos saved. A server without it answers 404.
+     */
+    suspend fun sendSmyProgress(accessToken: String, profiles: List<CosmosSmyProfile>): Int = throw CosmosApiException.NotFound()
+
     /** `POST /api/diagnostics/runs` with [body] (a [RunLogUploadBody]) gzipped; returns `stored` or `duplicate`. */
     suspend fun uploadRun(accessToken: String, body: String): String
 

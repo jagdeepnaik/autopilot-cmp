@@ -16,6 +16,8 @@ import com.jagdeep.home.domain.cosmos.CosmosMachineWire
 import com.jagdeep.home.domain.cosmos.CosmosMachinesPage
 import com.jagdeep.home.domain.cosmos.CosmosUpdateAccountRequest
 import com.jagdeep.home.domain.cosmos.CosmosSession
+import com.jagdeep.home.domain.cosmos.CosmosSmyProfile
+import com.jagdeep.home.domain.cosmos.SMY_PROFILES_PER_REQUEST
 import com.jagdeep.home.domain.cosmos.CosmosSubmission
 import com.jagdeep.home.domain.cosmos.CosmosSubmissionResult
 import io.ktor.client.HttpClient
@@ -58,6 +60,8 @@ class KtorCosmosApi(
 ) : CosmosApi {
     private val base = baseUrl.trimEnd('/')
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
+    /** SMY progress sends `"assessmentBestScore": null` as the contract shows it, rather than leaving it out. */
+    private val explicitJson = Json { encodeDefaults = true }
     private val client = HttpClient(engine) {
         expectSuccess = false
         followRedirects = false
@@ -155,6 +159,13 @@ class KtorCosmosApi(
         }
     }
 
+    override suspend fun sendSmyProgress(accessToken: String, profiles: List<CosmosSmyProfile>): Int {
+        require(profiles.size in 1..SMY_PROFILES_PER_REQUEST)
+        return call(HttpMethod.Put, listOf("smy", "profiles"), accessToken, body = explicitJson.encodeToString(SmyProfilesRequest.serializer(), SmyProfilesRequest(profiles))) {
+            decode(SmyProfilesResponse.serializer(), it).saved
+        }
+    }
+
     override suspend fun uploadRun(accessToken: String, body: String): String {
         val compressed = java.io.ByteArrayOutputStream().also { bytes ->
             java.util.zip.GZIPOutputStream(bytes).use { it.write(body.encodeToByteArray()) }
@@ -243,6 +254,8 @@ class KtorCosmosApi(
     @Serializable private data class SubmissionsRequest(val submissions: List<CosmosSubmission>)
     @Serializable private data class SubmissionsResponse(val results: List<CosmosSubmissionResult>)
     @Serializable private data class LatestBuildResponse(val platform: String? = null, val version: String, val build: Int? = null, val commit: String? = null, val releasedAt: String? = null, val downloadUrl: String? = null)
+    @Serializable internal data class SmyProfilesRequest(val profiles: List<CosmosSmyProfile>)
+    @Serializable private data class SmyProfilesResponse(val saved: Int = 0)
     @Serializable private data class RunUploadResponse(val runId: String? = null, val status: String)
 
     companion object {

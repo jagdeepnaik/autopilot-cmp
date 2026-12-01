@@ -57,7 +57,8 @@ internal class AppServices private constructor() {
     val displayWakeProblem = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val liveLog = MemoryLiveLog(AppClock::nowMillis)
     private val bridge: LocalBridge = createLocalBridge(BROWSER_LINK_PORT, BROWSER_EXTENSION_ORIGIN)
-    private val courseProgress = createCourseProgressRepository()
+    // Tells the Cosmos sync when SMY progress was saved, so the summary goes to Cosmos (08_SMY_PROGRESS_API.md).
+    private val courseProgress = com.jagdeep.home.domain.cosmos.NotifyingCourseProgressRepository(createCourseProgressRepository())
     private val courseCertificates = createCourseCertificateStore()
     val answerBanks = createCourseAnswerBankStore()
     /** Always-on routine run logs (desktop), uploaded to Cosmos only while signed in. */
@@ -67,7 +68,10 @@ internal class AppServices private constructor() {
     /** Cosmos's public update check (no sign-in); asked at start-up and when Settings opens. */
     val updateCheck: com.jagdeep.shared.update.UpdateCheck = com.jagdeep.autopilot.platform.createUpdateCheck(scope).also { it.check() }
     val cosmosSync: com.jagdeep.shared.cosmos.CosmosSync =
-        com.jagdeep.autopilot.platform.createCosmosSync(answerBanks, scope, runLogs) { line -> liveLog.log(LiveSource.App) { line } }
+        com.jagdeep.autopilot.platform.createCosmosSync(
+            answerBanks, scope, runLogs,
+            com.jagdeep.home.domain.cosmos.SmyProgressSource(courseProgress, courseCertificates, courseProgress.smySaved),
+        ) { line -> liveLog.log(LiveSource.App) { line } }
     private val dgsTimeOrigin=kotlin.time.TimeSource.Monotonic.markNow()
     val page = PageController(
         automation = automation,

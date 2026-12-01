@@ -42,6 +42,7 @@ what each route does stay where they are: [01_QA_SYNC_API.md](01_QA_SYNC_API.md)
 | `POST /qa/banks/:bank/submissions` | `POST /api/qa/banks/:bank/submissions` | yes |
 | `PUT /qa/banks/:bank/copy` | `PUT /api/qa/banks/:bank/copy` | yes |
 | `POST /diagnostics/runs` | `POST /api/diagnostics/runs` | yes |
+| `PUT /smy/profiles` | none (new in this namespace only, [08](08_SMY_PROGRESS_API.md#sending-progress-autopilot)) | yes |
 | `GET`, `POST`, `PATCH /admin/accounts…`, `GET`, `POST /admin/machines…` | the same under `/api/admin` | yes, admin |
 
 Anything else of the shared API (for example `GET /api/qa/submissions`) is also reachable under the namespace with the

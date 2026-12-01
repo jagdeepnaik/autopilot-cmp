@@ -79,6 +79,8 @@ class CosmosSyncEngine(
     private val runLogs: RunLogOutbox = NoRunLogOutbox,
     /** This computer's identifier; only its hash ([MachineIdentity]) is sent, with every sign-in. */
     private val machine: MachineIdentifierSource = NoMachineIdentifier,
+    /** Each SMY profile's progress summary (08_SMY_PROGRESS_API.md); none on platforms without course progress. */
+    private val smyProgress: SmyProgressOutbox = NoSmyProgressOutbox,
 ) : CosmosSync {
     private val mutableState = MutableStateFlow(CosmosSyncState(available = true, signInRequired = true))
     override val state: StateFlow<CosmosSyncState> = mutableState.asStateFlow()
@@ -415,6 +417,8 @@ class CosmosSyncEngine(
         catch (_: Exception) { CosmosSyncOutcome.ServerTrouble }
         // The account's copy of each bank (only what differs from Cosmos) follows a successful sync, before it counts as done.
         if (outcome == CosmosSyncOutcome.Synced) sendCopies()
+        // SMY progress that changed since it was last sent, after a successful sync (so it is retried while offline).
+        if (outcome == CosmosSyncOutcome.Synced) sendSmyProgress()
         val pending = runCatching { local.pendingCount() }.getOrDefault(state.value.pendingUploads)
         mutableState.update { current ->
             if (current.account == null && outcome == CosmosSyncOutcome.SignInNeeded && !current.signInExpired) current.copy(syncing = false, pendingUploads = pending)
@@ -469,6 +473,38 @@ class CosmosSyncEngine(
             catch (_: CosmosApiException.NotFound) { return }
             catch (_: Exception) { log("Cosmos copy of $bank not sent; it is tried again after a later sync"); return }
         }
+    }
+
+    /**
+     * SMY progress was saved (a check or refresh finished): sync shortly, which sends the profiles that changed. Does
+     * nothing on the network while signed out.
+     */
+    fun smyProgressChanged() {
+        debounce?.cancel()
+        debounce = scope.launch {
+            delay(debounceMillis)
+            syncNow()
+        }
+    }
+
+    /**
+     * Sends each SMY profile whose summary changed since it was last sent (a fingerprint per profile key), at most
+     * [SMY_PROFILES_PER_REQUEST] a request. A server without it (404), or any failure, waits for a later sync; it never
+     * stops a sync or a routine.
+     */
+    internal suspend fun sendSmyProgress() {
+        try {
+            val sent = smyProgress.sentFingerprints()
+            val changed = smyProgress.profiles().filter { sent[it.profileKey] != it.fingerprint }
+            if (changed.isEmpty()) return
+            for (batch in changed.chunked(SMY_PROFILES_PER_REQUEST)) {
+                authed(networkAttempts = 1) { token -> api.sendSmyProgress(token, batch) }
+                smyProgress.markSent(batch.associate { it.profileKey to it.fingerprint })
+            }
+            log("Cosmos SMY progress: ${changed.size} ${if (changed.size == 1) "profile" else "profiles"} sent")
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: CosmosApiException.NotFound) { }
+        catch (_: Exception) { log("Cosmos SMY progress not sent; it is tried again after a later sync") }
     }
 
     override fun downloadQaDatabases() {

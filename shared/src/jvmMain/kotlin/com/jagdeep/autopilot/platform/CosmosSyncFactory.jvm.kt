@@ -1,12 +1,15 @@
 package com.jagdeep.autopilot.platform
 
 import com.jagdeep.home.data.SqliteCourseAnswerBanks
+import com.jagdeep.home.data.cosmos.FileSmyProgressSentStore
 import com.jagdeep.home.data.cosmos.KtorCosmosApi
 import com.jagdeep.home.data.cosmos.SqliteCosmosQaStore
 import com.jagdeep.home.domain.CourseAnswerBankStore
 import com.jagdeep.home.domain.cosmos.CosmosCredentials
 import com.jagdeep.home.domain.cosmos.COSMOS_CHECK_EVERY_MILLIS
 import com.jagdeep.home.domain.cosmos.CosmosSyncEngine
+import com.jagdeep.home.domain.cosmos.RepositorySmyProgressOutbox
+import com.jagdeep.home.domain.cosmos.SmyProgressSource
 import com.jagdeep.persistence.preferences.SystemSecurePreferencesStore
 import com.jagdeep.persistence.preferences.systemSecretBackend
 import com.jagdeep.shared.cosmos.CosmosSync
@@ -30,7 +33,7 @@ internal fun cosmosBaseUrl(): String? =
             Properties().apply { load(stream) }.getProperty("url")
         }?.takeIf { it.isNotBlank() }
 
-internal actual fun createCosmosSync(answerBanks: CourseAnswerBankStore, scope: CoroutineScope, runLogs: RunLogServices, log: (String) -> Unit): CosmosSync {
+internal actual fun createCosmosSync(answerBanks: CourseAnswerBankStore, scope: CoroutineScope, runLogs: RunLogServices, smy: SmyProgressSource, log: (String) -> Unit): CosmosSync {
     val files = answerBanks as? SqliteCourseAnswerBanks ?: return NoCosmosSync
     val url = cosmosBaseUrl()?.takeIf(KtorCosmosApi::isAllowedBaseUrl) ?: return NoCosmosSync
     // The refresh token goes only to the Keychain, DPAPI or the Secret Service: never to a plain file.
@@ -46,10 +49,18 @@ internal actual fun createCosmosSync(answerBanks: CourseAnswerBankStore, scope: 
         log = log,
         runLogs = runLogs.outbox,
         machine = createMachineIdentifierSource(),
+        // Each SMY profile's progress summary, sent after a sync when it changed (08_SMY_PROGRESS_API.md).
+        smyProgress = RepositorySmyProgressOutbox(
+            smy.repository,
+            smy.certificates,
+            FileSmyProgressSentStore(desktopDataPaths.file("settings", "smy-progress-sent.json")),
+        ),
         // Learns within 15 minutes that Cosmos ended the session, and brings the sign-in screen back.
         checkEveryMillis = COSMOS_CHECK_EVERY_MILLIS,
     )
     scope.launch { files.reviewedSaves.collect { engine.answersChanged() } }
+    // A finished SMY progress check is sent shortly after (when signed in).
+    scope.launch { smy.saved.collect { engine.smyProgressChanged() } }
     // Each finished run is uploaded shortly after it ends (when signed in).
     scope.launch { runLogs.finished.collect { engine.uploadRunLogs() } }
     engine.start()

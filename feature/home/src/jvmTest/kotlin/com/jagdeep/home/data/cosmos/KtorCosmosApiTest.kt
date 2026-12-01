@@ -4,6 +4,8 @@ import com.jagdeep.home.domain.cosmos.CosmosAnswer
 import com.jagdeep.home.domain.cosmos.CosmosApiException
 import com.jagdeep.home.domain.cosmos.CosmosSubmission
 import com.jagdeep.home.domain.cosmos.CosmosOption
+import com.jagdeep.home.domain.cosmos.CosmosSmyModule
+import com.jagdeep.home.domain.cosmos.CosmosSmyProfile
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -36,6 +38,31 @@ class KtorCosmosApiTest {
     private fun HttpRequestData.bodyText() = (body as TextContent).text
 
     private val session = """{"accessToken":"test-access","accessTokenExpiresIn":900,"refreshToken":"test-refresh-2","refreshTokenExpiresAt":"2027-02-26T10:00:00.000Z","user":{"id":"u_1","name":"Tester","role":"seafarer"}}"""
+
+    @Test fun given_smy_progress_when_sent_then_it_puts_the_contract_body_with_an_explicit_null_score() = runBlocking {
+        val profile = CosmosSmyProfile("sagarmeinyog:asha sailor", "Asha Sailor", "2026-12-01T09:12:00Z", listOf(
+            CosmosSmyModule("Emotional Wellness", 4, 4, 1, 2, assessmentPassed = true, assessmentBestScore = 90.0, certificateSaved = true),
+            CosmosSmyModule("Physical Wellness", 1, 4, 0, 0, assessmentPassed = false, assessmentBestScore = null, certificateSaved = false),
+        ))
+        assertEquals(1, api { json("""{"saved":1}""") }.sendSmyProgress("test-access", listOf(profile)))
+        val request = requests.single()
+        assertEquals(HttpMethod.Put, request.method)
+        assertEquals("https://cosmos.test/api/apps/autopilot/v1/smy/profiles", request.url.toString())
+        assertEquals("Bearer test-access", request.headers[HttpHeaders.Authorization])
+        val body = Json.parseToJsonElement(request.bodyText()).jsonObject
+        assertEquals(setOf("profiles"), body.keys)
+        val sent = body["profiles"]!!.jsonArray.single().jsonObject
+        assertEquals(setOf("profileKey", "displayName", "checkedAt", "modules"), sent.keys)
+        val modules = sent["modules"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(
+            setOf("module", "videosCompleted", "videosTotal", "quizzesCompleted", "quizzesTotal", "assessmentPassed", "assessmentBestScore", "certificateSaved"),
+            modules[0].keys,
+        )
+        assertEquals("90.0", modules[0]["assessmentBestScore"].toString())
+        assertEquals("null", modules[1]["assessmentBestScore"].toString(), "sent as null, not left out")
+        assertFailsWith<IllegalArgumentException> { api { json("{}") }.sendSmyProgress("t", List(21) { profile }) }
+        Unit
+    }
 
     @Test fun given_login_when_called_then_it_posts_the_contract_body_with_the_app_version() = runBlocking {
         val result = api { json(session) }.login("person@example.com", "test-password", "AutoPilot on macOS", "c".repeat(64), "macos")

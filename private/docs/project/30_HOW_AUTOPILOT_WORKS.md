@@ -465,6 +465,20 @@ Each step is in the run log: `recovery.reloadRequested` (how long it stalled, ti
 
 The contract is [Q&A copies and review](../shared/06_QA_COPIES_AND_REVIEW_API.md). After each successful sync, `CosmosSyncEngine.sendCopies` takes each complete bank's **differences**: answers in the file that Cosmos doesn't hold for their question (`SqliteQuestionAnswerStore.differences`: rows whose `source` isn't `compass` and whose `answer_key` isn't among the question's Cosmos answers), confirmed ones first, at most 10,000. Each carries `kind`: `confirmed` (`confirmed_at` set), `learned` (`source = 'learned'`) or `automatic` (anything else, such as answers an old bundled file left). A fingerprint of the differences (SHA-256, `sync_state` key `cosmos_copy_fingerprint`) says whether they changed; a changed set is sent at most once an hour a bank (`cosmos_copy_sent_at`), in parts of 500 under one copy id with `PUT /api/qa/banks/:bank/copy`. Cosmos replaces the account's previous copy when the last part arrives. A Cosmos without copies (`404`) or any failure just waits for a later sync. Differences outside the contract's limits (for example more than 12 options) aren't sent.
 
+### SMY progress (each profile's summary)
+
+The contract is [SMY progress](../shared/08_SMY_PROGRESS_API.md) (owner decision, 1 December 2026): the admin and the
+AutoPilot reviewers see every Sagar Mein Yog profile combined on Cosmos. After each successful sync,
+`CosmosSyncEngine.sendSmyProgress` asks `RepositorySmyProgressOutbox` (`feature:home` `domain/cosmos/SmyProgress.kt`)
+for each `sagarmeinyog:` profile's summary (`smyProfileSummary`): per module with at least one record, videos (lesson
+records completed of all; a "module videos completed" record counts as all done), quizzes (completed or passed of
+all), whether any assessment attempt passed and the best score, and whether this computer saved the certificate.
+Nothing else is sent: no page text, attempt details, time spent or DGS records. Profiles whose summary fingerprint
+changed since it was last sent (`~/.autopilot/settings/smy-progress-sent.json`, `FileSmyProgressSentStore`) go with
+`PUT …/smy/profiles`, 20 a request. A saved progress check (`NotifyingCourseProgressRepository.smySaved`) asks for a
+sync 10 seconds later. A failure or a Cosmos without it (`404`) waits for a later sync; it never stops a sync or a
+routine. Desktop only, like course routines.
+
 ### Q&A databases: the first download
 
 No Q&A database ships with the app (owner decision, 29 November 2026): all Q&A lives on Cosmos for signed-in users.

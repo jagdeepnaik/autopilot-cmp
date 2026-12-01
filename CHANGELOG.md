@@ -5,6 +5,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- Cosmos: while signed in, each Sagar Mein Yog profile's progress (per module: videos done, quizzes done, assessment
+  passed and best score, certificate saved) is sent to Cosmos after each progress check and sync, so the admin and the
+  AutoPilot reviewers see every profile together. Only that summary leaves the computer.
+
 ## [1.13.0] - 2026-12-01
 
 - Cosmos sign-in: the password the admin gives is used as given, with no request to change it, and every password
