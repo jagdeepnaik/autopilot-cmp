@@ -4,7 +4,8 @@
 
 AutoPilot sends each Sagar Mein Yog (SMY) profile's progress to Cosmos, and the admin and the AutoPilot reviewers see
 every profile combined, from every account and computer, on the Cosmos website and in the Cosmos app (owner
-decision, 1 December 2026). Only a summary per module leaves the computer.
+decision, 1 December 2026). AutoPilot's phone app (Android and iOS) reads it too, from AutoPilot's namespace: a
+reviewer sees every profile, any other AutoPilot account only its own. Only a summary per module leaves the computer.
 
 ## Contents
 
@@ -12,6 +13,7 @@ decision, 1 December 2026). Only a summary per module leaves the computer.
 - [Profiles and modules](#profiles-and-modules)
 - [Sending progress (AutoPilot)](#sending-progress-autopilot)
 - [Reading progress (admin and reviewers)](#reading-progress-admin-and-reviewers)
+- [Reading progress in AutoPilot](#reading-progress-in-autopilot)
 - [Errors](#errors)
 
 ## The rules
@@ -25,7 +27,9 @@ decision, 1 December 2026). Only a summary per module leaves the computer.
 - **Combined across accounts and computers.** A profile is one person on the SMY site, whoever runs the routine for
   them. Cosmos merges every send of the same `profileKey`; for each module the newest `checkedAt` wins.
 - **Who sees it.** The admin and the AutoPilot reviewers
-  ([06](06_QA_COPIES_AND_REVIEW_API.md#the-reviewer-permission)); anyone else gets `403`.
+  ([06](06_QA_COPIES_AND_REVIEW_API.md#the-reviewer-permission)) see every profile. In AutoPilot's namespace any other
+  account sees only the profiles its own account sent ([below](#reading-progress-in-autopilot)); on the website's
+  path it gets `403`.
 - **Storage.** Cosmos keeps only the SHA-256 of `profileKey` (lowercase hex) and the display name encrypted at rest, as
   account names are.
 
@@ -83,12 +87,14 @@ decision, 1 December 2026). Only a summary per module leaves the computer.
 
 | Route | Response `200` |
 | --- | --- |
-| `GET /api/smy/profiles?q=&status=&sort=&page=&pageSize=` | `{ "profiles": [ProfileSummary], "page", "pageSize", "total", "counts": { "all", "notStarted", "inProgress", "finished" } }` |
+| `GET /api/smy/profiles?q=&status=&sort=&machine=&page=&pageSize=` | `{ "scope": "all", "profiles": [ProfileSummary], "page", "pageSize", "total", "counts": { "all", "notStarted", "inProgress", "finished" }, "machines": [{ "id", "label", "platform" }] }` |
 | `GET /api/smy/profiles/:id` | `{ "profile": ProfileDetail }`; `404` when unknown |
 
 - `q`: part of the display name, case-insensitive. `status`: `not_started`, `in_progress` or `finished` (empty for all).
-  `sort`: `progress` (lowest first, the default), `name` or `checked` (newest first). `pageSize` defaults to 20, at
-  most 50. `counts` ignore `status` but follow `q`.
+  `sort`: `progress` (lowest first, the default), `name` or `checked` (newest first). `machine`: a computer's `id` from
+  `machines`, for the profiles it sent. `pageSize` defaults to 20, at most 50. `counts` ignore `status` but follow `q`
+  and `machine`.
+- `machines`: every computer that sent a profile the reader can see, by label.
 
 `ProfileSummary`:
 
@@ -109,6 +115,7 @@ decision, 1 December 2026). Only a summary per module leaves the computer.
         {
             "accountId": "a1b2…",
             "accountName": "Rita",
+            "machineId": "m_7d2e…",
             "machineLabel": "AutoPilot on MacBook",
             "platform": "macos",
             "lastSyncedAt": "2026-12-01T09:12:05.000Z"
@@ -124,6 +131,20 @@ decision, 1 December 2026). Only a summary per module leaves the computer.
 
 - `sources` lists every account and computer that sent the profile, newest first. A deleted account or computer is
   left out.
+
+## Reading progress in AutoPilot
+
+`GET /api/apps/autopilot/v1/smy/profiles` and `…/smy/profiles/:id`, an AutoPilot app session only
+([07](07_AUTOPILOT_API_V1.md#the-rules)), with the same query, answers and errors as above, scoped to the caller
+(owner decision, 1 December 2026). AutoPilot's phone app uses them:
+
+- **The admin or a reviewer:** every profile, `"scope": "all"`, exactly as on the website's path.
+- **Any other account:** `"scope": "own"`. Only the profiles that a computer of the caller's own account sent. Each
+  profile keeps its combined progress (sends from other accounts included, since it is one person's standing), but
+  `sources` and `machines` list only the caller's own account and computers. Another profile's `:id` is `404`, as an
+  unknown one is.
+- The permission is read from the database on every request, so a reviewer whose permission is removed is scoped to
+  their own at once.
 
 ## Errors
 

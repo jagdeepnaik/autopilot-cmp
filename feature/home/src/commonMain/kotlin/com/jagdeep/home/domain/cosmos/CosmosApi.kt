@@ -41,6 +41,13 @@ interface CosmosApi {
     suspend fun adminMachines(accessToken: String, status: String?, page: Int, pageSize: Int): CosmosMachinesPage = throw CosmosApiException.NotFound()
     suspend fun adminApproveMachine(accessToken: String, id: String): CosmosMachineWire = throw CosmosApiException.NotFound()
     suspend fun adminRevokeMachine(accessToken: String, id: String): CosmosMachineWire = throw CosmosApiException.NotFound()
+
+    /**
+     * Any signed-in route of AutoPilot's namespace ([path] relative to it, for example `smy/profiles`), answering the
+     * response body. Used by the phone's monitor screens (SMY progress and Q&A review), which own their wire models.
+     */
+    suspend fun request(accessToken: String, method: String, path: List<String>, query: Map<String, String>, body: String?): String =
+        throw CosmosApiException.NotFound()
 }
 
 /** Failures carry no response body, token or request detail, so they are safe to log or show. */
@@ -64,7 +71,8 @@ sealed class CosmosApiException(message: String) : Exception(message) {
     }
 }
 
-@Serializable data class CosmosUser(val id: String, val name: String, val role: String? = null)
+/** [canReviewQa]: the admin or an AutoPilot reviewer at sign-in or refresh (01_QA_SYNC_API.md); a hint for what to show. */
+@Serializable data class CosmosUser(val id: String, val name: String, val role: String? = null, val canReviewQa: Boolean = false)
 
 @Serializable data class CosmosMachineRef(val id: String, val status: String? = null)
 
@@ -189,6 +197,7 @@ const val COPY_MAX_PARTS = 20
     val refreshTokenExpiresAt: String? = null,
     val role: String? = null,
     val mustChangePassword: Boolean = false,
+    val canReviewQa: Boolean = false,
 ) {
     override fun toString() = "CosmosCredentials(user=$userName)"
 }

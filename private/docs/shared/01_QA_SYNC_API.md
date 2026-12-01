@@ -55,9 +55,13 @@ Apps use their own token pair; the website keeps its cookie sign-in unchanged.
     "accessTokenExpiresIn": 900,
     "refreshToken": "<opaque, 64 hex characters or more>",
     "refreshTokenExpiresAt": "2027-02-26T10:00:00.000Z",
-    "user": { "id": "u_123", "name": "Jagdeep", "role": "seafarer" }
+    "user": { "id": "u_123", "name": "Jagdeep", "role": "seafarer", "canReviewQa": false }
 }
 ```
+
+- `user.canReviewQa`: the admin or an AutoPilot reviewer
+  ([06](06_QA_COPIES_AND_REVIEW_API.md#the-reviewer-permission)), as at this sign-in or refresh. The review routes read
+  the permission again on every request, so it is a hint for what to show, never a grant.
 
 - **Access token:** sent as `Authorization: Bearer <accessToken>`; valid 15 minutes.
 - **Refresh token:** valid 90 days, and 30 days unused. Each refresh returns a **new** refresh token and retires the

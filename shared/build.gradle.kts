@@ -25,19 +25,19 @@ val generateCosmosConfig by tasks.registering {
 val desktopVersion = rootProject.extra["desktopVersion"] as String
 val desktopBuildIdentity = rootProject.extra["desktopBuildIdentity"] as String
 
-// AndroidBuildInfo.kt: the Android app's build identity (for the update check's build number) and the
-// Cosmos address. Desktop reads both from launcher properties and resources instead.
-val generateAndroidBuildInfo by tasks.registering {
+// MobileBuildInfo.kt: the phone apps' build identity (for Android's update check) and the Cosmos address.
+// Desktop reads both from launcher properties and resources instead.
+val generateMobileBuildInfo by tasks.registering {
     val identity = desktopBuildIdentity
     val url = cosmosUrl
-    val output = layout.buildDirectory.dir("generated/android-build-info")
+    val output = layout.buildDirectory.dir("generated/mobile-build-info")
     inputs.property("identity", identity)
     inputs.property("cosmosUrl", url)
     outputs.dir(output)
     doLast {
-        output.get().file("com/jagdeep/autopilot/platform/AndroidBuildInfo.kt").asFile.apply {
+        output.get().file("com/jagdeep/autopilot/platform/MobileBuildInfo.kt").asFile.apply {
             parentFile.mkdirs()
-            writeText("package com.jagdeep.autopilot.platform\n\ninternal object AndroidBuildInfo {\n    const val BUILD_IDENTITY = \"$identity\"\n    const val COSMOS_URL = \"${url.get()}\"\n}\n")
+            writeText("package com.jagdeep.autopilot.platform\n\ninternal object MobileBuildInfo {\n    const val BUILD_IDENTITY = \"$identity\"\n    const val COSMOS_URL = \"${url.get()}\"\n}\n")
         }
     }
 }
@@ -95,6 +95,7 @@ kotlin {
             // Features
             implementation(project(":feature:activity"))
             implementation(project(":feature:home"))
+            implementation(project(":feature:monitor"))
             implementation(project(":feature:settings"))
             implementation(project(":feature:shared"))
         }
@@ -129,7 +130,15 @@ kotlin {
             implementation(libs.androidx.sqlite.bundled)
         }
         jvmMain { resources.srcDir(generateCosmosConfig) }
-        androidMain { kotlin.srcDir(generateAndroidBuildInfo) }
+        androidMain { kotlin.srcDir(generateMobileBuildInfo) }
+        iosMain {
+            kotlin.srcDir(generateMobileBuildInfo)
+            dependencies {
+                // Cosmos sign-in: the platform's HTTPS engine for feature:home's client.
+                implementation(libs.ktor.client.core)
+                implementation(libs.ktor.client.darwin)
+            }
+        }
     }
 }
 

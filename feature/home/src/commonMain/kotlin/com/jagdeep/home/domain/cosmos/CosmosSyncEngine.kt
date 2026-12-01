@@ -13,9 +13,11 @@ import com.jagdeep.shared.cosmos.CosmosAdminResult
 import com.jagdeep.shared.cosmos.CosmosBrowserLinkResult
 import com.jagdeep.shared.cosmos.CosmosCreatedAccount
 import com.jagdeep.shared.cosmos.CosmosMachineStatus
+import com.jagdeep.shared.cosmos.CosmosMethod
 import com.jagdeep.shared.cosmos.CosmosPage
 import com.jagdeep.shared.cosmos.CosmosPasswordChangeResult
 import com.jagdeep.shared.cosmos.CosmosProblem
+import com.jagdeep.shared.cosmos.CosmosRequests
 import com.jagdeep.shared.cosmos.CosmosSessionEnd
 import com.jagdeep.shared.cosmos.CosmosSignInResult
 import com.jagdeep.shared.cosmos.CosmosSync
@@ -85,7 +87,7 @@ class CosmosSyncEngine(
     private val mutableState = MutableStateFlow(CosmosSyncState(available = true, signInRequired = true))
     override val state: StateFlow<CosmosSyncState> = mutableState.asStateFlow()
 
-    private val requests = Channel<Unit>(Channel.CONFLATED)
+    private val syncRequests = Channel<Unit>(Channel.CONFLATED)
     private val tokenMutex = Mutex()
     private var accessToken: String? = null
     private var accessExpiresAt = 0L
@@ -106,7 +108,7 @@ class CosmosSyncEngine(
         if (started) return
         started = true
         scope.launch {
-            for (request in requests) {
+            for (request in syncRequests) {
                 val job = scope.launch { syncOnce() }
                 currentSync = job
                 job.join()
@@ -134,7 +136,7 @@ class CosmosSyncEngine(
             refreshRunLogCount()
             // A sign-in that finished first has already asked for its own sync.
             if (saved != null && state.value.account == null) {
-                mutableState.update { it.copy(account = CosmosAccount(saved.userName, saved.role), passwordChangeRequired = saved.mustChangePassword) }
+                mutableState.update { it.copy(account = CosmosAccount(saved.userName, saved.role, saved.canReviewQa), passwordChangeRequired = saved.mustChangePassword) }
                 syncNow()
                 // A download that was cancelled, failed or interrupted by quitting carries on.
                 if (!saved.mustChangePassword) downloadQaDatabasesIfNeeded()
@@ -165,7 +167,8 @@ class CosmosSyncEngine(
         catch (_: Exception) { return CosmosSignInResult.ServerTrouble }
         val saved = tokenMutex.withLock {
             try {
-                credentials.save(CosmosCredentials(session.refreshToken, session.user.name, session.user.id, session.refreshTokenExpiresAt, session.user.role, session.mustChangePassword))
+                credentials.save(CosmosCredentials(session.refreshToken, session.user.name, session.user.id, session.refreshTokenExpiresAt, session.user.role, session.mustChangePassword,
+                    session.user.canReviewQa))
                 remember(session)
                 true
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -177,7 +180,7 @@ class CosmosSyncEngine(
             return CosmosSignInResult.SecureStorageUnavailable
         }
         failures = 0
-        mutableState.update { it.copy(account = CosmosAccount(session.user.name, session.user.role), signInExpired = false, sessionEnd = null,
+        mutableState.update { it.copy(account = CosmosAccount(session.user.name, session.user.role, session.user.canReviewQa), signInExpired = false, sessionEnd = null,
             lastOutcome = null, passwordChangeRequired = session.mustChangePassword) }
         if (session.mustChangePassword) {
             log("Signed in to Cosmos; a new password is needed before syncing")
@@ -283,6 +286,13 @@ class CosmosSyncEngine(
         override suspend fun revokeMachine(id: String) = adminCall { machine(authed(networkAttempts = 1) { token -> api.adminRevokeMachine(token, id) }) }
     }
 
+    override val requests: CosmosRequests = object : CosmosRequests {
+        override suspend fun send(method: CosmosMethod, path: List<String>, query: Map<String, String>, body: String?) = adminCall {
+            // Reads may retry; a change is sent once, so a lost reply never applies it twice.
+            authed(networkAttempts = if (method == CosmosMethod.Get) ATTEMPTS else 1) { token -> api.request(token, method.name.uppercase(), path, query, body) }
+        }
+    }
+
     private suspend fun <T> adminCall(block: suspend () -> T): CosmosAdminResult<T> {
         if (state.value.account == null) return CosmosAdminResult.Failed(CosmosProblem.SignInNeeded)
         if (state.value.passwordChangeRequired) return CosmosAdminResult.Failed(CosmosProblem.NotAllowed)
@@ -328,7 +338,7 @@ class CosmosSyncEngine(
         if (saved != null) scope.launch { runCatching { api.logout(saved.refreshToken) } }
     }
 
-    override fun syncNow() { requests.trySend(Unit) }
+    override fun syncNow() { syncRequests.trySend(Unit) }
 
     /**
      * Uploads finished run logs (after each run ends, and at start-up). Does nothing on the network
@@ -700,11 +710,12 @@ class CosmosSyncEngine(
         }
         // Refresh tokens rotate: keep the new one before using the session, or the next start fails.
         try { credentials.save(saved.copy(refreshToken = session.refreshToken, userName = session.user.name, userId = session.user.id,
-            refreshTokenExpiresAt = session.refreshTokenExpiresAt, role = session.user.role ?: saved.role, mustChangePassword = session.mustChangePassword)) }
+            refreshTokenExpiresAt = session.refreshTokenExpiresAt, role = session.user.role ?: saved.role, mustChangePassword = session.mustChangePassword,
+            canReviewQa = session.user.canReviewQa)) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { throw StorageProblem() }
         remember(session)
-        mutableState.update { it.copy(account = CosmosAccount(session.user.name, session.user.role ?: saved.role), passwordChangeRequired = session.mustChangePassword) }
+        mutableState.update { it.copy(account = CosmosAccount(session.user.name, session.user.role ?: saved.role, session.user.canReviewQa), passwordChangeRequired = session.mustChangePassword) }
         session.accessToken
     }
 

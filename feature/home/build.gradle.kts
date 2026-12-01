@@ -18,6 +18,8 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.kotlinx.serialization.json)
+            // The Cosmos HTTP client (KtorCosmosApi); each app supplies the engine.
+            implementation(libs.ktor.client.core)
             implementation(project(":core:automation"))
             implementation(project(":core:common"))
             implementation(project(":core:localbridge"))
@@ -26,15 +28,9 @@ kotlin {
             implementation(project(":core:ui"))
             implementation(project(":feature:shared"))
         }
-        // The Cosmos HTTP client (KtorCosmosApi), shared by the desktop and Android builds; each app supplies the engine.
-        jvmMain {
-            kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
-            dependencies { implementation(libs.ktor.client.core) }
-        }
-        androidMain {
-            kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
-            dependencies { implementation(libs.ktor.client.core) }
-        }
+        // Gzip for run-log uploads, shared by the desktop and Android builds.
+        jvmMain { kotlin.srcDir("src/jvmAndAndroidMain/kotlin") }
+        androidMain { kotlin.srcDir("src/jvmAndAndroidMain/kotlin") }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)

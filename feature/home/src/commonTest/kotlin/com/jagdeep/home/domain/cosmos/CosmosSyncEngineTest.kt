@@ -47,7 +47,15 @@ class CosmosSyncEngineTest {
 
         var role: String? = null
         var mustChange = false
-        private fun session(n: Int) = CosmosSession("access-$n", 900, "refresh-$n", null, CosmosUser("u1", "Test User", role), mustChangePassword = mustChange)
+        var reviewer = false
+        private fun session(n: Int) = CosmosSession("access-$n", 900, "refresh-$n", null, CosmosUser("u1", "Test User", role, reviewer), mustChangePassword = mustChange)
+
+        val namespaceCalls = mutableListOf<Pair<String, List<String>>>()
+        override suspend fun request(accessToken: String, method: String, path: List<String>, query: Map<String, String>, body: String?): String {
+            if (accessToken != validAccess) throw CosmosApiException.Unauthorized()
+            namespaceCalls += method to path
+            return "{\"ok\":true}"
+        }
 
         val passwordChanges = mutableListOf<Pair<String, String>>()
         val changeFailures = ArrayDeque<CosmosApiException>()
@@ -173,6 +181,18 @@ class CosmosSyncEngineTest {
     private fun syncTest(block: suspend TestScope.(Setup) -> Unit): TestResult = runTest {
         val setup = Setup(this)
         try { block(setup) } finally { setup.scope.cancel() }
+    }
+
+    @Test fun given_a_reviewer_when_signed_in_then_the_permission_shows_and_namespace_requests_carry_the_session() = syncTest { setup ->
+        setup.api.reviewer = true
+        setup.engine.start()
+        assertEquals(com.jagdeep.shared.cosmos.CosmosAdminResult.Failed(com.jagdeep.shared.cosmos.CosmosProblem.SignInNeeded),
+            setup.engine.requests.send(com.jagdeep.shared.cosmos.CosmosMethod.Get, listOf("smy", "profiles")))
+        assertEquals(CosmosSignInResult.SignedIn, setup.engine.signIn("person@example.com", "test-password"))
+        assertTrue(setup.engine.state.value.account!!.canReviewQa)
+        val answer = setup.engine.requests.send(com.jagdeep.shared.cosmos.CosmosMethod.Get, listOf("smy", "profiles"), mapOf("q" to "a"))
+        assertEquals(com.jagdeep.shared.cosmos.CosmosAdminResult.Done("{\"ok\":true}"), answer)
+        assertEquals(listOf("GET" to listOf("smy", "profiles")), setup.api.namespaceCalls)
     }
 
     @Test fun given_signed_out_when_started_then_nothing_is_requested() = syncTest { setup ->

@@ -17,8 +17,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 internal actual fun createUpdateCheck(scope: CoroutineScope): UpdateCheck {
-    val base = AndroidBuildInfo.COSMOS_URL.trimEnd('/').takeIf { it.startsWith("https://") } ?: return NoUpdateCheck
-    return UpdateChecker(scope, buildNumberOf(AndroidBuildInfo.BUILD_IDENTITY), System::currentTimeMillis) { latestAndroidBuild(base) }
+    val base = MobileBuildInfo.COSMOS_URL.trimEnd('/').takeIf { it.startsWith("https://") } ?: return NoUpdateCheck
+    return UpdateChecker(scope, buildNumberOf(MobileBuildInfo.BUILD_IDENTITY), System::currentTimeMillis) { latestAndroidBuild(base) }
 }
 
 /** `GET <base>/api/apps/autopilot/v1/update/android` (07_AUTOPILOT_API_V1.md) with the app-version header; null on 404 or any failure. */
@@ -29,7 +29,7 @@ private suspend fun latestAndroidBuild(base: String): LatestBuild? = withContext
         connection.readTimeout = 15_000
         connection.instanceFollowRedirects = false
         connection.setRequestProperty("Accept", "application/json")
-        connection.setRequestProperty("X-AutoPilot-App-Version", AndroidBuildInfo.BUILD_IDENTITY)
+        connection.setRequestProperty("X-AutoPilot-App-Version", MobileBuildInfo.BUILD_IDENTITY)
         if (connection.responseCode != 200) return@withContext null
         val body = connection.inputStream.use { it.readBytes().take(16_384).toByteArray().decodeToString() }
         val value = Json.parseToJsonElement(body).jsonObject

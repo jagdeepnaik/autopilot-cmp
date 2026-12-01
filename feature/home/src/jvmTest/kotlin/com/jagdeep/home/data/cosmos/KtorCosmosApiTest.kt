@@ -262,4 +262,17 @@ class KtorCosmosApiTest {
         assertEquals(null, requests.last().headers[HttpHeaders.Authorization])
         assertEquals(null, api { json("""{"error":"Not found"}""", HttpStatusCode.NotFound) }.latestBuild("linux"))
     }
+
+    @Test fun given_a_namespace_request_when_sent_then_it_goes_under_autopilot_v1_with_the_token_and_query() = runBlocking {
+        val api = api { json("""{"profiles":[]}""") }
+        assertEquals("""{"profiles":[]}""", api.request("tok", "GET", listOf("smy", "profiles"), mapOf("machine" to "m 1"), null))
+        assertEquals("https://cosmos.test/api/apps/autopilot/v1/smy/profiles?machine=m+1", requests.last().url.toString())
+        assertEquals("Bearer tok", requests.last().headers[HttpHeaders.Authorization])
+        api.request("tok", "POST", listOf("qa", "submissions", "s/1", "approve"), emptyMap(), null)
+        assertEquals("https://cosmos.test/api/apps/autopilot/v1/qa/submissions/s%2F1/approve", requests.last().url.toString())
+        assertEquals("{}", requests.last().bodyText())
+        assertFailsWith<IllegalArgumentException> { api.request("tok", "POST", listOf("auth", "logout"), emptyMap(), null) }
+        assertFailsWith<IllegalArgumentException> { api.request("tok", "GET", listOf("qa", ".."), emptyMap(), null) }
+        Unit
+    }
 }

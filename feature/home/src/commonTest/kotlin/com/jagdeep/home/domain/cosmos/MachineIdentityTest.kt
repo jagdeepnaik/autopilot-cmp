@@ -33,7 +33,8 @@ class MachineIdentityTest {
     @Test fun given_a_missing_blank_or_failing_identifier_or_an_unknown_platform_then_there_is_no_identity() {
         assertNull(MachineIdentity.of(source("macos", null)))
         assertNull(MachineIdentity.of(source("macos", "  ")))
-        assertNull(MachineIdentity.of(source("ios", "something")))
+        assertNull(MachineIdentity.of(source("beos", "something")))
+        assertEquals("ios", MachineIdentity.of(source("ios", "something"))?.platform, "an iPhone signs in too")
         assertNull(MachineIdentity.of(source(null, "something")))
         assertNull(MachineIdentity.of(object : MachineIdentifierSource {
             override val platform = "linux"

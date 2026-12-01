@@ -47,6 +47,34 @@ import kotlinx.serialization.json.Json
  * `X-AutoPilot-App-Version`. Responses are mapped to [CosmosApiException]s without their bodies, so
  * nothing the server sends (or any token) reaches logs or the UI.
  */
+/** The parts of an absolute URL the checks below need; null when [url] isn't one. */
+internal class ParsedUrl(val scheme: String, val host: String, val port: Int, val hasUserInfo: Boolean)
+
+internal fun parsedUrl(url: String): ParsedUrl? {
+    val match = ABSOLUTE_URL.matchEntire(url.trim()) ?: return null
+    val (scheme, authority) = match.destructured
+    val hasUserInfo = '@' in authority
+    val hostPort = authority.substringAfterLast('@')
+    val host: String
+    val portText: String?
+    if (hostPort.startsWith("[")) {
+        val end = hostPort.indexOf(']').takeIf { it > 0 } ?: return null
+        host = hostPort.substring(0, end + 1)
+        portText = hostPort.substring(end + 1).removePrefix(":").takeIf { it.isNotEmpty() }
+    } else {
+        host = hostPort.substringBefore(':')
+        portText = hostPort.substringAfter(':', "").takeIf { it.isNotEmpty() }
+    }
+    if (host.isEmpty() || host.any { it.isWhitespace() }) return null
+    val port = portText?.let { text -> text.toIntOrNull()?.takeIf { it in 0..65_535 } ?: return null } ?: -1
+    return ParsedUrl(scheme, host.lowercase(), port, hasUserInfo)
+}
+
+private val ABSOLUTE_URL = Regex("([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)(?:[/?#].*)?")
+
+/** Gzip of [bytes] where the platform has it; null where it doesn't (iOS, which uploads no run logs). */
+internal expect fun gzip(bytes: ByteArray): ByteArray?
+
 /**
  * AutoPilot's own namespace on Cosmos (07_AUTOPILOT_API_V1.md): only AutoPilot's sessions are accepted there. Every
  * path below is relative to it, for example `auth/login` or `qa/banks/smy/entries`.
@@ -127,10 +155,17 @@ class KtorCosmosApi(
 
     /** True when [url] is on this API's own host and scheme (the browser link must never point elsewhere). */
     internal fun isSameSite(url: String): Boolean {
-        val link = runCatching { java.net.URI(url) }.getOrNull() ?: return false
-        val own = runCatching { java.net.URI(base) }.getOrNull() ?: return false
-        return link.scheme.equals(own.scheme, ignoreCase = true) && link.host != null && link.host.equals(own.host, ignoreCase = true) &&
-            link.port == own.port && link.userInfo == null
+        val link = parsedUrl(url) ?: return false
+        val own = parsedUrl(base) ?: return false
+        return link.scheme.equals(own.scheme, ignoreCase = true) && link.host.isNotEmpty() && link.host.equals(own.host, ignoreCase = true) &&
+            link.port == own.port && !link.hasUserInfo
+    }
+
+    override suspend fun request(accessToken: String, method: String, path: List<String>, query: Map<String, String>, body: String?): String {
+        // Sign-in and sessions stay with the engine; only ordinary segments are sent.
+        require(path.isNotEmpty() && path.first() != "auth" && path.none { it.isEmpty() || it == "." || it == ".." })
+        val verb = when (method) { "GET" -> HttpMethod.Get; "POST" -> HttpMethod.Post; "PATCH" -> HttpMethod.Patch; "PUT" -> HttpMethod.Put; else -> error("method") }
+        return call(verb, path, accessToken, body = body ?: if (verb == HttpMethod.Get) null else "{}", query = query) { it }
     }
 
     override suspend fun refresh(refreshToken: String): CosmosSession =
@@ -167,10 +202,9 @@ class KtorCosmosApi(
     }
 
     override suspend fun uploadRun(accessToken: String, body: String): String {
-        val compressed = java.io.ByteArrayOutputStream().also { bytes ->
-            java.util.zip.GZIPOutputStream(bytes).use { it.write(body.encodeToByteArray()) }
-        }.toByteArray()
-        return call(HttpMethod.Post, listOf("diagnostics", "runs"), accessToken, gzipBody = compressed) {
+        // Gzipped where the platform can (desktop and Android, where routines run); plain JSON otherwise.
+        val compressed = gzip(body.encodeToByteArray())
+        return call(HttpMethod.Post, listOf("diagnostics", "runs"), accessToken, body = body.takeIf { compressed == null }, gzipBody = compressed) {
             decode(RunUploadResponse.serializer(), it).status
         }
     }
@@ -236,7 +270,7 @@ class KtorCosmosApi(
 
     private fun HttpRequestBuilder.url(path: List<String>, query: Map<String, String>) {
         url.takeFrom(URLBuilder(base).apply {
-            appendPathSegments(NAMESPACE + path)
+            appendPathSegments(NAMESPACE + path, encodeSlash = true)
             query.forEach { (key, value) -> parameters.append(key, value) }
         })
     }
@@ -264,11 +298,11 @@ class KtorCosmosApi(
 
         /** HTTPS only; plain HTTP is accepted for this computer's own loopback address (local testing). */
         fun isAllowedBaseUrl(url: String): Boolean {
-            val parsed = runCatching { java.net.URI(url) }.getOrNull() ?: return false
-            val host = parsed.host ?: return false
-            return when (parsed.scheme?.lowercase()) {
-                "https" -> parsed.userInfo == null
-                "http" -> host == "127.0.0.1" || host == "localhost" || host == "[::1]"
+            val parsed = parsedUrl(url) ?: return false
+            val host = parsed.host.takeIf { it.isNotEmpty() } ?: return false
+            return when (parsed.scheme.lowercase()) {
+                "https" -> !parsed.hasUserInfo
+                "http" -> host == "127.0.0.1" || host == "localhost" || host == "[::1]" || host == "::1"
                 else -> false
             }
         }

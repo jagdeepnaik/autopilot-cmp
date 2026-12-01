@@ -5,6 +5,13 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Phones are a monitor.** AutoPilot on Android and iPhone now shows SMY progress, Review and Account instead of
+  routines (which run on Mac and Windows). An AutoPilot user sees the profiles their own computers sent, with each
+  person's progress from every computer, and can filter by computer; a reviewer sees every profile and can review Q&A
+  (answers waiting, the database and the copies) as on the Cosmos website. The admin is asked to use the Cosmos app.
+- iPhone signs in to Cosmos: the session is kept in the Keychain on this device only. Each phone, like each computer,
+  is approved by the admin in Cosmos.
+
 ## [1.14.0] - 2026-12-01
 
 - Cosmos: while signed in, each Sagar Mein Yog profile's progress (per module: videos done, quizzes done, assessment

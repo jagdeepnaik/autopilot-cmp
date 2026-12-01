@@ -40,6 +40,9 @@ interface CosmosSync {
     /** Account and machine administration; works only while the signed-in account is the admin. */
     val admin: CosmosAdmin get() = NoCosmosAdmin
 
+    /** Signed-in requests to AutoPilot's namespace, for the phone's monitor screens. */
+    val requests: CosmosRequests get() = NoCosmosRequests
+
     /**
      * Downloads every routine Q&A database not yet on this computer from Cosmos (the first download; no Q&A file
      * ships with the app). Each page is saved in one transaction with its cursor, so a cancelled or failed download
@@ -60,8 +63,11 @@ interface CosmosSync {
     }
 }
 
-/** [role] is Cosmos's role for the account; `admin` shows the admin pages. */
-data class CosmosAccount(val name: String, val role: String? = null) {
+/**
+ * [role] is Cosmos's role for the account; `admin` shows the admin pages. [canReviewQa]: the admin or an AutoPilot
+ * reviewer, as at the last sign-in or refresh; Cosmos checks it again on every review request.
+ */
+data class CosmosAccount(val name: String, val role: String? = null, val canReviewQa: Boolean = false) {
     val isAdmin: Boolean get() = role == ADMIN_ROLE
 
     companion object { const val ADMIN_ROLE = "admin" }
@@ -175,4 +181,20 @@ object NoCosmosSync : CosmosSync {
     override suspend fun signOut() = Unit
     override fun syncNow() = Unit
     override fun answersChanged() = Unit
+}
+
+enum class CosmosMethod { Get, Post, Patch, Put }
+
+/**
+ * Any signed-in route of AutoPilot's namespace on Cosmos (07_AUTOPILOT_API_V1.md), [path] relative to it, for example
+ * `listOf("smy", "profiles")`. The engine adds the token, refreshes it and ends the session as for every other call;
+ * the caller gets the response body (JSON) or a [CosmosProblem], never a token or the server's error text.
+ */
+interface CosmosRequests {
+    suspend fun send(method: CosmosMethod, path: List<String>, query: Map<String, String> = emptyMap(), body: String? = null): CosmosAdminResult<String>
+}
+
+object NoCosmosRequests : CosmosRequests {
+    override suspend fun send(method: CosmosMethod, path: List<String>, query: Map<String, String>, body: String?) =
+        CosmosAdminResult.Failed(CosmosProblem.Unavailable)
 }

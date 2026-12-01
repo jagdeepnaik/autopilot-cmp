@@ -1,0 +1,89 @@
+package com.jagdeep.monitor
+
+import com.jagdeep.monitor.data.CopyQuestion
+import com.jagdeep.monitor.data.QaApi
+import com.jagdeep.monitor.data.SmyApi
+import com.jagdeep.monitor.kit.AppError
+import com.jagdeep.monitor.kit.AppResult
+import com.jagdeep.monitor.smy.data.CosmosSmyRepository
+import com.jagdeep.monitor.smy.domain.SmySort
+import com.jagdeep.monitor.smy.domain.SmyStatus
+import com.jagdeep.monitor.ui.RouteMonitor
+import com.jagdeep.monitor.ui.monitorTopLevelRoutes
+import com.jagdeep.shared.cosmos.CosmosAdminResult
+import com.jagdeep.shared.cosmos.CosmosMethod
+import com.jagdeep.shared.cosmos.CosmosProblem
+import com.jagdeep.shared.cosmos.CosmosRequests
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+
+private class Sent(val method: CosmosMethod, val path: List<String>, val query: Map<String, String>, val body: String?)
+
+private class FakeRequests(private val answer: (Sent) -> CosmosAdminResult<String>) : CosmosRequests {
+    val sent = mutableListOf<Sent>()
+    override suspend fun send(method: CosmosMethod, path: List<String>, query: Map<String, String>, body: String?): CosmosAdminResult<String> {
+        val call = Sent(method, path, query, body)
+        sent += call
+        return answer(call)
+    }
+}
+
+class MonitorApiTest {
+    private val ownPage = """
+        {"scope":"own","profiles":[{"id":"smy_1","displayName":"Asha","status":"in_progress","progress":20,
+         "sources":[{"accountId":"u1","accountName":"Rita","machineId":"m_1","machineLabel":"Mac","platform":"macos"}],
+         "extra":"ignored"}],"page":1,"pageSize":20,"total":1,
+         "counts":{"all":1,"notStarted":0,"inProgress":1,"finished":0},
+         "machines":[{"id":"m_1","label":"Mac","platform":"macos"}]}
+    """.trimIndent()
+
+    @Test
+    fun givenAUserWhenListingSmyThenTheOwnScopeAndComputersAreRead() = runTest {
+        val requests = FakeRequests { CosmosAdminResult.Done(ownPage) }
+        val result = CosmosSmyRepository(SmyApi(requests)).profiles("as", SmyStatus.All, SmySort.Progress, "m_1", 1)
+        val page = assertIs<AppResult.Success<*>>(result).value as com.jagdeep.monitor.smy.domain.SmyProfilePage
+        assertFalse(page.everyone)
+        assertEquals(listOf("m_1"), page.computers.map { it.id })
+        assertEquals("Asha", page.profiles.items.single().displayName)
+        val call = requests.sent.single()
+        assertEquals(listOf("smy", "profiles"), call.path)
+        assertEquals("m_1", call.query["machine"])
+        assertEquals("as", call.query["q"])
+        assertFalse("status" in call.query, "All sends no status")
+    }
+
+    @Test
+    fun givenAProblemWhenCallingThenItBecomesAnAppError() = runTest {
+        val api = QaApi(FakeRequests { CosmosAdminResult.Failed(CosmosProblem.NotAllowed) })
+        assertEquals(AppResult.Failure(AppError.Forbidden), api.approve("s1"))
+        val offline = QaApi(FakeRequests { CosmosAdminResult.Failed(CosmosProblem.Offline) })
+        assertEquals(AppResult.Failure(AppError.Offline), offline.banks())
+    }
+
+    @Test
+    fun givenKeepingCosmosAnswerWhenDecidingThenAnswerKeyIsSentAsNull() = runTest {
+        val requests = FakeRequests { CosmosAdminResult.Done("""{"entry":null,"decision":{"by":"reviewer"}}""") }
+        QaApi(requests).decide(CopyQuestion("smy", "sagarmeinyog-v1", "Module 3", "a".repeat(64)), null, "  ")
+        val call = requests.sent.single()
+        assertEquals(CosmosMethod.Post, call.method)
+        assertEquals(listOf("qa", "copies", "decide"), call.path)
+        assertTrue(call.body!!.contains("\"answerKey\":null"))
+        assertFalse(call.body!!.contains("note"), "a blank note is left out")
+    }
+
+    @Test
+    fun givenAnUnreadableBodyWhenCallingThenItIsUnexpected() = runTest {
+        val api = SmyApi(FakeRequests { CosmosAdminResult.Done("not json") })
+        assertEquals(AppResult.Failure(AppError.Unexpected), api.profile("x"))
+    }
+
+    @Test
+    fun givenTheReviewerPermissionWhenListingTabsThenReviewShowsOnlyForReviewers() {
+        assertEquals(listOf(RouteMonitor.Progress, RouteMonitor.Review, RouteMonitor.Account), monitorTopLevelRoutes(true))
+        assertEquals(listOf(RouteMonitor.Progress, RouteMonitor.Account), monitorTopLevelRoutes(false))
+    }
+}

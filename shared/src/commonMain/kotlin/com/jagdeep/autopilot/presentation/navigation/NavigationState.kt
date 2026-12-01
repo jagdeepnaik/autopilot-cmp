@@ -1,5 +1,6 @@
 package com.jagdeep.autopilot.presentation.navigation
 
+import com.jagdeep.monitor.ui.monitorSavedStateSerializer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ private val savedStateConfiguration = SavedStateConfiguration {
     serializersModule = SerializersModule {
         polymorphic(baseClass = NavKey::class) {
             topLevelSavedStateSerializer()
+            monitorSavedStateSerializer()
             subclass(RouteRoutineEditor::class, RouteRoutineEditor.serializer())
             subclass(RouteRunningRoutine::class, RouteRunningRoutine.serializer())
             subclass(RouteCosmosAccounts::class, RouteCosmosAccounts.serializer())

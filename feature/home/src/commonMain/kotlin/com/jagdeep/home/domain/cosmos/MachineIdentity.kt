@@ -8,7 +8,7 @@ import com.jagdeep.home.domain.Sha256
  * logged: only [MachineIdentity.machineId], its hash, is sent to Cosmos.
  */
 interface MachineIdentifierSource {
-    /** The contract's platform name (`macos`, `windows`, `linux`, `android`), or null where none applies. */
+    /** The contract's platform name (`macos`, `windows`, `linux`, `android`, `ios`), or null where none applies. */
     val platform: String?
 
     /** The raw platform identifier, or null when this computer doesn't provide one. */
@@ -23,7 +23,7 @@ class MachineIdentity(val machineId: String, val platform: String) {
 
     companion object {
         const val PREFIX = "autopilot-machine-v1:"
-        val PLATFORMS = setOf("windows", "macos", "linux", "android")
+        val PLATFORMS = setOf("windows", "macos", "linux", "android", "ios")
 
         /** The contract's `machineId`: lowercase hex SHA-256 of [PREFIX] + the identifier (surrounding spaces trimmed). */
         fun hash(identifier: String): String = Sha256.hex((PREFIX + identifier.trim()).encodeToByteArray())

@@ -463,7 +463,7 @@ each refresh (`backend/utils/appVersion.ts:appVersionOf`).
    `machine_id`, `device_name`, `app_version`, `expires_at = now + 90 days`) and its first refresh token.
 6. `recordSignIn`; usage counter `app_sign_in` with the platform.
 7. Answer (`serializeAppSession`): `accessToken`, `accessTokenExpiresIn: 900`, `refreshToken`,
-   `refreshTokenExpiresAt`, `user: { id, name, role }`, `machine: { id, status: "approved" }`, `mustChangePassword`.
+   `refreshTokenExpiresAt`, `user: { id, name, role, canReviewQa }`, `machine: { id, status: "approved" }`, `mustChangePassword`.
    No email, machine hash or session internals.
 
 #### Machine ID per platform
@@ -477,10 +477,12 @@ neither the identifier nor the hash is logged (`toString` prints only the platfo
 | macOS | `IOPlatformUUID` from `/usr/sbin/ioreg -rd1 -c IOPlatformExpertDevice` (5-second limit) | `shared/src/jvmMain/…/platform/MachineIdentifier.jvm.kt:DesktopMachineIdentifier` |
 | Windows | `HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid` (64-bit view) through JNA, falling back to `reg query … /reg:64` | the same |
 | Linux | First line of `/etc/machine-id`, else `/var/lib/dbus/machine-id`, only when it is 32 hex digits | the same |
-| Android | `Settings.Secure.ANDROID_ID` (ready, but no sign-in is offered) | `shared/src/androidMain/…/platform/MachineIdentifier.android.kt` |
-| iOS | None (`NoMachineIdentifier`) | `shared/src/iosMain/…/platform/MachineIdentifier.ios.kt` |
+| Android | `Settings.Secure.ANDROID_ID` | `shared/src/androidMain/…/platform/MachineIdentifier.android.kt` |
+| iOS | `UIDevice.identifierForVendor` (the same while any of the vendor's apps stays installed) | `shared/src/iosMain/…/platform/MachineIdentifier.ios.kt` |
 
-When no identifier can be read, sign-in stops in the app with `ComputerNotIdentified`; nothing is sent.
+When no identifier can be read, sign-in stops in the app with `ComputerNotIdentified`; nothing is sent. A phone is a
+machine like any computer: its first sign-in is recorded as pending until the admin approves it, within the account's
+machine limit.
 
 #### Machines
 

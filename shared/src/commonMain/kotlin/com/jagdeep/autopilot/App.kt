@@ -41,7 +41,9 @@ import kotlinx.coroutines.launch
 import androidx.navigation3.runtime.NavKey
 import autopilot.shared.generated.resources.Res
 import autopilot.shared.generated.resources.autopilot_logo
+import com.jagdeep.autopilot.presentation.navigation.AdminOnPhoneScreen
 import com.jagdeep.autopilot.presentation.navigation.AppNavHost
+import com.jagdeep.autopilot.presentation.navigation.MonitorHost
 import com.jagdeep.autopilot.presentation.navigation.rememberNavigationState
 import com.jagdeep.common.config.AppConfig
 import com.jagdeep.common.time.AppClock
@@ -179,7 +181,15 @@ fun App(
                         modifier = hostModifier,
                     )
                 }
-                if (isDesktopPlatform()) {
+                if (!isDesktopPlatform()) {
+                    // Phones are a monitor (owner decision, 1 December 2026); the admin uses the Cosmos app.
+                    val account = cosmos.account
+                    if (account?.isAdmin == true) {
+                        AdminOnPhoneScreen(services.cosmosSync, Modifier.safeDrawingPadding())
+                    } else {
+                        MonitorHost(services.cosmosSync, canReview = account?.canReviewQa == true, topBar = { topAppBar.content() })
+                    }
+                } else {
                     val shellModel = remember(services) { ShellModel(services.controller, services.routines) }
                     val shellState by shellModel.state.collectAsState(ShellUiState())
                     val shellScope = rememberCoroutineScope()
@@ -205,13 +215,6 @@ fun App(
                         windowIdentity = { windowIdentity { navigator.navigate(RouteTopLevel.Home) } },
                         toolbarBlankAreaModifier = toolbarBlankAreaModifier,
                     ) { navHost(Modifier.fillMaxSize()) }
-                } else {
-                    AdaptiveNavigationScaffold(
-                        selectedRoute = navigationState.topLevelRoute,
-                        navigationItems = navigationItems,
-                        onNavigate = navigator::navigate,
-                        topBar = { topAppBar.content() },
-                    ) { padding -> navHost(Modifier.fillMaxSize().padding(padding)) }
                 }
                 ToastHost(toastHost)
                 if (qaDatabasesNeeded) QaDatabasesNeededDialog(

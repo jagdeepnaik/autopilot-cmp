@@ -21,11 +21,11 @@ import kotlinx.coroutines.CoroutineScope
  * progress ([smy] is unused).
  */
 internal actual fun createCosmosSync(answerBanks: CourseAnswerBankStore, scope: CoroutineScope, runLogs: RunLogServices, smy: SmyProgressSource, log: (String) -> Unit): CosmosSync {
-    val url = AndroidBuildInfo.COSMOS_URL.takeIf(KtorCosmosApi::isAllowedBaseUrl) ?: return NoCosmosSync
+    val url = MobileBuildInfo.COSMOS_URL.takeIf(KtorCosmosApi::isAllowedBaseUrl) ?: return NoCosmosSync
     // The refresh token goes only to a file sealed with a key held in the Android Keystore: never to plain preferences.
     val secret = AndroidKeystoreSecretBackend(File(AndroidPlatform.context.filesDir, "secure/cosmos-refresh-token.bin"), "autopilot_cosmos")
     val engine = CosmosSyncEngine(
-        api = KtorCosmosApi(url, AndroidBuildInfo.BUILD_IDENTITY, Android.create()),
+        api = KtorCosmosApi(url, MobileBuildInfo.BUILD_IDENTITY, Android.create()),
         local = NoCosmosQaStore,
         credentials = SystemSecurePreferencesStore(secret, CosmosCredentials.serializer()),
         scope = scope,
