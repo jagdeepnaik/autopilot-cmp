@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-01
+
 - **Phones are a monitor.** AutoPilot on Android and iPhone now shows SMY progress, Review and Account instead of
   routines (which run on Mac and Windows). An AutoPilot user sees the profiles their own computers sent, with each
   person's progress from every computer, and can filter by computer; a reviewer sees every profile and can review Q&A
