@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-01
+
 - Cosmos sign-in: the password the admin gives is used as given, with no request to change it, and every password
   field has an eye button to show or hide what was typed.
 
