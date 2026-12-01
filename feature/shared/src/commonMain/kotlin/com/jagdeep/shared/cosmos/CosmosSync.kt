@@ -57,6 +57,18 @@ interface CosmosSync {
     /** Approved entries per bank key on Cosmos (`GET /api/qa/banks`), for the download offer; null when unknown. */
     suspend fun qaBankSizes(): Map<String, Int>? = null
 
+    /**
+     * Several accounts on one phone (owner decision, 1 December 2026; [CosmosSyncState.holdsSeveral]): keeps the
+     * signed-in account's session and shows the sign-in screen for another. Does nothing where only one is kept.
+     */
+    suspend fun addAccount() = Unit
+
+    /** Leaves the sign-in screen that [addAccount] opened and goes back to the account kept last. */
+    suspend fun cancelAddAccount() = Unit
+
+    /** Makes the kept account [id] (one of [CosmosSyncState.otherAccounts]) the signed-in one, keeping the current. */
+    suspend fun switchAccount(id: String) = Unit
+
     companion object {
         /** The contract's shortest allowed password. */
         const val MIN_PASSWORD_LENGTH = 12
@@ -65,10 +77,18 @@ interface CosmosSync {
 
 /**
  * [role] is Cosmos's role for the account; `admin` shows the admin pages. [canReviewQa]: the admin or an AutoPilot
- * reviewer, as at the last sign-in or refresh; Cosmos checks it again on every review request.
+ * reviewer, as at the last sign-in or refresh; Cosmos checks it again on every review request. [id] is Cosmos's account
+ * id (null in older tests); it tells kept accounts apart.
  */
-data class CosmosAccount(val name: String, val role: String? = null, val canReviewQa: Boolean = false) {
+data class CosmosAccount(val name: String, val role: String? = null, val canReviewQa: Boolean = false, val id: String? = null) {
     val isAdmin: Boolean get() = role == ADMIN_ROLE
+
+    /** What the account is in AutoPilot, in words. */
+    val roleLabel: String get() = when {
+        isAdmin -> "Admin"
+        canReviewQa -> "AutoPilot Reviewer"
+        else -> "AutoPilot User"
+    }
 
     companion object { const val ADMIN_ROLE = "admin" }
 }
@@ -104,6 +124,12 @@ data class CosmosSyncState(
     val sessionEnd: CosmosSessionEnd? = null,
     /** Signed in with a temporary password: nothing syncs until a new password is chosen. */
     val passwordChangeRequired: Boolean = false,
+    /** True where several accounts can be kept and switched between (phones only, owner decision, 1 December 2026). */
+    val holdsSeveral: Boolean = false,
+    /** The other kept accounts, most recently used first; the signed-in one is [account]. */
+    val otherAccounts: List<CosmosAccount> = emptyList(),
+    /** The sign-in screen is open to add an account while the others stay kept; it offers Cancel. */
+    val addingAccount: Boolean = false,
     /** The routine Q&A databases on this computer and the first download; empty where there are none (mobile). */
     val qaDatabases: QaDatabasesState = QaDatabasesState(),
 )

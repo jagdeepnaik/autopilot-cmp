@@ -4,6 +4,7 @@ import com.jagdeep.home.data.cosmos.KtorCosmosApi
 import com.jagdeep.home.domain.CourseAnswerBankStore
 import com.jagdeep.home.domain.cosmos.COSMOS_CHECK_EVERY_MILLIS
 import com.jagdeep.home.domain.cosmos.CosmosCredentials
+import com.jagdeep.home.domain.cosmos.CosmosKeptAccounts
 import com.jagdeep.home.domain.cosmos.CosmosSyncEngine
 import com.jagdeep.home.domain.cosmos.NoCosmosQaStore
 import com.jagdeep.home.domain.cosmos.SmyProgressSource
@@ -18,7 +19,7 @@ import platform.Foundation.timeIntervalSince1970
 /**
  * The Cosmos sign-in on iPhone, required before the app can be used. The phone is a monitor (SMY progress and Q&A
  * review), so it syncs no Q&A ([NoCosmosQaStore]), downloads nothing and sends no SMY progress ([smy] is unused).
- * The refresh token is kept only in the Keychain, on this device.
+ * The refresh tokens (the signed-in account's and any other kept account's) are kept only in the Keychain.
  */
 internal actual fun createCosmosSync(answerBanks: CourseAnswerBankStore, scope: CoroutineScope, runLogs: RunLogServices, smy: SmyProgressSource, log: (String) -> Unit): CosmosSync {
     val url = MobileBuildInfo.COSMOS_URL.takeIf(KtorCosmosApi::isAllowedBaseUrl) ?: return NoCosmosSync
@@ -32,6 +33,8 @@ internal actual fun createCosmosSync(answerBanks: CourseAnswerBankStore, scope: 
         log = log,
         machine = createMachineIdentifierSource(),
         checkEveryMillis = COSMOS_CHECK_EVERY_MILLIS,
+        // The other accounts kept on this iPhone, also only in the Keychain.
+        kept = KeychainSecurePreferencesStore("com.jagdeep.autopilot.cosmos", "kept-accounts", CosmosKeptAccounts.serializer()),
     )
     engine.start()
     return engine

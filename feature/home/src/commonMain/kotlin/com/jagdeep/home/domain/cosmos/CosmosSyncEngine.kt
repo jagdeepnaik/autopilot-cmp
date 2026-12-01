@@ -83,8 +83,13 @@ class CosmosSyncEngine(
     private val machine: MachineIdentifierSource = NoMachineIdentifier,
     /** Each SMY profile's progress summary (08_SMY_PROGRESS_API.md); none on platforms without course progress. */
     private val smyProgress: SmyProgressOutbox = NoSmyProgressOutbox,
+    /**
+     * The other accounts kept on this device (phones only, owner decision, 1 December 2026), in platform secure
+     * storage like [credentials]; null keeps one account, as on desktop.
+     */
+    private val kept: SecurePreferencesStore<CosmosKeptAccounts>? = null,
 ) : CosmosSync {
-    private val mutableState = MutableStateFlow(CosmosSyncState(available = true, signInRequired = true))
+    private val mutableState = MutableStateFlow(CosmosSyncState(available = true, signInRequired = true, holdsSeveral = kept != null))
     override val state: StateFlow<CosmosSyncState> = mutableState.asStateFlow()
 
     private val syncRequests = Channel<Unit>(Channel.CONFLATED)
@@ -131,12 +136,14 @@ class CosmosSyncEngine(
         }
         scope.launch {
             val saved = runCatching { credentials.data.first() }.getOrNull()
+            val others = keptAccounts()
+            mutableState.update { it.copy(otherAccounts = others.map { kept -> kept.account() }) }
             refreshQaDatabases()
             refreshPendingCount()
             refreshRunLogCount()
             // A sign-in that finished first has already asked for its own sync.
             if (saved != null && state.value.account == null) {
-                mutableState.update { it.copy(account = CosmosAccount(saved.userName, saved.role, saved.canReviewQa), passwordChangeRequired = saved.mustChangePassword) }
+                mutableState.update { it.copy(account = saved.account(), passwordChangeRequired = saved.mustChangePassword) }
                 syncNow()
                 // A download that was cancelled, failed or interrupted by quitting carries on.
                 if (!saved.mustChangePassword) downloadQaDatabasesIfNeeded()
@@ -170,6 +177,13 @@ class CosmosSyncEngine(
                 credentials.save(CosmosCredentials(session.refreshToken, session.user.name, session.user.id, session.refreshTokenExpiresAt, session.user.role, session.mustChangePassword,
                     session.user.canReviewQa))
                 remember(session)
+                // Signing in again to a kept account replaces its kept session, which is then ended on Cosmos.
+                val others = keptAccounts()
+                val replaced = others.filter { it.userId == session.user.id }
+                if (replaced.isNotEmpty()) {
+                    runCatching { keep(others - replaced.toSet()) }
+                    replaced.forEach { old -> scope.launch { runCatching { api.logout(old.refreshToken) } } }
+                }
                 true
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { false }
@@ -180,8 +194,8 @@ class CosmosSyncEngine(
             return CosmosSignInResult.SecureStorageUnavailable
         }
         failures = 0
-        mutableState.update { it.copy(account = CosmosAccount(session.user.name, session.user.role, session.user.canReviewQa), signInExpired = false, sessionEnd = null,
-            lastOutcome = null, passwordChangeRequired = session.mustChangePassword) }
+        mutableState.update { it.copy(account = CosmosAccount(session.user.name, session.user.role, session.user.canReviewQa, session.user.id), signInExpired = false, sessionEnd = null,
+            lastOutcome = null, passwordChangeRequired = session.mustChangePassword, addingAccount = false, otherAccounts = keptAccounts().map { kept -> kept.account() }) }
         if (session.mustChangePassword) {
             log("Signed in to Cosmos; a new password is needed before syncing")
             return CosmosSignInResult.SignedIn
@@ -318,13 +332,18 @@ class CosmosSyncEngine(
     private fun machine(wire: CosmosMachineWire) = CosmosAdminMachine(wire.id, wire.label, wire.platform, CosmosMachineStatus.of(wire.status),
         wire.firstSeenAt, wire.lastSeenAt, wire.approvedAt, wire.account?.id, wire.account?.name, wire.account?.email)
 
-    override suspend fun signOut() {
+    /** Stops everything the signed-in account was doing, before it signs out or another account takes over. */
+    private fun stopWork() {
         qaDownload?.cancel()
         retryLater?.cancel()
         debounce?.cancel()
         currentSync?.cancel()
         runLogRetry?.cancel()
         runLogUpload?.cancel()
+    }
+
+    override suspend fun signOut() {
+        stopWork()
         val saved = tokenMutex.withLock {
             val value = runCatching { credentials.data.first() }.getOrNull()
             accessToken = null
@@ -336,7 +355,69 @@ class CosmosSyncEngine(
         log("Signed out of Cosmos")
         // Best effort: the token is already gone from this computer whether or not Cosmos is reachable.
         if (saved != null) scope.launch { runCatching { api.logout(saved.refreshToken) } }
+        // Like other apps that keep several accounts: the next kept one takes over.
+        keptAccounts().firstOrNull()?.let { next -> switchAccount(next.userId) }
     }
+
+    override suspend fun addAccount() {
+        val store = kept ?: return
+        stopWork()
+        val parked = tokenMutex.withLock {
+            val current = runCatching { credentials.data.first() }.getOrNull()
+            val others = keptAccounts()
+            if (current != null) {
+                // Kept first, then forgotten as the signed-in one: a failure never loses the session.
+                try { store.save(CosmosKeptAccounts(listOf(current) + others.filter { it.userId != current.userId })) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { return }
+                runCatching { credentials.clear() }
+            }
+            accessToken = null
+            accessExpiresAt = 0
+            keptAccounts()
+        }
+        mutableState.update { it.copy(account = null, addingAccount = true, otherAccounts = parked.map { kept -> kept.account() }, syncing = false,
+            signInExpired = false, sessionEnd = null, passwordChangeRequired = false, lastOutcome = null, lastSyncAtMillis = null, lastDownloaded = 0, lastSent = 0) }
+        log("Adding another Cosmos account")
+    }
+
+    override suspend fun cancelAddAccount() {
+        val back = keptAccounts().firstOrNull()
+        if (back == null) mutableState.update { it.copy(addingAccount = false) } else switchAccount(back.userId)
+    }
+
+    override suspend fun switchAccount(id: String) {
+        kept ?: return
+        stopWork()
+        val target = tokenMutex.withLock {
+            val others = keptAccounts()
+            val target = others.firstOrNull { it.userId == id } ?: return
+            val current = runCatching { credentials.data.first() }.getOrNull()
+            try { credentials.save(target) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { return }
+            val rest = listOfNotNull(current?.takeIf { it.userId != id }) + others.filter { it.userId != id && it.userId != current?.userId }
+            runCatching { keep(rest) }
+            accessToken = null
+            accessExpiresAt = 0
+            target
+        }
+        mutableState.update { it.copy(account = target.account(), passwordChangeRequired = target.mustChangePassword, addingAccount = false,
+            otherAccounts = keptAccounts().map { kept -> kept.account() }, syncing = false, signInExpired = false, sessionEnd = null, lastOutcome = null,
+            lastSyncAtMillis = null, lastDownloaded = 0, lastSent = 0) }
+        log("Switched Cosmos account")
+        // Checks the session at once: one Cosmos ended while it was kept brings the sign-in screen back.
+        syncNow()
+    }
+
+    private suspend fun keptAccounts(): List<CosmosCredentials> = kept?.let { store -> runCatching { store.data.first() }.getOrNull()?.accounts }.orEmpty()
+
+    private suspend fun keep(accounts: List<CosmosCredentials>) {
+        val store = kept ?: return
+        if (accounts.isEmpty()) store.clear() else store.save(CosmosKeptAccounts(accounts))
+    }
+
+    private fun CosmosCredentials.account() = CosmosAccount(userName, role, canReviewQa, userId)
 
     override fun syncNow() { syncRequests.trySend(Unit) }
 
@@ -715,7 +796,7 @@ class CosmosSyncEngine(
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { throw StorageProblem() }
         remember(session)
-        mutableState.update { it.copy(account = CosmosAccount(session.user.name, session.user.role ?: saved.role, session.user.canReviewQa), passwordChangeRequired = session.mustChangePassword) }
+        mutableState.update { it.copy(account = CosmosAccount(session.user.name, session.user.role ?: saved.role, session.user.canReviewQa, session.user.id), passwordChangeRequired = session.mustChangePassword) }
         session.accessToken
     }
 

@@ -88,6 +88,22 @@ class CosmosSignInModel(private val sync: CosmosSync, private val scope: Corouti
         }
     }
 
+    /** Continues as an account kept on this phone, without its password. */
+    fun switchTo(id: String) {
+        scope.launch {
+            try { sync.switchAccount(id) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
+            mutableState.update { CosmosSignInUiState() }
+        }
+    }
+
+    /** Leaves adding an account: back to the account kept last. */
+    fun cancelAdding() {
+        scope.launch {
+            try { sync.cancelAddAccount() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
+            mutableState.update { CosmosSignInUiState() }
+        }
+    }
+
     /** Back to the sign-in form, for example to use another account while a new password is asked for. */
     fun signOut() {
         scope.launch {

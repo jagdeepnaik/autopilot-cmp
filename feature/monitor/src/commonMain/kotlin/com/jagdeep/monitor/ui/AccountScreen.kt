@@ -8,10 +8,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.SwitchAccount
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -27,26 +31,23 @@ import com.jagdeep.monitor.kit.ContentSidePadding
 import com.jagdeep.monitor.kit.MonitorTopBar
 import com.jagdeep.monitor.kit.SectionCard
 import com.jagdeep.monitor.kit.SupportingText
-import com.jagdeep.shared.cosmos.CosmosAccount
 import com.jagdeep.shared.cosmos.CosmosSync
 import com.jagdeep.ui.components.LocalTopAppBarManager
 import com.jagdeep.ui.components.TopAppBarState
 import kotlinx.coroutines.launch
 
-/** What this account sees on the phone, in words. */
-fun CosmosAccount.monitorRole(): String = when {
-    isAdmin -> "Admin"
-    canReviewQa -> "AutoPilot Reviewer"
-    else -> "AutoPilot User"
-}
-
-/** Who is signed in and what they see here, and signing out (asked first). */
+/**
+ * Who is signed in and what they see here; on a phone that keeps several accounts (owner decision, 1 December 2026),
+ * the others to switch to and adding one; and signing out (asked first). [routinesHere]: routines also run on this
+ * phone (Android). [onBack] is set when the screen was opened from another one.
+ */
 @Composable
-fun AccountScreen(cosmos: CosmosSync) {
+fun AccountScreen(cosmos: CosmosSync, routinesHere: Boolean = false, onBack: (() -> Unit)? = null) {
     val bars = LocalTopAppBarManager.current
-    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Account", onBack = null) }) }
+    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Account", onBack) }) }
     val state by cosmos.state.collectAsState()
     val account = state.account
+    val others = state.otherAccounts.filter { it.id != null }
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
     Column(
@@ -55,25 +56,50 @@ fun AccountScreen(cosmos: CosmosSync) {
     ) {
         SectionCard(title = "Signed in to Cosmos", icon = Icons.Outlined.AccountCircle) {
             Text(account?.name ?: "Signed out", style = MaterialTheme.typography.titleMedium)
-            if (account != null) Text(account.monitorRole(), style = MaterialTheme.typography.bodyMedium)
+            if (account != null) Text(account.roleLabel, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (state.holdsSeveral) {
+            SectionCard(title = "Accounts on this phone", icon = Icons.Outlined.SwitchAccount) {
+                if (others.isEmpty()) {
+                    SupportingText("Add another AutoPilot account to switch between them without signing in again.")
+                } else {
+                    others.forEach { other ->
+                        TextButton(onClick = { scope.launch { cosmos.switchAccount(other.id!!) } }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Switch to ${other.name} · ${other.roleLabel}", Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { scope.launch { cosmos.addAccount() } }) {
+                    Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                    Text("Add account")
+                }
+                SupportingText("The admin approves this phone once for each account.")
+            }
         }
         SectionCard(title = "On this phone", icon = Icons.Outlined.PhoneAndroid) {
             SupportingText(
-                if (account?.canReviewQa == true) {
-                    "SMY progress shows every profile from every AutoPilot account and computer. Review has the " +
-                        "answers waiting, the Q&A database and the copies to compare."
-                } else {
-                    "SMY progress shows the profiles your own computers sent, with each person's progress from " +
-                        "every computer. Routines run on your Mac or Windows computer, not on this phone."
-                },
+                listOf(
+                    if (account?.canReviewQa == true) {
+                        "SMY progress shows every profile from every AutoPilot account and computer. Review has the " +
+                            "answers waiting, the Q&A database and the copies to compare."
+                    } else {
+                        "SMY progress shows the profiles your own computers sent, with each person's progress from " +
+                            "every computer."
+                    },
+                    if (routinesHere) "Routines run on this phone too." else "Routines run on your Mac or Windows computer, not on this phone.",
+                ).joinToString(" "),
             )
         }
         OutlinedButton(onClick = { confirm = true }, enabled = account != null) { Text("Sign out") }
     }
     if (confirm) {
         ConfirmDialog(
-            title = "Sign out of Cosmos?",
-            text = "You'll need your email and password to sign in again.",
+            title = "Sign out of ${account?.name ?: "Cosmos"}?",
+            text = if (others.isEmpty()) {
+                "You'll need your email and password to sign in again."
+            } else {
+                "Only this account is signed out; ${others.first().name} takes over. You'll need this account's email and password to add it again."
+            },
             confirmLabel = "Sign out",
             onConfirm = { confirm = false; scope.launch { cosmos.signOut() } },
             onDismiss = { confirm = false },

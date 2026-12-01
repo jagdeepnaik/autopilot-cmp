@@ -306,7 +306,8 @@ Problem kinds, computed by Cosmos with the text rules above:
 ## Downloading the databases (admin)
 
 The admin can download the approved entries as AutoPilot routine databases (owner decision, 1 December 2026), on the
-Cosmos website's Q&A database page and in the Cosmos app's. Anyone else gets `403`; reviewers do not get them.
+Cosmos website's Q&A database page (the Cosmos app has no Q&A pages since 1 December 2026). Anyone else gets
+`403`; reviewers do not get them.
 
 | Route | Response `200` |
 | --- | --- |

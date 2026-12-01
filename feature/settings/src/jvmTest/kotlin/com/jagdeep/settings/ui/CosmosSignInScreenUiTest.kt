@@ -43,6 +43,10 @@ class CosmosSignInScreenUiTest {
         override suspend fun signOut() { signOuts++; state.value = state.value.copy(account = null, passwordChangeRequired = false) }
         override fun syncNow() = Unit
         override fun answersChanged() = Unit
+        val switches = mutableListOf<String>()
+        var cancels = 0
+        override suspend fun switchAccount(id: String) { switches += id }
+        override suspend fun cancelAddAccount() { cancels++ }
     }
 
     @Test fun the_gate_opens_only_when_signed_in_and_never_flashes_while_the_saved_sign_in_loads() {
@@ -96,5 +100,23 @@ class CosmosSignInScreenUiTest {
         setContent { AppTheme(darkTheme = false) { CosmosSignInScreen(sync, "AutoPilot", { Text("logo") }) } }
         onNodeWithText("AutoPilot can't keep a sign-in here").assertExists()
         onNodeWithText("Email").assertDoesNotExist()
+    }
+
+    @Test fun a_phone_that_keeps_accounts_offers_them_and_cancel_while_adding_one() = runDesktopComposeUiTest(800, 1000) {
+        val sync = FakeSync(CosmosSyncState(available = true, signInRequired = true, restored = true, holdsSeveral = true, addingAccount = true,
+            otherAccounts = listOf(CosmosAccount("Ravi", canReviewQa = true, id = "u1"))))
+        setContent { AppTheme(darkTheme = false) { CosmosSignInScreen(sync, "AutoPilot", { Text("logo") }) } }
+        onNodeWithText("Ravi · AutoPilot Reviewer").performClick()
+        waitForIdle()
+        assertEquals(listOf("u1"), sync.switches)
+        onNodeWithText("Cancel").performClick()
+        waitForIdle()
+        assertEquals(1, sync.cancels)
+    }
+
+    @Test fun a_computer_with_one_account_shows_no_kept_accounts() = runDesktopComposeUiTest(800, 1000) {
+        setContent { AppTheme(darkTheme = false) { CosmosSignInScreen(FakeSync(), "AutoPilot", { Text("logo") }) } }
+        onNodeWithText("Or continue as").assertDoesNotExist()
+        onNodeWithText("Cancel").assertDoesNotExist()
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
@@ -59,13 +60,23 @@ import com.jagdeep.monitor.kit.UsageLevel
 
 /** Every SMY profile AutoPilot apps sent, lowest progress first; open one for its ten modules. */
 @Composable
-fun SmyProgressScreen(viewModel: SmyListViewModel, onBack: (() -> Unit)?, onOpenProfile: (SmyProfile) -> Unit) {
+fun SmyProgressScreen(
+    viewModel: SmyListViewModel,
+    onBack: (() -> Unit)?,
+    onOpenProfile: (SmyProfile) -> Unit,
+    onOpenAccount: (() -> Unit)? = null,
+) {
     val bars = LocalTopAppBarManager.current
     SideEffect {
         bars.value = TopAppBarState(content = {
             MonitorTopBar("SMY progress", onBack) {
                 IconButton(onClick = viewModel::refresh) {
                     Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                }
+                if (onOpenAccount != null) {
+                    IconButton(onClick = onOpenAccount) {
+                        Icon(Icons.Outlined.AccountCircle, contentDescription = "Account")
+                    }
                 }
             }
         })

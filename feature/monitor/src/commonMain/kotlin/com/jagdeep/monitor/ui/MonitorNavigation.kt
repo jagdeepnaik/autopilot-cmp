@@ -27,7 +27,8 @@ import kotlinx.serialization.modules.PolymorphicModuleBuilder
 
 /**
  * The phone app's destinations (owner decision, 1 December 2026): AutoPilot on Android and iOS is a monitor. Progress
- * (SMY progress, everyone's for a reviewer, else the account's own), Review (reviewers only) and Account.
+ * (SMY progress, everyone's for a reviewer, else the account's own), Review (reviewers only) and Account. Android also
+ * has Routines (owner decision, 1 December 2026), so there Account opens from SMY progress instead of being a tab.
  */
 interface RouteMonitor : NavKey {
     @Serializable data object Progress : RouteMonitor, RouteTopLevel
@@ -39,41 +40,54 @@ interface RouteMonitor : NavKey {
     @Serializable data class SmyProfile(val id: String, val name: String) : RouteMonitor
 
     @Serializable data class QaEntry(val id: String) : RouteMonitor
+
+    /** The account screen opened from SMY progress, where Account isn't a tab (Android, which has Routines). */
+    @Serializable data object Accounts : RouteMonitor
 }
 
-/** The tabs, in order; Review only for the admin or a reviewer. */
-fun monitorTopLevelRoutes(canReview: Boolean): List<NavKey> =
-    listOfNotNull(RouteMonitor.Progress, RouteMonitor.Review.takeIf { canReview }, RouteMonitor.Account)
+/** The tabs, in order; Review only for the admin or a reviewer; Account unless it opens from SMY progress. */
+fun monitorTopLevelRoutes(canReview: Boolean, accountTab: Boolean = true): List<NavKey> =
+    listOfNotNull(RouteMonitor.Progress, RouteMonitor.Review.takeIf { canReview }, RouteMonitor.Account.takeIf { accountTab })
 
 /** Every tab, whether shown or not, so each keeps its back stack when the reviewer permission changes. */
 val MONITOR_ROUTES: Set<NavKey> = setOf(RouteMonitor.Progress, RouteMonitor.Review, RouteMonitor.Account)
 
-fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, cosmos: CosmosSync) {
+/**
+ * [account] is the signed-in account's id: every view model is keyed by it, so switching accounts never shows the
+ * previous account's data. [routinesHere]: Android, where Routines are tabs and Account opens from SMY progress.
+ */
+fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, cosmos: CosmosSync, account: String = "", routinesHere: Boolean = false) {
     val smy = CosmosSmyRepository(SmyApi(cosmos.requests))
     val qa = CosmosQaRepository(QaApi(cosmos.requests))
     entry<RouteMonitor.Progress> {
-        val list: SmyListViewModel = viewModel(factory = viewModelFactory { initializer { SmyListViewModel(smy) } })
-        SmyProgressScreen(list, onBack = null, onOpenProfile = { navigator.navigate(RouteMonitor.SmyProfile(it.id, it.displayName)) })
+        val list: SmyListViewModel = viewModel(key = "$account-smy", factory = viewModelFactory { initializer { SmyListViewModel(smy) } })
+        SmyProgressScreen(
+            list,
+            onBack = null,
+            onOpenProfile = { navigator.navigate(RouteMonitor.SmyProfile(it.id, it.displayName)) },
+            onOpenAccount = if (routinesHere) ({ navigator.navigate(RouteMonitor.Accounts) }) else null,
+        )
     }
     entry<RouteMonitor.SmyProfile> { route ->
-        val profile: SmyProfileViewModel = viewModel(key = "smy-${route.id}", factory = viewModelFactory { initializer { SmyProfileViewModel(route.id, smy) } })
+        val profile: SmyProfileViewModel = viewModel(key = "$account-smy-${route.id}", factory = viewModelFactory { initializer { SmyProfileViewModel(route.id, smy) } })
         SmyProfileScreen(profile, route.name, onBack = navigator::goBack)
     }
     entry<RouteMonitor.Review> {
         QaScreen(
-            review = viewModel(factory = viewModelFactory { initializer { ReviewViewModel(qa) } }),
-            database = viewModel(factory = viewModelFactory { initializer { DatabaseViewModel(qa) } }),
-            copies = viewModel(factory = viewModelFactory { initializer { CopiesViewModel(qa) } }),
+            review = viewModel(key = "$account-review", factory = viewModelFactory { initializer { ReviewViewModel(qa) } }),
+            database = viewModel(key = "$account-database", factory = viewModelFactory { initializer { DatabaseViewModel(qa) } }),
+            copies = viewModel(key = "$account-copies", factory = viewModelFactory { initializer { CopiesViewModel(qa) } }),
             initialTab = 0,
             onBack = null,
             onOpenEntry = { navigator.navigate(RouteMonitor.QaEntry(it)) },
         )
     }
     entry<RouteMonitor.QaEntry> { route ->
-        val entry: EntryViewModel = viewModel(key = "entry-${route.id}", factory = viewModelFactory { initializer { EntryViewModel(route.id, qa) } })
+        val entry: EntryViewModel = viewModel(key = "$account-entry-${route.id}", factory = viewModelFactory { initializer { EntryViewModel(route.id, qa) } })
         EntryScreen(entry, onBack = navigator::goBack, onOpenEntry = { navigator.navigate(RouteMonitor.QaEntry(it)) })
     }
-    entry<RouteMonitor.Account> { AccountScreen(cosmos) }
+    entry<RouteMonitor.Account> { AccountScreen(cosmos, routinesHere) }
+    entry<RouteMonitor.Accounts> { AccountScreen(cosmos, routinesHere, onBack = navigator::goBack) }
 }
 
 fun PolymorphicModuleBuilder<NavKey>.monitorSavedStateSerializer() {
@@ -82,4 +96,5 @@ fun PolymorphicModuleBuilder<NavKey>.monitorSavedStateSerializer() {
     subclass(RouteMonitor.Account::class, RouteMonitor.Account.serializer())
     subclass(RouteMonitor.SmyProfile::class, RouteMonitor.SmyProfile.serializer())
     subclass(RouteMonitor.QaEntry::class, RouteMonitor.QaEntry.serializer())
+    subclass(RouteMonitor.Accounts::class, RouteMonitor.Accounts.serializer())
 }

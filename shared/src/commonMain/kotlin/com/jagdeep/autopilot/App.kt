@@ -44,6 +44,12 @@ import autopilot.shared.generated.resources.autopilot_logo
 import com.jagdeep.autopilot.presentation.navigation.AdminOnPhoneScreen
 import com.jagdeep.autopilot.presentation.navigation.AppNavHost
 import com.jagdeep.autopilot.presentation.navigation.MonitorHost
+import com.jagdeep.autopilot.presentation.navigation.ResetOnAccountSwitch
+import com.jagdeep.autopilot.presentation.navigation.androidNavigationItems
+import com.jagdeep.autopilot.presentation.navigation.androidTopLevelRoutes
+import com.jagdeep.autopilot.platform.routinesRunHere
+import com.jagdeep.monitor.ui.MONITOR_ROUTES
+import com.jagdeep.monitor.ui.monitorEntryProvider
 import com.jagdeep.autopilot.presentation.navigation.rememberNavigationState
 import com.jagdeep.common.config.AppConfig
 import com.jagdeep.common.time.AppClock
@@ -98,7 +104,9 @@ fun App(
             RouteTopLevel.Settings to MainNavigationItem("Settings", Icons.Default.Settings),
         )
     }
-    val navigationState = rememberNavigationState(RouteTopLevel.Home, TOP_LEVEL_ROUTES.toSet())
+    // Android phones also keep the monitor's tabs (owner decision, 1 December 2026).
+    val androidPhone = routinesRunHere && !isDesktopPlatform()
+    val navigationState = rememberNavigationState(RouteTopLevel.Home, if (androidPhone) TOP_LEVEL_ROUTES.toSet() + MONITOR_ROUTES else TOP_LEVEL_ROUTES.toSet())
     val navigator = remember { Navigator(navigationState) }
     val routineFiles = remember { createRoutineFiles() }
     // Explanations can come from the hot key, whichever tab is open.
@@ -154,11 +162,12 @@ fun App(
                 LocalTopAppBarManager provides topAppBarManager,
                 LocalToastManager provides toastHost,
             ) {
-                val navHost: @Composable (Modifier) -> Unit = { hostModifier ->
+                val account = cosmos.account
+                val navHost: @Composable (Modifier, List<NavKey>) -> Unit = { hostModifier, tabs ->
                     AppNavHost(
                         navigationState = navigationState,
                         navigator = navigator,
-                        topLevelRoutes = TOP_LEVEL_ROUTES,
+                        topLevelRoutes = tabs,
                         preferencesStore = preferencesStore,
                         controller = services.controller,
                         routineRepository = services.routines,
@@ -179,15 +188,28 @@ fun App(
                         newId = AppServices::newId,
                         appIcon = { if (isDesktopPlatform()) Icon(Icons.Default.Home, "Home", Modifier.size(20.dp)) else AppLogo() },
                         modifier = hostModifier,
+                        extraEntries = {
+                            if (androidPhone) monitorEntryProvider(navigator, services.cosmosSync, account?.id.orEmpty(), routinesHere = true)
+                        },
                     )
                 }
                 if (!isDesktopPlatform()) {
-                    // Phones are a monitor (owner decision, 1 December 2026); the admin uses the Cosmos app.
-                    val account = cosmos.account
+                    // Phones monitor SMY progress and review (owner decision, 1 December 2026); Android also runs
+                    // routines. The admin uses the Cosmos app.
                     if (account?.isAdmin == true) {
                         AdminOnPhoneScreen(services.cosmosSync, Modifier.safeDrawingPadding())
+                    } else if (androidPhone) {
+                        val canReview = account?.canReviewQa == true
+                        val tabs = androidTopLevelRoutes(canReview)
+                        ResetOnAccountSwitch(navigationState, navigator, account?.id.orEmpty(), canReview)
+                        AdaptiveNavigationScaffold(
+                            selectedRoute = navigationState.topLevelRoute,
+                            navigationItems = androidNavigationItems(canReview),
+                            onNavigate = navigator::navigate,
+                            topBar = { topAppBar.content() },
+                        ) { padding -> navHost(Modifier.fillMaxSize().padding(padding), tabs) }
                     } else {
-                        MonitorHost(services.cosmosSync, canReview = account?.canReviewQa == true, topBar = { topAppBar.content() })
+                        MonitorHost(services.cosmosSync, canReview = account?.canReviewQa == true, account = account?.id.orEmpty(), topBar = { topAppBar.content() })
                     }
                 } else {
                     val shellModel = remember(services) { ShellModel(services.controller, services.routines) }
@@ -214,7 +236,7 @@ fun App(
                         windowControls = windowControls,
                         windowIdentity = { windowIdentity { navigator.navigate(RouteTopLevel.Home) } },
                         toolbarBlankAreaModifier = toolbarBlankAreaModifier,
-                    ) { navHost(Modifier.fillMaxSize()) }
+                    ) { navHost(Modifier.fillMaxSize(), TOP_LEVEL_ROUTES) }
                 }
                 ToastHost(toastHost)
                 if (qaDatabasesNeeded) QaDatabasesNeededDialog(

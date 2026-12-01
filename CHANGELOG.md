@@ -5,6 +5,12 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Routines are back on Android.** The Android app has Routines and Activity again (the auto-clicker), next to SMY
+  progress, Review (reviewers) and Settings; Account opens from the button on SMY progress. iPhone stays a monitor.
+- **Several accounts on a phone.** Account → Add account keeps the signed-in account and signs in another, for example
+  an AutoPilot Reviewer and an AutoPilot User; switch between them without a password. Signing out ends only that
+  account, and the next kept one takes over. The admin approves the phone once for each account. Desktop keeps one.
+
 ## [1.15.0] - 2026-12-01
 
 - **Phones are a monitor.** AutoPilot on Android and iPhone now shows SMY progress, Review and Account instead of

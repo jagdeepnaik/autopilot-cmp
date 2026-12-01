@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -82,7 +83,10 @@ fun CosmosSignInScreen(
                     onChange = model::changePassword,
                     onSignOut = model::signOut,
                 )
-                else -> SignInForm(cosmos, ui.signingIn, ui.signInsFinished, ui.signInProblem, ui.machinePending, model::signIn)
+                else -> {
+                    SignInForm(cosmos, ui.signingIn, ui.signInsFinished, ui.signInProblem, ui.machinePending, model::signIn)
+                    KeptAccounts(cosmos, enabled = !ui.signingIn, onSwitch = model::switchTo, onCancel = model::cancelAdding)
+                }
             }
             }
         }
@@ -142,6 +146,21 @@ private fun SignInForm(
         "Only your email, password and an anonymous ID for this device are sent. The password isn't kept. Accounts are created by the admin.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
     )
+}
+
+/** On a phone that keeps several accounts: continue as one of the others, or cancel adding one. */
+@Composable
+private fun KeptAccounts(cosmos: CosmosSyncState, enabled: Boolean, onSwitch: (String) -> Unit, onCancel: () -> Unit) {
+    val others = cosmos.otherAccounts.filter { it.id != null }
+    if (others.isNotEmpty()) {
+        Text("Or continue as", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+        others.forEach { account ->
+            OutlinedButton(onClick = { onSwitch(account.id!!) }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                Text("${account.name} · ${account.roleLabel}")
+            }
+        }
+    }
+    if (cosmos.addingAccount) TextButton(onClick = onCancel, enabled = enabled) { Text("Cancel") }
 }
 
 /** The first sign-in with a temporary password: choose a new one before the app opens. */

@@ -5,6 +5,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdsClick
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.jagdeep.ui.navigation.NavigationState
+import com.jagdeep.ui.navigation.RouteTopLevel
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.School
@@ -34,19 +43,16 @@ import com.jagdeep.ui.navigation.TopLevelPager
 import kotlinx.coroutines.launch
 
 /**
- * AutoPilot on Android and iOS (owner decision, 1 December 2026): a monitor over AutoPilot's namespace on Cosmos.
- * SMY progress for every AutoPilot account, Review for reviewers, and the account. Routines run only on desktop.
- * [topBar] is the bar the current screen set.
+ * AutoPilot on iPhone (owner decision, 1 December 2026): a monitor over AutoPilot's namespace on Cosmos. SMY progress
+ * for every AutoPilot account, Review for reviewers, and the account. Routines run on desktop and Android (whose tabs
+ * are in App). [account] is the signed-in account's id; [topBar] is the bar the current screen set.
  */
 @Composable
-fun MonitorHost(cosmos: CosmosSync, canReview: Boolean, topBar: @Composable () -> Unit, modifier: Modifier = Modifier) {
+fun MonitorHost(cosmos: CosmosSync, canReview: Boolean, account: String, topBar: @Composable () -> Unit, modifier: Modifier = Modifier) {
     val navigationState = rememberNavigationState(RouteMonitor.Progress, MONITOR_ROUTES)
     val navigator = remember(navigationState) { Navigator(navigationState) }
     val tabs = monitorTopLevelRoutes(canReview)
-    // A reviewer whose permission was removed leaves Review.
-    LaunchedEffect(canReview) {
-        if (!canReview && navigationState.topLevelRoute == RouteMonitor.Review) navigator.navigate(RouteMonitor.Progress)
-    }
+    ResetOnAccountSwitch(navigationState, navigator, account, canReview)
     val items = remember(canReview) {
         linkedMapOf<NavKey, MainNavigationItem>().apply {
             put(RouteMonitor.Progress, MainNavigationItem("Progress", Icons.Outlined.School))
@@ -54,7 +60,7 @@ fun MonitorHost(cosmos: CosmosSync, canReview: Boolean, topBar: @Composable () -
             put(RouteMonitor.Account, MainNavigationItem("Account", Icons.Outlined.AccountCircle))
         }
     }
-    val stacks = navigationState.rememberDecoratedStacks(entryProvider { monitorEntryProvider(navigator, cosmos) })
+    val stacks = navigationState.rememberDecoratedStacks(entryProvider { monitorEntryProvider(navigator, cosmos, account) })
     AdaptiveNavigationScaffold(
         selectedRoute = navigationState.topLevelRoute,
         navigationItems = items,
@@ -69,6 +75,38 @@ fun MonitorHost(cosmos: CosmosSync, canReview: Boolean, topBar: @Composable () -
                 entries = stacks.getValue(route),
             )
         }
+    }
+}
+
+/** Android's tabs: Routines and Activity, then the monitor's (Review for reviewers), then Settings. */
+fun androidTopLevelRoutes(canReview: Boolean): List<NavKey> =
+    listOf(RouteTopLevel.Home, RouteTopLevel.Activity) + monitorTopLevelRoutes(canReview, accountTab = false) + RouteTopLevel.Settings
+
+fun androidNavigationItems(canReview: Boolean): Map<NavKey, MainNavigationItem> = linkedMapOf<NavKey, MainNavigationItem>().apply {
+    put(RouteTopLevel.Home, MainNavigationItem("Routines", Icons.Default.AdsClick))
+    put(RouteTopLevel.Activity, MainNavigationItem("Activity", Icons.Default.History))
+    put(RouteMonitor.Progress, MainNavigationItem("Progress", Icons.Outlined.School))
+    if (canReview) put(RouteMonitor.Review, MainNavigationItem("Review", Icons.Outlined.FactCheck))
+    put(RouteTopLevel.Settings, MainNavigationItem("Settings", Icons.Default.Settings))
+}
+
+/**
+ * Switching accounts (or losing the reviewer permission) starts the monitor's tabs afresh, so nothing the previous
+ * account opened stays on screen, and leaves Review when it isn't allowed.
+ */
+@Composable
+fun ResetOnAccountSwitch(navigationState: NavigationState, navigator: Navigator, account: String, canReview: Boolean) {
+    var shown by rememberSaveable { mutableStateOf(account) }
+    LaunchedEffect(account) {
+        if (account != shown) {
+            MONITOR_ROUTES.forEach { route ->
+                navigationState.backStacks[route]?.let { stack -> while (stack.size > 1) stack.removeAt(stack.lastIndex) }
+            }
+            shown = account
+        }
+    }
+    LaunchedEffect(canReview) {
+        if (!canReview && navigationState.topLevelRoute == RouteMonitor.Review) navigator.navigate(RouteMonitor.Progress)
     }
 }
 

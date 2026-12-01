@@ -49,6 +49,8 @@ fun AppNavHost(
     cosmosSync: com.jagdeep.shared.cosmos.CosmosSync = com.jagdeep.shared.cosmos.NoCosmosSync,
     runLogFiles: com.jagdeep.shared.diagnostics.RunLogFiles = com.jagdeep.shared.diagnostics.NoRunLogFiles,
     updateCheck: com.jagdeep.shared.update.UpdateCheck = com.jagdeep.shared.update.NoUpdateCheck,
+    /** More destinations beside the routines' own (Android adds the phone monitor's). */
+    extraEntries: androidx.navigation3.runtime.EntryProviderScope<NavKey>.() -> Unit = {},
 ) {
     androidx.compose.runtime.LaunchedEffect(controller, navigator) {
         observeRunningNavigation(kotlinx.coroutines.flow.combine(controller.state, controller.page.state) { run, page ->
@@ -62,6 +64,7 @@ fun AppNavHost(
         homeEntryProvider(navigator, controller, routineRepository, newId, appIcon, routineFiles, answerBanks)
         activityEntryProvider(navigator, runHistory, now, liveLog, developerMode = preferencesStore.data.map { it.developerMode })
         settingsEntryProvider(navigator, preferencesStore, accessGate, appVersion, browserConnected, onInstallExtension = ::installBrowserExtension, routineTransfer = routineTransfer, displayWakeProblem = displayWakeProblem, answerBanks = answerBanks, extensionStatus = extensionStatus, onTestSound = onTestSound, cosmosSync = cosmosSync, runLogFiles = runLogFiles, updateCheck = updateCheck, openBrowser = { url -> com.jagdeep.autopilot.platform.openInBrowser(url) })
+        extraEntries()
     })
     if (isDesktopPlatform()) {
         // Desktop navigates with the sidebar.

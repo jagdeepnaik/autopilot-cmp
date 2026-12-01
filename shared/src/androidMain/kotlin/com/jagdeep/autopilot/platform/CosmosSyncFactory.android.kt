@@ -3,6 +3,7 @@ package com.jagdeep.autopilot.platform
 import com.jagdeep.home.data.cosmos.KtorCosmosApi
 import com.jagdeep.home.domain.CourseAnswerBankStore
 import com.jagdeep.home.domain.cosmos.CosmosCredentials
+import com.jagdeep.home.domain.cosmos.CosmosKeptAccounts
 import com.jagdeep.home.domain.cosmos.COSMOS_CHECK_EVERY_MILLIS
 import com.jagdeep.home.domain.cosmos.CosmosSyncEngine
 import com.jagdeep.home.domain.cosmos.NoCosmosQaStore
@@ -24,6 +25,8 @@ internal actual fun createCosmosSync(answerBanks: CourseAnswerBankStore, scope: 
     val url = MobileBuildInfo.COSMOS_URL.takeIf(KtorCosmosApi::isAllowedBaseUrl) ?: return NoCosmosSync
     // The refresh token goes only to a file sealed with a key held in the Android Keystore: never to plain preferences.
     val secret = AndroidKeystoreSecretBackend(File(AndroidPlatform.context.filesDir, "secure/cosmos-refresh-token.bin"), "autopilot_cosmos")
+    // The other accounts kept on this phone, sealed the same way under their own key.
+    val keptSecret = AndroidKeystoreSecretBackend(File(AndroidPlatform.context.filesDir, "secure/cosmos-kept-accounts.bin"), "autopilot_cosmos_kept")
     val engine = CosmosSyncEngine(
         api = KtorCosmosApi(url, MobileBuildInfo.BUILD_IDENTITY, Android.create()),
         local = NoCosmosQaStore,
@@ -35,6 +38,7 @@ internal actual fun createCosmosSync(answerBanks: CourseAnswerBankStore, scope: 
         machine = createMachineIdentifierSource(),
         // Learns within 15 minutes that Cosmos ended the session, and brings the sign-in screen back.
         checkEveryMillis = COSMOS_CHECK_EVERY_MILLIS,
+        kept = SystemSecurePreferencesStore(keptSecret, CosmosKeptAccounts.serializer()),
     )
     engine.start()
     return engine

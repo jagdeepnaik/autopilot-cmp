@@ -31,6 +31,13 @@ class CosmosSyncEngineTest {
         override suspend fun clear() { value.value = null }
     }
 
+    private class FakeKept : SecurePreferencesStore<CosmosKeptAccounts> {
+        val value = MutableStateFlow<CosmosKeptAccounts?>(null)
+        override val data = value
+        override suspend fun save(value: CosmosKeptAccounts) { this.value.value = value }
+        override suspend fun clear() { value.value = null }
+    }
+
     private class FakeApi : CosmosApi {
         var refreshes = 0
         var validAccess = "access-1"
@@ -48,7 +55,12 @@ class CosmosSyncEngineTest {
         var role: String? = null
         var mustChange = false
         var reviewer = false
-        private fun session(n: Int) = CosmosSession("access-$n", 900, "refresh-$n", null, CosmosUser("u1", "Test User", role, reviewer), mustChangePassword = mustChange)
+        var userId = "u1"
+        var userName = "Test User"
+        // The first account's tokens keep their short names; another account's carry its id.
+        private fun session(n: Int) = (if (userId == "u1") "" else "$userId-").let { prefix ->
+            CosmosSession("access-$prefix$n", 900, "refresh-$prefix$n", null, CosmosUser(userId, userName, role, reviewer), mustChangePassword = mustChange)
+        }
 
         val namespaceCalls = mutableListOf<Pair<String, List<String>>>()
         override suspend fun request(accessToken: String, method: String, path: List<String>, query: Map<String, String>, body: String?): String {
@@ -100,8 +112,7 @@ class CosmosSyncEngineTest {
             refreshFailures.removeFirstOrNull()?.let { throw it }
             if (refreshFails) throw CosmosApiException.Unauthorized()
             refreshes++
-            validAccess = "access-${refreshes + 1}"
-            return session(refreshes + 1)
+            return session(refreshes + 1).also { validAccess = it.accessToken }
         }
         override suspend fun logout(refreshToken: String) { logouts += refreshToken }
         override suspend fun entries(accessToken: String, bank: String, after: Long, limit: Int): CosmosEntriesPage {
@@ -177,6 +188,97 @@ class CosmosSyncEngineTest {
         val outbox = FakeOutbox()
         val engine = CosmosSyncEngine(api, store, credentials, scope, now = { test.testScheduler.currentTime }, deviceName = "AutoPilot on test", log = { logs += it }, debounceMillis = 1_000, runLogs = outbox, machine = TestMachine)
     }
+
+    @Test fun given_a_phone_that_keeps_accounts_when_adding_and_switching_then_each_session_is_kept_and_the_signed_in_one_changes() = runTest {
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val api = FakeApi()
+        val credentials = FakeCredentials()
+        val kept = FakeKept()
+        val engine = CosmosSyncEngine(api, FakeStore(), credentials, scope, now = { testScheduler.currentTime }, deviceName = "AutoPilot on test",
+            machine = TestMachine, kept = kept)
+        try {
+            engine.start()
+            advanceUntilIdle()
+            assertTrue(engine.state.value.holdsSeveral)
+            api.reviewer = true
+            assertEquals(CosmosSignInResult.SignedIn, engine.signIn("reviewer@example.com", "test-password"))
+            advanceUntilIdle()
+
+            // Adding keeps the reviewer's session and opens the sign-in screen.
+            engine.addAccount()
+            assertNull(engine.state.value.account)
+            assertTrue(engine.state.value.addingAccount)
+            assertNull(credentials.value.value)
+            assertEquals(listOf("u1"), engine.state.value.otherAccounts.map { it.id })
+            // Cancel goes back to it without a password.
+            engine.cancelAddAccount()
+            assertEquals("u1", engine.state.value.account?.id)
+            assertFalse(engine.state.value.addingAccount)
+            assertTrue(engine.state.value.otherAccounts.isEmpty())
+            advanceUntilIdle()
+
+            engine.addAccount()
+            api.userId = "u2"; api.userName = "Second"; api.reviewer = false; api.validAccess = "access-u2-1"
+            assertEquals(CosmosSignInResult.SignedIn, engine.signIn("user@example.com", "test-password"))
+            advanceUntilIdle()
+            assertEquals(CosmosAccountRef("u2", false), engine.state.value.account.ref())
+            assertEquals(listOf("u1"), engine.state.value.otherAccounts.map { it.id })
+            assertFalse(engine.state.value.addingAccount)
+
+            // Switching swaps which session is signed in; neither is ended on Cosmos.
+            api.userId = "u1"; api.userName = "Test User"; api.reviewer = true
+            engine.switchAccount("u1")
+            assertEquals(CosmosAccountRef("u1", true), engine.state.value.account.ref())
+            assertEquals("u1", credentials.value.value?.userId)
+            assertEquals(listOf("u2"), kept.value.value?.accounts?.map { it.userId })
+            assertEquals(listOf("Second"), engine.state.value.otherAccounts.map { it.name })
+            advanceUntilIdle()
+            assertTrue(api.logouts.isEmpty())
+
+            // Signing out ends only the signed-in session; the kept account takes over.
+            api.userId = "u2"; api.userName = "Second"; api.reviewer = false
+            engine.signOut()
+            advanceUntilIdle()
+            assertEquals("u2", engine.state.value.account?.id)
+            assertTrue(engine.state.value.otherAccounts.isEmpty())
+            assertEquals(1, api.logouts.size)
+            assertFalse(api.logouts.single().startsWith("refresh-u2"))
+            assertNull(kept.value.value)
+        } finally { scope.cancel() }
+    }
+
+    @Test fun given_a_kept_account_when_signing_in_to_it_again_then_the_old_kept_session_is_replaced_and_ended() = runTest {
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val api = FakeApi()
+        val kept = FakeKept()
+        val engine = CosmosSyncEngine(api, FakeStore(), FakeCredentials(), scope, now = { testScheduler.currentTime }, deviceName = "AutoPilot on test",
+            machine = TestMachine, kept = kept)
+        try {
+            engine.start()
+            assertEquals(CosmosSignInResult.SignedIn, engine.signIn("person@example.com", "test-password"))
+            advanceUntilIdle()
+            engine.addAccount()
+            val parked = kept.value.value!!.accounts.single().refreshToken
+            assertEquals(CosmosSignInResult.SignedIn, engine.signIn("person@example.com", "test-password"))
+            advanceUntilIdle()
+            assertEquals("u1", engine.state.value.account?.id)
+            assertTrue(engine.state.value.otherAccounts.isEmpty())
+            assertNull(kept.value.value)
+            assertEquals(listOf(parked), api.logouts)
+        } finally { scope.cancel() }
+    }
+
+    @Test fun given_a_computer_that_keeps_one_account_when_adding_then_nothing_changes() = syncTest { setup ->
+        setup.engine.start()
+        assertEquals(CosmosSignInResult.SignedIn, setup.engine.signIn("person@example.com", "test-password"))
+        setup.engine.addAccount()
+        assertFalse(setup.engine.state.value.holdsSeveral)
+        assertEquals("u1", setup.engine.state.value.account?.id)
+        assertFalse(setup.engine.state.value.addingAccount)
+    }
+
+    private data class CosmosAccountRef(val id: String?, val reviewer: Boolean)
+    private fun com.jagdeep.shared.cosmos.CosmosAccount?.ref() = CosmosAccountRef(this?.id, this?.canReviewQa == true)
 
     private fun syncTest(block: suspend TestScope.(Setup) -> Unit): TestResult = runTest {
         val setup = Setup(this)

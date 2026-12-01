@@ -202,6 +202,14 @@ const val COPY_MAX_PARTS = 20
     override fun toString() = "CosmosCredentials(user=$userName)"
 }
 
+/**
+ * The accounts kept on a phone besides the signed-in one (owner decision, 1 December 2026), most recently used first.
+ * Kept in platform secure storage, like [CosmosCredentials]; never logged.
+ */
+@Serializable data class CosmosKeptAccounts(val accounts: List<CosmosCredentials> = emptyList()) {
+    override fun toString() = "CosmosKeptAccounts(${accounts.size})"
+}
+
 /** The local routine Q&A files, one per Cosmos bank. */
 interface CosmosQaStore {
     val banks: List<String>

@@ -57,9 +57,8 @@ Nobody can create their own Cosmos account: there is no "Create account" anywher
 | Where | What you sign in with | Needs the admin's approval of the computer? |
 | --- | --- | --- |
 | The **Cosmos website**, `https://cosmos.naikio.in`, in any browser: Mac, Windows or Linux computer, Android phone, iPhone or iPad | Email and password | No. The website works from any browser |
-| The **AutoPilot app** on macOS, Windows, Linux or Android: its first screen, required before anything else | Email and password | Yes. Each computer or phone is approved once per account |
+| The **AutoPilot app** on macOS, Windows, Linux, Android or iPhone: its first screen, required before anything else | Email and password | Yes. Each computer or phone is approved once per account |
 | **Open Cosmos** in a signed-in AutoPilot app | Nothing more: the app signs your default browser in for you | The app itself must already be signed in on an approved computer |
-| The **AutoPilot app on iPhone** | Not built yet | Not applicable |
 
 The website and the app are signed in **separately**. Signing in to one does not sign in the other (except Open
 Cosmos, which signs in the browser on purpose), and signing out of one does not sign out the other.
@@ -222,10 +221,16 @@ computer's default browser already signed in to the website, without typing the 
 ### Android and iPhone
 
 - **The website** works in any phone browser, exactly as on a computer.
-- **The AutoPilot app on Android** signs in exactly as on a computer, as its first screen, and the phone is approved
-  by the admin like a computer (it counts towards the account's machine limit). Course routines are desktop only, so
-  the phone downloads no Q&A databases; it still checks Cosmos's downloads list for updates.
-- **iPhone and iPad:** no Cosmos sync and no computer ID.
+- **The AutoPilot app on Android and iPhone** signs in exactly as on a computer, as its first screen, through
+  AutoPilot's namespace, and only AutoPilot User and AutoPilot Reviewer accounts use it (the admin is sent to the
+  Cosmos app). Each phone is a machine, approved by the admin and counted towards the account's machine limit. Phones
+  show SMY progress and, for reviewers, Q&A review; Android also runs routines. Phones download no Q&A databases.
+- **Several accounts on a phone** (owner decision, 1 December 2026): the phone app may keep one session for each of
+  several accounts and switch between them without the password (**Account → Add account**). Each is an ordinary app
+  session of its own account: the phone enrols as a separate machine for each account (machines are per account and
+  machine ID), so the admin approves it once per account, and ending one session (sign-out, password reset, revoked
+  machine, disabled account) touches no other. Signing out ends only the signed-in account's session. Desktop apps
+  keep one account. Cosmos needs nothing extra for this.
 
 ### What the admin can do
 
