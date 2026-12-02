@@ -7,7 +7,7 @@ read-only into AMC (`private/handbook/shared/`), and AutoPilot (`private/docs/sh
 
 | Document | Purpose | Last checked |
 | --- | --- | --- |
-| [01_QA_SYNC_API.md](01_QA_SYNC_API.md) | How AutoPilot apps sign in to AMC and sync the routine Q&A banks | 1 December 2026 |
+| [01_QA_SYNC_API.md](01_QA_SYNC_API.md) | How AutoPilot apps sign in to AMC and sync the routine Q&A banks; which learned answers AMC adds by itself | 2 December 2026 |
 | [02_DIAGNOSTICS_AND_DOWNLOADS_API.md](02_DIAGNOSTICS_AND_DOWNLOADS_API.md) | Routine run logs (local files, upload, admin viewer) and publishing AutoPilot installers to AMC downloads | 28 November 2026 |
 | [03_ACCOUNTS_AND_MACHINES_API.md](03_ACCOUNTS_AND_MACHINES_API.md) | One script-created admin; admin-created accounts with machine limits; app machine enrolment and approval; linking the browser through the app | 28 November 2026 |
 | [04_SIGN_IN_AND_SESSIONS.md](04_SIGN_IN_AND_SESSIONS.md) | Signing in and out for every user and platform (website, AutoPilot desktop, Android, Open AMC), in plain words, then the technical detail: website and app sessions, tokens, machine IDs, secure storage, reset codes, logging, tables, limits and error codes | 29 November 2026 |

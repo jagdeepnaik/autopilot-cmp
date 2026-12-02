@@ -119,6 +119,9 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     private var certificateStore: CourseCertificateStore = NoCourseCertificateStore
     private var pendingCertificate: CourseCertificateTarget? = null
     private var pendingCertificateAt: Long? = null
+    /** When Chrome was last asked to download it, and how often. */
+    private var certificateAskedAt: Long? = null
+    private var certificateAsks = 0
     private val recordedResultUrls = mutableSetOf<String>()
     internal val certificateDownload: CourseCertificateTarget? get() = pendingCertificate
 
@@ -132,6 +135,10 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         if (pendingCertificate == target && certificateStore.hasCertificate(target)) {
             pendingCertificate = null
             pendingCertificateAt = null
+            certificateAskedAt = null
+            certificateAsks = 0
+            // It arrived after the user was asked: nothing is left to confirm.
+            if (approval?.kind == CourseApprovalKind.CertificateDownloaded) approval = null
         }
     }
 
@@ -151,7 +158,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         passedSmyModules = records.filter { it.kind == "assessment" && it.status == "passed" }
             .mapNotNull { com.jagdeep.home.domain.amc.smyModuleOf(it.course) }.toSet()
         savedFailedTitles = summary?.records.orEmpty().filter { it.kind == "assessment" && it.status == "failed" }
-            .map { CourseAnswerBank.normalize(it.course) }.toSet() - savedPassedTitles
+            .map { CourseAnswerBank.normalize(failedModuleTitle(it.course)) }.toSet() - savedPassedTitles
     }
     private var answerBank: CourseAnswerBank? = null
     private var persistedAnswerBank: CourseAnswerBank? = null
@@ -350,6 +357,9 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     private var returnToCourseAfterLesson = false
     private val confirmedSubmissions = mutableSetOf<String>()
     private val finishedDashboardPages = mutableSetOf<String>()
+    /** Extra walks through the dashboard's pages since a module was last opened, and when the latest began. */
+    private var dashboardRewalks = 0
+    private var lastRewalkAt = 0L
     private val completedCards = mutableSetOf<String>()
     private var openedCard: String? = null
     private val attempted = mutableSetOf<String>()
@@ -382,7 +392,19 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         CourseAnswerBank.normalize(it) !in completedSmyVideoKeys()
     }
 
+    private fun missingSmyAssessments(): List<String> {
+        val passedHere = passedAssessments.mapNotNull(moduleTitles::get).mapNotNull { com.jagdeep.home.domain.amc.smyModuleOf(it) }.toSet()
+        return SAGAR_MEIN_YOG_MODULES.filter { it !in passedSmyModules && it !in passedHere }
+    }
+
+    /** The site shows the first dashboard page again after each module, so every page is looked at afresh. */
+    private fun forgetDashboardPages() {
+        finishedDashboardPages.clear()
+        dashboardRewalks = 0
+    }
+
     fun runModule(module: String, moduleAction: CourseModuleAction) {
+        forgetDashboardPages()
         focusedModule = CourseAnswerBank.normalize(module)
         focusedAction = moduleAction
         completed = false
@@ -402,6 +424,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
 
     fun stopFocusedModule() {
         if (focusedModule == null) return
+        forgetDashboardPages()
         focusedModule = null
         focusedAction = null
         completed = false
@@ -415,6 +438,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     }
 
     private fun finishFocusedModule(message: String) {
+        forgetDashboardPages()
         focusedModule = null
         focusedAction = null
         completed = false
@@ -455,6 +479,10 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             detail = "Chrome blocked playback with sound. Click once on the course page in Chrome; AutoPilot keeps retrying."
         }
         if (success && pending.kind != "play") clicks++
+        if (success && pending.kind == "certificateDownload" && pending.expectedLabel?.trim().equals("Download PDF", true)) {
+            certificateAskedAt = now
+            certificateAsks++
+        }
         if (success) nextActionAt = maxOf(nextActionAt, now + waitAfterClickMillis.coerceIn(0, 86_400_000))
         if (!success && pending.kind == "certificateDownload") {
             requestManualCertificate(now)
@@ -848,9 +876,27 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     if (pendingCertificate == null) {
                         pendingCertificate = requireNotNull(target)
                         pendingCertificateAt = now
+                        certificateAskedAt = null
+                        certificateAsks = 0
                     }
                     if (autoDownloadCertificates) {
                         val certificate = elements.firstOrNull { it.id == assessment.certificate }
+                        val askedAt = certificateAskedAt
+                        if (askedAt != null && certificate?.label?.trim().equals("Download PDF", true)) {
+                            val waited = now - askedAt
+                            val busy = certificateStore.downloadInProgress(requireNotNull(target))
+                            if (waited < CERTIFICATE_WAIT_MILLIS || (busy && waited < CERTIFICATE_BUSY_MILLIS)) {
+                                detail = if (busy) "Chrome is still downloading the $module certificate." else "Waiting for the $module certificate to arrive in Downloads."
+                                return
+                            }
+                            if (certificateAsks >= MAX_CERTIFICATE_ASKS) {
+                                if (approval?.kind != CourseApprovalKind.CertificateDownloaded) requestManualCertificate(now)
+                                return
+                            }
+                            // Nothing arrived (a blocked or failed download): asking again is safe, the site makes the PDF afresh.
+                            certificate?.let { button -> issue(button, "certificateDownload", "The $module certificate didn't arrive. Downloading it again (${certificateAsks + 1} of $MAX_CERTIFICATE_ASKS).", repeat = true) }
+                            return
+                        }
                         if (certificate != null) {
                             issue(certificate, "certificateDownload", "Assessment passed. Opening the certificate and downloading it automatically.")
                             return
@@ -1246,6 +1292,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         }
         if (next != null) {
             openedCard = next.context
+            forgetDashboardPages()
             currentModule = next.courseTitle?.takeIf { it.isNotBlank() }
             next.href?.let { href -> currentModule?.let { moduleTitles[href] = it } }
             // A course card can take a while to mount its SPA navigation handler, especially on
@@ -1256,14 +1303,32 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         else if (allCards.isNotEmpty() && cards.isEmpty() && settled(snapshot, now)) {
             val nextPage = elements.firstOrNull { it.label.trim().equals("Next", true) && it.tag in setOf("button", "a") }
             if (nextPage != null && finishedDashboardPages.add(pageId)) {
-                issue(nextPage, message = "This dashboard page is finished. Opening the next page of modules.")
+                issue(nextPage, message = "This dashboard page is finished. Opening the next page of modules.", repeat = true)
                 blockedPath = pageId
             } else {
                 val missingSmyModules = if (isSmyCatalogueActive) missingSmyVideoModules() else emptyList()
+                val assessing = answerAssessments && (assessmentPass || learningOrder == LearningOrder.AssessmentAfterModule)
+                val missingAssessments = if (isSmyCatalogueActive && assessing && focusedModule == null) missingSmyAssessments() else emptyList()
+                // Something is still open, so it must be on another page or not loaded yet: look through them all again.
+                if ((missingSmyModules.isNotEmpty() || missingAssessments.isNotEmpty()) &&
+                    dashboardRewalks < MAX_DASHBOARD_REWALKS && now - lastRewalkAt >= DASHBOARD_REWALK_MILLIS) {
+                    dashboardRewalks++
+                    lastRewalkAt = now
+                    finishedDashboardPages.clear()
+                    rewindDashboard = true
+                    completionCandidate = null
+                    detail = "Looking through the dashboard pages again for: ${(missingSmyModules + missingAssessments).distinct().joinToString()}."
+                    return
+                }
                 if (missingSmyModules.isNotEmpty()) {
                     // Do not stop at nine modules just because the site has not yet rendered its
                     // final course card. A later snapshot can still expose it and resume normally.
                     detail = "Waiting for the remaining SMY video module${if (missingSmyModules.size == 1) "" else "s"}: ${missingSmyModules.joinToString()}."
+                    return
+                }
+                if (missingAssessments.isNotEmpty()) {
+                    // Never claim the assessments are done while one isn't.
+                    detail = "Waiting for the remaining SMY assessment${if (missingAssessments.size == 1) "" else "s"}: ${missingAssessments.joinToString()}."
                     return
                 }
                 if (learningOrder == LearningOrder.VideosFirst && answerAssessments && !assessmentPass && videoFinishedCourses.any { it !in passedAssessments }) {
@@ -1297,9 +1362,13 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         }
         if (rows.isEmpty()) return
         val finished = rows.count { it.label.equals("Rewatch video", true) || done(it.context) || it.href in completedLessonPages }
+        // Only the open chapter is listed, so the videos finished on the site are gathered over the chapters.
+        val seen = finishedVideoPages.getOrPut(path) { mutableSetOf() }
+        rows.filter { it.label.equals("Rewatch video", true) || done(it.context) || it.href in completedLessonPages }
+            .mapNotNull { it.href }.filterTo(seen) { LESSON_PAGE.matches(it) }
         val quizzes = snapshot.elements.count { it.label.trim().matches(QUIZ_CONTROL) }
         val previous = moduleCounts[path] ?: ModuleCounts(0, 0, 0)
-        val counts = ModuleCounts(maxOf(previous.videosTotal, rows.size), maxOf(previous.videosCompleted, finished), maxOf(previous.quizzesTotal, quizzes))
+        val counts = ModuleCounts(maxOf(previous.videosTotal, rows.size, seen.size), maxOf(previous.videosCompleted, finished, seen.size), maxOf(previous.quizzesTotal, quizzes))
         if (counts == previous) return
         moduleCounts[path] = counts
         pendingCompletions["module-counts:$path"] = CourseCompletion(
@@ -1335,6 +1404,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     private data class ModuleCounts(val videosTotal: Int, val videosCompleted: Int, val quizzesTotal: Int)
 
     private val moduleCounts = mutableMapOf<String, ModuleCounts>()
+    private val finishedVideoPages = mutableMapOf<String, MutableSet<String>>()
 
     private fun done(text: String) = text.contains("completed", true) && !Regex("not started|in progress|not completed|incomplete", RegexOption.IGNORE_CASE).containsMatchIn(text)
     private fun isChapter(element: CourseElement) = Regex("\\bmaterial\\s*s?\\b|\\bchapter\\b", RegexOption.IGNORE_CASE).containsMatchIn(element.label)
@@ -1367,6 +1437,20 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         .replace(Regex("\\s+"), " ").trim() + ":row:$index")
     private fun forbidden(text: String) = Regex("quiz|assessment|exam|submit|delete|purchase", RegexOption.IGNORE_CASE).containsMatchIn(text)
 }
+
+/** The site's "Emotional Wellness NOT CLEARED" is read as the module "Emotional Wellness NOT". */
+internal fun failedModuleTitle(title: String): String = title.trim().removeSuffix(" NOT").trim()
+
+/** How long a certificate may take to arrive, longer while Chrome is still writing it, before it is asked for again. */
+internal const val CERTIFICATE_WAIT_MILLIS = 45_000L
+internal const val CERTIFICATE_BUSY_MILLIS = 5 * 60_000L
+internal const val MAX_CERTIFICATE_ASKS = 3
+
+private val LESSON_PAGE = Regex("/dashboard/courses/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+")
+
+/** Walks through the dashboard's pages for a module that isn't done but isn't shown, per module opened. */
+internal const val MAX_DASHBOARD_REWALKS = 3
+internal const val DASHBOARD_REWALK_MILLIS = 10_000L
 
 /** How long a "playing" video's time may stand still before it is paused and played again. */
 internal const val FROZEN_VIDEO_MILLIS = 20_000L

@@ -164,7 +164,8 @@ private fun SubmissionItem(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatusBadge(submission.status.label, submission.status.tone())
+            val shown = if (submission.autoAccepted) ReviewStatus.AutoAccepted else submission.status
+            StatusBadge(shown.label, shown.tone())
             if (submission.conflict != null) StatusBadge("Disagrees with AMC", BadgeTone.Negative)
         }
         Text(
@@ -198,13 +199,15 @@ private fun SubmissionItem(
         }
         val conflict = submission.conflict
         val waiting = submission.status == ReviewStatus.Pending || submission.status == ReviewStatus.Conflict
-        if (waiting || conflict != null) {
+        // An answer AMC added on its own can be opened too, to correct or retire it.
+        val entry = conflict?.entryId ?: submission.entryId?.takeIf { submission.autoAccepted }
+        if (waiting || entry != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (waiting) {
                     Button(onClick = onApprove, enabled = !busy) { Text("Approve") }
                     OutlinedButton(onClick = onReject, enabled = !busy) { Text("Reject") }
                 }
-                if (conflict != null) TextButton(onClick = { onOpenEntry(conflict.entryId) }) { Text("Open entry") }
+                if (entry != null) TextButton(onClick = { onOpenEntry(entry) }) { Text("Open entry") }
             }
         }
     }
@@ -213,7 +216,7 @@ private fun SubmissionItem(
 internal fun ReviewStatus.tone(): BadgeTone = when (this) {
     ReviewStatus.Pending -> BadgeTone.Attention
     ReviewStatus.Conflict -> BadgeTone.Negative
-    ReviewStatus.Approved -> BadgeTone.Positive
+    ReviewStatus.Approved, ReviewStatus.AutoAccepted -> BadgeTone.Positive
     ReviewStatus.Rejected -> BadgeTone.Neutral
     ReviewStatus.AlreadyKnown -> BadgeTone.Info
 }

@@ -55,12 +55,12 @@ class SmyProgressTest {
         assertEquals("2026-11-30T00:53:20Z", profile.checkedAt)
         assertEquals(listOf("Emotional Wellness", "Physical Wellness"), profile.modules.map { it.module })
         assertEquals(
-            AmcSmyModule("Emotional Wellness", 2, 3, 2, 3, assessmentPassed = true, assessmentBestScore = 90.0, certificateSaved = true,
+            AmcSmyModule("Emotional Wellness", 2, 16, 2, 3, assessmentPassed = true, assessmentBestScore = 90.0, certificateSaved = true,
                 assessmentAttempts = 3),
             profile.modules[0],
         )
         assertEquals(
-            AmcSmyModule("Physical Wellness", 1, 1, 0, 0, assessmentPassed = false, assessmentBestScore = null, certificateSaved = false,
+            AmcSmyModule("Physical Wellness", 24, 24, 0, 0, assessmentPassed = false, assessmentBestScore = null, certificateSaved = false,
                 assessmentAttempts = 1),
             profile.modules[1],
         )
@@ -80,9 +80,11 @@ class SmyProgressTest {
             record("Emotional Wellness", "assessment", "failed", "a1", 40.0),
         )
         val module = smyProfileSummary(anu, rows) { false }!!.modules.single()
-        assertEquals(AmcSmyModule("Emotional Wellness", 7, 12, 1, 3, assessmentPassed = false, assessmentBestScore = 40.0,
+        assertEquals(AmcSmyModule("Emotional Wellness", 7, 16, 1, 3, assessmentPassed = false, assessmentBestScore = 40.0,
             certificateSaved = false, quizAnswersLearned = 2, assessmentAttempts = 1), module)
     }
+
+    @Test fun the_catalogue_has_172_videos() = assertEquals(172, com.jagdeep.home.domain.SMY_MODULE_VIDEOS.values.sum())
 
     @Test fun given_a_title_that_contains_the_module_then_it_counts_for_that_module() {
         assertEquals("Emotional Wellness", smyModuleOf("Module 1: Emotional Wellness"))

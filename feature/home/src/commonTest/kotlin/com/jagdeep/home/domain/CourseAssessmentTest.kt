@@ -692,6 +692,41 @@ class CourseAssessmentTest {
     }
 
     @Test
+    fun `given a certificate that does not arrive then it is asked for again a few times and then the user is asked`() {
+        var busy = false
+        val stored = mutableSetOf<CourseCertificateTarget>()
+        val certificates = object : CourseCertificateStore {
+            override fun hasCertificate(target: CourseCertificateTarget) = target in stored
+            override fun prepareDownload(target: CourseCertificateTarget) = Unit
+            override fun collectDownloaded(target: CourseCertificateTarget) = target in stored
+            override fun downloadInProgress(target: CourseCertificateTarget) = busy
+            override fun confirmDownloaded(target: CourseCertificateTarget) { stored += target }
+            override fun recordResultUrl(target: CourseCertificateTarget, url: String) = Unit
+        }
+        val runner = CourseAutomationSession("s", answerAssessments = true, autoDownloadCertificates = true)
+        runner.configureCertificates("Jagdeep", certificates)
+        val download = CourseElement("download", label = "Download PDF")
+        fun read(now: Long) = runner.read(page(download, assessment = CourseAssessment("Wellness", result = "passed", certificate = download.id)), now)
+        fun ack(now: Long) = runner.acknowledge(runner.action!!.request, true, now)
+
+        read(0); assertEquals("certificateDownload", runner.action?.kind); ack(1_000)
+        read(20_000); assertNull(runner.action); assertNull(runner.approval)
+        busy = true
+        read(100_000); assertNull(runner.action, "Chrome is still writing it")
+        busy = false
+        read(101_000); assertEquals("certificateDownload", runner.action?.kind, "asked again"); ack(102_000)
+        read(150_000); assertEquals("certificateDownload", runner.action?.kind, "and once more"); ack(151_000)
+        read(200_000); assertNull(runner.action)
+        assertEquals(CourseApprovalKind.CertificateDownloaded, runner.approval?.kind)
+
+        // It arrives late after all.
+        val target = CourseCertificateTarget("Jagdeep", "Wellness")
+        stored += target
+        runner.certificateDownloaded(target)
+        assertNull(runner.approval)
+    }
+
+    @Test
     fun `given a saved certificate preview then close it before returning`() {
         val stored = mutableSetOf<CourseCertificateTarget>()
         val certificates = object : CourseCertificateStore {

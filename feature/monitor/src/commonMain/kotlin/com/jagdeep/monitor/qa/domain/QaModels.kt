@@ -27,6 +27,7 @@ fun bankLabel(key: String): String = when (key) {
 enum class ReviewStatus(val key: String, val label: String) {
     Pending("pending", "Waiting"),
     Conflict("conflict", "Disagree"),
+    AutoAccepted("auto_accepted", "Added automatically"),
     Approved("approved", "Approved"),
     Rejected("rejected", "Rejected"),
     AlreadyKnown("already_known", "Already known"),
@@ -54,6 +55,10 @@ data class Submission(
     val rejectionReason: String?,
     /** AMC already has different approved answers for this question. */
     val conflict: Conflict?,
+    /** AMC added it on its own: it disagreed with nothing. */
+    val autoAccepted: Boolean = false,
+    /** The approved entry for this question, when there is one. */
+    val entryId: String? = null,
 )
 
 data class Conflict(val entryId: String, val approvedAnswers: List<QaAnswer>)

@@ -40,6 +40,8 @@ data class ApiSubmission(
     val appVersion: String? = null,
     val rejectionReason: String? = null,
     val conflict: ApiConflict? = null,
+    val autoAccepted: Boolean = false,
+    val entryId: String? = null,
 )
 
 @Serializable

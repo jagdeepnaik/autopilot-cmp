@@ -127,7 +127,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
                 append("\ndurationMillis=").append(runner.assessmentDuration(result.module))
             }
             records.add(LearningRecord(account.key, "assessment-result:$path:${snapshot.document}:${result!!.result}",
-                result.module, "assessment", "Course Assessment", result.result!!, score = result.score, details = details, observedAt = now))
+                if (result.result == "failed") failedModuleTitle(result.module) else result.module, "assessment", "Course Assessment", result.result!!, score = result.score, details = details, observedAt = now))
         }
         val previous = summary?.records.orEmpty().associateBy { it.key }
         val changed = records.filter { row -> previous[row.key]?.let { it.status == row.status && it.details == row.details && it.course == row.course } != true }

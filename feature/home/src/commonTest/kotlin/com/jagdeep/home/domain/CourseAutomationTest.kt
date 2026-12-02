@@ -30,6 +30,66 @@ class CourseAutomationTest {
         assertFalse(runner.completed)
     }
 
+    // The live dashboard, 2 December 2026: modules 1 to 8, then 9 and 10, and page one again after every module.
+    private fun modulePath(index: Int) = "/dashboard/courses/module-$index"
+    private fun smyRecord(index: Int, kind: String, status: String) = com.jagdeep.persistence.room.learning.LearningRecord(
+        "user", "$kind:$index", SAGAR_MEIN_YOG_MODULES[index], kind, kind, status, details = modulePath(index), observedAt = 0)
+    private fun dashboard(first: Boolean): CourseSnapshot {
+        val cards = (if (first) 0..7 else 8..9).map { CourseElement("card-$it", tag = "a", href = modulePath(it), courseTitle = SAGAR_MEIN_YOG_MODULES[it],
+            context = "${SAGAR_MEIN_YOG_MODULES[it]} Min. Pass 75% Duration 20min") }
+        return snapshot("/dashboard", *cards.toTypedArray(), CourseElement("previous", label = "Previous", enabled = !first),
+            CourseElement("next", label = "Next", enabled = first), document = "spa")
+    }
+    private fun CourseAutomationSession.readSettled(page: CourseSnapshot, at: Long): String? { read(page, at); if (action == null) read(page, at + 2_500); return action?.element }
+
+    @Test fun `SMY videos continue to the tenth module after the ninth returns to page one`() {
+        val runner = CourseAutomationSession("session", learningOrder = LearningOrder.VideosFirst)
+        runner.configureProgress(CourseProgressSummary("user", "User", 0, (0..7).map { smyRecord(it, "module-videos", "completed") }))
+        assertEquals("next", runner.readSettled(dashboard(first = true), 0)); runner.ack()
+        assertEquals("card-8", runner.readSettled(dashboard(first = false), 10_000)); runner.ack()
+        val module = snapshot(modulePath(8), CourseElement("row", label = "Rewatch video", href = "${modulePath(8)}/l1", context = "Part:1 Completed"),
+            CourseElement("back", tag = "a", href = "/dashboard", label = "HOME"), document = "spa")
+        assertEquals("back", runner.readSettled(module, 20_000)); runner.ack()
+        assertEquals("next", runner.readSettled(dashboard(first = true), 30_000), runner.detail); runner.ack()
+        assertEquals("card-9", runner.readSettled(dashboard(first = false), 40_000))
+        assertFalse(runner.completed)
+    }
+
+    @Test fun `SMY assessments continue to the tenth module after the ninth returns to page one and only then complete`() {
+        val runner = CourseAutomationSession("session", learningOrder = LearningOrder.AssessmentAfterModule, answerAssessments = true, assessmentMode = AssessmentMode.Automatic)
+        val records = (0..9).map { smyRecord(it, "module-videos", "completed") } + (0..7).map { smyRecord(it, "assessment", "passed") }
+        runner.configureProgress(CourseProgressSummary("user", "User", 0, records))
+        fun passed(index: Int) = CourseSnapshot("session", "spa", "${modulePath(index)}/assessment/result/r", elements = listOf(
+            CourseElement("crumb", tag = "a", href = modulePath(index), label = SAGAR_MEIN_YOG_MODULES[index]),
+            CourseElement("home", tag = "a", href = "/dashboard", label = "HOME")), assessment = CourseAssessment(SAGAR_MEIN_YOG_MODULES[index], emptyList(), result = "passed"))
+        assertEquals("next", runner.readSettled(dashboard(first = true), 0)); runner.ack()
+        assertEquals("card-8", runner.readSettled(dashboard(first = false), 10_000)); runner.ack()
+        assertEquals("home", runner.readSettled(passed(8), 20_000)); runner.ack()
+        assertEquals("next", runner.readSettled(dashboard(first = true), 30_000), runner.detail); runner.ack()
+        assertEquals("card-9", runner.readSettled(dashboard(first = false), 40_000), runner.detail); runner.ack()
+        assertFalse(runner.completed)
+        assertEquals("home", runner.readSettled(passed(9), 50_000)); runner.ack()
+        assertEquals("next", runner.readSettled(dashboard(first = true), 60_000)); runner.ack()
+        assertNull(runner.readSettled(dashboard(first = false), 70_000))
+        assertTrue(runner.completed, runner.detail)
+    }
+
+    @Test fun `SMY looks through the pages again when a module is missing and never claims its assessment is done`() {
+        val runner = CourseAutomationSession("session", learningOrder = LearningOrder.AssessmentAfterModule, answerAssessments = true, assessmentMode = AssessmentMode.Automatic)
+        val records = (0..9).map { smyRecord(it, "module-videos", "completed") } + (0..8).map { smyRecord(it, "assessment", "passed") }
+        runner.configureProgress(CourseProgressSummary("user", "User", 0, records))
+        val late = snapshot("/dashboard", dashboard(first = false).elements.first { it.id == "card-8" }, CourseElement("previous", label = "Previous"), document = "spa")
+        assertNull(runner.readSettled(late, 20_000))
+        assertTrue(runner.detail.contains("again for: Spiritual Wellness"), runner.detail)
+        assertEquals("previous", runner.readSettled(late, 25_000)); runner.ack()
+        assertEquals("next", runner.readSettled(dashboard(first = true), 30_000)); runner.ack()
+        // Still not there: a few walks at most, then it waits and says which.
+        var at = 40_000L
+        repeat(12) { runner.readSettled(late, at); if (runner.action != null) { runner.ack(); runner.readSettled(dashboard(first = true), at + 5_000); runner.action?.let { runner.ack() } }; at += 15_000 }
+        assertFalse(runner.completed)
+        assertEquals("Waiting for the remaining SMY assessment: Spiritual Wellness.", runner.detail)
+    }
+
     @Test fun `SMY does not begin assessments or complete when a tenth module is still missing`() {
         val runner = CourseAutomationSession("session", learningOrder = LearningOrder.VideosFirst, answerAssessments = true)
         val firstNine = SAGAR_MEIN_YOG_MODULES.take(9).mapIndexed { index, module ->
@@ -304,6 +364,21 @@ class CourseAutomationTest {
         runner.pendingCompletions.clear()
         runner.read(snapshot(course, rows[0], document = "module-2"), 20_000)
         assertNull(runner.pendingCompletions["module-counts:$course"])
+    }
+
+    @Test fun `videos finished on the site are gathered over the module's chapters`() {
+        val runner = CourseAutomationSession("session")
+        runner.read(snapshot("/dashboard", CourseElement("card", tag = "a", href = course, courseTitle = "Emotional Wellness", context = "Open course")), 0)
+        fun chapter(number: Int) = snapshot(course, *(1..4).map { CourseElement("r$number$it", label = "Rewatch video", href = "$course/l$number$it", context = "Part:$it Completed") }.toTypedArray(), document = "c$number")
+        runner.read(chapter(1), 10_000)
+        runner.read(chapter(2), 20_000)
+        runner.read(chapter(1), 30_000)
+        assertTrue("videosCompleted=8" in runner.pendingCompletions.getValue("module-counts:$course").details)
+    }
+
+    @Test fun `a failed result is recorded under its module`() {
+        assertEquals("Economic Wellness", failedModuleTitle("Economic Wellness NOT"))
+        assertEquals("Economic Wellness", failedModuleTitle("Economic Wellness"))
     }
 
     @Test fun `recovery never reloads an assessment, a wait for the user or a timed wait`() {

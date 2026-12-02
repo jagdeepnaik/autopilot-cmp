@@ -126,6 +126,8 @@ internal fun ApiSubmission.toSubmission() = Submission(
     appVersion = appVersion,
     rejectionReason = rejectionReason,
     conflict = conflict?.let { Conflict(it.entryId, it.approvedAnswers.map { answer -> answer.toAnswer() }) },
+    autoAccepted = autoAccepted,
+    entryId = entryId,
 )
 
 internal fun ApiCopyItem.toCopyItem() = CopyItem(

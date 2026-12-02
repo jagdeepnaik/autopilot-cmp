@@ -42,6 +42,10 @@ same `GET /smy/profiles`, at most every 5 minutes while open and about every 15 
 - The ten modules, in this order: Emotional Wellness, Economic Wellness, Physical Wellness, Occupational Wellness,
   Social Wellness, Environmental Wellness, Climatic Wellness, Intellectual Wellness, Cultural Wellness, Spiritual
   Wellness. Any other name is `400`.
+- **Videos per module:** 16 each, except Physical Wellness 24 and Social Wellness 20 (172 in all). A module page lists
+  only its open chapter, so it never tells the total. AutoPilot sends at least these totals, and AMC answers with at
+  least these for every module, sent or not (an older app's smaller total never makes a module look further than it
+  is). More is kept if a page ever shows more.
 - A module is **complete** when all its videos are done (`videosTotal > 0` and `videosCompleted >= videosTotal`) and
   its assessment is passed.
 - A module's **progress** is half its videos (`videosCompleted / videosTotal`, at most 1; 0 when the total is 0) plus
@@ -87,8 +91,8 @@ same `GET /smy/profiles`, at most every 5 minutes while open and about every 15 
     - `quizAnswersLearned`: the quiz answers the module's quizzes taught or corrected from the site's feedback, 0 to
       10,000;
     - `assessmentAttempts`: the assessment attempts whose result AutoPilot saw, 0 to 1,000.
-- What AutoPilot counts: `videosTotal` and `videosCompleted` are the module page's own video rows and those finished
-  on the site (never fewer than the videos it watched); `quizzesTotal` is the page's quiz count (never fewer than the
+- What AutoPilot counts: `videosTotal` is the module's videos (above), `videosCompleted` those its page shows finished,
+  never fewer than the videos it watched, and all of them once the module page says so; `quizzesTotal` is the page's quiz count (never fewer than the
   quizzes completed). It sends a profile about a second after each video, quiz or assessment result it records.
 - `200 { "saved": <profiles> }`. Sending the same progress again changes nothing. A module older than what AMC has
   is ignored; the display name follows the newest send.
@@ -140,7 +144,7 @@ same `GET /smy/profiles`, at most every 5 minutes while open and about every 15 
 `ProfileDetail` is a `ProfileSummary` plus `"modules"`: all ten modules in the order above, each `{ "module",
 "videosCompleted", "videosTotal", "quizzesCompleted", "quizzesTotal", "assessmentPassed", "assessmentBestScore",
 "certificateSaved", "quizAnswersLearned", "assessmentAttempts", "complete", "progress", "checkedAt" }` (`progress` 0
-to 100; a module never sent has zeros,
+to 100; a module never sent has its `videosTotal`, otherwise zeros,
 `false`, `null` score and `null` `checkedAt`).
 
 - `sources` lists every account and computer that sent the profile, newest first. A deleted account or computer is

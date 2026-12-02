@@ -474,14 +474,21 @@ AutoPilot reviewers see every Sagar Mein Yog profile combined on AMC. After each
 `AmcSyncEngine.sendSmyProgress` asks `RepositorySmyProgressOutbox` (`feature:home` `domain/amc/SmyProgress.kt`)
 for each `sagarmeinyog:` profile's summary (`smyProfileSummary`, `smyModules`): per module with at least one record
 (matched to the catalogue by `smyModuleOf`, so "Module 1: Emotional Wellness" counts as Emotional Wellness):
-- videos: the module page's own counts (`module-counts` records, written by `CourseAutomationSession.recordModuleCounts`
-  from every Watch, Resume and Rewatch video row, open chapter or not; counts only grow), never fewer than the lessons
-  this computer watched; a "module videos completed" record counts as all done;
+- videos: of the module's videos (`SMY_MODULE_VIDEOS`: 16, Physical Wellness 24, Social Wellness 20), the ones its page
+  shows finished (`module-counts` records, written by `CourseAutomationSession.recordModuleCounts`; the page lists only
+  its open chapter, so it never tells the total; counts only grow), never fewer than the lessons this computer watched;
+  a "module videos completed" record counts as all done;
 - quizzes: completed of the page's quiz count, and `quizAnswersLearned`, the answers its practice quizzes taught or
   corrected (`quiz-learned` records);
 - the assessment: passed when any attempt passed, the best score, and `assessmentAttempts` (result pages seen);
 - whether this computer saved the certificate. `checkedAt` is the newest record, so an old progress check never hides
   newer progress.
+
+A certificate is copied, never moved: `DownloadsCourseCertificateStore` takes the PDF Chrome saved in Downloads after the
+click (never one already used, or the same as another module's), checks that it is whole, writes it beside its final
+name and only then renames it; Chrome's file stays. The runner waits 45 seconds (5 minutes while Chrome is still
+writing a `.crdownload`), asks for it again up to three times, then asks the user; one that arrives late is still
+saved.
 
 At the end of a run with automatic certificates, once all ten assessments are passed, the routine checks that the
 profile's folder holds all ten certificates and records the check (`certificates-check`), naming any that are missing;

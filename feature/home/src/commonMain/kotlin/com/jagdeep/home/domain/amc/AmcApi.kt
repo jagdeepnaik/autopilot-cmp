@@ -189,7 +189,7 @@ const val COPY_MAX_PARTS = 20
 @Serializable data class AmcSubmissionResult(val clientId: String, val status: String) {
     companion object {
         /** Every status AMC returns means the submission is stored: mark it sent. */
-        val SENT = setOf("pending", "duplicate", "already_known", "conflict")
+        val SENT = setOf("pending", "accepted", "duplicate", "already_known", "conflict")
     }
 }
 

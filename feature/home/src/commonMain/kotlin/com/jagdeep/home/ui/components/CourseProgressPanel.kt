@@ -106,8 +106,9 @@ private fun ProgressModuleOverview(history: CourseProgressSummary) {
             counts = counts,
         )
     }
+    val videosTotal = modules.sumOf { it.counts?.videosTotal ?: com.jagdeep.home.domain.SMY_MODULE_VIDEOS.getValue(it.name) }
     Text(
-        "${modules.count { it.videos && it.assessment }} / ${modules.size} modules complete · ${formatDuration(modules.sumOf { it.durationMillis })}",
+        "${modules.count { it.videos && it.assessment }} / ${modules.size} modules complete · videos ${modules.sumOf { it.counts?.videosCompleted ?: 0 }}/$videosTotal · ${formatDuration(modules.sumOf { it.durationMillis })}",
         style = MaterialTheme.typography.bodySmall,
     )
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -115,7 +116,7 @@ private fun ProgressModuleOverview(history: CourseProgressSummary) {
             val counts = module.counts
             Text(
                 if (counts == null) {
-                    "${module.name} · not started"
+                    "${module.name} · videos 0/${com.jagdeep.home.domain.SMY_MODULE_VIDEOS.getValue(module.name)} · not started"
                 } else {
                     "${module.name} · videos ${counts.videosCompleted}/${counts.videosTotal} · quizzes ${counts.quizzesCompleted}/${counts.quizzesTotal}" +
                         (if (counts.quizAnswersLearned > 0) " (${counts.quizAnswersLearned} answers learned)" else "") +

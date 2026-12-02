@@ -286,8 +286,9 @@ class LiveAssessmentPracticeTest {
             phoneLink.cut()
             note("phone cut")
             waitUntil("the computer itself is connected") { liveAssessment.state.value.connected }
-            staysUnanswered(4, 20)
-            assertEquals("Not ready: open AutoPilot on your phone, signed in to the same AMC account", activity()?.liveStatus)
+            // Checks run every 8 seconds and one is trusted for 15, so this can take a while.
+            waitUntil("the computer says no phone answers", 60) { activity()?.liveStatus == "Not ready: open AutoPilot on your phone, signed in to the same AMC account" }
+            staysUnanswered(4, 3)
             assertNull(onPhone(4), "question 4 was asked while the phone was away")
             phoneLink.restore()
             waitUntil("question 4 is on the phone after its return") { asked(4) != null }

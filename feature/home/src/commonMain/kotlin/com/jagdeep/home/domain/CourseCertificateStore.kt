@@ -11,6 +11,8 @@ interface CourseCertificateStore {
     fun hasCertificate(target: CourseCertificateTarget): Boolean
     fun prepareDownload(target: CourseCertificateTarget)
     fun collectDownloaded(target: CourseCertificateTarget): Boolean
+    /** Chrome is still writing (or checking) a download begun since [prepareDownload]. */
+    fun downloadInProgress(target: CourseCertificateTarget): Boolean = false
     /** Records the user's confirmation after an unavailable automatic download. */
     fun confirmDownloaded(target: CourseCertificateTarget)
     fun recordResultUrl(target: CourseCertificateTarget, url: String)

@@ -14,6 +14,17 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
   assessment starts only while your phone is connected. On Android, SMY progress → Live assessments shows every
   question as it happens, rings until a waiting one is answered, and can stay connected with the app closed. iPhone
   has the same screen, connected only while AutoPilot is open on it.
+- **The tenth module:** after the ninth, the site shows the dashboard's first page again; AutoPilot now turns the pages
+  again instead of waiting for Spiritual Wellness (videos) or ending as complete without it (assessments). It never
+  says the assessments are finished while one isn't.
+- **Video totals:** each module shows its videos of all its videos (16; Physical Wellness 24, Social Wellness 20), and
+  a person their videos of all 172, on the phone and on the desktop.
+- **Certificates:** each PDF is copied to the profile's folder and checked (a whole PDF, and not another module's);
+  Chrome's own file stays in Downloads. While Chrome is still writing or checking it AutoPilot waits, a download that
+  never arrives is asked for again up to three times, and only then are you asked.
+- **New answers** that AMC adds by itself are recognised, and reviewers see them on the phone as "Added automatically".
+- **Failed attempts** are recorded under their module ("Economic Wellness", not "Economic Wellness NOT").
+- **Phone:** the filters of SMY progress are compact menus.
 - **Desktop:** the routine picker, Start and Stop are no longer in the top bar; use the Routines page or the hot key.
 - **Phone:** SMY progress is redesigned (a card per person, and their figures, computers and module steps), every tab but
   the first has a back arrow, and a tapped tab lights up at once.

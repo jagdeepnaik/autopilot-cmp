@@ -7,6 +7,7 @@ import com.jagdeep.home.domain.CourseProgressRepository
 import com.jagdeep.home.domain.NoCourseCertificateStore
 import com.jagdeep.home.domain.NoCourseProgressRepository
 import com.jagdeep.home.domain.SAGAR_MEIN_YOG_MODULES
+import com.jagdeep.home.domain.SMY_MODULE_VIDEOS
 import com.jagdeep.home.domain.Sha256
 import com.jagdeep.persistence.room.learning.LearningAccount
 import com.jagdeep.persistence.room.learning.LearningRecord
@@ -62,8 +63,9 @@ internal const val SMY_ACCOUNT_PREFIX = "sagarmeinyog:"
 /**
  * Builds one profile's summary from its stored records, or null when it has no SMY module records. Per module (only
  * modules with at least one record; a record belongs to the catalogue module its title names, see [smyModuleOf]):
- * - videos: the module page's own counts (`module-counts`: every video row and those finished on the site), never
- *   fewer than the lessons this computer watched; a "module videos completed" record counts as all done;
+ * - videos: of the module's videos ([SMY_MODULE_VIDEOS]; more if its page ever shows more), the ones its page shows
+ *   finished (`module-counts`), never fewer than the lessons this computer watched; a "module videos completed" record
+ *   counts as all done;
  * - quizzes: completed of the module's quizzes (the page's quiz count, never fewer than the quizzes completed), and the
  *   quiz answers learned or corrected from the site's feedback;
  * - the assessment: passed when any attempt passed, the best score of any attempt, and the attempts seen;
@@ -96,11 +98,10 @@ fun smyModules(records: List<LearningRecord>, hasCertificate: (String) -> Boolea
         val counts = own.filter { it.kind == "module-counts" }.maxByOrNull { it.observedAt }?.details.orEmpty()
         val lessons = own.filter { it.kind == "lesson" }
         val videosAllDone = own.any { it.kind == "module-videos" && it.status == "completed" }
-        var videosTotal = maxOf(detailCount(counts, "videosTotal"), lessons.size)
+        val videosTotal = maxOf(detailCount(counts, "videosTotal"), lessons.size, SMY_MODULE_VIDEOS.getValue(module))
         var videosCompleted = maxOf(detailCount(counts, "videosCompleted"), lessons.count { it.status == "completed" })
         if (videosAllDone) {
             // The module page said every video is done: the lesson rows may be older than that.
-            if (videosTotal == 0) videosTotal = 1
             videosCompleted = videosTotal
         }
         val quizzes = own.filter { it.kind == "quiz" }

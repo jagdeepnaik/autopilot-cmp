@@ -39,6 +39,12 @@ val SAGAR_MEIN_YOG_MODULES = listOf(
     "Environmental Wellness", "Climatic Wellness", "Intellectual Wellness", "Cultural Wellness", "Spiritual Wellness",
 )
 
+/**
+ * Each module's videos on the site (seen complete on 2 December 2026; 172 in all). A module page lists only its open
+ * chapter, so its rows alone never tell the total.
+ */
+val SMY_MODULE_VIDEOS: Map<String, Int> = SAGAR_MEIN_YOG_MODULES.associateWith { 16 } + mapOf("Physical Wellness" to 24, "Social Wellness" to 20)
+
 enum class CourseModuleAction { Videos, Quizzes, Assessment }
 data class CourseModuleStatus(
     val module: String,

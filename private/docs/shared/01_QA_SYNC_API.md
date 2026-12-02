@@ -2,11 +2,12 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/01_QA_SYNC_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 1 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+Last checked: 2 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
 AutoPilot desktop apps share their routine question-and-answer banks through AMC (`https://amc.naikio.in`).
-Every app downloads the **approved** answers; answers an app learns go to AMC as **submissions**, which an admin
-reviews on the AMC website before any app receives them. Only the Q&A banks sync: course progress, routines, run
+Every app downloads the **approved** answers; answers an app learns go to AMC as **submissions**. One that answers a
+new question and disagrees with nothing is approved at once (owner decision, 2 December 2026); any other waits for the
+admin or a reviewer. Only the Q&A banks sync: course progress, routines, run
 history, accounts on course sites and anything typed stay on the computer.
 
 On this page:
@@ -205,6 +206,7 @@ Response `200`, one result per submission in the same order:
 
 | `status` | Meaning | What AutoPilot does |
 | --- | --- | --- |
+| `accepted` | A new question that disagrees with nothing: added to AMC, for every app ([below](#accepting-new-answers)) | Marks it sent; the same sync downloads it |
 | `pending` | Stored for review | Marks it sent; keeps using its own local answer |
 | `duplicate` | This account already sent this `clientId` | Marks it sent (retries are safe) |
 | `already_known` | The same answer is already approved | Marks it sent |
@@ -218,6 +220,27 @@ Response `200`, one result per submission in the same order:
 - Only answers the user confirmed in AutoPilot (saved with "Save and continue" or reviewed after an attempt) are
   submitted. AutoPilot never submits a guess.
 
+- **When it is sent:** about 10 seconds after the answer is saved, at sign-in and app start, and at every sync (at
+  least every 15 minutes while signed in). Offline or signed out it waits on the computer and goes with the next sync.
+
+## Accepting new answers
+
+Owner decision, 2 December 2026. AMC checks each new submission against its whole database, in the same transaction
+that stores it, and adds it as an approved entry (`source` `learned`, `authoritative` `false`, a new `revision`, so
+every app downloads it) when all of these hold:
+
+- AMC has no entry for that question (same bank, `bankName`, `module` and `questionKey`), not even a retired one.
+- No approved entry anywhere with the same `questionKey` has other answers.
+- No other answer for the question is waiting for review, this answer was not rejected before, and nobody decided the
+  question from the copies.
+- It holds together: two or more different options, the answer is one of them, and both keys are the ones the text
+  rules give.
+
+Otherwise it is `conflict` or `pending`, and only the admin or a reviewer adds it. The admin and the reviewers see what
+was added in Q&A review, **Added automatically** (`status=auto_accepted`), with who sent it, and can correct or retire
+it like any entry. The change history records `auto_accept` with no actor. An older app that doesn't know `accepted`
+sends the answer once more, is answered `duplicate` and marks it sent.
+
 ## Reviewing submissions (AMC website)
 
 The admin or an AutoPilot reviewer ([06_QA_COPIES_AND_REVIEW_API.md](06_QA_COPIES_AND_REVIEW_API.md#the-reviewer-permission)),
@@ -225,7 +248,7 @@ checked on the server for every request.
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/qa/submissions?status=pending&bank=&page=&pageSize=` | Paginated list; `pageSize` at most 50 |
+| `GET /api/qa/submissions?status=pending&bank=&page=&pageSize=` | Paginated list; `pageSize` at most 50. `status`: `pending`, `conflict`, `approved`, `auto_accepted` (added automatically, newest first), `rejected` or `already_known` |
 | `POST /api/qa/submissions/:id/approve` | Approves: creates the entry or adds the answer; bumps the revision |
 | `POST /api/qa/submissions/:id/reject` | `{ "reason"?: string }` (up to 500 characters) |
 | `POST /api/qa/entries/:id/retire` | Withdraws an approved entry; bumps the revision |
@@ -249,6 +272,8 @@ The list response:
             "submittedAt": "2026-11-28T09:01:00.000Z",
             "appVersion": "1.1.0+build.165.ga542753",
             "rejectionReason": null,
+            "autoAccepted": false,
+            "entryId": null,
             "conflict": { "entryId": "e_8f2c…", "approvedAnswers": [{ "text": "Two", "answerKey": "two" }] }
         }
     ],
@@ -258,7 +283,7 @@ The list response:
 }
 ```
 
-`conflict` is `null` unless an approved entry with the same identity has different answers. Approve, reject and retire
+`entryId` is the approved entry for the question, or `null`. `conflict` is `null` unless an approved entry with the same identity has different answers. Approve, reject and retire
 return `200` with the updated submission (or `{ "entry": { "id", "status", "revision" } }` for retire). A list item
 never shows the submitter's email or tokens.
 
@@ -348,7 +373,7 @@ Errors are `{ "error": "<sentence a person can read>" }`, never a stack trace or
 ## Rules both sides follow
 
 - **Opt-in and offline-first.** AutoPilot works fully without AMC; sync failures never pause a course routine.
-- **Never guess.** AMC serves only admin-approved answers; AutoPilot still pauses on any question it cannot
+- **Never guess.** AMC serves only approved answers, each one confirmed by a person; AutoPilot still pauses on any question it cannot
   match exactly.
 - **Least data.** Submissions carry the question, options, chosen answer, module, times and app version. No page
   addresses, course-site accounts, screenshots or other page text.

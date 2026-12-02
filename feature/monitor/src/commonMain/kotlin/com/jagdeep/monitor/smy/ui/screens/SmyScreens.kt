@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,7 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jagdeep.monitor.kit.BadgeTone
 import com.jagdeep.monitor.kit.Choice
-import com.jagdeep.monitor.kit.ChoiceChips
+import com.jagdeep.monitor.kit.ChoiceMenu
 import com.jagdeep.monitor.kit.ContentSidePadding
 import com.jagdeep.monitor.kit.EmptyState
 import com.jagdeep.monitor.kit.ErrorState
@@ -140,31 +141,20 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
             )
         }
         item {
-            ChoiceChips(
-                "Status",
-                SmyStatus.entries.map { Choice(it, "${it.label} (${state.counts.of(it)})") },
-                state.status,
-                viewModel::setStatus,
-            )
-        }
-        item {
-            ChoiceChips(
-                "Sort",
-                SmySort.entries.map { Choice(it, it.label) },
-                state.sort,
-                viewModel::setSort,
-                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-            )
-        }
-        if (state.computers.size > 1 || state.computer != null) {
-            item {
-                ChoiceChips(
-                    "Computer",
-                    listOf(Choice<String?>(null, "All")) + state.computers.map { Choice<String?>(it.id, it.label) },
-                    state.computer,
-                    viewModel::setComputer,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ChoiceMenu("Status", SmyStatus.entries.map { Choice(it, "${it.label} (${state.counts.of(it)})") }, state.status, viewModel::setStatus)
+                ChoiceMenu("Sort", SmySort.entries.map { Choice(it, it.label) }, state.sort, viewModel::setSort)
+                if (state.computers.size > 1 || state.computer != null) {
+                    ChoiceMenu(
+                        "Computer",
+                        listOf(Choice<String?>(null, "All computers")) + state.computers.map { Choice<String?>(it.id, it.label) },
+                        state.computer,
+                        viewModel::setComputer,
+                    )
+                }
             }
         }
         // An AutoPilot user sees only their own computers' profiles.

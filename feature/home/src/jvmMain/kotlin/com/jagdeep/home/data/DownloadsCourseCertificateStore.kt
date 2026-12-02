@@ -6,14 +6,15 @@ import com.jagdeep.home.domain.SAGAR_MEIN_YOG_MODULES
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
-/** Moves PDFs Chrome has just downloaded into ~/Downloads/AutoPilot/Profile/<profile>/ by module. */
+/** Copies PDFs Chrome has just downloaded into ~/Downloads/AutoPilot/Profile/<profile>/ by module. */
 class DownloadsCourseCertificateStore(
     private val downloads: File = File(System.getProperty("user.home"), "Downloads"),
 ) : CourseCertificateStore {
     private val startedAt = mutableMapOf<CourseCertificateTarget, Long>()
+
+    /** Downloads already saved for a module. */
+    private val used = mutableSetOf<String>()
 
     override fun hasCertificate(target: CourseCertificateTarget): Boolean =
         (destination(target).isFile && destination(target).length() > 0) ||
@@ -22,8 +23,14 @@ class DownloadsCourseCertificateStore(
             (previousLegacyDestination(target).isFile && previousLegacyDestination(target).length() > 0) ||
             confirmed(target) || confirmedInPreviousFolder(target)
 
+    /** Kept from the first click, so a download that arrives late, during a second one, is still found. */
     override fun prepareDownload(target: CourseCertificateTarget) {
-        startedAt[target] = System.currentTimeMillis()
+        startedAt.getOrPut(target) { System.currentTimeMillis() }
+    }
+
+    override fun downloadInProgress(target: CourseCertificateTarget): Boolean {
+        val since = startedAt[target] ?: return false
+        return downloads.listFiles().orEmpty().any { it.extension.equals("crdownload", true) && it.lastModified() >= since }
     }
 
     override fun collectDownloaded(target: CourseCertificateTarget): Boolean {
@@ -31,27 +38,48 @@ class DownloadsCourseCertificateStore(
         val since = startedAt[target] ?: return false
         val source = downloads.listFiles()
             ?.asSequence()
-            ?.filter { it.isFile && it.extension.equals("pdf", true) && it.lastModified() >= since }
+            ?.filter { it.isFile && it.extension.equals("pdf", true) && it.lastModified() >= since && identity(it) !in used }
             ?.filterNot { File(it.parentFile, "${it.name}.crdownload").exists() }
             ?.maxByOrNull { it.lastModified() }
             ?: return false
-        // A just-created PDF can still be growing. Two unchanged observations prevent moving it early.
+        // A just-created PDF can still be growing, or be held by a virus check. Two unchanged observations first.
         val length = source.length()
         if (length <= 0 || observedSizes.put(source.absolutePath, length) != length) return false
+        return runCatching { copyChecked(source, target) }.getOrDefault(false)
+    }
+
+    /**
+     * Copies, never moves: Chrome's file stays in Downloads, so nothing is lost if a check interferes. The copy is
+     * written beside its final name, must be a whole PDF, the same as the source and not another module's, and only
+     * then takes the name. Anything else leaves things as they were, to be tried again.
+     */
+    private fun copyChecked(source: File, target: CourseCertificateTarget): Boolean {
+        val bytes = source.readBytes()
+        if (!isWholePdf(bytes)) return false
         val destination = destination(target)
-        destination.parentFile.mkdirs()
-        // Finder/Chrome can still be resolving the completed download immediately after it
-        // appears. Moving it at that point makes Finder show a spurious “can't be found” alert.
-        // Copy into AutoPilot first, then remove Chrome's temporary download after its handoff.
-        Files.copy(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        cleanup.schedule({ runCatching { Files.deleteIfExists(source.toPath()) } }, 10, TimeUnit.SECONDS)
+        val folder = destination.parentFile.apply { mkdirs() }
+        val another = folder.listFiles().orEmpty().any { other ->
+            other.extension.equals("pdf", true) && other != destination && other.length() == bytes.size.toLong() && other.readBytes().contentEquals(bytes)
+        }
+        if (another) { used += identity(source); return false }
+        val partial = File(folder, "${destination.name}.part")
+        partial.writeBytes(bytes)
+        if (!partial.readBytes().contentEquals(bytes)) { partial.delete(); return false }
+        Files.move(partial.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        used += identity(source)
         startedAt.remove(target)
         observedSizes.remove(source.absolutePath)
         return true
     }
 
+    private fun isWholePdf(bytes: ByteArray): Boolean =
+        bytes.size > 16 && bytes.copyOfRange(0, 5).decodeToString() == "%PDF-" &&
+            bytes.copyOfRange((bytes.size - 1_024).coerceAtLeast(0), bytes.size).toString(Charsets.ISO_8859_1).contains("%%EOF")
+
+    private fun identity(file: File) = "${file.absolutePath}|${file.lastModified()}|${file.length()}"
+
     override fun confirmDownloaded(target: CourseCertificateTarget) {
-        // Prefer moving a just-downloaded PDF into the managed folder. If Chrome did not expose a
+        // Prefer copying a just-downloaded PDF into the managed folder. If Chrome did not expose a
         // usable file, preserve the user's explicit confirmation as the completion record.
         if (!collectDownloaded(target) && !hasCertificate(target)) {
             val file = File(destination(target).parentFile, "certificate-completions.txt")
@@ -108,8 +136,5 @@ class DownloadsCourseCertificateStore(
 
     private companion object {
         val observedSizes = mutableMapOf<String, Long>()
-        val cleanup = Executors.newSingleThreadScheduledExecutor { runnable ->
-            Thread(runnable, "autopilot-certificate-cleanup").apply { isDaemon = true }
-        }
     }
 }

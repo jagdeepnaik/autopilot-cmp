@@ -1515,14 +1515,16 @@ class PageController(
     }
 
     private fun moduleStatuses(summary: CourseProgressSummary?): List<CourseModuleStatus> {
-        val profile = summary?.displayName ?: return SAGAR_MEIN_YOG_MODULES.map { CourseModuleStatus(it, false, false, false) }
+        val profile = summary?.displayName ?: return SAGAR_MEIN_YOG_MODULES.map { CourseModuleStatus(it, false, false, false, videosTotal = SMY_MODULE_VIDEOS.getValue(it)) }
         val records = summary.records
         return SAGAR_MEIN_YOG_MODULES.map { module ->
             val own = records.filter { com.jagdeep.home.domain.amc.smyModuleOf(it.course) == module }
             val counts = own.filter { it.kind == "module-counts" }.maxByOrNull { it.observedAt }?.details.orEmpty()
             fun count(name: String) = Regex("(?:^|\\n)$name=([0-9]+)").find(counts)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            val lessons = own.count { it.kind == "lesson" && it.status == "completed" }
+            val videosTotal = maxOf(count("videosTotal"), lessons, SMY_MODULE_VIDEOS.getValue(module))
             val videos = own.any { it.kind == "module-videos" && it.status == "completed" } ||
-                (count("videosTotal") > 0 && count("videosCompleted") >= count("videosTotal"))
+                maxOf(count("videosCompleted"), lessons) >= videosTotal
             val passed = own.any { it.kind == "assessment" && it.status == "passed" }
             val certificate = passed && certificateStore.hasCertificate(CourseCertificateTarget(profile, module))
             val attempts = own.filter { it.kind == "assessment" }
@@ -1533,8 +1535,6 @@ class PageController(
             val quizzes = own.filter { it.kind == "quiz" }
             val completedQuizzes = quizzes.count { it.status in setOf("completed", "passed") }
             val quizzesTotal = maxOf(count("quizzesTotal"), quizzes.size)
-            val lessons = own.count { it.kind == "lesson" && it.status == "completed" }
-            val videosTotal = maxOf(count("videosTotal"), lessons)
             CourseModuleStatus(module, videos, passed, certificate, assessment?.score, metric("automaticAnswers"), metric("manualAnswers"),
                 detailMetric(video?.details.orEmpty(), "durationMillis"), detailMetric(details, "durationMillis"),
                 quizzesTotal > 0 && completedQuizzes >= quizzesTotal, completedQuizzes, quizzesTotal,

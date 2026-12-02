@@ -19,7 +19,7 @@ routines (the auto-clicker), as it did before 1.15.0; iPhone is only the monitor
 
 | Tab | Who | What |
 | --- | --- | --- |
-| Progress | everyone | SMY progress (contract 08, "Reading progress in AutoPilot"). A reviewer sees every profile; a user sees the profiles their own computers sent, with each person's combined progress, and can filter by computer. |
+| Progress | everyone | SMY progress (contract 08, "Reading progress in AutoPilot"), with status, sort and computer as compact menus. A reviewer sees every profile; a user sees the profiles their own computers sent, with each person's combined progress, and can filter by computer. |
 | Review | reviewers (and the admin) | Answers waiting (approve, reject), the Q&A database (search, correct, retire, restore) and the copies to compare and decide (contracts 01 and 06). |
 | Account | everyone | Who is signed in, their role, the other accounts on the phone, Add account, and sign-out. |
 
