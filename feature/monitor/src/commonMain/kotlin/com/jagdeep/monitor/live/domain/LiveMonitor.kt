@@ -1,0 +1,208 @@
+package com.jagdeep.monitor.live.domain
+
+import com.jagdeep.monitor.data.monitorJson
+import com.jagdeep.shared.amc.AmcAdminResult
+import com.jagdeep.shared.amc.AmcMethod
+import com.jagdeep.shared.amc.AmcProblem
+import com.jagdeep.shared.amc.AmcSync
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+
+// Live assessments, the phone's side (09_LIVE_ASSESSMENT_API.md; owner decision, 2 December 2026): this account's own
+// computers show their assessments here, and ask the questions their bank doesn't have.
+
+@Serializable
+data class LiveSession(
+    val id: String,
+    val profileName: String = "",
+    val computer: String = "",
+    val module: String = "",
+    val phase: String = "waiting",
+    val computerConnected: Boolean = true,
+    val endedAt: String? = null,
+) {
+    val ended: Boolean get() = endedAt != null
+    val inAssessment: Boolean get() = !ended && phase == "assessment"
+}
+
+@Serializable
+data class LiveQuestion(
+    val id: String,
+    val sessionId: String,
+    val module: String = "",
+    val question: String = "",
+    val options: List<String> = emptyList(),
+    val number: Int? = null,
+    val total: Int? = null,
+    val status: String = "open",
+    val source: String? = null,
+    val chosen: Int? = null,
+    val askedAt: String? = null,
+) {
+    val open: Boolean get() = status == "open"
+    val chosenText: String? get() = chosen?.let(options::getOrNull)
+}
+
+/** How far an answer given here got. */
+sealed interface LiveSend {
+    data object Sending : LiveSend
+    data class Failed(val message: String) : LiveSend
+}
+
+data class LiveMonitorState(
+    /** Wanted: the app is on screen, or monitoring in the background is on. */
+    val active: Boolean = false,
+    val connected: Boolean = false,
+    val sessions: List<LiveSession> = emptyList(),
+    val questions: List<LiveQuestion> = emptyList(),
+    val sending: Map<String, LiveSend> = emptyMap(),
+) {
+    /** Questions waiting for an answer, the oldest first. */
+    val asking: List<LiveQuestion> get() = questions.filter { it.open && sessions.any { session -> session.id == it.sessionId && !session.ended } }
+}
+
+/**
+ * Holds one connection while it is wanted and an AutoPilot account is signed in, and answers AMC's checks at once, so
+ * a computer knows a phone is really there. The admin isn't shown the monitor on a phone, so has no connection.
+ */
+class LiveMonitor(
+    private val amc: AmcSync,
+    private val scope: CoroutineScope,
+) {
+    private val mutableState = MutableStateFlow(LiveMonitorState())
+    val state = mutableState.asStateFlow()
+    private val onScreen = MutableStateFlow(false)
+    private val background = MutableStateFlow(false)
+    private var started: Job? = null
+
+    fun setOnScreen(value: Boolean) { onScreen.value = value }
+    fun setBackground(value: Boolean) { background.value = value }
+
+    fun start() {
+        if (started != null) return
+        val account = amc.state.map { state -> state.account?.takeIf { !it.isAdmin && !state.passwordChangeRequired }?.id }
+        started = scope.launch {
+            combine(account, onScreen, background) { id, shown, kept -> id.takeIf { shown || kept } }
+                .distinctUntilChanged()
+                .collectLatest { id ->
+                    // Another account's assessments never stay on screen.
+                    mutableState.value = LiveMonitorState(active = id != null)
+                    if (id != null) connect()
+                }
+        }
+    }
+
+    private suspend fun connect() = kotlinx.coroutines.coroutineScope {
+        var wait = FIRST_RETRY_MILLIS
+        while (true) {
+            try {
+                amc.requests.stream(listOf("live", "stream")).collect { event ->
+                    wait = FIRST_RETRY_MILLIS
+                    when (event.event) {
+                        "check" -> decode(Check.serializer(), event.data)?.let { check ->
+                            launch { amc.requests.send(AmcMethod.Post, listOf("live", "checks", check.nonce), body = "{}") }
+                        }
+                        "snapshot" -> decode(Snapshot.serializer(), event.data)?.let { snapshot ->
+                            mutableState.update { it.copy(connected = true, sessions = snapshot.sessions, questions = snapshot.questions) }
+                        }
+                        "session" -> decode(SessionEvent.serializer(), event.data)?.let { showSession(it.session) }
+                        "ask", "question" -> decode(QuestionEvent.serializer(), event.data)?.let { showQuestion(it.question) }
+                    }
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { }
+            mutableState.update { it.copy(connected = false) }
+            delay(wait)
+            wait = (wait * 2).coerceAtMost(LONGEST_RETRY_MILLIS)
+        }
+    }
+
+    private fun showSession(session: LiveSession) = mutableState.update { state ->
+        val rest = state.sessions.filterNot { it.id == session.id }
+        // A finished assessment stays visible until the next one starts.
+        val kept = if (session.ended) rest else rest.filterNot { it.ended }
+        val sessions = listOf(session) + kept
+        state.copy(
+            sessions = sessions,
+            questions = state.questions.filter { question -> sessions.any { it.id == question.sessionId } }
+                .map { if (session.ended && it.sessionId == session.id && it.status in setOf("open", "answered")) it.copy(status = "withdrawn") else it },
+        )
+    }
+
+    private fun showQuestion(question: LiveQuestion) = mutableState.update { state ->
+        val index = state.questions.indexOfFirst { it.id == question.id }
+        val questions = if (index < 0) state.questions + question else state.questions.toMutableList().also { it[index] = question }
+        state.copy(questions = questions, sending = if (question.open) state.sending else state.sending - question.id)
+    }
+
+    /** Sends [option] for [questionId]; AMC takes the first answer from any of the account's phones. */
+    fun answer(questionId: String, option: Int) {
+        if (state.value.sending[questionId] is LiveSend.Sending) return
+        mutableState.update { it.copy(sending = it.sending + (questionId to LiveSend.Sending)) }
+        scope.launch {
+            repeat(SEND_ATTEMPTS) { attempt ->
+                val result = amc.requests.send(AmcMethod.Post, listOf("live", "questions", questionId, "answer"), body = """{"option":$option}""")
+                when (result) {
+                    is AmcAdminResult.Done -> {
+                        decode(QuestionEvent.serializer(), result.value)?.let { showQuestion(it.question) }
+                        return@launch finish(questionId, null)
+                    }
+                    is AmcAdminResult.Failed -> when (result.problem) {
+                        // The same phone sending the same answer again is accepted, so a lost reply is simply repeated.
+                        AmcProblem.Offline, AmcProblem.ServerTrouble, AmcProblem.RateLimited -> if (attempt < SEND_ATTEMPTS - 1) delay(RETRY_SEND_MILLIS)
+                        AmcProblem.Conflict -> return@launch finish(questionId, "Already answered, or the assessment has ended.")
+                        AmcProblem.NotFound -> return@launch finish(questionId, "This question is no longer there.")
+                        else -> return@launch finish(questionId, "AMC didn't accept the answer.")
+                    }
+                }
+            }
+            finish(questionId, "Couldn't reach AMC. Try again.")
+        }
+    }
+
+    private fun finish(questionId: String, problem: String?) = mutableState.update {
+        it.copy(sending = if (problem == null) it.sending - questionId else it.sending + (questionId to LiveSend.Failed(problem)))
+    }
+
+    private fun <T> decode(serializer: kotlinx.serialization.KSerializer<T>, text: String): T? =
+        runCatching { monitorJson.decodeFromString(serializer, text) }.getOrNull()
+
+    @Serializable private class Check(val nonce: String)
+    @Serializable private class Snapshot(val sessions: List<LiveSession> = emptyList(), val questions: List<LiveQuestion> = emptyList())
+    @Serializable private class SessionEvent(val session: LiveSession)
+    @Serializable private class QuestionEvent(val question: LiveQuestion)
+
+    internal companion object {
+        const val FIRST_RETRY_MILLIS = 1_000L
+        const val LONGEST_RETRY_MILLIS = 15_000L
+        const val RETRY_SEND_MILLIS = 2_000L
+        const val SEND_ATTEMPTS = 8
+    }
+}
+
+/** The connection and what it shows, in a few words (the permanent notification and the screen). */
+fun LiveMonitorState.summary(): String {
+    val session = sessions.firstOrNull { !it.ended }
+    val latest = session?.let { current -> questions.lastOrNull { it.sessionId == current.id } }
+    return when {
+        !connected -> "Connecting to AMC…"
+        asking.isNotEmpty() -> "Waiting for your answer"
+        session == null -> "Connected. No assessment is running."
+        session.inAssessment -> listOfNotNull(
+            session.profileName, session.module,
+            latest?.number?.let { number -> "question $number" + (latest.total?.let { " of $it" } ?: "") },
+        ).joinToString(" · ")
+        else -> "${session.profileName} · ready for ${session.module}"
+    }
+}

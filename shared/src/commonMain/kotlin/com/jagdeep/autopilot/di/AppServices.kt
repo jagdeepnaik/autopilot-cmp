@@ -83,6 +83,18 @@ internal class AppServices private constructor() {
                 scope = scope,
             ).also { it.start() }
         }
+    /** Live assessments on the phone (09_LIVE_ASSESSMENT_API.md); both null where it isn't offered. */
+    val liveMonitor: com.jagdeep.monitor.live.domain.LiveMonitor?
+    val liveAlerts: com.jagdeep.autopilot.notifications.LiveAlerts?
+
+    init {
+        val notifier = com.jagdeep.autopilot.platform.createLiveNotifier()
+        liveMonitor = notifier?.let { com.jagdeep.monitor.live.domain.LiveMonitor(amcSync, scope) }
+        liveAlerts = if (notifier == null || liveMonitor == null) null else com.jagdeep.autopilot.notifications.LiveAlerts(
+            amcSync, liveMonitor, notifier, createDocumentStore(LIVE_MONITOR_STORE), scope,
+        ) { progressAlerts?.requestPermission() }.also { it.start() }
+    }
+
     private val dgsTimeOrigin=kotlin.time.TimeSource.Monotonic.markNow()
     val page = PageController(
         automation = automation,
@@ -209,6 +221,7 @@ internal class AppServices private constructor() {
     companion object {
         private const val ROUTINES_STORE = "routines"
         private const val RUN_HISTORY_STORE = "run_history"
+        private const val LIVE_MONITOR_STORE = "live_monitor"
         private const val PROGRESS_ALERTS_STORE = "progress_alerts"
         private var instance: AppServices? = null
 

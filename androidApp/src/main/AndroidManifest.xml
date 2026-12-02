@@ -9,6 +9,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Live assessments: staying connected while the person turned monitoring on. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <!-- To list apps for "Only click while this app is in front" and tell which one is in front. -->
     <queries>
         <intent>
@@ -51,6 +56,16 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/input_accessibility_service" />
+        </service>
+
+        <!-- Keeps the live connection for assessments; only while the person turned monitoring on. -->
+        <service
+            android:name="com.jagdeep.autopilot.platform.LiveMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Live monitoring of an assessment the user started on their own computer" />
         </service>
 
         <!-- Checks SMY progress for notifications while the app is closed. -->

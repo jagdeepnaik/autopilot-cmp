@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -26,6 +27,8 @@ import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +74,7 @@ import com.jagdeep.monitor.kit.SupportingText
 import com.jagdeep.monitor.kit.UsageBar
 import com.jagdeep.monitor.kit.UsageLevel
 import com.jagdeep.monitor.kit.formatDateTime
+import com.jagdeep.monitor.live.domain.LiveMonitor
 import com.jagdeep.monitor.smy.domain.NOT_CHECKED
 import com.jagdeep.monitor.smy.domain.SMY_MODULE_COUNT
 import com.jagdeep.monitor.smy.domain.SmyListViewModel
@@ -92,13 +96,23 @@ fun SmyProgressScreen(
     onBack: (() -> Unit)?,
     onOpenProfile: (SmyProfile) -> Unit,
     onOpenAccount: (() -> Unit)? = null,
+    onOpenLive: (() -> Unit)? = null,
+    live: LiveMonitor? = null,
 ) {
+    val liveState = live?.state?.collectAsStateWithLifecycle()?.value
     val bars = LocalTopAppBarManager.current
     SideEffect {
         bars.value = TopAppBarState(content = {
             MonitorTopBar("SMY progress", onBack) {
                 IconButton(onClick = viewModel::refresh) {
                     Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                }
+                if (onOpenLive != null) {
+                    IconButton(onClick = onOpenLive) {
+                        BadgedBox(badge = { if (liveState?.sessions?.any { !it.ended } == true) Badge() }) {
+                            Icon(Icons.Outlined.Cast, contentDescription = "Live assessments")
+                        }
+                    }
                 }
                 if (onOpenAccount != null) {
                     IconButton(onClick = onOpenAccount) {

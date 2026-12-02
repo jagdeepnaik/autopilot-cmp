@@ -5,6 +5,8 @@ import android.app.Application
 import android.content.Context
 import android.os.Bundle
 import java.lang.ref.WeakReference
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.jagdeep.automation.AndroidAutomation
 import com.jagdeep.logger.Log
 import com.jagdeep.logger.initLoggerAndroid
@@ -29,6 +31,23 @@ object AndroidPlatform {
     /** Runs each time the app comes to the front, for example to read a permission again. */
     internal var onResumed: () -> Unit = {}
 
+    private val mutableOnScreen = MutableStateFlow(false)
+
+    /** True while a screen of the app is shown. */
+    internal val onScreen = mutableOnScreen.asStateFlow()
+
+    private val mutableOpenLive = MutableStateFlow(0L)
+
+    /** When a live assessment's notification was last tapped; the app opens that screen once for each. */
+    internal val openLiveRequests = mutableOpenLive.asStateFlow()
+
+    /** Called by the activity with each intent it was opened with. */
+    fun opened(action: String?) {
+        if (action == ACTION_OPEN_LIVE) mutableOpenLive.value = System.currentTimeMillis()
+    }
+
+    const val ACTION_OPEN_LIVE = "com.jagdeep.autopilot.OPEN_LIVE"
+
     fun init(applicationContext: Context, notificationIcon: Int) {
         context = applicationContext
         this.notificationIcon = notificationIcon
@@ -43,8 +62,9 @@ object AndroidPlatform {
             }
 
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-            override fun onActivityStarted(activity: Activity) = Unit
-            override fun onActivityStopped(activity: Activity) = Unit
+            private var startedCount = 0
+            override fun onActivityStarted(activity: Activity) { startedCount++; mutableOnScreen.value = true }
+            override fun onActivityStopped(activity: Activity) { startedCount--; mutableOnScreen.value = startedCount > 0 }
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) = Unit
         })

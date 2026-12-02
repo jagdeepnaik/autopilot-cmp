@@ -68,7 +68,10 @@ import com.jagdeep.ui.themes.Palette
 import com.jagdeep.settings.domain.AmcGate
 import com.jagdeep.settings.domain.amcGate
 import com.jagdeep.settings.ui.AmcSignInScreen
+import com.jagdeep.shared.notifications.NoBackgroundMonitoring
 import com.jagdeep.shared.notifications.NoProgressAlerts
+import com.jagdeep.autopilot.platform.openLiveRequests
+import com.jagdeep.monitor.ui.RouteMonitor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.painterResource
@@ -191,7 +194,7 @@ fun App(
                         appIcon = { if (isDesktopPlatform()) Icon(Icons.Default.Home, "Home", Modifier.size(20.dp)) else AppLogo() },
                         modifier = hostModifier,
                         extraEntries = {
-                            if (androidPhone) monitorEntryProvider(navigator, services.amcSync, account?.id.orEmpty(), routinesHere = true)
+                            if (androidPhone) monitorEntryProvider(navigator, services.amcSync, account?.id.orEmpty(), routinesHere = true, live = services.liveMonitor, background = services.liveAlerts ?: NoBackgroundMonitoring)
                         },
                     )
                 }
@@ -205,6 +208,16 @@ fun App(
                         val canReview = account?.canReviewQa == true
                         val tabs = androidTopLevelRoutes(canReview)
                         ResetOnAccountSwitch(navigationState, navigator, account?.id.orEmpty(), canReview)
+                        // A tap on a question's notification opens the live assessments, over SMY progress.
+                        val openLive by remember { openLiveRequests() }.collectAsState()
+                        var openedLive by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(0L) }
+                        LaunchedEffect(openLive) {
+                            if (openLive != openedLive && services.liveMonitor != null) {
+                                openedLive = openLive
+                                navigator.navigate(RouteMonitor.Progress)
+                                if (navigationState.backStacks[RouteMonitor.Progress]?.lastOrNull() != RouteMonitor.Live) navigator.navigate(RouteMonitor.Live)
+                            }
+                        }
                         AdaptiveNavigationScaffold(
                             selectedRoute = navigationState.topLevelRoute,
                             navigationItems = androidNavigationItems(canReview),

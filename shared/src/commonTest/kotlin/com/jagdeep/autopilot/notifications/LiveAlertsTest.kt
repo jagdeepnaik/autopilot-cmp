@@ -1,0 +1,103 @@
+package com.jagdeep.autopilot.notifications
+
+import com.jagdeep.autopilot.platform.LiveNotifier
+import com.jagdeep.monitor.live.domain.LiveMonitor
+import com.jagdeep.monitor.live.domain.LiveQuestion
+import com.jagdeep.persistence.preferences.InMemoryPreferencesStore
+import com.jagdeep.shared.amc.AmcAccount
+import com.jagdeep.shared.amc.AmcAdminResult
+import com.jagdeep.shared.amc.AmcMethod
+import com.jagdeep.shared.amc.AmcRequests
+import com.jagdeep.shared.amc.AmcStreamEvent
+import com.jagdeep.shared.amc.AmcSync
+import com.jagdeep.shared.amc.AmcSyncState
+import com.jagdeep.shared.amc.NoAmcSync
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LiveAlertsTest {
+    private class FakeAmc : AmcSync by NoAmcSync, AmcRequests {
+        override val state = MutableStateFlow(AmcSyncState(available = true, restored = true, account = AmcAccount("Rita", id = "u1")))
+        override val requests: AmcRequests get() = this
+        val events = Channel<AmcStreamEvent>(Channel.UNLIMITED)
+        override suspend fun send(method: AmcMethod, path: List<String>, query: Map<String, String>, body: String?) = AmcAdminResult.Done("{}")
+        override fun stream(path: List<String>): Flow<AmcStreamEvent> = flow { while (true) emit(events.receive()) }
+    }
+
+    private class FakeNotifier : LiveNotifier {
+        val rings = mutableListOf<String>()
+        val gone = mutableListOf<String>()
+        var running = false
+        var allowed = true
+        var cleared = 0
+        override val onScreen = MutableStateFlow(true)
+        override fun ask(question: LiveQuestion, person: String) { rings += "${question.id}:$person" }
+        override fun answered(questionId: String) { gone += questionId }
+        override fun clearAsks() { cleared++ }
+        override fun setRunning(running: Boolean, text: String): Boolean { if (running && !allowed) return false; this.running = running; return true }
+        override fun showStatus(text: String, assessmentRunning: Boolean) = Unit
+        override fun batteryRestricted() = true
+        override fun openBatterySettings() = Unit
+    }
+
+    private class Setup(scope: TestScope, saved: String = "") {
+        val amc = FakeAmc()
+        val notifier = FakeNotifier()
+        val store = InMemoryPreferencesStore(saved)
+        var permissionAsked = 0
+        val alerts = LiveAlerts(amc, LiveMonitor(amc, scope.backgroundScope), notifier, store, scope.backgroundScope) { permissionAsked++ }.also { it.start() }
+    }
+
+    private fun ask(status: String) = AmcStreamEvent("question", """{"question":{"id":"q1","sessionId":"s1","question":"Which?","options":["One","Two"],"status":"$status"}}""")
+    private val snapshot = AmcStreamEvent("snapshot", """{"sessions":[{"id":"s1","profileName":"Asha","module":"M","phase":"assessment"}],"questions":[]}""")
+
+    @Test fun a_question_rings_every_thirty_seconds_until_it_is_answered() = runTest {
+        val setup = Setup(this); runCurrent()
+        setup.amc.events.trySend(snapshot); setup.amc.events.trySend(ask("open")); runCurrent()
+        assertEquals(listOf("q1:Asha"), setup.notifier.rings)
+        advanceTimeBy(61_000); runCurrent()
+        assertEquals(3, setup.notifier.rings.size)
+        setup.amc.events.trySend(ask("answered")); runCurrent()
+        assertEquals(listOf("q1"), setup.notifier.gone)
+        advanceTimeBy(120_000); runCurrent()
+        assertEquals(3, setup.notifier.rings.size)
+    }
+
+    @Test fun monitoring_in_the_background_is_kept_and_follows_the_sign_in() = runTest {
+        val setup = Setup(this); runCurrent()
+        assertEquals(false, setup.notifier.running)
+        setup.alerts.setEnabled(true); runCurrent()
+        assertEquals(true, setup.notifier.running)
+        assertEquals(1, setup.permissionAsked)
+        assertEquals(LiveAlerts.ON, setup.store.data.value)
+        setup.amc.state.value = setup.amc.state.value.copy(account = null); runCurrent()
+        assertEquals(false, setup.notifier.running, "signed out")
+        setup.amc.state.value = setup.amc.state.value.copy(account = AmcAccount("Rita", id = "u1")); runCurrent()
+        assertEquals(true, setup.notifier.running, "the choice stays")
+        setup.alerts.setEnabled(false); runCurrent()
+        assertEquals(false, setup.notifier.running)
+    }
+
+    @Test fun when_the_phone_refuses_it_says_so_and_tries_again_when_the_app_is_opened() = runTest {
+        val setup = Setup(this, saved = LiveAlerts.ON)
+        setup.notifier.onScreen.value = false
+        setup.notifier.allowed = false; runCurrent()
+        assertNotNull(setup.alerts.state.value.problem)
+        setup.notifier.allowed = true
+        setup.notifier.onScreen.value = true; runCurrent()
+        assertEquals(true, setup.notifier.running)
+        assertNull(setup.alerts.state.value.problem)
+    }
+}
