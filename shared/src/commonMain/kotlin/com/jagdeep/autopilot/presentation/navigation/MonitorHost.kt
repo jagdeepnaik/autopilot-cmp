@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdsClick
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,11 +32,15 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.jagdeep.autopilot.platform.openLiveRequests
+import com.jagdeep.monitor.live.domain.LiveMonitor
 import com.jagdeep.monitor.ui.MONITOR_ROUTES
 import com.jagdeep.monitor.ui.RouteMonitor
 import com.jagdeep.monitor.ui.monitorEntryProvider
 import com.jagdeep.monitor.ui.monitorTopLevelRoutes
 import com.jagdeep.shared.amc.AmcSync
+import com.jagdeep.shared.notifications.BackgroundMonitoring
+import com.jagdeep.shared.notifications.NoBackgroundMonitoring
 import com.jagdeep.shared.notifications.NoProgressAlerts
 import com.jagdeep.shared.notifications.ProgressAlerts
 import com.jagdeep.ui.components.AdaptiveNavigationScaffold
@@ -50,7 +55,7 @@ import kotlinx.coroutines.launch
  * are in App). [account] is the signed-in account's id; [topBar] is the bar the current screen set.
  */
 @Composable
-fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Composable () -> Unit, modifier: Modifier = Modifier, alerts: ProgressAlerts = NoProgressAlerts) {
+fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Composable () -> Unit, modifier: Modifier = Modifier, alerts: ProgressAlerts = NoProgressAlerts, live: LiveMonitor? = null, background: BackgroundMonitoring = NoBackgroundMonitoring) {
     val navigationState = rememberNavigationState(RouteMonitor.Progress, MONITOR_ROUTES)
     val navigator = remember(navigationState) { Navigator(navigationState) }
     val tabs = monitorTopLevelRoutes(canReview)
@@ -62,7 +67,8 @@ fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Comp
             put(RouteMonitor.Account, MainNavigationItem("Account", Icons.Outlined.AccountCircle))
         }
     }
-    val stacks = navigationState.rememberDecoratedStacks(entryProvider { monitorEntryProvider(navigator, amc, account, alerts = alerts) })
+    val stacks = navigationState.rememberDecoratedStacks(entryProvider { monitorEntryProvider(navigator, amc, account, alerts = alerts, live = live, background = background) })
+    if (live != null) OpenLiveWhenAsked(navigationState, navigator)
     AdaptiveNavigationScaffold(
         selectedRoute = navigationState.topLevelRoute,
         navigationItems = items,
@@ -109,6 +115,20 @@ fun ResetOnAccountSwitch(navigationState: NavigationState, navigator: Navigator,
     }
     LaunchedEffect(canReview) {
         if (!canReview && navigationState.topLevelRoute == RouteMonitor.Review) navigator.navigate(RouteMonitor.Progress)
+    }
+}
+
+/** A tap on a question's notification opens the live assessments, over SMY progress; once for each tap. */
+@Composable
+internal fun OpenLiveWhenAsked(navigationState: NavigationState, navigator: Navigator) {
+    val asked by remember { openLiveRequests() }.collectAsState()
+    var opened by rememberSaveable { mutableStateOf(0L) }
+    LaunchedEffect(asked) {
+        if (asked != opened) {
+            opened = asked
+            navigator.navigate(RouteMonitor.Progress)
+            if (navigationState.backStacks[RouteMonitor.Progress]?.lastOrNull() != RouteMonitor.Live) navigator.navigate(RouteMonitor.Live)
+        }
     }
 }
 

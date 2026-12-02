@@ -44,6 +44,7 @@ import autopilot.shared.generated.resources.autopilot_logo
 import com.jagdeep.autopilot.presentation.navigation.AdminOnPhoneScreen
 import com.jagdeep.autopilot.presentation.navigation.AppNavHost
 import com.jagdeep.autopilot.presentation.navigation.MonitorHost
+import com.jagdeep.autopilot.presentation.navigation.OpenLiveWhenAsked
 import com.jagdeep.autopilot.presentation.navigation.ResetOnAccountSwitch
 import com.jagdeep.autopilot.presentation.navigation.androidNavigationItems
 import com.jagdeep.autopilot.presentation.navigation.androidTopLevelRoutes
@@ -70,8 +71,6 @@ import com.jagdeep.settings.domain.amcGate
 import com.jagdeep.settings.ui.AmcSignInScreen
 import com.jagdeep.shared.notifications.NoBackgroundMonitoring
 import com.jagdeep.shared.notifications.NoProgressAlerts
-import com.jagdeep.autopilot.platform.openLiveRequests
-import com.jagdeep.monitor.ui.RouteMonitor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.painterResource
@@ -209,15 +208,7 @@ fun App(
                         val tabs = androidTopLevelRoutes(canReview)
                         ResetOnAccountSwitch(navigationState, navigator, account?.id.orEmpty(), canReview)
                         // A tap on a question's notification opens the live assessments, over SMY progress.
-                        val openLive by remember { openLiveRequests() }.collectAsState()
-                        var openedLive by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(0L) }
-                        LaunchedEffect(openLive) {
-                            if (openLive != openedLive && services.liveMonitor != null) {
-                                openedLive = openLive
-                                navigator.navigate(RouteMonitor.Progress)
-                                if (navigationState.backStacks[RouteMonitor.Progress]?.lastOrNull() != RouteMonitor.Live) navigator.navigate(RouteMonitor.Live)
-                            }
-                        }
+                        if (services.liveMonitor != null) OpenLiveWhenAsked(navigationState, navigator)
                         AdaptiveNavigationScaffold(
                             selectedRoute = navigationState.topLevelRoute,
                             navigationItems = androidNavigationItems(canReview),
@@ -225,7 +216,7 @@ fun App(
                             topBar = { topAppBar.content() },
                         ) { padding -> navHost(Modifier.fillMaxSize().padding(padding), tabs) }
                     } else {
-                        MonitorHost(services.amcSync, canReview = account?.canReviewQa == true, account = account?.id.orEmpty(), topBar = { topAppBar.content() }, alerts = services.progressAlerts ?: NoProgressAlerts)
+                        MonitorHost(services.amcSync, canReview = account?.canReviewQa == true, account = account?.id.orEmpty(), topBar = { topAppBar.content() }, alerts = services.progressAlerts ?: NoProgressAlerts, live = services.liveMonitor, background = services.liveAlerts ?: NoBackgroundMonitoring)
                     }
                 } else {
                     val shellModel = remember(services) { ShellModel(services.controller, services.routines) }

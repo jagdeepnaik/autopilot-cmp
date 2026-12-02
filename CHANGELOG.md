@@ -13,7 +13,7 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
   When the bank has no answer, the question and its options go to your phone and your answer is selected here. An
   assessment starts only while your phone is connected. On Android, SMY progress → Live assessments shows every
   question as it happens, rings until a waiting one is answered, and can stay connected with the app closed. iPhone
-  follows in a later version.
+  has the same screen, connected only while AutoPilot is open on it.
 - **Desktop:** the routine picker, Start and Stop are no longer in the top bar; use the Routines page or the hot key.
 - **Phone:** SMY progress is redesigned (a card per person, and their figures, computers and module steps), every tab but
   the first has a back arrow, and a tapped tab lights up at once.

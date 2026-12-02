@@ -10,9 +10,15 @@ internal interface LiveNotifier {
     fun answered(questionId: String)
     fun clearAsks()
 
+    /** Whether this phone can stay connected with the app closed at all (not iPhone, which has no push service here). */
+    val canRunInBackground: Boolean
+
     /** Starts or stops staying connected; false when the phone refused to start it now. */
     fun setRunning(running: Boolean, text: String): Boolean
     fun showStatus(text: String, assessmentRunning: Boolean)
+
+    /** Keeps the display on while the app is on screen, where locking the phone would end the connection. */
+    fun keepScreenOn(on: Boolean) = Unit
 
     fun batteryRestricted(): Boolean
     fun openBatterySettings()
@@ -24,5 +30,5 @@ internal interface LiveNotifier {
 /** When a live assessment's notification was last tapped (0: never). */
 internal expect fun openLiveRequests(): StateFlow<Long>
 
-/** Null where live assessments aren't offered (desktop; iPhone until its own phase). */
+/** Null where live assessments aren't offered (desktop). */
 internal expect fun createLiveNotifier(): LiveNotifier?

@@ -95,6 +95,13 @@ private fun ConnectionCard(state: LiveMonitorState, background: BackgroundMonito
         subtitle = state.summary(),
         trailing = { StatusBadge(if (state.connected) "Live" else "Offline", if (state.connected) BadgeTone.Positive else BadgeTone.Attention) },
     ) {
+        if (!kept.offered) {
+            SupportingText(
+                "Keep AutoPilot open on screen during an assessment: a question can reach this phone only then. " +
+                    "The display stays on while an assessment is connected.",
+            )
+            return@SectionCard
+        }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = kept.enabled, role = Role.Switch, onValueChange = background::setEnabled),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

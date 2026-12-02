@@ -176,7 +176,8 @@ class KtorAmcApi(
     }
 
     /** AMC sends a heartbeat every 15 seconds; a connection silent for [STREAM_SILENCE_MILLIS] is dead. */
-    override fun stream(accessToken: String, path: List<String>): kotlinx.coroutines.flow.Flow<AmcStreamEvent> = kotlinx.coroutines.flow.flow {
+    // A channel flow: on iPhone Ktor runs the block below in its own context, where a plain flow may not emit.
+    override fun stream(accessToken: String, path: List<String>): kotlinx.coroutines.flow.Flow<AmcStreamEvent> = kotlinx.coroutines.flow.channelFlow {
         require(path.isNotEmpty() && path.first() != "auth" && path.none { it.isEmpty() || it == "." || it == ".." })
         client.prepareRequest {
             method = HttpMethod.Get
@@ -204,7 +205,7 @@ class KtorAmcApi(
                 when {
                     line.startsWith("event: ") -> event = line.substring(7)
                     line.startsWith("data: ") -> data = line.substring(6)
-                    line.isEmpty() && event.isNotEmpty() -> { emit(AmcStreamEvent(event, data)); event = ""; data = "" }
+                    line.isEmpty() && event.isNotEmpty() -> { send(AmcStreamEvent(event, data)); event = ""; data = "" }
                 }
             }
         }

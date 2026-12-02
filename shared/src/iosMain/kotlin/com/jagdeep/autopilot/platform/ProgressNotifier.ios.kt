@@ -25,8 +25,10 @@ import platform.UserNotifications.UNMutableNotificationContent
 import platform.UserNotifications.UNNotification
 import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
+import platform.UserNotifications.UNNotificationPresentationOptionSound
 import platform.UserNotifications.UNNotificationPresentationOptions
 import platform.UserNotifications.UNNotificationRequest
+import platform.UserNotifications.UNNotificationResponse
 import platform.UserNotifications.UNNotificationSound
 import platform.UserNotifications.UNUserNotificationCenter
 import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
@@ -34,6 +36,7 @@ import platform.darwin.NSObject
 
 /** Also in Info.plist (BGTaskSchedulerPermittedIdentifiers). */
 private const val TASK_ID = "com.jagdeep.autopilot.progress-check"
+private const val PROGRESS_NOTICE_PREFIX = "smy-"
 private const val CHECK_AFTER_SECONDS = 15.0 * 60
 
 private var backgroundChecks = false
@@ -42,13 +45,6 @@ internal actual fun createProgressNotifier(): ProgressNotifier? = IosProgressNot
 
 private object IosProgressNotifier : ProgressNotifier {
     private val center = UNUserNotificationCenter.currentNotificationCenter()
-
-    // Held here: the center keeps only a weak reference.
-    private val delegate = ForegroundDelegate()
-
-    init {
-        center.delegate = delegate
-    }
 
     override suspend fun allowed(): Boolean = suspendCancellableCoroutine { continuation ->
         center.getNotificationSettingsWithCompletionHandler { settings ->
@@ -72,11 +68,14 @@ private object IosProgressNotifier : ProgressNotifier {
             setSound(UNNotificationSound.defaultSound)
         }
         // The same identifier replaces the person's earlier notice.
-        center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier("smy-${notice.id}", content, null), null)
+        center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(PROGRESS_NOTICE_PREFIX + notice.id, content, null), null)
     }
 
     override fun clear() {
-        center.removeAllDeliveredNotifications()
+        center.getDeliveredNotificationsWithCompletionHandler { delivered ->
+            val ids = delivered.identifiers().filter { it.startsWith(PROGRESS_NOTICE_PREFIX) }
+            if (ids.isNotEmpty()) center.removeDeliveredNotificationsWithIdentifiers(ids)
+        }
     }
 
     @OptIn(ExperimentalForeignApi::class)
@@ -86,14 +85,30 @@ private object IosProgressNotifier : ProgressNotifier {
     }
 }
 
-/** Shows a notice as a banner while the app is open too. */
+internal fun List<*>?.identifiers(): List<String> = orEmpty().filterIsInstance<UNNotification>().map { it.request.identifier }
+
+// Held here: the center keeps only a weak reference.
+private val notificationDelegate = ForegroundDelegate()
+
+/** Shows a notice as a banner while the app is open too, ringing for a question; a tap on a question opens it. */
 private class ForegroundDelegate : NSObject(), UNUserNotificationCenterDelegateProtocol {
     override fun userNotificationCenter(
         center: UNUserNotificationCenter,
         willPresentNotification: UNNotification,
         withCompletionHandler: (UNNotificationPresentationOptions) -> Unit,
     ) {
-        withCompletionHandler(UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionList)
+        val banner = UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionList
+        val question = willPresentNotification.request.identifier.startsWith(LIVE_NOTICE_PREFIX)
+        withCompletionHandler(if (question) banner or UNNotificationPresentationOptionSound else banner)
+    }
+
+    override fun userNotificationCenter(
+        center: UNUserNotificationCenter,
+        didReceiveNotificationResponse: UNNotificationResponse,
+        withCompletionHandler: () -> Unit,
+    ) {
+        if (didReceiveNotificationResponse.notification.request.identifier.startsWith(LIVE_NOTICE_PREFIX)) openLiveNow()
+        withCompletionHandler()
     }
 }
 
@@ -111,6 +126,9 @@ private fun submitProgressCheck() {
  * app leaves the screen and after each check. iOS decides when it really runs.
  */
 fun registerProgressChecks() {
+    // Before launching finishes too: so a tap that opens the app and its first appearance on screen aren't missed.
+    UNUserNotificationCenter.currentNotificationCenter().delegate = notificationDelegate
+    watchOnScreen()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     BGTaskScheduler.sharedScheduler.registerForTaskWithIdentifier(TASK_ID, null) { task ->
         if (task == null) return@registerForTaskWithIdentifier

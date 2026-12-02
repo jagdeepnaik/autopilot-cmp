@@ -36,7 +36,9 @@ class LiveAlertsTest {
         override fun stream(path: List<String>): Flow<AmcStreamEvent> = flow { while (true) emit(events.receive()) }
     }
 
-    private class FakeNotifier : LiveNotifier {
+    private class FakeNotifier(override val canRunInBackground: Boolean = true) : LiveNotifier {
+        var screenKeptOn = false
+        override fun keepScreenOn(on: Boolean) { screenKeptOn = on }
         val rings = mutableListOf<String>()
         val gone = mutableListOf<String>()
         var running = false
@@ -52,9 +54,9 @@ class LiveAlertsTest {
         override fun openBatterySettings() = Unit
     }
 
-    private class Setup(scope: TestScope, saved: String = "") {
+    private class Setup(scope: TestScope, saved: String = "", canRunInBackground: Boolean = true) {
         val amc = FakeAmc()
-        val notifier = FakeNotifier()
+        val notifier = FakeNotifier(canRunInBackground)
         val store = InMemoryPreferencesStore(saved)
         var permissionAsked = 0
         val alerts = LiveAlerts(amc, LiveMonitor(amc, scope.backgroundScope), notifier, store, scope.backgroundScope) { permissionAsked++ }.also { it.start() }
@@ -99,5 +101,27 @@ class LiveAlertsTest {
         setup.notifier.onScreen.value = true; runCurrent()
         assertEquals(true, setup.notifier.running)
         assertNull(setup.alerts.state.value.problem)
+    }
+
+    @Test fun a_phone_that_cannot_stay_connected_never_tries_and_is_not_asked() = runTest {
+        val setup = Setup(this, saved = LiveAlerts.ON, canRunInBackground = false); runCurrent()
+        setup.alerts.setEnabled(true); runCurrent()
+        assertEquals(false, setup.alerts.state.value.offered)
+        assertEquals(false, setup.alerts.state.value.enabled)
+        assertEquals(false, setup.notifier.running)
+        assertNull(setup.alerts.state.value.problem)
+    }
+
+    @Test fun the_screen_stays_on_only_while_shown_and_a_connected_computer_has_an_assessment() = runTest {
+        val setup = Setup(this, canRunInBackground = false); runCurrent()
+        assertEquals(false, setup.notifier.screenKeptOn)
+        setup.amc.events.trySend(snapshot); runCurrent()
+        assertEquals(true, setup.notifier.screenKeptOn)
+        setup.amc.events.trySend(AmcStreamEvent("session", """{"session":{"id":"s1","phase":"assessment","computerConnected":false}}""")); runCurrent()
+        assertEquals(false, setup.notifier.screenKeptOn, "the computer is gone")
+        setup.amc.events.trySend(snapshot); runCurrent()
+        assertEquals(true, setup.notifier.screenKeptOn)
+        setup.notifier.onScreen.value = false; runCurrent()
+        assertEquals(false, setup.notifier.screenKeptOn, "not on screen")
     }
 }

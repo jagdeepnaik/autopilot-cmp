@@ -60,7 +60,7 @@ assessment passed, a certificate saved, all ten modules finished. One notice per
   names). The first look at an account or a person is silent. A failed check changes nothing.
 - A person's name is hidden on a locked Android screen that hides private notifications.
 
-## Live assessments (Android)
+## Live assessments (Android and iPhone)
 
 SMY progress → **Live assessments** (contract 09; owner decision, 2 December 2026) shows the assessments running on this
 account's own computers, and asks for the answers their bank doesn't have.
@@ -73,12 +73,16 @@ account's own computers, and asks for the answers their bank doesn't have.
   account's phones wins.
 - **Battery:** the phone may still stop AutoPilot; the screen offers the app's battery settings while it is restricted.
 - The admin has none (the phone app isn't for the admin); another account on the phone is connected only while it is the
-  one in use. iPhone isn't offered it yet (`createLiveNotifier` is null there).
+  one in use.
+- **iPhone** (no push service; owner decision, 2 December 2026): the same screen and ringing, but connected only while
+  AutoPilot is open on screen. "Keep monitoring with the app closed" isn't offered (`canRunInBackground` is false). The
+  display stays on while a computer's assessment is connected, because locking the phone ends the connection; leaving
+  the app ends it at once and removes its question notifications.
 
 ## Code
 
 - `feature/monitor/…/live/`: the client and the screen; `shared/…/notifications/LiveAlerts.kt` (ringing, background);
-  `shared/androidMain/…/platform/LiveNotifier.android.kt` (notifications and the service).
+  `shared/androidMain/…/platform/LiveNotifier.android.kt` (notifications and the service), `LiveNotifier.ios.kt`.
 
 - `feature/monitor/…/smy/domain/ProgressNotices.kt` (what is news), `shared/…/notifications/SmyProgressAlerts.kt` (the
   checks), `shared/…/platform/ProgressNotifier.*` (the phone), `feature/shared/…/notifications/ProgressAlerts.kt` (the

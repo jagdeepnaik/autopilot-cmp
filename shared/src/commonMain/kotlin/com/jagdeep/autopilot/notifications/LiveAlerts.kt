@@ -31,13 +31,13 @@ internal class LiveAlerts(
     private val scope: CoroutineScope,
     private val requestPermission: () -> Unit,
 ) : BackgroundMonitoring {
-    private val mutableState = MutableStateFlow(BackgroundMonitoringState())
+    private val mutableState = MutableStateFlow(BackgroundMonitoringState(offered = notifier.canRunInBackground))
     override val state = mutableState.asStateFlow()
 
     fun start() {
         monitor.start()
         scope.launch {
-            val enabled = runCatching { store.data.first() }.getOrNull() == ON
+            val enabled = notifier.canRunInBackground && runCatching { store.data.first() }.getOrNull() == ON
             mutableState.update { it.copy(enabled = enabled, batteryRestricted = notifier.batteryRestricted()) }
             launch {
                 notifier.onScreen.collect { shown ->
@@ -54,6 +54,11 @@ internal class LiveAlerts(
             launch {
                 monitor.state.map { it.summary() to it.sessions.any { session -> session.inAssessment } }.distinctUntilChanged()
                     .collect { (text, running) -> if (monitorRunning) notifier.showStatus(text, running) }
+            }
+            launch {
+                combine(monitor.state, notifier.onScreen) { state, shown ->
+                    shown && state.connected && state.sessions.any { !it.ended && it.computerConnected }
+                }.distinctUntilChanged().collect(notifier::keepScreenOn)
             }
             launch { ring() }
         }
@@ -85,6 +90,7 @@ internal class LiveAlerts(
     }
 
     override fun setEnabled(enabled: Boolean) {
+        if (!notifier.canRunInBackground) return
         mutableState.update { it.copy(enabled = enabled, batteryRestricted = notifier.batteryRestricted()) }
         scope.launch { store.save(if (enabled) ON else "") }
         if (enabled) requestPermission()

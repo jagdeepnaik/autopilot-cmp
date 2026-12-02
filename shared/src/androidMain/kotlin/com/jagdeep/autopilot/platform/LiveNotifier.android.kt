@@ -32,6 +32,7 @@ internal actual fun openLiveRequests(): kotlinx.coroutines.flow.StateFlow<Long> 
 private class AndroidLiveNotifier(private val context: Context) : LiveNotifier {
     private val manager = context.getSystemService(NotificationManager::class.java)
     override val onScreen = AndroidPlatform.onScreen
+    override val canRunInBackground = true
 
     private fun canPost() = manager.areNotificationsEnabled() &&
         (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)

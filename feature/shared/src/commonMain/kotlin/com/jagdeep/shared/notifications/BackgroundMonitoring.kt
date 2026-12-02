@@ -3,7 +3,7 @@ package com.jagdeep.shared.notifications
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Keeps live assessments connected while the app isn't on screen (09_LIVE_ASSESSMENT_API.md); Android. */
+/** Keeps live assessments connected while the app isn't on screen (09_LIVE_ASSESSMENT_API.md). */
 interface BackgroundMonitoring {
     val state: StateFlow<BackgroundMonitoringState>
     fun setEnabled(enabled: Boolean)
@@ -13,6 +13,8 @@ interface BackgroundMonitoring {
 }
 
 data class BackgroundMonitoringState(
+    /** False where the phone can't stay connected with the app closed (iPhone): the choice isn't offered. */
+    val offered: Boolean = true,
     val enabled: Boolean = false,
     /** The phone may stop the app to save battery. */
     val batteryRestricted: Boolean = false,
