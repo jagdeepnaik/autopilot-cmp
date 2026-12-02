@@ -19,6 +19,9 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
   says the assessments are finished while one isn't.
 - **Video totals:** each module shows its videos of all its videos (16; Physical Wellness 24, Social Wellness 20), and
   a person their videos of all 172, on the phone and on the desktop.
+- **SMY videos** never use Chrome's debugger any more, so "started debugging this browser" no longer appears on the
+  course. If Chrome refuses to play with sound, AutoPilot asks you to click once on the page, as before. Reload the
+  extension in Chrome (1.16.1).
 - **Certificates:** each PDF is copied to the profile's folder and checked (a whole PDF, and not another module's);
   Chrome's own file stays in Downloads. While Chrome is still writing or checking it AutoPilot waits, a download that
   never arrives is asked for again up to three times, and only then are you asked.

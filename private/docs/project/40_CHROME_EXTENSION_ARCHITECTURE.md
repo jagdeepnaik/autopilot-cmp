@@ -143,7 +143,7 @@ The source files are bundled under [`shared/src/jvmMain/resources/chrome-extensi
 The manifest currently grants only the permissions needed by the extension:
 
 - `alarms` keeps the service worker recoverable;
-- `debugger` supports the controlled DGS/native-click path and the Sagar Mein Yog video-play click;
+- `debugger` supports the controlled DGS/native-click path only, never Sagar Mein Yog;
 - `scripting` puts `course-automation.js` back into an open sagarmeinyog.com tab whose copy was cut off by an extension reload or update (only that file, only that site);
 - `http://127.0.0.1:47613/*` permits the local bridge calls, and `https://sagarmeinyog.com/*` the course tab.
 

@@ -326,21 +326,6 @@
           success = !node.paused;
           if (!success) problem = 'pausedAgain';
         } catch (error) { problem = playProblem(error); }
-        // Linux Chrome can reject script-initiated video playback after the AutoPilot window
-        // takes focus. Ask the worker for a tightly validated browser-level click only for this
-        // current video/action; it creates the user activation that the player requires.
-        if (!success && window === window.top) {
-          try {
-            const fallback = await send({
-              type: 'courseBrowserPlay', session, document: documentId,
-              request: action.request, element: action.element,
-            });
-            if (fallback?.accepted) {
-              await sleep(250);
-              success = !node.paused;
-            }
-          } catch {}
-        }
         if (success) problem = null;
       } else if ((action.kind === 'click' && !/quiz|assessment|exam|submit|delete|purchase/i.test(label(node))) || progressActionAllowed(action, node) || assessmentActionAllowed(action, node)) {
         node.scrollIntoView({ block: 'center' });
@@ -423,16 +408,6 @@
       if (!ticking && Date.now() - lastTickAt >= 1500) tick(); // Only when its own timer is running late.
       return false;
     }
-    if (message?.type !== 'courseResolvePlay') return false;
-    const node = elements.get(message.element);
-    if (message.session !== session || message.document !== documentId || !node?.isConnected ||
-      node.tagName !== 'VIDEO' || !visible(node) || node.paused !== true) {
-      respond(null);
-      return false;
-    }
-    const rect = node.getBoundingClientRect();
-    if (rect.width < 16 || rect.height < 16) { respond(null); return false; }
-    respond({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, width: innerWidth, height: innerHeight });
     return false;
   });
   // Runs every second on its own timer, and also when the worker wakes it (Chrome slows the timers

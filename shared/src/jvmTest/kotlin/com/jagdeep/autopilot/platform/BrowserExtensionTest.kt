@@ -114,6 +114,14 @@ class BrowserExtensionTest {
     }
 
     @Test
+    fun `Sagar Mein Yog never uses the Chrome debugger`() {
+        // Owner decision, 2 December 2026: its "started debugging this browser" bar disturbs the course page.
+        listOf("background.js", "content.js", "course-automation-background.js", "course-automation.js").forEach { script ->
+            assertTrue("chrome.debugger" !in bundled(script) && "courseBrowserPlay" !in bundled(script), script)
+        }
+    }
+
+    @Test
     fun `SMY helper survives an extension reload, a hidden tab and a lost reply`() {
         val course = bundled("course-automation.js")
         // A cut-off copy (or a pre-1.16 `true` flag) is replaced; a working copy is kept.

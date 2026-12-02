@@ -327,9 +327,9 @@ This stops **web pages** from driving the app. It doesn't stop **another program
 
 ## 8. The Chrome extension
 
-The files are in `shared/src/jvmMain/resources/chrome-extension/` and ship inside the app (version **1.16.0**, "AutoPilot Page Helper"). At every start the app writes them to `~/.autopilot/extensions/chrome/`, rewriting only changed files, and Chrome loads them from there as an unpacked extension. After an update, press reload on the extension in `chrome://extensions`; Settings shows the bundled and running versions.
+The files are in `shared/src/jvmMain/resources/chrome-extension/` and ship inside the app (version **1.16.1**, "AutoPilot Page Helper"). At every start the app writes them to `~/.autopilot/extensions/chrome/`, rewriting only changed files, and Chrome loads them from there as an unpacked extension. After an update, press reload on the extension in `chrome://extensions`; Settings shows the bundled and running versions.
 
-**Permissions:** `alarms`; `debugger`, used only for DGS navigation (it attaches to the bound, foreground DGS tab for one pending request, then detaches, and is never used to read pages or network traffic) and for the Sagar Mein Yog video-play click; `scripting`, used only to put `course-automation.js` back into an open sagarmeinyog.com tab whose copy was cut off (see [reloading the extension](#reloading-the-extension)); and `host_permissions` for `127.0.0.1:47613` and `sagarmeinyog.com` only. `content.js` runs on all pages, because Scroll and click works on whichever page you use; the course scripts run only on their sites (sagarmeinyog.com, DGS and its YouTube embeds). A test confirms the only address in the scripts is the local one.
+**Permissions:** `alarms`; `debugger`, used only for DGS navigation (it attaches to the bound, foreground DGS tab for one pending request, then detaches, and is never used to read pages or network traffic), never for Sagar Mein Yog (owner decision, 2 December 2026); `scripting`, used only to put `course-automation.js` back into an open sagarmeinyog.com tab whose copy was cut off (see [reloading the extension](#reloading-the-extension)); and `host_permissions` for `127.0.0.1:47613` and `sagarmeinyog.com` only. `content.js` runs on all pages, because Scroll and click works on whichever page you use; the course scripts run only on their sites (sagarmeinyog.com, DGS and its YouTube embeds). A test confirms the only address in the scripts is the local one.
 
 ### Two scripts, two roles
 
@@ -673,10 +673,10 @@ With **Stop for videos** on, `content.js` does this on each tick (`checkVideos`)
 
 The app decides; `course-automation.js` carries out one `play` action at a time:
 
-- **Paused or not started:** press the player's own Play or Resume control if it has one, otherwise call `play()`. If `play()` is refused, or the video pauses again within 150 ms, the page asks the worker for one real click on the centre of that video (through `debugger`, top frame only). A failure is reported with its reason, and the app retries every 5 seconds. A `notAllowed` refusal (Chrome's autoplay rule) shows "Chrome blocked playback with sound. Click once on the course page in Chrome".
+- **Paused or not started:** press the player's own Play or Resume control if it has one, otherwise call `play()`. If `play()` is refused, or the video pauses again within 150 ms, the failure is reported with its reason, and the app retries every 5 seconds. A `notAllowed` refusal (Chrome's autoplay rule) shows "Chrome blocked playback with sound. Click once on the course page in Chrome".
 - **"Playing" but its time doesn't move for 20 seconds** (a stalled stream or player): the app sends `play` with `restart`, and the page pauses the video and plays it again, at most once a minute per video. If that doesn't help, the stall recovery reloads the page.
 - **A replaced player:** each tick reads the page again and gives elements new ids, so a play request for an element that's gone fails and is retried on the new one.
-- **Videos in another site's frame** are seen (state only) and `play()` is tried there, but the real-click fallback works only for a video in the page itself.
+- **Videos in another site's frame** are seen (state only) and `play()` is tried there.
 - **Muting is never used.** Chrome would allow muted autoplay, but whether a muted video counts for the course is the owner's decision, so the app reports the refusal instead.
 
 ### Chrome's autoplay rules
