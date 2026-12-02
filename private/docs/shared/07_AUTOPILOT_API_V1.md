@@ -42,6 +42,7 @@ what each route does stay where they are: [01_QA_SYNC_API.md](01_QA_SYNC_API.md)
 | `POST /diagnostics/runs` | `POST /api/diagnostics/runs` | yes |
 | `PUT /smy/profiles` | none (new in this namespace only, [08](08_SMY_PROGRESS_API.md#sending-progress-autopilot)) | yes |
 | `GET /smy/profiles`, `GET /smy/profiles/:id` | `GET /api/smy/profiles…`, but scoped to the caller ([08](08_SMY_PROGRESS_API.md#reading-progress-in-autopilot)) | yes |
+| `…/live/…` | none (new in this namespace only, [09](09_LIVE_ASSESSMENT_API.md)) | yes, own account |
 | `GET`, `POST`, `PATCH /admin/accounts…`, `GET`, `POST /admin/machines…` | the same under `/api/admin` | yes, admin |
 
 Anything else of the shared API (for example `GET /api/qa/submissions`) is also reachable under the namespace with the

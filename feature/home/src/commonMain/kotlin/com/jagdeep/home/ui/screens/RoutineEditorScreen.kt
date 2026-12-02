@@ -179,6 +179,12 @@ fun RoutineEditorScreen(viewModel: RoutineEditorViewModel, onBack: () -> Unit) {
                             Triple(com.jagdeep.home.domain.AssessmentMode.Automatic, "Automatic", "Automatically start, answer and submit unfinished assessments. Videos first still asks once before the assessment pass. Unknown questions pause; failed retries need your choice."),
                         )
                         ChoiceSetting("Assessment mode",draft.assessmentMode,modes) { mode -> update { it.copy(assessmentMode=mode) } }
+                        // Manual mode leaves the whole assessment to the person in Chrome.
+                        if (draft.assessmentMode != com.jagdeep.home.domain.AssessmentMode.Manual) ListItem(
+                            headlineContent = { Text("Answer and monitor remotely") },
+                            supportingContent = { Text("Shows each assessment live in AutoPilot on your phone and asks you there when the bank has no answer. An assessment starts only while your phone is connected, signed in to the same AMC account. Questions and options are sent to AMC and kept 7 days.") },
+                            trailingContent = { Switch(checked = draft.remoteAssist, onCheckedChange = { enabled -> update { it.copy(remoteAssist = enabled) } }) },
+                        )
                     }
                     // No Q&A bank choice: SMY always uses the SMY bank that AMC keeps current (owner decision, 2 December 2026).
                     Group("Help and history")

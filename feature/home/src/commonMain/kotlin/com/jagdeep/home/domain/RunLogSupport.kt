@@ -39,6 +39,7 @@ internal fun runLogSettings(routine: Routine): Map<String, Any?> = when (routine
         "answerAssessments" to routine.answerAssessments,
         "answerQuizzes" to routine.answerQuizzes,
         "autoDownloadCertificates" to routine.autoDownloadCertificates,
+        "remoteAssist" to routine.remoteAssist,
     )
     is DgsELearningRoutine -> mapOf(
         "requiredHours" to routine.requiredHours,

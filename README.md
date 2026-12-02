@@ -14,7 +14,7 @@ Built with Kotlin Multiplatform and Compose Multiplatform. macOS and Windows com
 - **Only in one app:** pause automatically unless a chosen app, such as Google Chrome, is in front.
 - **Activity:** what ran, how many clicks it made, and why it stopped.
 - **One page for every routine:** the Routines page holds click routines, multi-point clicks, scroll and click routines and Sagar Mein Yog automation routines. Choose the kind with **New routine**. Only one routine runs at a time.
-- **Desktop layout:** the current page icon/Back button, title and page actions live in the window toolbar beside the routine picker and Start/Stop controls. The page has no duplicate title row. Hover over the sidebar’s empty middle area for a horizontal resize cursor; click to toggle, or use keyboard focus and Enter. Its colours follow the app’s theme.
+- **Desktop layout:** the current page icon/Back button, title and page actions live in the window toolbar. The page has no duplicate title row. Hover over the sidebar’s empty middle area for a horizontal resize cursor; click to toggle, or use keyboard focus and Enter. Its colours follow the app’s theme.
 - **Share routines:** use **Settings → Routine files** to import files or export selected routines (all are selected by default) to a `.autopilot.json` file, and import a file someone sent you. Imported routines are added alongside yours, and anything the editor wouldn't accept is left out. Spots are screen positions, so check them on a different screen.
 - **Developer mode:** a Settings switch that turns Activity into a live log of what the app does, including every message to and from Chrome. Copy it to report a problem.
 - **Keep the display on:** an optional Settings switch that stops the display sleeping while something is running.
@@ -36,7 +36,7 @@ It stops after the last round, or if a click leaves the page unchanged for 15 se
 
 ### Running a routine
 
-Starting a routine from Home, the desktop toolbar, or a hot key opens **Running routine**. This screen groups live status and approvals, current lesson/question, run progress, saved user progress and run configuration. The current module is prominent, attention states are explicit, and Stop stays fixed at the bottom while details scroll. Home remains the routine library. Back keeps the routine running; use **View running routine** on Home to return. After stopping or finishing, the running screen shows the result and a **Back to routines** action. Changing screens does not restart or stop a routine.
+Starting a routine from Home or a hot key opens **Running routine**. This screen groups live status and approvals, current lesson/question, run progress, saved user progress and run configuration. The current module is prominent, attention states are explicit, and Stop stays fixed at the bottom while details scroll. Home remains the routine library. Back keeps the routine running; use **View running routine** on Home to return. After stopping or finishing, the running screen shows the result and a **Back to routines** action. Changing screens does not restart or stop a routine.
 
 ### Sagar Mein Yog automation
 

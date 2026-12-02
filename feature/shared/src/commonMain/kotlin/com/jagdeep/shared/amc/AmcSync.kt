@@ -218,7 +218,16 @@ enum class AmcMethod { Get, Post, Patch, Put }
  */
 interface AmcRequests {
     suspend fun send(method: AmcMethod, path: List<String>, query: Map<String, String> = emptyMap(), body: String? = null): AmcAdminResult<String>
+
+    /**
+     * Server-sent events of [path], for as long as they are collected. Ends (or fails) when the connection is lost or
+     * AMC ends it; the caller connects again.
+     */
+    fun stream(path: List<String>): kotlinx.coroutines.flow.Flow<AmcStreamEvent> = kotlinx.coroutines.flow.emptyFlow()
 }
+
+/** One server-sent event: its name and its JSON. */
+data class AmcStreamEvent(val event: String, val data: String)
 
 object NoAmcRequests : AmcRequests {
     override suspend fun send(method: AmcMethod, path: List<String>, query: Map<String, String>, body: String?) =

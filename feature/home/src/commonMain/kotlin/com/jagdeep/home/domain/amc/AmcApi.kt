@@ -42,6 +42,10 @@ interface AmcApi {
     suspend fun adminApproveMachine(accessToken: String, id: String): AmcMachineWire = throw AmcApiException.NotFound()
     suspend fun adminRevokeMachine(accessToken: String, id: String): AmcMachineWire = throw AmcApiException.NotFound()
 
+    /** Server-sent events of a signed-in route ([path] relative to the namespace), until the connection ends. */
+    fun stream(accessToken: String, path: List<String>): kotlinx.coroutines.flow.Flow<com.jagdeep.shared.amc.AmcStreamEvent> =
+        kotlinx.coroutines.flow.flow { throw AmcApiException.NotFound() }
+
     /**
      * Any signed-in route of AutoPilot's namespace ([path] relative to it, for example `smy/profiles`), answering the
      * response body. Used by the phone's monitor screens (SMY progress and Q&A review), which own their wire models.

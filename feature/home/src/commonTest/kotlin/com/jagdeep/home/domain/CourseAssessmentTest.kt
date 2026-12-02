@@ -759,4 +759,94 @@ class CourseAssessmentTest {
         runner.read(page(home, assessment = passed), 20_002)
         assertEquals("assessmentReturn", runner.action?.kind)
     }
+
+    private fun remote(mode: AssessmentMode = AssessmentMode.Automatic) =
+        CourseAutomationSession("s", 0, answerAssessments = true, assessmentMode = mode, remoteAssist = true).apply {
+            configureAnswers(bank)
+            configureProgress(CourseProgressSummary("user", "User", 1, listOf(
+                com.jagdeep.persistence.room.learning.LearningRecord("user", "videos", "Wellness", "module-videos", "All module videos", "completed", details = course, observedAt = 1))))
+        }
+    private val unknownQuestion = q.copy(text = "New question?")
+    private fun attempt(question: CourseQuestion) = page(assessment = CourseAssessment("Wellness", listOf(question), submit = "submit", totalQuestions = 2))
+
+    @Test
+    fun `an assessment waits for the live connection, then starts`() {
+        val runner = remote()
+        val start = page(CourseElement("start", label = "Start Assessment"), assessment = CourseAssessment("Wellness", start = "start"))
+        runner.remoteBlocked = "open AutoPilot on your phone"
+        runner.read(start, 0)
+        assertNull(runner.action)
+        assertTrue(runner.detail.contains("open AutoPilot on your phone"))
+        assertEquals("Wellness" to false, runner.remoteModule, "the controller connects while it waits")
+        runner.remoteBlocked = null
+        runner.read(start, 1)
+        assertEquals("assessmentStart", runner.action?.kind)
+    }
+
+    @Test
+    fun `without the setting, in Manual mode or in a quiz nothing waits or is asked`() {
+        val off = CourseAutomationSession("s", 0, answerAssessments = true, assessmentMode = AssessmentMode.Automatic).apply { configureAnswers(bank) }
+        off.read(attempt(unknownQuestion), 0)
+        assertNull(off.remoteQuestion); assertNull(off.remoteModule)
+        assertTrue(off.detail.contains("no exact saved answer"))
+        val manual = remote(AssessmentMode.Manual)
+        manual.read(attempt(unknownQuestion), 0)
+        assertNull(manual.remoteQuestion)
+        val quiz = remote()
+        quiz.read(page(assessment = CourseAssessment("Wellness", listOf(unknownQuestion), quiz = true)), 0)
+        assertNull(quiz.remoteQuestion); assertNull(quiz.remoteModule)
+    }
+
+    @Test
+    fun `a phone's answer is selected only for the question still on the page, with one of its options`() {
+        val runner = remote()
+        runner.read(attempt(unknownQuestion), 0)
+        val asked = runner.remoteQuestion!!
+        assertEquals(listOf("1. First", "2. Second"), asked.options)
+        assertNotNull(runner.attention, "the local alert plays too")
+        assertNull(runner.action)
+        assertFalse(runner.acceptRemoteAnswer("another", "1. First", null))
+        assertFalse(runner.acceptRemoteAnswer(asked.key, "3. Third", null))
+        assertTrue(runner.acceptRemoteAnswer(asked.key, "1. First", null))
+        runner.read(attempt(unknownQuestion), 1)
+        assertEquals("assessmentAnswer", runner.action?.kind)
+        assertEquals("a", runner.action?.element)
+        assertNull(bank.answer("Wellness", unknownQuestion), "the bank itself is not changed here")
+    }
+
+    @Test
+    fun `an answer is refused once the page moved on or someone chose in Chrome`() {
+        val moved = remote()
+        moved.read(attempt(unknownQuestion), 0)
+        val key = moved.remoteQuestion!!.key
+        moved.read(attempt(q.copy(text = "Another new question?")), 1)
+        assertFalse(moved.acceptRemoteAnswer(key, "1. First", null))
+        assertFalse(key in moved.remoteOnPage)
+
+        val chosen = remote()
+        chosen.read(attempt(unknownQuestion), 0)
+        val waiting = chosen.remoteQuestion!!.key
+        chosen.read(attempt(unknownQuestion.copy(options = unknownQuestion.options.map { it.copy(selected = it.id == "b") })), 1)
+        assertNotNull(chosen.manualAnswer)
+        assertFalse(chosen.acceptRemoteAnswer(waiting, "1. First", null), "a choice made in Chrome is never overridden")
+    }
+
+    @Test
+    fun `the monitor sees each answered question with where the answer came from`() {
+        val runner = remote()
+        runner.read(attempt(q.copy(options = q.options.map { it.copy(selected = it.id == "b") })), 0)
+        assertEquals(listOf("2. Second" to com.jagdeep.home.domain.amc.LiveSource.Bank), runner.remoteAnswered.values.map { it.option to it.source })
+        runner.read(attempt(unknownQuestion), 60_000)
+        val key = runner.remoteQuestion!!.key
+        assertTrue(runner.acceptRemoteAnswer(key, "1. First", null))
+        runner.read(attempt(unknownQuestion.copy(options = unknownQuestion.options.map { it.copy(selected = it.id == "a") })), 120_000)
+        assertEquals(com.jagdeep.home.domain.amc.LiveSource.Remote, runner.remoteAnswered.getValue(key).source)
+    }
+
+    @Test
+    fun `the remote setting is kept with the routine`() {
+        val routine = CourseAutomationRoutine("r", "SMY", answerAssessments = true, remoteAssist = true)
+        assertTrue((routine.toDraft().toRoutine("r") as CourseAutomationRoutine).remoteAssist)
+        assertFalse((CourseAutomationRoutine("r", "SMY").toDraft().toRoutine("r") as CourseAutomationRoutine).remoteAssist)
+    }
 }

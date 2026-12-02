@@ -16,6 +16,8 @@ data class CourseAutomationRoutine(
     @kotlinx.serialization.SerialName("answerBankFile") val answerBank: String = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK,
     val answerQuizzes: Boolean = true,
     val autoDownloadCertificates: Boolean = false,
+    /** Shows assessments live on the account's phones, which answer the questions the bank doesn't have. */
+    val remoteAssist: Boolean = false,
 ) : Routine {
     override val kind: RoutineKind get() = RoutineKind.CourseAutomation
 }
@@ -100,7 +102,8 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     private val learningOrder: LearningOrder = LearningOrder.AssessmentAfterModule,
     private val answerBankName: String = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK,
     private val answerQuizzes: Boolean = true,
-    private val autoDownloadCertificates: Boolean = false) {
+    private val autoDownloadCertificates: Boolean = false,
+    private val remoteAssist: Boolean = false) {
     var progressCheckpoint = 0; private set
     var currentModule: String? = null; private set
     private val moduleTitles = mutableMapOf<String, String>()
@@ -162,6 +165,82 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
 
     private fun CourseAnswerBank?.lookup(module: String, question: CourseQuestion): CourseOption? =
         this?.answer(module, question).also { onAnswerLookup?.invoke(question, it != null) }
+    /** Whether assessments are shown and answered remotely; Manual mode leaves them to the person at the computer. */
+    val remoteActive: Boolean get() = remoteAssist && answerAssessments && assessmentMode != AssessmentMode.Manual
+    /** Why no assessment may start yet (set by the controller from the live connection); null when it may. */
+    var remoteBlocked: String? = com.jagdeep.home.domain.amc.LIVE_STARTING
+    /** The module whose assessment is on the page or about to start, and whether its questions are open. */
+    var remoteModule: Pair<String, Boolean>? = null
+        private set
+    /** A question the bank has no answer for, waiting for a phone. */
+    var remoteQuestion: com.jagdeep.home.domain.amc.LiveQuestion? = null
+        private set
+    /** The questions on the page now that show a chosen answer, for the monitor. */
+    val remoteAnswered = linkedMapOf<String, RemoteAnswered>()
+    /** The questions on the page at the last reading; empty while the page shows none. */
+    var remoteOnPage = emptySet<String>()
+        private set
+    private val remoteAnswerKeys = mutableSetOf<String>()
+
+    internal class RemoteAnswered(val question: com.jagdeep.home.domain.amc.LiveQuestion, val option: String, val source: com.jagdeep.home.domain.amc.LiveSource)
+
+    private fun liveQuestion(path: String, assessment: CourseAssessment, question: CourseQuestion): com.jagdeep.home.domain.amc.LiveQuestion {
+        val options = question.options.map { it.text.trim() }
+        val questionKey = runLogQuestionKey(question.text, options)
+        return com.jagdeep.home.domain.amc.LiveQuestion("$path:${assessmentEpochs[path] ?: 0}:$questionKey", assessment.module, question.text.trim(),
+            options, questionKey, null, assessment.totalQuestions)
+    }
+
+    /** Only a question whose options read differently can be answered by option; the contract takes 2 to 20. */
+    private fun CourseQuestion.answerableRemotely() = options.size in 2..20 && options.all { it.text.isNotBlank() } &&
+        options.map { CourseAnswerBank.optionText(it.text) }.distinct().size == options.size
+
+    private fun observeRemote(path: String, assessment: CourseAssessment) {
+        if (!remoteActive || assessment.quiz) return
+        remoteModule = assessment.module.ifBlank { currentModule.orEmpty() } to (assessment.questions.isNotEmpty() && assessment.result == null)
+        if (assessment.questions.isEmpty()) return
+        val shown = assessment.questions.filter { it.answerableRemotely() }.associateBy { liveQuestion(path, assessment, it) }
+        remoteOnPage = shown.keys.map { it.key }.toSet()
+        if (remoteQuestion?.key !in remoteOnPage) remoteQuestion = null
+        shown.forEach { (live, question) ->
+            val selected = question.options.singleOrNull { it.selected } ?: return@forEach
+            val known = answerBank?.answer(assessment.module, question)
+            val source = when {
+                known == null || known.id != selected.id -> return@forEach
+                live.key in remoteAnswerKeys -> com.jagdeep.home.domain.amc.LiveSource.Remote
+                "${CourseAnswerBank.normalize(assessment.module)}:${CourseAnswerBank.normalize(question.text)}" in manualAnswerKeys -> com.jagdeep.home.domain.amc.LiveSource.Manual
+                else -> com.jagdeep.home.domain.amc.LiveSource.Bank
+            }
+            remoteAnswered[live.key] = RemoteAnswered(live, selected.text.trim(), source)
+        }
+    }
+
+    /**
+     * Uses a phone's answer: only for the very question still waiting on the page, with that option, and only while
+     * nobody chose one in Chrome. The option is then selected like a saved answer. [savedBank]: the bank it was saved to.
+     */
+    fun acceptRemoteAnswer(key: String, option: String, savedBank: CourseAnswerBank?): Boolean {
+        val question = remoteQuestion?.takeIf { it.key == key && option in it.options } ?: return false
+        if (manualAnswer != null) return false
+        if (savedBank != null) persistedAnswerBank = savedBank
+        manualAnswers["remote:$key"] = question.module to CourseAnswer(question.text, question.options, option)
+        if (!combineAnswers()) return false
+        remoteAnswerKeys += key
+        remoteQuestion = null
+        attention = null
+        detail = "Answered on your phone. Selecting it."
+        return true
+    }
+
+    private fun combineAnswers(): Boolean {
+        var combined = persistedAnswerBank
+        for ((module, value) in manualAnswers.values) {
+            combined = combined?.withAnswer(module, value) ?: CourseAnswerBank.of(mapOf(module to listOf(value))) ?: return false
+        }
+        answerBank = combined
+        return true
+    }
+
     var approval: CourseApprovalRequest? = null
         private set
     var attention: String? = null
@@ -184,12 +263,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         val row = CourseAnswer(request.question, request.options, request.answer)
         if (savedBank != null) persistedAnswerBank = savedBank
         manualAnswers[token] = request.module to row
-        var combined = persistedAnswerBank
-        for ((module, value) in manualAnswers.values) {
-            combined = combined?.withAnswer(module, value)
-                ?: CourseAnswerBank.of(mapOf(module to listOf(value))) ?: return false
-        }
-        answerBank = combined
+        if (!combineAnswers()) return false
         manualAnswer = null
         attention = null
         return true
@@ -461,6 +535,9 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         attention = null
         manualAnswer = null
         failure = null
+        remoteModule = null
+        // A waiting question stays while its page is read, so an answer that arrives between two readings is used.
+        if (view != CourseView.Assessment || snapshot.assessment?.result != null) { remoteQuestion = null; remoteOnPage = emptySet() }
         if (view != CourseView.Dashboard) {
             val breadcrumb = snapshot.elements.mapNotNull { it.href }.firstOrNull { Regex("/dashboard/courses/[A-Za-z0-9_-]+").matches(it) }
             coursePath = breadcrumb ?: reportedPath.split('/').takeIf { it.size >= 4 }?.take(4)?.joinToString("/") ?: coursePath
@@ -509,6 +586,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             assessmentResultSeen = false
             quizFlow = false
         }
+        if (view == CourseView.Assessment && snapshot.top) snapshot.assessment?.let { observeRemote(path, it) }
         if (action != null) {
             if (now - pendingAt > 15_000) {
                 if (action?.kind == "certificateDownload") requestManualCertificate(now)
@@ -646,6 +724,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 assessmentDurations[CourseAnswerBank.normalize(assessment.module)] = failedDuration
                 val failureToken = "$reportedPath:${snapshot.document}:${assessmentEpochs[path] ?: 0}:failed"
                 if (authorizedRetryToken == failureToken) {
+                    if (remoteActive && remoteBlocked != null) { detail = "Waiting to retry ${assessment.module}: $remoteBlocked."; return }
                     authorizedRetryToken = null
                     val retry = elements.firstOrNull { it.id == assessment.retry && it.label.trim().equals("Re-attempt", true) }
                     if (retry == null) { detail = "Retry unavailable. Use the website's retry control manually."; return }
@@ -718,6 +797,11 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     return
                 }
                 if (!isQuiz && !requireApproval(CourseApprovalKind.StartAssessment, assessment.module, path)) return
+                // The live connection first (owner decision, 2 December 2026): starting may start the site's own timer.
+                if (!isQuiz && remoteActive && remoteBlocked != null) {
+                    detail = "Waiting to start $module: $remoteBlocked."
+                    return
+                }
                 val start = elements.firstOrNull {
                     val label = it.label.trim()
                     val matches = if (isQuiz) {
@@ -826,9 +910,15 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     manualAnswer = ManualAnswerRequest("$attention:${CourseAnswerBank.optionText(selected.text)}", assessment.module, unknown.text, unknown.options.map { it.text }, selected.text,
                         persistedAnswerBank?.entry(assessment.module, unknown)?.answer)
                 }
+                if (remoteActive && !isQuiz && unknown.answerableRemotely()) {
+                    remoteQuestion = liveQuestion(path, assessment, unknown).let { it.copy(number = confirmedAnswers[path].orEmpty().size + 1) }
+                    detail = "Asking your phone: “${unknown.text.take(180)}”. You can also answer it in Chrome."
+                    return
+                }
                 detail = "Assessment paused: no exact saved answer for “${unknown.text.take(180)}”. Check the question and options in $answerBankName."
                 return
             }
+            remoteQuestion = null
             val confirmed = confirmedAnswers.getOrPut(path) { mutableMapOf() }
             answers.forEach { (q, answer) ->
                 if (answer!!.selected) confirmed[q.id] = CourseAnswerBank.normalize(q.text)

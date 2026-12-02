@@ -83,6 +83,7 @@ data class RoutineDraft(
     val answerBank: String = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK,
     val answerQuizzes: Boolean = true,
     val autoDownloadCertificates: Boolean = false,
+    val remoteAssist: Boolean = false,
     /** OLP activity numbers, comma or line separated. */
     val oceanCourseCodes: String = "",
     /** Maximum permitted public pages per MarineSamraj collection run. */
@@ -142,7 +143,7 @@ fun Routine.toDraft(): RoutineDraft = when (this) {
         watchVideos = watchVideos,
     )
     is DgsELearningRoutine -> RoutineDraft(kind=kind,name=name,requiredHours=requiredHours.toString(),creditedHours=creditedHours.toString(),pixelsPerSecond=pixelsPerSecond,playbackSpeed=playbackSpeed,waitAfterClickSeconds=(waitAfterClickMillis/1000).toString(),answerBank=com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank))
-    is CourseAutomationRoutine -> RoutineDraft(kind = RoutineKind.CourseAutomation, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank), answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates)
+    is CourseAutomationRoutine -> RoutineDraft(kind = RoutineKind.CourseAutomation, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank), answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates, remoteAssist = remoteAssist)
     is OceanTGRoutine -> RoutineDraft(kind = kind, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), answerQuizzes = answerPracticeQuestions, answerBank = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank), oceanCourseCodes = courseCodes.joinToString(", "))
     is MarineSamrajRoutine -> RoutineDraft(kind = kind, name = name, answerBank = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank), marineSamrajMaxPages = maxPages.toString(), marineSamrajClickDelaySeconds = (clickDelayMillis / 1_000).toString(), marineSamrajContinueSavedCollection = continueSavedCollection, marineSamrajIncludeBookmarks = includeBookmarks)
 }
@@ -290,7 +291,7 @@ fun RoutineDraft.toRoutine(id: String): Routine = when (kind) {
         watchVideos = watchVideos,
     )
     RoutineKind.DgsELearning -> DgsELearningRoutine(id,name.trim(),requiredHours.toDouble(),creditedHours.toDouble(),pixelsPerSecond.coerceIn(MIN_PIXELS_PER_SECOND,MAX_PIXELS_PER_SECOND),playbackSpeed,waitAfterClickSeconds.toLong()*1000,com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank))
-    RoutineKind.CourseAutomation -> CourseAutomationRoutine(id = id, name = name.trim(), waitAfterClickMillis = waitAfterClickSeconds.trim().toLong() * 1000, playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK, answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates)
+    RoutineKind.CourseAutomation -> CourseAutomationRoutine(id = id, name = name.trim(), waitAfterClickMillis = waitAfterClickSeconds.trim().toLong() * 1000, playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK, answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates, remoteAssist = remoteAssist)
     RoutineKind.OceanTG -> OceanTGRoutine(id, name.trim(), waitAfterClickSeconds.trim().toLong() * 1000, answerQuizzes, com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(answerBank), oceanCodes())
     RoutineKind.MarineSamraj -> MarineSamrajRoutine(
         id = id,

@@ -765,7 +765,7 @@ Screen  ←  renders one UI state  ←  ViewModel  ←  flows
 | Settings | `SettingsViewModel` | Rejects a hot key already in use, and shows the extension's setup, versions and connection, alert sounds, routine files and the Q&A database folder |
 | Running routine | `HomeViewModel` (shared with Routines) | `RunningRoutineScreen`: live status, approvals, the current module and question, progress and the routine's options while it runs. Back leaves the run going |
 
-Desktop uses `DesktopShell` in `shared`, laid out like Android Studio: a toolbar (app name, a routine picker with Start and Stop, Chrome's status) in the title bar row, a narrow icon strip for the pages, the page in a rounded panel, and a status bar. `ShellModel` feeds the toolbar from the same `ClickController` and routines as the Routines page, so both always agree. Pages change with a fade. Phones use `TopLevelPager` with swiping, though the app itself is desktop-only for now: Android and iOS show "Desktop only for now".
+Desktop uses `DesktopShell` in `shared`, laid out like Android Studio: a toolbar (the page header; routines are started and stopped on the Routines page, the running page or with the hot key) in the title bar row, a narrow icon strip for the pages, the page in a rounded panel, and a status bar. `ShellModel` feeds the toolbar from the same `ClickController` and routines as the Routines page, so both always agree. Pages change with a fade. Phones use `TopLevelPager` with swiping, though the app itself is desktop-only for now: Android and iOS show "Desktop only for now".
 
 ---
 
@@ -972,5 +972,22 @@ Sagar Mein Yog stores assessment mode and learning order separately. With **Vide
 - **Automatic:** starts, answers saved exact matches, and submits unfinished assessments. A saved unsubmitted status does not by itself add a start approval. Unknown answers pause for help. A failed assessment still requires an explicit retry choice.
 - **Review approvals:** saved answers are available, but starts and submissions require approval.
 - **Manual:** approved starts work without an answer-bank match; the user supplies answers and approves submission.
+
+### Answer and monitor remotely
+
+With this routine setting (off by default; Review and Automatic modes only), the contract
+[09](../shared/09_LIVE_ASSESSMENT_API.md) applies. `AmcLiveAssessment` (`feature:home` `domain/amc/LiveAssessment.kt`)
+connects when a module assessment is first on the page and stays connected until the run ends.
+
+- **Before starting or retrying** an assessment, the run waits while `remoteBlocked` says why: AMC must be connected and
+  a phone must have answered a check within 15 seconds. An attempt already open on the page is not held back, as the
+  site may be timing it.
+- **An unknown question** goes to the phones at once, and the local alert plays. `PageController.useRemoteAnswer` saves a
+  phone's answer as one confirmed here (so it goes to AMC for review) and `acceptRemoteAnswer` selects it on the page,
+  only for that question with that option while nothing was chosen in Chrome.
+- **Answers already known** are shown on the phones with where they came from.
+- Everything sent is queued and repeated until AMC has it, so a lost connection delays but never loses a question. It
+  can't pause a timer the site may run.
+- Practice quizzes are never sent.
 
 No assessment is started merely by opening AutoPilot. Run the saved routine to apply its options.

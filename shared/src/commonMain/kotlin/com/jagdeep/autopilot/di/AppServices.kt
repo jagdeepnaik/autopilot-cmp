@@ -101,6 +101,7 @@ internal class AppServices private constructor() {
         dgsElapsedMillis = {dgsTimeOrigin.elapsedNow().inWholeMilliseconds},
         extensionStatus = browserExtensionStatus,
         runLog = runLogs.log,
+        liveAssessment = com.jagdeep.home.domain.amc.AmcLiveAssessment(amcSync.requests, scope, AppClock::nowMillis),
     )
 
     // Runs every kind of routine, one at a time, handing Chrome routines to [page].

@@ -18,13 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -33,7 +26,6 @@ import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +59,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
-import com.jagdeep.home.ui.util.icon
 import com.jagdeep.ui.navigation.MainNavigationItem
 import com.jagdeep.ui.themes.AppColors
 import kotlinx.coroutines.delay
@@ -80,16 +71,13 @@ private val DesktopToolbarBottomSpace = 8.dp
 
 /**
  * The desktop app shell, laid out like Android Studio: a toolbar in the title bar row with
- * the current page header, then the routine to run and its ▶ and ■; an icon strip for the pages,
+ * the current page header; an icon strip for the pages,
  * with Settings at its foot; the page in a rounded panel; and a status bar with what's happening and
  * Chrome's link. Phones keep the adaptive scaffold.
  */
 @Composable
 internal fun DesktopShell(
     state: ShellUiState,
-    onSelectRoutine: (com.jagdeep.home.domain.Routine) -> Unit,
-    onStart: () -> Unit,
-    onStop: () -> Unit,
     selectedRoute: NavKey,
     /** The pages at the top of the strip on the left. */
     navigationItems: Map<NavKey, MainNavigationItem>,
@@ -121,7 +109,7 @@ internal fun DesktopShell(
     Column(Modifier.fillMaxSize().background(colors.surfaceContainer)) {
         toolbarDragArea {
             Column {
-                Toolbar(state, onSelectRoutine, onStart, onStop, toolbarStartInset, toolbarHeight, stripExpanded, { stripExpanded = !stripExpanded }, topBar, windowControls, windowIdentity, toolbarBlankAreaModifier)
+                Toolbar(toolbarStartInset, toolbarHeight, stripExpanded, { stripExpanded = !stripExpanded }, topBar, windowControls, windowIdentity, toolbarBlankAreaModifier)
                 // A little more bar below a standard-height row, which stays in line with the Mac window buttons.
                 if (toolbarHeight <= DesktopToolbarHeight) Spacer(Modifier.fillMaxWidth().height(DesktopToolbarBottomSpace))
             }
@@ -178,10 +166,6 @@ internal fun DesktopFrame(
 
 @Composable
 private fun Toolbar(
-    state: ShellUiState,
-    onSelectRoutine: (com.jagdeep.home.domain.Routine) -> Unit,
-    onStart: () -> Unit,
-    onStop: () -> Unit,
     startInset: Dp,
     height: Dp,
     sidebarExpanded: Boolean,
@@ -199,16 +183,9 @@ private fun Toolbar(
     ) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         windowIdentity()
-        ToolbarIcon(SidebarIcon, if (sidebarExpanded) "Collapse sidebar from toolbar" else "Expand sidebar from toolbar", colors.onSurfaceVariant, enabled = true, selected = sidebarExpanded, onClick = onToggleSidebar)
+        ToolbarIcon(SidebarIcon, if (sidebarExpanded) "Collapse sidebar from toolbar" else "Expand sidebar from toolbar", colors.onSurfaceVariant, selected = sidebarExpanded, onClick = onToggleSidebar)
         Box(Modifier.weight(1f, fill = false).widthIn(max = 340.dp).height(height)) {
             DesktopPageHeader(topBar)
-        }
-        VerticalDivider(Modifier.height(16.dp), color = colors.outlineVariant)
-        RoutinePicker(state, onSelectRoutine)
-        ToolbarIcon(Icons.Default.PlayArrow, "Start ${state.selected?.name.orEmpty()}".trim(), AppColors.live, enabled = !state.isActive && state.selected != null, onClick = onStart)
-        ToolbarIcon(Icons.Default.Stop, "Stop", colors.error, enabled = state.isActive, onClick = onStop)
-        state.runningName?.let {
-            Text("Running $it", modifier = Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(toolbarBlankAreaModifier.weight(1f).height(height))
         }
@@ -216,57 +193,9 @@ private fun Toolbar(
     }
 }
 
-@Composable
-private fun RoutinePicker(state: ShellUiState, onSelect: (com.jagdeep.home.domain.Routine) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    var open by remember { mutableStateOf(false) }
-    val selected = state.selected
-    // A running routine stays what it is until stopped.
-    val enabled = !state.isActive && state.routines.isNotEmpty()
-    Box {
-        Row(
-            Modifier.clip(RoundedCornerShape(6.dp))
-                .clickable(enabled = enabled, onClickLabel = "Choose the routine to run", role = Role.DropdownList) { open = true }
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-                .widthIn(max = 260.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            selected?.let { Icon(it.kind.icon(), contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.primary) }
-            Text(
-                selected?.name ?: "No routine",
-                style = MaterialTheme.typography.labelLarge,
-                color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.onSurfaceVariant)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            state.routines.forEach { routine ->
-                DropdownMenuItem(
-                    leadingIcon = { Icon(routine.kind.icon(), contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    text = {
-                        Column {
-                            Text(routine.name)
-                            Text(routine.kind.label, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                        }
-                    },
-                    trailingIcon = if (routine.id == selected?.id) ({ Icon(Icons.Default.Check, contentDescription = "Selected") }) else null,
-                    onClick = {
-                        open = false
-                        onSelect(routine)
-                    },
-                )
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ToolbarIcon(icon: ImageVector, label: String, tint: Color, enabled: Boolean, selected: Boolean = false, onClick: () -> Unit) {
+private fun ToolbarIcon(icon: ImageVector, label: String, tint: Color, selected: Boolean = false, onClick: () -> Unit) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(label) } },
@@ -275,10 +204,10 @@ private fun ToolbarIcon(icon: ImageVector, label: String, tint: Color, enabled: 
         Box(
             Modifier.size(24.dp).clip(RoundedCornerShape(6.dp))
                 .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                .clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick),
+                .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp), tint = if (enabled) tint else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f))
+            Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp), tint = tint)
         }
     }
 }

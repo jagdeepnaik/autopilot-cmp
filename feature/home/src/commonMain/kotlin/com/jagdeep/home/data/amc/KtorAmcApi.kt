@@ -23,12 +23,19 @@ import com.jagdeep.home.domain.amc.AmcSubmissionResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
+import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
+import io.ktor.utils.io.readUTF8Line
+import com.jagdeep.shared.amc.AmcStreamEvent
+import kotlinx.coroutines.withTimeoutOrNull
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -168,6 +175,44 @@ class KtorAmcApi(
         return call(verb, path, accessToken, body = body ?: if (verb == HttpMethod.Get) null else "{}", query = query) { it }
     }
 
+    /** AMC sends a heartbeat every 15 seconds; a connection silent for [STREAM_SILENCE_MILLIS] is dead. */
+    override fun stream(accessToken: String, path: List<String>): kotlinx.coroutines.flow.Flow<AmcStreamEvent> = kotlinx.coroutines.flow.flow {
+        require(path.isNotEmpty() && path.first() != "auth" && path.none { it.isEmpty() || it == "." || it == ".." })
+        client.prepareRequest {
+            method = HttpMethod.Get
+            url(path, emptyMap())
+            timeout {
+                requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                socketTimeoutMillis = STREAM_SILENCE_MILLIS
+            }
+            header(APP_VERSION_HEADER, appVersion)
+            header(HttpHeaders.Accept, "text/event-stream")
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+        }.execute { response ->
+            when (response.status.value) {
+                200 -> Unit
+                401 -> throw AmcApiException.Unauthorized()
+                403 -> throw AmcApiException.Forbidden(errorCode(response))
+                429 -> throw AmcApiException.RateLimited(null)
+                else -> throw AmcApiException.ServerTrouble(response.status.value)
+            }
+            val lines = response.bodyAsChannel()
+            var event = ""
+            var data = ""
+            while (true) {
+                val line = withTimeoutOrNull(STREAM_SILENCE_MILLIS) { Line(lines.readUTF8Line()) }?.text ?: break
+                when {
+                    line.startsWith("event: ") -> event = line.substring(7)
+                    line.startsWith("data: ") -> data = line.substring(6)
+                    line.isEmpty() && event.isNotEmpty() -> { emit(AmcStreamEvent(event, data)); event = ""; data = "" }
+                }
+            }
+        }
+    }
+
+    /** Tells the end of the stream (null text) from silence. */
+    private class Line(val text: String?)
+
     override suspend fun refresh(refreshToken: String): AmcSession =
         call(HttpMethod.Post, listOf("auth", "refresh"), body = encode(RefreshRequest.serializer(), RefreshRequest(refreshToken))) { decode(AmcSession.serializer(), it) }
 
@@ -293,6 +338,7 @@ class KtorAmcApi(
     @Serializable private data class RunUploadResponse(val runId: String? = null, val status: String)
 
     companion object {
+        const val STREAM_SILENCE_MILLIS = 35_000L
         const val APP_VERSION_HEADER = "X-AutoPilot-App-Version"
         private val CODE = Regex("[A-Z][A-Z_]{1,63}")
 

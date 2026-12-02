@@ -12,13 +12,9 @@ import com.jagdeep.home.domain.ScrollClickPhase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
-/** What the desktop toolbar and status bar show. */
+/** What the desktop status bar shows. */
 data class ShellUiState(
-    val routines: List<Routine> = emptyList(),
-    val selected: Routine? = null,
     val isActive: Boolean = false,
-    /** The routine that's running, if any. */
-    val runningName: String? = null,
     /** What's happening now, in a few words: "Refresh · 12 clicks", "Ready · Refresh". */
     val operation: String = "",
     /** When a click routine's next click is due, so the status bar can count down to it. */
@@ -30,9 +26,8 @@ data class ShellUiState(
 )
 
 /**
- * The desktop shell's toolbar and status bar: pick a routine, start or stop it, and see what it's
- * doing. Like Android Studio's run configuration, it acts on the same routines and runner as the
- * Home page.
+ * The desktop shell's status bar: what the running routine is doing. Routines are chosen, started and stopped on the
+ * Routines page (owner decision, 2 December 2026; they were in the toolbar too).
  */
 class ShellModel(
     private val controller: ClickController,
@@ -51,10 +46,7 @@ class ShellModel(
         }
         val selected = library?.selected
         ShellUiState(
-            routines = library?.routines.orEmpty(),
-            selected = selected,
             isActive = running != null,
-            runningName = running,
             operation = operation(run, page, selected),
             nextClickAtMillis = (run as? RunState.Running)?.nextClickAtMillis,
             chromeConnected = page.isConnected,
@@ -63,14 +55,6 @@ class ShellModel(
             toggleHotKey = prefs.toggleHotKey,
         )
     }
-
-    suspend fun select(routine: Routine) = repository.select(routine.id)
-
-    fun start() {
-        repository.library.value?.selected?.let(controller::start)
-    }
-
-    fun stop() = controller.stop()
 
     private fun operation(run: RunState, page: PageState, selected: Routine?): String {
         val activity = page.activity

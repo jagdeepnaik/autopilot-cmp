@@ -9,6 +9,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
   the first sync downloads the approved answers again; answers you confirmed and have not sent yet are kept and sent.
 - **Phone notifications (Android and iPhone):** AutoPilot tells you when someone passes an assessment, a certificate is
   saved, or all ten modules are finished. Turn it on or off in Settings (Android) or Account (iPhone).
+- **Assessments answered from your phone (computer side):** a new Sagar Mein Yog option, "Answer and monitor remotely".
+  When the bank has no answer, the question and its options go to your phone and your answer is selected here. An
+  assessment starts only while your phone is connected. The phone's screens follow in a later version.
+- **Desktop:** the routine picker, Start and Stop are no longer in the top bar; use the Routines page or the hot key.
 - **Phone:** SMY progress is redesigned (a card per person, and their figures, computers and module steps), every tab but
   the first has a back arrow, and a tapped tab lights up at once.
 

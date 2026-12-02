@@ -63,6 +63,8 @@ sealed interface PageActivity {
         val moduleAction: CourseModuleAction? = null,
         val savingAnswer: Boolean = false,
         val answerSaveError: String? = null,
+        /** The live connection in words while assessments are monitored remotely. */
+        val liveStatus: String? = null,
     ) : PageActivity
 
     data class Ocean(override val routine: OceanTGRoutine, val progress: OceanProgress) : PageActivity
@@ -206,6 +208,8 @@ class PageController(
     extensionStatus: StateFlow<com.jagdeep.shared.browser.BrowserExtensionStatus> = MutableStateFlow(com.jagdeep.shared.browser.BrowserExtensionStatus()),
     /** The always-on run log (desktop): every Chrome routine run, its messages, videos, waits and decisions. */
     private val runLog: RunLog = NoRunLog,
+    /** Shows assessments live on the account's phones and brings their answers back. */
+    private val liveAssessment: com.jagdeep.home.domain.amc.LiveAssessment = com.jagdeep.home.domain.amc.NoLiveAssessment,
 ) : PageRunner {
     private var historySelection = ""
     private var lastCourseSnapshot: CourseSnapshot? = null
@@ -508,6 +512,7 @@ class PageController(
         scope.launch {
             extensionStatus.collect { status -> mutableState.update { it.copy(extension = status.copy(connectedVersion = it.extension.connectedVersion)) } }
         }
+        scope.launch { liveAssessment.answers.collect(::useRemoteAnswer) }
         scope.launch {
             bridge.connected.collect { connected ->
                 live.log(LiveSource.Chrome) { if (connected) "Extension connected" else "Extension not connected" }
@@ -610,7 +615,7 @@ class PageController(
                 quizUpdatedQuestions = 0
                 quizSavedAnswers = 0
                 lastCourseSnapshot = null
-                courseAutomation = CourseAutomationSession("${newId()}:${now()}:${++courseRunSequence}", routine.waitAfterClickMillis, routine.playbackSpeed, routine.answerAssessments, routine.assessmentMode, routine.learningOrder, bankFile, routine.answerQuizzes, routine.autoDownloadCertificates)
+                courseAutomation = CourseAutomationSession("${newId()}:${now()}:${++courseRunSequence}", routine.waitAfterClickMillis, routine.playbackSpeed, routine.answerAssessments, routine.assessmentMode, routine.learningOrder, bankFile, routine.answerQuizzes, routine.autoDownloadCertificates, routine.remoteAssist)
                     .also { session -> session.onAnswerLookup = { question, found -> logLookup(question, found, session.currentModule) } }
                 courseProgress = if (progressRepository.available) CourseProgressSession(progressRepository, courseAutomation!!.session, routine.waitAfterClickMillis) else null
                 courseChunks.clear()
@@ -943,6 +948,8 @@ class PageController(
         dgsSession=null
         dgsStudy=null
         courseAutomation = null
+        liveAssessment.end()
+        liveAsked = null
         oceanTG = null
         marineSamraj = null
         marineSamrajChunks.clear()
@@ -1363,7 +1370,9 @@ class PageController(
                 }
                 runner.configureCertificates(courseProgress?.summary?.displayName, certificateStore)
                 runner.configureProgress(tracking?.summary)
+                runner.remoteBlocked = liveAssessment.state.value.blocked
                 runner.read(snapshot, now())
+                syncLive(runner)
                 tracking?.capture(snapshot, runner, now())
                 runner.configureProgress(tracking?.summary)
             }
@@ -1413,11 +1422,52 @@ class PageController(
             manualAnswer = runner.manualAnswer, failure = runner.failure,
             progressProfile = courseProgress?.request, progressSummary = courseProgress?.summary,
             modules = moduleStatuses(courseProgress?.summary), moduleAction = runner.moduleAction,
+            liveStatus = liveStatus(runner),
             savingAnswer = activity.savingAnswer && activity.manualAnswer?.token == runner.manualAnswer?.token,
             answerSaveError = activity.answerSaveError.takeIf { activity.manualAnswer?.token == runner.manualAnswer?.token })) }
         publish()
         return true
         }
+    }
+
+    private var liveAsked: String? = null
+
+    /** Tells the phones what the assessment page shows now. */
+    private fun syncLive(runner: CourseAutomationSession) {
+        val (module, open) = runner.remoteModule ?: return
+        liveAssessment.begin(courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName ?: "Sagar Mein Yog", module)
+        liveAssessment.update(module, open)
+        runner.remoteAnswered.values.forEach { liveAssessment.answered(it.question, it.option, it.source) }
+        val waiting = runner.remoteQuestion
+        // The page moved on without an answer; a page still loading shows no questions and decides nothing.
+        liveAsked?.let { asked -> if (asked != waiting?.key && runner.remoteOnPage.isNotEmpty() && asked !in runner.remoteOnPage) { liveAssessment.withdraw(asked); liveAsked = null } }
+        if (waiting != null && waiting.key != liveAsked) {
+            liveAsked = waiting.key
+            liveAssessment.ask(waiting)
+            runLog.event(RunLogSource.Answers, "answers.remoteAsked", mapOf("questionKey" to waiting.questionKey, "options" to waiting.options.size, "moduleIndex" to moduleIndex(waiting.module)))
+        }
+    }
+
+    private fun liveStatus(runner: CourseAutomationSession): String? = when {
+        !runner.remoteActive -> null
+        !liveAssessment.state.value.active -> "On; connects when an assessment is next"
+        else -> liveAssessment.state.value.blocked?.let { "Not ready: $it" } ?: "Live: your phone is connected"
+    }
+
+    /** A phone answered: saved like an answer confirmed here (and sent to AMC for review), then selected on the page. */
+    private suspend fun useRemoteAnswer(answer: com.jagdeep.home.domain.amc.LiveAnswer) = courseProgressMutex.withLock {
+        val runner = courseAutomation ?: return@withLock
+        val question = runner.remoteQuestion?.takeIf { it.key == answer.key && answer.option in it.options } ?: return@withLock
+        val saved = try {
+            activeAnswerBankStore.saveConfirmed(question.module, listOf(ReviewedAnswer(CourseAnswer(question.text, question.options, answer.option), null)))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { AnswerBankSaveResult.Unavailable }
+        // Not saved (for example a conflict): still used for this assessment, as "continue without saving" does.
+        val used = runner.acceptRemoteAnswer(answer.key, answer.option, (saved as? AnswerBankSaveResult.Saved)?.bank)
+        runLog.event(RunLogSource.Answers, "answers.remoteAnswered", mapOf("questionKey" to question.questionKey, "used" to used,
+            "result" to saved::class.simpleName, "moduleIndex" to moduleIndex(question.module)))
+        live.log(LiveSource.Routine) { if (used) "A phone answered the question" else "A phone's answer wasn't used: the question changed or was answered in Chrome" }
+        updateDetail(runner.detail)
     }
 
     /** Reloads the course tab once when the run has stopped moving (see [CourseStallRecovery]). */

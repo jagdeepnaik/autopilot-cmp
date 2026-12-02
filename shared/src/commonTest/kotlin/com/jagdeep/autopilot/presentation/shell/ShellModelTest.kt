@@ -67,44 +67,15 @@ class ShellModelTest {
     }
 
     @Test
-    fun `given routines when shown then the toolbar lists them with the selected one and Chrome's link`() = runTest {
-        val state = model(Repository(RoutineLibrary(listOf(click, helper), "h"))).state.first()
-        assertEquals(listOf<Routine>(click, helper), state.routines)
-        assertEquals(helper, state.selected)
-        assertTrue(state.chromeConnected)
-        assertFalse(state.isActive)
-    }
-
-    @Test
-    fun `given another routine picked when chosen then it becomes the selected one`() = runTest {
-        val repository = Repository(RoutineLibrary(listOf(click, helper), "c"))
-        val model = model(repository)
-        model.select(helper)
-        assertEquals(helper, model.state.first().selected)
-    }
-
-    @Test
-    fun `given the selected routine when started and stopped from the toolbar then it runs and stops`() = runTest {
-        val repository = Repository(RoutineLibrary(listOf(click, helper), "h"))
-        val model = model(repository)
-        model.start()
-        runCurrent()
-        val running = model.state.first()
-        assertTrue(running.isActive)
-        assertEquals("Course", running.runningName)
-
-        model.stop()
-        runCurrent()
-        assertFalse(model.state.first().isActive)
-    }
-
-    @Test
     fun `given what's happening when shown then the status line says it in a few words`() = runTest {
         val page = Page()
         val model = model(Repository(RoutineLibrary(listOf(click, helper), "h")), page)
         assertEquals("Ready · Course", model.state.first().operation)
-        model.start()
+        assertTrue(model.state.first().chromeConnected)
+        assertFalse(model.state.first().isActive)
+        page.start(helper)
         runCurrent()
+        assertTrue(model.state.first().isActive)
         assertEquals("Course · Waiting for Chrome", model.state.first().operation)
         page.state.value = page.state.value.copy(activity = PageActivity.Automation(helper, "Watching the next video"))
         assertEquals("Course · Watching the next video", model.state.first().operation)

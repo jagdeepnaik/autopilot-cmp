@@ -14,3 +14,4 @@ read-only into AMC (`private/handbook/shared/`), and AutoPilot (`private/docs/sh
 | [06_QA_COPIES_AND_REVIEW_API.md](06_QA_COPIES_AND_REVIEW_API.md) | Each app's Q&A differences as its account's copy, the AutoPilot reviewer permission (up to three accounts), comparing the copies and deciding the source of truth (the admin wins) | 1 December 2026 |
 | [07_AUTOPILOT_API_V1.md](07_AUTOPILOT_API_V1.md) | AutoPilot's own namespace, `/api/apps/autopilot/v1`: its routes, only AutoPilot's sessions, the shared paths kept for older builds | 1 December 2026 |
 | [08_SMY_PROGRESS_API.md](08_SMY_PROGRESS_API.md) | Each Sagar Mein Yog profile's progress per module, sent by AutoPilot and combined on AMC for the admin and the AutoPilot reviewers | 1 December 2026 |
+| [09_LIVE_ASSESSMENT_API.md](09_LIVE_ASSESSMENT_API.md) | Watching a running SMY assessment live and answering its unknown questions from the phones of the account that owns the computer | 2 December 2026 |

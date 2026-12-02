@@ -305,6 +305,14 @@ class AmcSyncEngine(
             // Reads may retry; a change is sent once, so a lost reply never applies it twice.
             authed(networkAttempts = if (method == AmcMethod.Get) ATTEMPTS else 1) { token -> api.request(token, method.name.uppercase(), path, query, body) }
         }
+
+        // A long connection can't be wrapped in [authed]: a token refused at its start is refreshed once here.
+        override fun stream(path: List<String>) = kotlinx.coroutines.flow.flow {
+            if (state.value.account == null || state.value.passwordChangeRequired) throw SignInNeeded()
+            val token = validAccessToken()
+            try { api.stream(token, path).collect { emit(it) } }
+            catch (_: AmcApiException.Unauthorized) { api.stream(refreshAccessToken(rejected = token), path).collect { emit(it) } }
+        }
     }
 
     private suspend fun <T> adminCall(block: suspend () -> T): AmcAdminResult<T> {

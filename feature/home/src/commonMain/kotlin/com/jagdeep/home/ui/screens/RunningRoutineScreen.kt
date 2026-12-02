@@ -122,6 +122,7 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                 }
                 routine?.let { Detail("Routine type",it.kind.label) }
                 if(page is PageActivity.Automation) {
+                    page.liveStatus?.let { Detail("Remote monitoring", it) }
                     Detail("Learning order",if(page.routine.learningOrder==LearningOrder.VideosFirst) "All videos first; confirm before assessments" else "Assessment after each module")
                     Detail("Assessment mode",if(!page.routine.answerAssessments) "Manual outside the routine" else when(page.routine.assessmentMode) {
                         AssessmentMode.Manual -> "Fully manual in Chrome"

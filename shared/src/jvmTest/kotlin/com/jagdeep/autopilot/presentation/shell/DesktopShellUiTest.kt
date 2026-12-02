@@ -42,14 +42,14 @@ class DesktopShellUiTest {
         RouteTopLevel.Settings to MainNavigationItem("Settings", Icons.Default.Settings),
     )
 
-    private fun ui(state: ShellUiState, onStart: () -> Unit = {}, onStop: () -> Unit = {}, onNavigate: (NavKey) -> Unit = {},
+    private fun ui(state: ShellUiState, onNavigate: (NavKey) -> Unit = {},
                    header: @androidx.compose.runtime.Composable () -> Unit = {
                        com.jagdeep.ui.components.AppBarTop("Home", RouteTopLevel.Home, {}, {}, {}, titleIcon = { Icon(Icons.Default.History, "Page icon", Modifier.size(18.dp)) })
                    }) =
         @androidx.compose.runtime.Composable {
             AppTheme(darkTheme = true) {
                 DesktopShell(
-                    state = state, onSelectRoutine = {}, onStart = onStart, onStop = onStop,
+                    state = state,
                     selectedRoute = RouteTopLevel.Home, navigationItems = items, footerItems = footerItems, onNavigate = onNavigate, now = { 1_000L },
                     appVersion = "1.0.0",
                     toolbarStartInset = 0.dp, toolbarDragArea = { it() }, topBar = header,
@@ -91,7 +91,7 @@ class DesktopShellUiTest {
         setContent {
             AppTheme(darkTheme = false) {
                 DesktopShell(
-                    state = ShellUiState(), onSelectRoutine = {}, onStart = {}, onStop = {},
+                    state = ShellUiState(),
                     selectedRoute = RouteTopLevel.Home, navigationItems = items, footerItems = footerItems,
                     onNavigate = {}, now = { 0L }, appVersion = "1.0.0",
                     toolbarStartInset = 0.dp, toolbarHeight = 38.dp, toolbarDragArea = { it() },
@@ -170,17 +170,14 @@ class DesktopShellUiTest {
     }
 
     @Test
-    fun `given a selected routine when idle then the toolbar offers Start, not Stop, and the strip navigates`() = runDesktopComposeUiTest(1000, 600) {
-        var started = false
+    fun `given the toolbar then it has no routine controls, and the strip navigates`() = runDesktopComposeUiTest(1000, 600) {
         var navigatedTo: NavKey? = null
-        val routine = ClickRoutine("c", "Refresh")
-        setContent(ui(ShellUiState(routines = listOf(routine), selected = routine, chromeConnected = true), onStart = { started = true }, onNavigate = { navigatedTo = it }))
-        onNodeWithText("Refresh").assertExists()
+        setContent(ui(ShellUiState(chromeConnected = true), onNavigate = { navigatedTo = it }))
         onNodeWithText("Chrome connected").assertExists()
         onNodeWithText("Page content").assertExists()
-        onNodeWithContentDescription("Stop").assertIsNotEnabled()
-        onNodeWithContentDescription("Start Refresh").assertIsEnabled().performClick()
-        assertEquals(true, started)
+        onNodeWithText("No routine").assertDoesNotExist()
+        onNodeWithContentDescription("Stop").assertDoesNotExist()
+        onNodeWithContentDescription("Start").assertDoesNotExist()
         onNodeWithContentDescription("Settings").performClick()
         assertEquals<NavKey?>(RouteTopLevel.Settings, navigatedTo, "Settings opens from the foot of the strip")
         onNodeWithContentDescription("Activity").performClick()
@@ -199,18 +196,8 @@ class DesktopShellUiTest {
     }
 
     @Test
-    fun `given a routine running when shown then Stop is offered and the status says what's running`() = runDesktopComposeUiTest(1000, 600) {
-        var stopped = false
-        val routine = ClickRoutine("c", "Refresh")
-        val state = ShellUiState(
-            routines = listOf(routine), selected = routine, isActive = true, runningName = "Refresh",
-            operation = "Refresh · 3 clicks", nextClickAtMillis = 2_500,
-        )
-        setContent(ui(state, onStop = { stopped = true }))
-        onNodeWithText("Running Refresh").assertExists()
+    fun `given a routine running when shown then the status bar says what's running`() = runDesktopComposeUiTest(1000, 600) {
+        setContent(ui(ShellUiState(isActive = true, operation = "Refresh · 3 clicks", nextClickAtMillis = 2_500)))
         onNodeWithText("Refresh · 3 clicks · next click in 1.5 s").assertExists()
-        onNodeWithContentDescription("Start Refresh").assertIsNotEnabled()
-        onNodeWithContentDescription("Stop").performClick()
-        assertEquals(true, stopped)
     }
 }

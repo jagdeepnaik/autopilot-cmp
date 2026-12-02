@@ -217,12 +217,8 @@ fun App(
                 } else {
                     val shellModel = remember(services) { ShellModel(services.controller, services.routines) }
                     val shellState by shellModel.state.collectAsState(ShellUiState())
-                    val shellScope = rememberCoroutineScope()
                     DesktopShell(
                         state = shellState,
-                        onSelectRoutine = { routine -> shellScope.launch { shellModel.select(routine) } },
-                        onStart = shellModel::start,
-                        onStop = shellModel::stop,
                         selectedRoute = navigationState.topLevelRoute,
                         // Settings sits at the foot of the strip, as in Android Studio.
                         navigationItems = navigationItems.filterKeys { it != RouteTopLevel.Settings },
