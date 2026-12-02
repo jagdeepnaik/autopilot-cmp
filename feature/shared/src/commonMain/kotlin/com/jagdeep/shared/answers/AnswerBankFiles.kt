@@ -22,6 +22,6 @@ object NoAnswerBankFiles : AnswerBankFiles
 
 /**
  * Why a course routine won't start: its bank's Q&A database isn't on this computer yet (no Q&A file ships with the
- * app; it is downloaded from Cosmos after sign-in). The app offers a button that opens Settings → Cosmos sync.
+ * app; it is downloaded from AMC after sign-in). The app offers a button that opens Settings → AMC sync.
  */
-const val QA_DATABASES_NEEDED = "Sign in to Cosmos and download the Q&A databases first (Settings → Cosmos sync)."
+const val QA_DATABASES_NEEDED = "Sign in to AMC and download the Q&A databases first (Settings → AMC sync)."

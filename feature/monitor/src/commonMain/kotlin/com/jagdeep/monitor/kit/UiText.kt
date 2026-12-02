@@ -18,7 +18,7 @@ sealed interface UiText {
 fun uiText(value: String): UiText = UiText.Plain(value)
 
 /**
- * The name of the service the app talks to, as messages say it ("Cosmos could not be reached"). Core modules stay
+ * The name of the service the app talks to, as messages say it ("AMC could not be reached"). Core modules stay
  * product-neutral, so the app sets it once at start-up.
  */
 object ServiceName {

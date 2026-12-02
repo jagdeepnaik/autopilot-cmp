@@ -253,7 +253,7 @@ class ClickControllerTest {
     }
 
     @Test
-    fun `given a course routine without its Q and A database when started then the app is asked to offer Cosmos sync`() = runTest {
+    fun `given a course routine without its Q and A database when started then the app is asked to offer AMC sync`() = runTest {
         val page = FakePageRunner().apply { refusal = com.jagdeep.shared.answers.QA_DATABASES_NEEDED }
         val controller = controllerWithPage(page, helper)
         val messages = mutableListOf<String>()

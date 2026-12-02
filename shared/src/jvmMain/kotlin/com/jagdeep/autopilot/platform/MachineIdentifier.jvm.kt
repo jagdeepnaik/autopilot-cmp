@@ -1,6 +1,6 @@
 package com.jagdeep.autopilot.platform
 
-import com.jagdeep.home.domain.cosmos.MachineIdentifierSource
+import com.jagdeep.home.domain.amc.MachineIdentifierSource
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinNT
 import com.sun.jna.platform.win32.WinReg

@@ -1,6 +1,6 @@
 package com.jagdeep.autopilot.platform
 
-import com.jagdeep.home.domain.cosmos.MachineIdentifierSource
+import com.jagdeep.home.domain.amc.MachineIdentifierSource
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 import platform.UIKit.UIDevice

@@ -89,7 +89,7 @@ class ClickController(
     private val mutableQaDatabasesNeeded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     /**
      * A course routine didn't start because its Q&A database isn't downloaded yet
-     * ([com.jagdeep.shared.answers.QA_DATABASES_NEEDED]); the app explains it and offers to open Settings → Cosmos sync.
+     * ([com.jagdeep.shared.answers.QA_DATABASES_NEEDED]); the app explains it and offers to open Settings → AMC sync.
      */
     val qaDatabasesNeeded: Flow<Unit> = mutableQaDatabasesNeeded.asSharedFlow()
 

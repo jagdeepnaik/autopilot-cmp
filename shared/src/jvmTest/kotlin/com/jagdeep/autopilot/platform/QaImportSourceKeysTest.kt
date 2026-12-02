@@ -12,8 +12,8 @@ import kotlin.test.assertTrue
 
 /**
  * The routine Q&A files `private/scripts/build_qa_database.py` writes to `private/qa/` (a developer tool; the app ships
- * no Q&A file) are what Cosmos seeds its database from (`npm run qa:import`). Every key in them must be the key the app
- * computes at run time ([QuestionAnswerText]), or the entries Cosmos serves from them would never match exactly.
+ * no Q&A file) are what AMC seeds its database from (`npm run qa:import`). Every key in them must be the key the app
+ * computes at run time ([QuestionAnswerText]), or the entries AMC serves from them would never match exactly.
  */
 class QaImportSourceKeysTest {
     private val root = createTempDirectory("autopilot-qa-import-").toFile()

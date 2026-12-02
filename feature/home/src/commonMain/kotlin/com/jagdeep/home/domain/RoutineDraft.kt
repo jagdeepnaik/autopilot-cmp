@@ -203,7 +203,7 @@ fun RoutineDraft.validate(): DraftErrors = when (kind) {
         waitAfterClick=if(waitAfterClickSeconds.toLongOrNull()?.let { it in 1..86400 }==true) null else "Enter whole seconds from 1 to 86400.",
         answerBank = answerBankError(answerBank),
     )
-    // The SMY routine always uses the SMY bank from Cosmos: nothing to choose, nothing to check here.
+    // The SMY routine always uses the SMY bank from AMC: nothing to choose, nothing to check here.
     RoutineKind.CourseAutomation -> DraftErrors(
         name = nameError(),
         playbackSpeed = if (playbackSpeed in setOf(1.0, 1.5, 2.0)) null else "Choose 1×, 1.5× or 2×.",

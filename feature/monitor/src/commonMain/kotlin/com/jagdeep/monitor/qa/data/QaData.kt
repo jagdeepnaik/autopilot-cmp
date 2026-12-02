@@ -38,7 +38,7 @@ import com.jagdeep.monitor.qa.domain.bankLabel
 import com.jagdeep.monitor.kit.PageInfo
 import com.jagdeep.monitor.kit.Paged
 
-class CosmosQaRepository(private val api: QaApi) : QaRepository {
+class AmcQaRepository(private val api: QaApi) : QaRepository {
     override suspend fun banks(): AppResult<List<Bank>> = api.banks().map { list ->
         list.banks.map { Bank(it.bank, it.entryCount) }
     }
@@ -135,7 +135,7 @@ internal fun ApiCopyItem.toCopyItem() = CopyItem(
     questionKey = questionKey,
     question = question,
     options = options.sortedBy { it.position }.map { QaOption(it.position, it.text) },
-    cosmosAnswers = cosmos?.answers?.map { it.toAnswer() },
+    amcAnswers = amc?.answers?.map { it.toAnswer() },
     answers = answers.map { CopyAnswer(it.text, it.answerKey, it.accounts, it.confirmed) },
     accounts = accounts,
     lastSeenAt = lastSeenAt,

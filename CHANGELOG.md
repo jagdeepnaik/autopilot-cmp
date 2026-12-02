@@ -1,9 +1,16 @@
 # Changelog
 
 Every app change adds a line under `## [Unreleased]`. `./dev version patch|minor|major` turns that section into the
-release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes on Cosmos downloads.
+release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes on AMC downloads.
 
 ## [Unreleased]
+
+- **AMC:** AutoPilot now works with AMC at `https://amc.naikio.in` instead of Cosmos. Everyone signs in again once, and
+  the first sync downloads the approved answers again; answers you confirmed and have not sent yet are kept and sent.
+- **Phone notifications (Android and iPhone):** AutoPilot tells you when someone passes an assessment, a certificate is
+  saved, or all ten modules are finished. Turn it on or off in Settings (Android) or Account (iPhone).
+- **Phone:** SMY progress is redesigned (a card per person, and their figures, computers and module steps), every tab but
+  the first has a back arrow, and a tapped tab lights up at once.
 
 ## [1.17.0] - 2026-12-01
 

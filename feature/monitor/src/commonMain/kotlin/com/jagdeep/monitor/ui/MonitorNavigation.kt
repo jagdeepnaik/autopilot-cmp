@@ -7,19 +7,21 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.jagdeep.monitor.data.QaApi
 import com.jagdeep.monitor.data.SmyApi
-import com.jagdeep.monitor.qa.data.CosmosQaRepository
+import com.jagdeep.monitor.qa.data.AmcQaRepository
 import com.jagdeep.monitor.qa.domain.CopiesViewModel
 import com.jagdeep.monitor.qa.domain.DatabaseViewModel
 import com.jagdeep.monitor.qa.domain.EntryViewModel
 import com.jagdeep.monitor.qa.domain.ReviewViewModel
 import com.jagdeep.monitor.qa.ui.screens.EntryScreen
 import com.jagdeep.monitor.qa.ui.screens.QaScreen
-import com.jagdeep.monitor.smy.data.CosmosSmyRepository
+import com.jagdeep.monitor.smy.data.AmcSmyRepository
 import com.jagdeep.monitor.smy.domain.SmyListViewModel
 import com.jagdeep.monitor.smy.domain.SmyProfileViewModel
 import com.jagdeep.monitor.smy.ui.screens.SmyProfileScreen
 import com.jagdeep.monitor.smy.ui.screens.SmyProgressScreen
-import com.jagdeep.shared.cosmos.CosmosSync
+import com.jagdeep.shared.amc.AmcSync
+import com.jagdeep.shared.notifications.NoProgressAlerts
+import com.jagdeep.shared.notifications.ProgressAlerts
 import com.jagdeep.ui.navigation.Navigator
 import com.jagdeep.ui.navigation.RouteTopLevel
 import kotlinx.serialization.Serializable
@@ -56,9 +58,9 @@ val MONITOR_ROUTES: Set<NavKey> = setOf(RouteMonitor.Progress, RouteMonitor.Revi
  * [account] is the signed-in account's id: every view model is keyed by it, so switching accounts never shows the
  * previous account's data. [routinesHere]: Android, where Routines are tabs and Account opens from SMY progress.
  */
-fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, cosmos: CosmosSync, account: String = "", routinesHere: Boolean = false) {
-    val smy = CosmosSmyRepository(SmyApi(cosmos.requests))
-    val qa = CosmosQaRepository(QaApi(cosmos.requests))
+fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: AmcSync, account: String = "", routinesHere: Boolean = false, alerts: ProgressAlerts = NoProgressAlerts) {
+    val smy = AmcSmyRepository(SmyApi(amc.requests))
+    val qa = AmcQaRepository(QaApi(amc.requests))
     entry<RouteMonitor.Progress> {
         val list: SmyListViewModel = viewModel(key = "$account-smy", factory = viewModelFactory { initializer { SmyListViewModel(smy) } })
         SmyProgressScreen(
@@ -87,8 +89,8 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, cosmos
         val entry: EntryViewModel = viewModel(key = "$account-entry-${route.id}", factory = viewModelFactory { initializer { EntryViewModel(route.id, qa) } })
         EntryScreen(entry, onBack = navigator::goBack, onOpenEntry = { navigator.navigate(RouteMonitor.QaEntry(it)) })
     }
-    entry<RouteMonitor.Account> { AccountScreen(cosmos, routinesHere, onBack = navigator::goBack) }
-    entry<RouteMonitor.Accounts> { AccountScreen(cosmos, routinesHere, onBack = navigator::goBack) }
+    entry<RouteMonitor.Account> { AccountScreen(amc, routinesHere, onBack = navigator::goBack, alerts = alerts) }
+    entry<RouteMonitor.Accounts> { AccountScreen(amc, routinesHere, onBack = navigator::goBack) }
 }
 
 fun PolymorphicModuleBuilder<NavKey>.monitorSavedStateSerializer() {

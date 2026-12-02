@@ -46,9 +46,10 @@ fun AppNavHost(
     answerBanks: com.jagdeep.shared.answers.AnswerBankFiles = com.jagdeep.shared.answers.NoAnswerBankFiles,
     extensionStatus: Flow<com.jagdeep.shared.browser.BrowserExtensionStatus> = kotlinx.coroutines.flow.flowOf(com.jagdeep.shared.browser.BrowserExtensionStatus()),
     onTestSound: suspend () -> String? = { "Sound testing isn't available." },
-    cosmosSync: com.jagdeep.shared.cosmos.CosmosSync = com.jagdeep.shared.cosmos.NoCosmosSync,
+    amcSync: com.jagdeep.shared.amc.AmcSync = com.jagdeep.shared.amc.NoAmcSync,
     runLogFiles: com.jagdeep.shared.diagnostics.RunLogFiles = com.jagdeep.shared.diagnostics.NoRunLogFiles,
     updateCheck: com.jagdeep.shared.update.UpdateCheck = com.jagdeep.shared.update.NoUpdateCheck,
+    progressAlerts: com.jagdeep.shared.notifications.ProgressAlerts = com.jagdeep.shared.notifications.NoProgressAlerts,
     /** More destinations beside the routines' own (Android adds the phone monitor's). */
     extraEntries: androidx.navigation3.runtime.EntryProviderScope<NavKey>.() -> Unit = {},
 ) {
@@ -63,7 +64,7 @@ fun AppNavHost(
     val stacks = navigationState.rememberDecoratedStacks(entryProvider {
         homeEntryProvider(navigator, controller, routineRepository, newId, appIcon, routineFiles, answerBanks)
         activityEntryProvider(navigator, runHistory, now, liveLog, developerMode = preferencesStore.data.map { it.developerMode })
-        settingsEntryProvider(navigator, preferencesStore, accessGate, appVersion, browserConnected, onInstallExtension = ::installBrowserExtension, routineTransfer = routineTransfer, displayWakeProblem = displayWakeProblem, answerBanks = answerBanks, extensionStatus = extensionStatus, onTestSound = onTestSound, cosmosSync = cosmosSync, runLogFiles = runLogFiles, updateCheck = updateCheck, openBrowser = { url -> com.jagdeep.autopilot.platform.openInBrowser(url) })
+        settingsEntryProvider(navigator, preferencesStore, accessGate, appVersion, browserConnected, onInstallExtension = ::installBrowserExtension, routineTransfer = routineTransfer, displayWakeProblem = displayWakeProblem, answerBanks = answerBanks, extensionStatus = extensionStatus, onTestSound = onTestSound, amcSync = amcSync, runLogFiles = runLogFiles, updateCheck = updateCheck, progressAlerts = progressAlerts, openBrowser = { url -> com.jagdeep.autopilot.platform.openInBrowser(url) })
         extraEntries()
     })
     if (isDesktopPlatform()) {

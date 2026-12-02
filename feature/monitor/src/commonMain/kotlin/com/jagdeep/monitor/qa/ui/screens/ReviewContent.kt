@@ -45,7 +45,7 @@ import com.jagdeep.monitor.kit.ReadableLazyColumn
 import com.jagdeep.monitor.kit.StatusBadge
 import com.jagdeep.monitor.kit.Loadable
 
-/** Q&A review: answers AutoPilot apps learned, to approve or reject; a disagreement shows Cosmos's answer beside it. */
+/** Q&A review: answers AutoPilot apps learned, to approve or reject; a disagreement shows AMC's answer beside it. */
 @Composable
 internal fun ReviewContent(viewModel: ReviewViewModel, onOpenEntry: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -109,9 +109,9 @@ internal fun ReviewContent(viewModel: ReviewViewModel, onOpenEntry: (String) -> 
         ConfirmDialog(
             title = "Reject this answer?",
             text = if (submission.conflict != null) {
-                "Apps keep Cosmos's answer; the computer that sent this one gets Cosmos's back at its next sync."
+                "Apps keep AMC's answer; the computer that sent this one gets AMC's back at its next sync."
             } else {
-                "It is not added to Cosmos. The app that sent it keeps its own copy."
+                "It is not added to AMC. The app that sent it keeps its own copy."
             },
             confirmLabel = "Reject",
             destructive = true,
@@ -156,7 +156,7 @@ private fun SubmissionItem(
     val marks = submission.options.associate { option ->
         option.position to listOfNotNull(
             OptionMark("Submitted", BadgeTone.Attention).takeIf { option.position in submitted },
-            OptionMark("Cosmos has", BadgeTone.Positive).takeIf { option.position in approved },
+            OptionMark("AMC has", BadgeTone.Positive).takeIf { option.position in approved },
         )
     }
     Column(
@@ -165,7 +165,7 @@ private fun SubmissionItem(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusBadge(submission.status.label, submission.status.tone())
-            if (submission.conflict != null) StatusBadge("Disagrees with Cosmos", BadgeTone.Negative)
+            if (submission.conflict != null) StatusBadge("Disagrees with AMC", BadgeTone.Negative)
         }
         Text(
             listOf(bankLabel(submission.bank), submission.bankName, submission.module).filter(String::isNotBlank)

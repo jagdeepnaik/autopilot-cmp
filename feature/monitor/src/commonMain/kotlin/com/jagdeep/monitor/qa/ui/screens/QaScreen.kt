@@ -24,7 +24,7 @@ import com.jagdeep.ui.components.TopAppBarState
 
 /**
  * Q&A review for the admin and the AutoPilot reviewers (contracts 01 and 06), as three tabs: Review (answers waiting), Database (every entry) and Copies (where the apps'
- * answers differ from Cosmos).
+ * answers differ from AMC).
  */
 @Composable
 fun QaScreen(

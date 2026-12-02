@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.androidLint)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
-    // Serializable routes for this feature's own pages (Cosmos accounts and machines).
+    // Serializable routes for this feature's own pages (AMC accounts and machines).
     alias(libs.plugins.serialization)
 }
 

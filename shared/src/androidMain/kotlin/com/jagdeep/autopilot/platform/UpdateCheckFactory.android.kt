@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 internal actual fun createUpdateCheck(scope: CoroutineScope): UpdateCheck {
-    val base = MobileBuildInfo.COSMOS_URL.trimEnd('/').takeIf { it.startsWith("https://") } ?: return NoUpdateCheck
+    val base = MobileBuildInfo.AMC_URL.trimEnd('/').takeIf { it.startsWith("https://") } ?: return NoUpdateCheck
     return UpdateChecker(scope, buildNumberOf(MobileBuildInfo.BUILD_IDENTITY), System::currentTimeMillis) { latestAndroidBuild(base) }
 }
 

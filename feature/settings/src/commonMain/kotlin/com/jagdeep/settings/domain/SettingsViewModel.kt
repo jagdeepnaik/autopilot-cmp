@@ -32,19 +32,19 @@ data class SettingsUiState(
     val transferringRoutines: Boolean = false,
     val displayWakeProblem: String? = null,
     val answerBankFolder: String? = null,
-    val cosmos: com.jagdeep.shared.cosmos.CosmosSyncState = com.jagdeep.shared.cosmos.CosmosSyncState(),
-    /** True while a Cosmos sign-in request is on its way. */
-    val cosmosSigningIn: Boolean = false,
+    val amc: com.jagdeep.shared.amc.AmcSyncState = com.jagdeep.shared.amc.AmcSyncState(),
+    /** True while an AMC sign-in request is on its way. */
+    val amcSigningIn: Boolean = false,
     /** Why the last sign-in didn't work, in plain words; null when there's nothing to explain. */
-    val cosmosSignInProblem: String? = null,
+    val amcSignInProblem: String? = null,
     /** The last sign-in found this computer waiting for the admin's approval; offers Try again. */
-    val cosmosMachinePending: Boolean = false,
-    /** True while a new Cosmos password is on its way. */
-    val cosmosChangingPassword: Boolean = false,
+    val amcMachinePending: Boolean = false,
+    /** True while a new AMC password is on its way. */
+    val amcChangingPassword: Boolean = false,
     /** Why the last password change didn't work; null when there's nothing to explain. */
-    val cosmosPasswordProblem: String? = null,
+    val amcPasswordProblem: String? = null,
     /** True while the one-time browser link is being fetched. */
-    val cosmosOpeningBrowser: Boolean = false,
+    val amcOpeningBrowser: Boolean = false,
     /** True where routine run logs are kept on this computer (desktop). */
     val runLogsAvailable: Boolean = false,
     /** A newer published build of this app, offered in About; null when there's none or the check failed. */
@@ -69,7 +69,7 @@ class SettingsViewModel(
     private val answerBanks: com.jagdeep.shared.answers.AnswerBankFiles = com.jagdeep.shared.answers.NoAnswerBankFiles,
     extensionStatus: Flow<com.jagdeep.shared.browser.BrowserExtensionStatus> = flowOf(com.jagdeep.shared.browser.BrowserExtensionStatus()),
     private val testSound: suspend () -> String? = { "Sound testing isn't available on this platform." },
-    private val cosmosSync: com.jagdeep.shared.cosmos.CosmosSync = com.jagdeep.shared.cosmos.NoCosmosSync,
+    private val amcSync: com.jagdeep.shared.amc.AmcSync = com.jagdeep.shared.amc.NoAmcSync,
     private val runLogFiles: com.jagdeep.shared.diagnostics.RunLogFiles = com.jagdeep.shared.diagnostics.NoRunLogFiles,
     private val updateCheck: com.jagdeep.shared.update.UpdateCheck = com.jagdeep.shared.update.NoUpdateCheck,
     /** Opens a link in the default browser; false when it couldn't. The link is never logged or kept. */
@@ -105,78 +105,78 @@ class SettingsViewModel(
         }
     }
     /** The password is passed straight to the sign-in request; it is never kept in state. */
-    fun signInToCosmos(email: String, password: String) {
-        if (state.value.cosmosSigningIn) return
+    fun signInToAmc(email: String, password: String) {
+        if (state.value.amcSigningIn) return
         if (email.isBlank() || password.isEmpty()) {
-            mutableState.update { it.copy(cosmosSignInProblem = "Enter your Cosmos email and password.") }
+            mutableState.update { it.copy(amcSignInProblem = "Enter your AMC email and password.") }
             return
         }
-        mutableState.update { it.copy(cosmosSigningIn = true, cosmosSignInProblem = null) }
+        mutableState.update { it.copy(amcSigningIn = true, amcSignInProblem = null) }
         viewModelScope.launch {
-            val result = try { cosmosSync.signIn(email, password) }
+            val result = try { amcSync.signIn(email, password) }
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { com.jagdeep.shared.cosmos.CosmosSignInResult.ServerTrouble }
-            mutableState.update { it.copy(cosmosSigningIn = false, cosmosSignInProblem = cosmosSignInProblem(result),
-                cosmosMachinePending = result == com.jagdeep.shared.cosmos.CosmosSignInResult.MachinePending, cosmosPasswordProblem = null) }
-            if (result == com.jagdeep.shared.cosmos.CosmosSignInResult.SignedIn) mutableMessages.send(
-                if (cosmosSync.state.value.passwordChangeRequired) "Signed in to Cosmos. Choose a new password to start syncing."
-                else "Signed in to Cosmos. Syncing answers now.",
+            catch (_: Exception) { com.jagdeep.shared.amc.AmcSignInResult.ServerTrouble }
+            mutableState.update { it.copy(amcSigningIn = false, amcSignInProblem = amcSignInProblem(result),
+                amcMachinePending = result == com.jagdeep.shared.amc.AmcSignInResult.MachinePending, amcPasswordProblem = null) }
+            if (result == com.jagdeep.shared.amc.AmcSignInResult.SignedIn) mutableMessages.send(
+                if (amcSync.state.value.passwordChangeRequired) "Signed in to AMC. Choose a new password to start syncing."
+                else "Signed in to AMC. Syncing answers now.",
             )
         }
     }
 
     /** Neither password is kept in state; both go straight to the request. */
-    fun changeCosmosPassword(currentPassword: String, newPassword: String) {
-        if (state.value.cosmosChangingPassword) return
-        val tooShort = newPassword.length < com.jagdeep.shared.cosmos.CosmosSync.MIN_PASSWORD_LENGTH
+    fun changeAmcPassword(currentPassword: String, newPassword: String) {
+        if (state.value.amcChangingPassword) return
+        val tooShort = newPassword.length < com.jagdeep.shared.amc.AmcSync.MIN_PASSWORD_LENGTH
         if (currentPassword.isEmpty() || tooShort) {
-            mutableState.update { it.copy(cosmosPasswordProblem = if (tooShort) cosmosPasswordProblem(com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.TooShort)
+            mutableState.update { it.copy(amcPasswordProblem = if (tooShort) amcPasswordProblem(com.jagdeep.shared.amc.AmcPasswordChangeResult.TooShort)
                 else "Enter the temporary password you signed in with.") }
             return
         }
-        mutableState.update { it.copy(cosmosChangingPassword = true, cosmosPasswordProblem = null) }
+        mutableState.update { it.copy(amcChangingPassword = true, amcPasswordProblem = null) }
         viewModelScope.launch {
-            val result = try { cosmosSync.changePassword(currentPassword, newPassword) }
+            val result = try { amcSync.changePassword(currentPassword, newPassword) }
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.ServerTrouble }
-            mutableState.update { it.copy(cosmosChangingPassword = false, cosmosPasswordProblem = cosmosPasswordProblem(result)) }
-            if (result == com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.Changed) {
+            catch (_: Exception) { com.jagdeep.shared.amc.AmcPasswordChangeResult.ServerTrouble }
+            mutableState.update { it.copy(amcChangingPassword = false, amcPasswordProblem = amcPasswordProblem(result)) }
+            if (result == com.jagdeep.shared.amc.AmcPasswordChangeResult.Changed) {
                                 mutableMessages.send("Password changed. Syncing answers now.")
             }
         }
     }
 
-    /** Signs the default browser in to Cosmos with a one-time link; the link itself is never shown or kept. */
-    fun openCosmos() {
-        if (state.value.cosmosOpeningBrowser) return
-        mutableState.update { it.copy(cosmosOpeningBrowser = true) }
+    /** Signs the default browser in to AMC with a one-time link; the link itself is never shown or kept. */
+    fun openAmc() {
+        if (state.value.amcOpeningBrowser) return
+        mutableState.update { it.copy(amcOpeningBrowser = true) }
         viewModelScope.launch {
             val problem = try {
-                when (val link = cosmosSync.browserLink()) {
-                    is com.jagdeep.shared.cosmos.CosmosBrowserLinkResult.Link ->
+                when (val link = amcSync.browserLink()) {
+                    is com.jagdeep.shared.amc.AmcBrowserLinkResult.Link ->
                         if (openBrowser(link.url)) null else "Couldn't open your web browser. Check that a default browser is set, then try again."
-                    is com.jagdeep.shared.cosmos.CosmosBrowserLinkResult.Failed -> cosmosProblemText(link.problem, "open Cosmos")
+                    is com.jagdeep.shared.amc.AmcBrowserLinkResult.Failed -> amcProblemText(link.problem, "open AMC")
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { cosmosProblemText(com.jagdeep.shared.cosmos.CosmosProblem.ServerTrouble, "open Cosmos") }
-            finally { mutableState.update { it.copy(cosmosOpeningBrowser = false) } }
+            catch (_: Exception) { amcProblemText(com.jagdeep.shared.amc.AmcProblem.ServerTrouble, "open AMC") }
+            finally { mutableState.update { it.copy(amcOpeningBrowser = false) } }
             problem?.let { mutableMessages.send(it) }
         }
     }
 
-    fun syncCosmosNow() = cosmosSync.syncNow()
+    fun syncAmcNow() = amcSync.syncNow()
 
     /**
      * The Download Q&A databases (or Continue download) button. The engine downloads by itself after signing in, and
      * carries on at start; this is for a download that was cancelled or stopped.
      */
-    fun downloadQaDatabases() = cosmosSync.downloadQaDatabases()
+    fun downloadQaDatabases() = amcSync.downloadQaDatabases()
 
-    fun cancelQaDownload() = cosmosSync.cancelQaDownload()
+    fun cancelQaDownload() = amcSync.cancelQaDownload()
 
-    fun signOutOfCosmos() {
+    fun signOutOfAmc() {
         viewModelScope.launch {
-            try { cosmosSync.signOut(); mutableMessages.send("Signed out of Cosmos. Answers already on this computer stay here.") }
+            try { amcSync.signOut(); mutableMessages.send("Signed out of AMC. Answers already on this computer stay here.") }
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (_: Exception) { mutableMessages.send("Couldn't finish signing out. Try again.") }
         }
@@ -186,7 +186,7 @@ class SettingsViewModel(
         // Settings (with About) opening is one of the two times the app asks about updates.
         updateCheck.check()
         viewModelScope.launch { updateCheck.update.collect { update -> mutableState.update { it.copy(update = update) } } }
-        viewModelScope.launch { cosmosSync.state.collect { sync -> mutableState.update { it.copy(cosmos = sync) } } }
+        viewModelScope.launch { amcSync.state.collect { sync -> mutableState.update { it.copy(amc = sync) } } }
         viewModelScope.launch { extensionStatus.collect { status -> mutableState.update { it.copy(extension = status) } } }
         viewModelScope.launch { displayWakeProblem.collect { problem -> mutableState.update { it.copy(displayWakeProblem = problem) } } }
         viewModelScope.launch { routineTransfer.routines.collect { items -> mutableState.update { it.copy(transferableRoutines = items) } } }
@@ -263,40 +263,40 @@ class SettingsViewModel(
     }
 }
 
-internal fun cosmosSignInProblem(result: com.jagdeep.shared.cosmos.CosmosSignInResult): String? = when (result) {
-    com.jagdeep.shared.cosmos.CosmosSignInResult.SignedIn -> null
-    com.jagdeep.shared.cosmos.CosmosSignInResult.WrongEmailOrPassword -> "That email and password don't match a Cosmos account. Check them and try again."
-    com.jagdeep.shared.cosmos.CosmosSignInResult.Offline -> "Couldn't reach Cosmos. Check your internet connection and try again."
-    com.jagdeep.shared.cosmos.CosmosSignInResult.RateLimited -> "Too many sign-in attempts. Wait a few minutes, then try again."
-    com.jagdeep.shared.cosmos.CosmosSignInResult.ServerTrouble -> "Cosmos isn't responding properly right now. Try again later."
-    com.jagdeep.shared.cosmos.CosmosSignInResult.SecureStorageUnavailable -> "AutoPilot couldn't save your session securely, so you weren't signed in. Check that your system keychain is unlocked."
-    com.jagdeep.shared.cosmos.CosmosSignInResult.Unavailable -> "Cosmos sync isn't available on this device."
-    com.jagdeep.shared.cosmos.CosmosSignInResult.MachinePending -> "This computer is waiting for the admin's approval. Ask the admin to approve it, then choose Try again."
-    com.jagdeep.shared.cosmos.CosmosSignInResult.MachineRevoked -> "The admin removed this computer from your account. Ask the admin to approve it again."
-    com.jagdeep.shared.cosmos.CosmosSignInResult.AccountDisabled -> "This Cosmos account is disabled. Ask the admin to enable it."
-    com.jagdeep.shared.cosmos.CosmosSignInResult.ComputerNotIdentified -> "AutoPilot couldn't identify this computer, so Cosmos can't approve it. Restart AutoPilot and try again."
+internal fun amcSignInProblem(result: com.jagdeep.shared.amc.AmcSignInResult): String? = when (result) {
+    com.jagdeep.shared.amc.AmcSignInResult.SignedIn -> null
+    com.jagdeep.shared.amc.AmcSignInResult.WrongEmailOrPassword -> "That email and password don't match an AMC account. Check them and try again."
+    com.jagdeep.shared.amc.AmcSignInResult.Offline -> "Couldn't reach AMC. Check your internet connection and try again."
+    com.jagdeep.shared.amc.AmcSignInResult.RateLimited -> "Too many sign-in attempts. Wait a few minutes, then try again."
+    com.jagdeep.shared.amc.AmcSignInResult.ServerTrouble -> "AMC isn't responding properly right now. Try again later."
+    com.jagdeep.shared.amc.AmcSignInResult.SecureStorageUnavailable -> "AutoPilot couldn't save your session securely, so you weren't signed in. Check that your system keychain is unlocked."
+    com.jagdeep.shared.amc.AmcSignInResult.Unavailable -> "AMC sync isn't available on this device."
+    com.jagdeep.shared.amc.AmcSignInResult.MachinePending -> "This computer is waiting for the admin's approval. Ask the admin to approve it, then choose Try again."
+    com.jagdeep.shared.amc.AmcSignInResult.MachineRevoked -> "The admin removed this computer from your account. Ask the admin to approve it again."
+    com.jagdeep.shared.amc.AmcSignInResult.AccountDisabled -> "This AMC account is disabled. Ask the admin to enable it."
+    com.jagdeep.shared.amc.AmcSignInResult.ComputerNotIdentified -> "AutoPilot couldn't identify this computer, so AMC can't approve it. Restart AutoPilot and try again."
 }
 
-internal fun cosmosPasswordProblem(result: com.jagdeep.shared.cosmos.CosmosPasswordChangeResult): String? = when (result) {
-    com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.Changed -> null
-    com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.TooShort -> "Choose a new password with at least ${com.jagdeep.shared.cosmos.CosmosSync.MIN_PASSWORD_LENGTH} characters."
-    com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.WrongCurrentPassword -> "That current password isn't right. Enter the temporary password you signed in with."
-    com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.Offline -> "Couldn't reach Cosmos. Check your internet connection and try again."
-    com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.RateLimited -> "Too many attempts. Wait a few minutes, then try again."
-    com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.ServerTrouble -> "Cosmos isn't responding properly right now. Try again later."
-    com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.SignInNeeded -> "Your Cosmos session ended. Sign in again."
-    com.jagdeep.shared.cosmos.CosmosPasswordChangeResult.Unavailable -> "Cosmos sync isn't available on this device."
+internal fun amcPasswordProblem(result: com.jagdeep.shared.amc.AmcPasswordChangeResult): String? = when (result) {
+    com.jagdeep.shared.amc.AmcPasswordChangeResult.Changed -> null
+    com.jagdeep.shared.amc.AmcPasswordChangeResult.TooShort -> "Choose a new password with at least ${com.jagdeep.shared.amc.AmcSync.MIN_PASSWORD_LENGTH} characters."
+    com.jagdeep.shared.amc.AmcPasswordChangeResult.WrongCurrentPassword -> "That current password isn't right. Enter the temporary password you signed in with."
+    com.jagdeep.shared.amc.AmcPasswordChangeResult.Offline -> "Couldn't reach AMC. Check your internet connection and try again."
+    com.jagdeep.shared.amc.AmcPasswordChangeResult.RateLimited -> "Too many attempts. Wait a few minutes, then try again."
+    com.jagdeep.shared.amc.AmcPasswordChangeResult.ServerTrouble -> "AMC isn't responding properly right now. Try again later."
+    com.jagdeep.shared.amc.AmcPasswordChangeResult.SignInNeeded -> "Your AMC session ended. Sign in again."
+    com.jagdeep.shared.amc.AmcPasswordChangeResult.Unavailable -> "AMC sync isn't available on this device."
 }
 
-/** A failed account request in plain words; [action] completes "Couldn't …" (for example "open Cosmos"). */
-fun cosmosProblemText(problem: com.jagdeep.shared.cosmos.CosmosProblem, action: String): String = when (problem) {
-    com.jagdeep.shared.cosmos.CosmosProblem.Offline -> "Couldn't $action: Cosmos can't be reached. Check your internet connection and try again."
-    com.jagdeep.shared.cosmos.CosmosProblem.RateLimited -> "Couldn't $action: too many requests. Wait a minute, then try again."
-    com.jagdeep.shared.cosmos.CosmosProblem.SignInNeeded -> "Couldn't $action: your Cosmos session ended. Sign in again in Settings."
-    com.jagdeep.shared.cosmos.CosmosProblem.NotAllowed -> "Couldn't $action: this account isn't allowed to do that."
-    com.jagdeep.shared.cosmos.CosmosProblem.NotFound -> "Couldn't $action: Cosmos doesn't have it any more. Refresh the list."
-    com.jagdeep.shared.cosmos.CosmosProblem.Conflict -> "Couldn't $action: it conflicts with what Cosmos already has. Refresh the list and check."
-    com.jagdeep.shared.cosmos.CosmosProblem.Invalid -> "Couldn't $action: Cosmos didn't accept the details. Check them and try again."
-    com.jagdeep.shared.cosmos.CosmosProblem.ServerTrouble -> "Couldn't $action: Cosmos isn't responding properly right now. Try again later."
-    com.jagdeep.shared.cosmos.CosmosProblem.Unavailable -> "Couldn't $action: Cosmos isn't available on this device."
+/** A failed account request in plain words; [action] completes "Couldn't …" (for example "open AMC"). */
+fun amcProblemText(problem: com.jagdeep.shared.amc.AmcProblem, action: String): String = when (problem) {
+    com.jagdeep.shared.amc.AmcProblem.Offline -> "Couldn't $action: AMC can't be reached. Check your internet connection and try again."
+    com.jagdeep.shared.amc.AmcProblem.RateLimited -> "Couldn't $action: too many requests. Wait a minute, then try again."
+    com.jagdeep.shared.amc.AmcProblem.SignInNeeded -> "Couldn't $action: your AMC session ended. Sign in again in Settings."
+    com.jagdeep.shared.amc.AmcProblem.NotAllowed -> "Couldn't $action: this account isn't allowed to do that."
+    com.jagdeep.shared.amc.AmcProblem.NotFound -> "Couldn't $action: AMC doesn't have it any more. Refresh the list."
+    com.jagdeep.shared.amc.AmcProblem.Conflict -> "Couldn't $action: it conflicts with what AMC already has. Refresh the list and check."
+    com.jagdeep.shared.amc.AmcProblem.Invalid -> "Couldn't $action: AMC didn't accept the details. Check them and try again."
+    com.jagdeep.shared.amc.AmcProblem.ServerTrouble -> "Couldn't $action: AMC isn't responding properly right now. Try again later."
+    com.jagdeep.shared.amc.AmcProblem.Unavailable -> "Couldn't $action: AMC isn't available on this device."
 }

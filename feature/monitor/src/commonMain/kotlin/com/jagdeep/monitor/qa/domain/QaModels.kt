@@ -3,7 +3,7 @@ package com.jagdeep.monitor.qa.domain
 import com.jagdeep.monitor.kit.Paged
 
 // Q&A review and the Q&A database (shared contract 01): the admin's view of what AutoPilot apps learned and what
-// Cosmos serves them.
+// AMC serves them.
 
 data class QaOption(val position: Int, val text: String)
 
@@ -23,7 +23,7 @@ fun bankLabel(key: String): String = when (key) {
     else -> key
 }
 
-/** Where a submission stands in review; [key] is Cosmos's name. */
+/** Where a submission stands in review; [key] is AMC's name. */
 enum class ReviewStatus(val key: String, val label: String) {
     Pending("pending", "Waiting"),
     Conflict("conflict", "Disagree"),
@@ -52,13 +52,13 @@ data class Submission(
     val submittedAt: String?,
     val appVersion: String?,
     val rejectionReason: String?,
-    /** Cosmos already has different approved answers for this question. */
+    /** AMC already has different approved answers for this question. */
     val conflict: Conflict?,
 )
 
 data class Conflict(val entryId: String, val approvedAnswers: List<QaAnswer>)
 
-/** What can be wrong with an entry, as Cosmos finds it (shared contract 01, "Correcting the database"). */
+/** What can be wrong with an entry, as AMC finds it (shared contract 01, "Correcting the database"). */
 enum class ProblemKind(val key: String, val label: String, val explanation: String) {
     NoAnswer("no_answer", "No answer", "The entry has no answer."),
     AnswerNotInOptions(
@@ -161,21 +161,21 @@ fun changeLabel(action: String): String = when (action) {
     else -> action.replace('_', ' ').replaceFirstChar { it.uppercase() }
 }
 
-// Q&A copies (shared contract 06): where the AutoPilot apps' answers differ from Cosmos, counted across accounts.
+// Q&A copies (shared contract 06): where the AutoPilot apps' answers differ from AMC, counted across accounts.
 
-/** Which differences the Copies tab shows; [key] is Cosmos's `kind`. */
+/** Which differences the Copies tab shows; [key] is AMC's `kind`. */
 enum class CopyKind(val key: String, val label: String) {
-    Missing("missing", "No Cosmos answer yet"),
-    Differs("differs", "Differs from Cosmos"),
+    Missing("missing", "No AMC answer yet"),
+    Differs("differs", "Differs from AMC"),
 }
 
 /** An answer the copies give, as counts only: never which accounts gave it. */
 data class CopyAnswer(val text: String, val key: String, val accounts: Int, val confirmed: Int)
 
-/** Who decided a question last: the admin or a reviewer. [answerKey] null when Cosmos's answer was kept. */
+/** Who decided a question last: the admin or a reviewer. [answerKey] null when AMC's answer was kept. */
 data class CopyDecision(val byAdmin: Boolean, val answerKey: String?, val decidedAt: String?)
 
-/** A question whose copies differ from Cosmos. */
+/** A question whose copies differ from AMC. */
 data class CopyItem(
     val bank: String,
     val bankName: String,
@@ -183,8 +183,8 @@ data class CopyItem(
     val questionKey: String,
     val question: String,
     val options: List<QaOption>,
-    /** Cosmos's approved answers; null when Cosmos has no approved entry for the question. */
-    val cosmosAnswers: List<QaAnswer>?,
+    /** AMC's approved answers; null when AMC has no approved entry for the question. */
+    val amcAnswers: List<QaAnswer>?,
     val answers: List<CopyAnswer>,
     /** Accounts whose copy has this question. */
     val accounts: Int,
@@ -196,13 +196,13 @@ data class CopyItem(
 }
 
 /**
- * The decision as a sentence, as the website writes it: the answer chosen (by its text when known) or Cosmos's kept.
+ * The decision as a sentence, as the website writes it: the answer chosen (by its text when known) or AMC's kept.
  */
 fun CopyItem.decisionText(): String? {
     val decision = decision ?: return null
     val who = if (decision.byAdmin) "the admin" else "a reviewer"
-    val key = decision.answerKey ?: return "Decided by $who: keep Cosmos's answer."
-    val known = cosmosAnswers.orEmpty().firstOrNull { it.key == key }?.text
+    val key = decision.answerKey ?: return "Decided by $who: keep AMC's answer."
+    val known = amcAnswers.orEmpty().firstOrNull { it.key == key }?.text
         ?: answers.firstOrNull { it.key == key }?.text
     return "Decided by $who: ${known ?: key}."
 }

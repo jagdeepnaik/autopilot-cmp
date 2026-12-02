@@ -21,7 +21,7 @@ data class KeyedAnswer(val text: String, val answerKey: String)
 /**
  * One question received from a remote Q&A service, identified there by [entryId] and by this file's
  * own identity: [bankName], [module] and [questionKey] (`qa_questions.question_key`).
- * [authoritative] marks an admin's correction. It is kept for compatibility only: Cosmos is the source of truth for
+ * [authoritative] marks an admin's correction. It is kept for compatibility only: AMC is the source of truth for
  * every approved entry, so every entry's answers replace the local ones, flagged or not.
  */
 data class RemoteQuestionAnswer(
@@ -37,7 +37,7 @@ data class RemoteQuestionAnswer(
     val authoritative: Boolean = false,
 )
 /**
- * An answer this file holds that Cosmos doesn't hold for its question (Cosmos has no approved entry, or approved other
+ * An answer this file holds that AMC doesn't hold for its question (AMC has no approved entry, or approved other
  * answers). [kind] is `confirmed` (the user confirmed it), `learned` (seen right on a page) or `automatic` (any other
  * save, including answers left by an old bundled file).
  */
@@ -88,21 +88,21 @@ object QuestionAnswerText {
  * - [Missing]: no file. A new installation has none (owner decision, 29 November 2026: the app ships no Q&A file).
  * - [BundledLegacy]: a file an earlier version seeded from its bundled copy (`qa_source = 'bundled-legacy'`, written
  *   the first time this version opens a file that has no `qa_source`). Usable, downloaded or not.
- * - [CosmosPartial]: created by the first download (`qa_source = 'cosmos'`) and still being filled; its sync cursor
+ * - [AmcPartial]: created by the first download (`qa_source = 'cosmos'`) and still being filled; its sync cursor
  *   says where the download continues. Not usable yet.
- * - [CosmosComplete]: a `cosmos` file whose download reached the last page (`cosmos_download_complete = '1'`,
+ * - [AmcComplete]: a `amc` file whose download reached the last page (`cosmos_download_complete = '1'`,
  *   written in the same transaction as that page). Usable.
  */
 enum class QuestionAnswerOrigin {
-    Missing, BundledLegacy, CosmosPartial, CosmosComplete;
+    Missing, BundledLegacy, AmcPartial, AmcComplete;
 
     /** True when course routines may read this file. */
-    val usable: Boolean get() = this == BundledLegacy || this == CosmosComplete
+    val usable: Boolean get() = this == BundledLegacy || this == AmcComplete
 }
 
 /**
- * One routine's Q&A (Cosmos entries and the user's learned answers) in one private SQLite file. The store never
- * creates the file on its own: only [createForDownload] does, for the first download from Cosmos. Until then every
+ * One routine's Q&A (AMC entries and the user's learned answers) in one private SQLite file. The store never
+ * creates the file on its own: only [createForDownload] does, for the first download from AMC. Until then every
  * read finds nothing and every write is [QuestionAnswerWriteResult.Unavailable].
  */
 class SqliteQuestionAnswerStore(private val databaseFile: File) {
@@ -119,7 +119,7 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
                 if (!hasMetadata) return QuestionAnswerOrigin.BundledLegacy
                 fun value(key: String) = db.prepare("SELECT value FROM metadata WHERE key=?").use { row -> row.bindText(1, key); if (row.step()) row.getText(0) else null }
                 when (value(SOURCE_KEY)) {
-                    SOURCE_COSMOS -> if (value(COMPLETE_KEY) == "1") QuestionAnswerOrigin.CosmosComplete else QuestionAnswerOrigin.CosmosPartial
+                    SOURCE_AMC -> if (value(COMPLETE_KEY) == "1") QuestionAnswerOrigin.AmcComplete else QuestionAnswerOrigin.AmcPartial
                     else -> QuestionAnswerOrigin.BundledLegacy
                 }
             }
@@ -127,7 +127,7 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
     }
 
     /**
-     * Creates this routine file, empty, in the current schema, for the first download from Cosmos: it is written next
+     * Creates this routine file, empty, in the current schema, for the first download from AMC: it is written next
      * to its final name and moved into place only once complete, so a half-written file is never used. An existing
      * file is left exactly as it is. True when the file exists afterwards.
      */
@@ -139,7 +139,7 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
             draft.delete()
             driver.open(draft.absolutePath).use { db ->
                 QuestionAnswerSchema.create(db)
-                listOf(SOURCE_KEY to SOURCE_COSMOS, COSMOS_RULE_KEY to "1", REQUEUED_KEY to "1").forEach { (key, value) ->
+                listOf(SOURCE_KEY to SOURCE_AMC, AMC_RULE_KEY to "1", REQUEUED_KEY to "1").forEach { (key, value) ->
                     db.prepare("INSERT OR REPLACE INTO metadata(key,value) VALUES (?,?)").use { row -> row.bindText(1, key); row.bindText(2, value); row.step() }
                 }
             }
@@ -204,11 +204,11 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
         val answerKey = normalize(value.answer)
         val existing = answersFor(db, id).map(::normalize).toSet()
         val previous = value.previousAnswer?.let(::normalize)
-        // A Cosmos entry stands: saving the same answer changes nothing, and an automatic save
+        // An AMC entry stands: saving the same answer changes nothing, and an automatic save
         // (a legacy import, quiz feedback, a reference) never replaces it. Only the user's own
         // confirmation can: that answer is used on this computer and queued for upload like any other
-        // confirmed answer, so the admin sees the disagreement (Cosmos answers `conflict`).
-        val corrected = isCosmosOwned(db, bank, value.module, key) && existing.isNotEmpty()
+        // confirmed answer, so the admin sees the disagreement (AMC answers `conflict`).
+        val corrected = isAmcOwned(db, bank, value.module, key) && existing.isNotEmpty()
         if (corrected && (existing == setOf(answerKey) || !confirmed)) return
         if (reviewed && ((previous != null && existing != setOf(previous)) || (previous == null && existing.isNotEmpty() && existing != setOf(answerKey)))) throw WriteConflict()
         if (!reviewed && existing.isNotEmpty() && existing != setOf(answerKey)) throw WriteConflict()
@@ -245,7 +245,7 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
                     installed.prepare("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)").use { it.step() }
                     markLegacyOrigin(installed)
                     requeueSuperseded(installed)
-                    restartSyncForCosmosRule(installed)
+                    restartSyncForAmcRule(installed)
                 }
             }
             prepared = true
@@ -279,18 +279,18 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
 
     /**
      * Until 1.6.1 only `authoritative` entries replaced local answers, so a file synced by those versions holds
-     * entries whose bundled or learned answer won. Cosmos is now the source of truth for every approved entry: the
+     * entries whose bundled or learned answer won. AMC is now the source of truth for every approved entry: the
      * sync cursors are cleared once per file (a metadata flag records it), so the next sync downloads every entry
      * again and applies it under the current rule. No answer is removed here.
      */
-    private fun restartSyncForCosmosRule(db: SQLiteConnection) {
+    private fun restartSyncForAmcRule(db: SQLiteConnection) {
         db.prepare("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)").use { it.step() }
-        val done = db.prepare("SELECT 1 FROM metadata WHERE key='$COSMOS_RULE_KEY'").use { it.step() }
+        val done = db.prepare("SELECT 1 FROM metadata WHERE key='$AMC_RULE_KEY'").use { it.step() }
         if (done) return
         db.prepare("BEGIN IMMEDIATE").use { it.step() }
         try {
             db.prepare("DELETE FROM sync_state").use { it.step() }
-            db.prepare("INSERT OR REPLACE INTO metadata(key,value) VALUES ('$COSMOS_RULE_KEY','1')").use { it.step() }
+            db.prepare("INSERT OR REPLACE INTO metadata(key,value) VALUES ('$AMC_RULE_KEY','1')").use { it.step() }
             db.prepare("COMMIT").use { it.step() }
         } catch (error: Throwable) {
             runCatching { db.prepare("ROLLBACK").use { it.step() } }
@@ -309,13 +309,13 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
      * Applies remote entries (each under its own bank name) and stores [revisionKey] = [revision] in the same transaction,
      * so the saved cursor never runs ahead of the saved data.
      *
-     * Cosmos is the source of truth for every approved entry (owner decision, 28 November 2026), whether or not it is
+     * AMC is the source of truth for every approved entry (owner decision, 28 November 2026), whether or not it is
      * flagged `authoritative`:
      *
      * - A new question is added with `source = 'compass'` answers.
      * - An entry's answers replace every local answer of its question (bundled, learned and earlier remote rows), and
      *   the question is recorded in `qa_authoritative`, so no automatic save brings the local answer
-     *   back. Questions Cosmos has no entry for keep their local answers.
+     *   back. Questions AMC has no entry for keep their local answers.
      *   One exception: once the user has confirmed a different answer after the entry was applied, the same
      *   revision arriving again (or an older one) leaves the user's answer in use (it is queued for upload); only a
      *   newer revision (the admin acted again) replaces it.
@@ -356,8 +356,8 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
     }
 
     /**
-     * Every answer that differs from Cosmos, for this account's copy (06_QA_COPIES_AND_REVIEW_API.md), confirmed ones
-     * first, at most [limit]. Cosmos's own rows (`source = 'compass'`) are never differences.
+     * Every answer that differs from AMC, for this account's copy (06_QA_COPIES_AND_REVIEW_API.md), confirmed ones
+     * first, at most [limit]. AMC's own rows (`source = 'compass'`) are never differences.
      */
     suspend fun differences(limit: Int): List<QuestionAnswerDifference>? = read { db ->
         val rows = db.prepare(
@@ -418,7 +418,7 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
                 row.bindLong(1, id); row.bindLong(2, (index + 1).toLong()); row.bindText(3, option); row.step()
             } }
             insertRemoteAnswers(db, id, entry)
-            recordCosmosOwned(db, entry)
+            recordAmcOwned(db, entry)
             return result.copy(added = result.added + 1, removed = result.removed + removed)
         }
         db.prepare("UPDATE qa_questions SET compass_entry_id=?,compass_revision=? WHERE id=?").use { row ->
@@ -426,14 +426,14 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
         }
         // The user confirmed a different answer after this entry was applied: it stays in use until the admin
         // changes the entry again (a newer revision).
-        val applied = cosmosRevision(db, entry.bankName, entry.module, entry.questionKey)
+        val applied = amcRevision(db, entry.bankName, entry.module, entry.questionKey)
         if (applied != null && entry.revision <= applied && hasConfirmedLearned(db, existing)) {
             return result.copy(skipped = result.skipped + 1, removed = result.removed + removed)
         }
         // Bundled, learned and earlier remote answers all give way; a learned answer removed here is never uploaded.
         db.prepare("DELETE FROM qa_answers WHERE question_id=?").use { row -> row.bindLong(1, existing); row.step() }
         insertRemoteAnswers(db, existing, entry)
-        recordCosmosOwned(db, entry)
+        recordAmcOwned(db, entry)
         return result.copy(updated = result.updated + 1, removed = result.removed + removed)
     }
 
@@ -459,13 +459,13 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
         return true
     }
 
-    /** Questions an applied Cosmos entry owns (`qa_authoritative`, the table's shipped name). */
-    private fun isCosmosOwned(db: SQLiteConnection, bankName: String, module: String, questionKey: String): Boolean =
+    /** Questions an applied AMC entry owns (`qa_authoritative`, the table's shipped name). */
+    private fun isAmcOwned(db: SQLiteConnection, bankName: String, module: String, questionKey: String): Boolean =
         db.prepare("SELECT 1 FROM qa_authoritative WHERE bank_name=? AND module=? AND question_key=?").use { row ->
             row.bindText(1, bankName); row.bindText(2, module); row.bindText(3, questionKey); row.step()
         }
 
-    private fun cosmosRevision(db: SQLiteConnection, bankName: String, module: String, questionKey: String): Long? =
+    private fun amcRevision(db: SQLiteConnection, bankName: String, module: String, questionKey: String): Long? =
         db.prepare("SELECT revision FROM qa_authoritative WHERE bank_name=? AND module=? AND question_key=?").use { row ->
             row.bindText(1, bankName); row.bindText(2, module); row.bindText(3, questionKey); if (row.step()) row.longOrNull(0) else null
         }
@@ -473,7 +473,7 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
     private fun hasConfirmedLearned(db: SQLiteConnection, questionId: Long): Boolean =
         db.prepare("SELECT 1 FROM qa_answers WHERE question_id=? AND source='learned' AND confirmed_at IS NOT NULL LIMIT 1").use { row -> row.bindLong(1, questionId); row.step() }
 
-    private fun recordCosmosOwned(db: SQLiteConnection, entry: RemoteQuestionAnswer) {
+    private fun recordAmcOwned(db: SQLiteConnection, entry: RemoteQuestionAnswer) {
         db.prepare("INSERT OR REPLACE INTO qa_authoritative(bank_name,module,question_key,entry_id,revision) VALUES (?,?,?,?,?)").use { row ->
             row.bindText(1, entry.bankName); row.bindText(2, entry.module); row.bindText(3, entry.questionKey); row.bindText(4, entry.entryId); row.bindLong(5, entry.revision); row.step()
         }
@@ -520,11 +520,11 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
          */
         const val SUPERSEDED = "superseded"
         const val REQUEUED_KEY = "superseded_requeued"
-        /** Set once the sync cursors were cleared for the rule that every Cosmos entry replaces local answers. */
-        const val COSMOS_RULE_KEY = "cosmos_owns_entries"
+        /** Set once the sync cursors were cleared for the rule that every AMC entry replaces local answers. */
+        const val AMC_RULE_KEY = "cosmos_owns_entries"
         /** `metadata` keys and values that say where a file came from ([QuestionAnswerOrigin]). */
         const val SOURCE_KEY = "qa_source"
-        const val SOURCE_COSMOS = "cosmos"
+        const val SOURCE_AMC = "cosmos"
         const val SOURCE_LEGACY = "bundled-legacy"
         const val COMPLETE_KEY = "cosmos_download_complete"
         /** Learned answers the user confirmed ("Save and continue" or a post-attempt review), not yet uploaded. */

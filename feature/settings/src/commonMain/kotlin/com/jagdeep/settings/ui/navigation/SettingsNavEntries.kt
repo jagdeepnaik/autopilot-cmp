@@ -7,11 +7,11 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.jagdeep.automation.InputAccessGate
 import com.jagdeep.persistence.preferences.PreferencesStore
-import com.jagdeep.settings.domain.CosmosAccountsViewModel
-import com.jagdeep.settings.domain.CosmosMachinesViewModel
+import com.jagdeep.settings.domain.AmcAccountsViewModel
+import com.jagdeep.settings.domain.AmcMachinesViewModel
 import com.jagdeep.settings.domain.SettingsViewModel
-import com.jagdeep.settings.ui.screens.CosmosAccountsScreen
-import com.jagdeep.settings.ui.screens.CosmosMachinesScreen
+import com.jagdeep.settings.ui.screens.AmcAccountsScreen
+import com.jagdeep.settings.ui.screens.AmcMachinesScreen
 import com.jagdeep.settings.ui.screens.SettingsScreen
 import com.jagdeep.shared.preferences.AppPreferences
 import com.jagdeep.ui.navigation.Navigator
@@ -20,13 +20,13 @@ import com.jagdeep.ui.navigation.RouteTopLevel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
-/** The admin's Cosmos accounts page, opened from Settings. Owned by this feature. */
+/** The admin's AMC accounts page, opened from Settings. Owned by this feature. */
 @Serializable
-data object RouteCosmosAccounts : RouteFlow
+data object RouteAmcAccounts : RouteFlow
 
-/** The admin's Cosmos machines page (approve or revoke computers), opened from Settings. Owned by this feature. */
+/** The admin's AMC machines page (approve or revoke computers), opened from Settings. Owned by this feature. */
 @Serializable
-data object RouteCosmosMachines : RouteFlow
+data object RouteAmcMachines : RouteFlow
 
 fun EntryProviderScope<NavKey>.settingsEntryProvider(
     navigator: Navigator,
@@ -40,25 +40,27 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
     answerBanks: com.jagdeep.shared.answers.AnswerBankFiles = com.jagdeep.shared.answers.NoAnswerBankFiles,
     extensionStatus: Flow<com.jagdeep.shared.browser.BrowserExtensionStatus> = kotlinx.coroutines.flow.flowOf(com.jagdeep.shared.browser.BrowserExtensionStatus()),
     onTestSound: suspend () -> String? = { "Sound testing isn't available." },
-    cosmosSync: com.jagdeep.shared.cosmos.CosmosSync = com.jagdeep.shared.cosmos.NoCosmosSync,
+    amcSync: com.jagdeep.shared.amc.AmcSync = com.jagdeep.shared.amc.NoAmcSync,
     runLogFiles: com.jagdeep.shared.diagnostics.RunLogFiles = com.jagdeep.shared.diagnostics.NoRunLogFiles,
     updateCheck: com.jagdeep.shared.update.UpdateCheck = com.jagdeep.shared.update.NoUpdateCheck,
-    /** Opens a link in the default browser (the one-time Cosmos sign-in link); false when it couldn't. */
+    /** Phone notifications for SMY progress; not available on desktop. */
+    progressAlerts: com.jagdeep.shared.notifications.ProgressAlerts = com.jagdeep.shared.notifications.NoProgressAlerts,
+    /** Opens a link in the default browser (the one-time AMC sign-in link); false when it couldn't. */
     openBrowser: suspend (String) -> Boolean = { false },
 ) {
     entry<RouteTopLevel.Settings> {
         val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
-            initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, routineTransfer, displayWakeProblem, answerBanks, extensionStatus, onTestSound, cosmosSync, runLogFiles, updateCheck, openBrowser) }
+            initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, routineTransfer, displayWakeProblem, answerBanks, extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser) }
         })
-        SettingsScreen(viewModel, onBack = navigator::goBack, appVersion = appVersion,
-            onOpenAccounts = { navigator.navigate(RouteCosmosAccounts) }, onOpenMachines = { navigator.navigate(RouteCosmosMachines) })
+        SettingsScreen(viewModel, onBack = navigator::goBack, appVersion = appVersion, progressAlerts = progressAlerts,
+            onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) })
     }
-    entry<RouteCosmosAccounts> {
-        val viewModel: CosmosAccountsViewModel = viewModel(factory = viewModelFactory { initializer { CosmosAccountsViewModel(cosmosSync.admin) } })
-        CosmosAccountsScreen(viewModel, onBack = navigator::goBack)
+    entry<RouteAmcAccounts> {
+        val viewModel: AmcAccountsViewModel = viewModel(factory = viewModelFactory { initializer { AmcAccountsViewModel(amcSync.admin) } })
+        AmcAccountsScreen(viewModel, onBack = navigator::goBack)
     }
-    entry<RouteCosmosMachines> {
-        val viewModel: CosmosMachinesViewModel = viewModel(factory = viewModelFactory { initializer { CosmosMachinesViewModel(cosmosSync.admin) } })
-        CosmosMachinesScreen(viewModel, onBack = navigator::goBack)
+    entry<RouteAmcMachines> {
+        val viewModel: AmcMachinesViewModel = viewModel(factory = viewModelFactory { initializer { AmcMachinesViewModel(amcSync.admin) } })
+        AmcMachinesScreen(viewModel, onBack = navigator::goBack)
     }
 }

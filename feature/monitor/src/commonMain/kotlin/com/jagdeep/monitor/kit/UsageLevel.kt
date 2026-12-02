@@ -1,6 +1,6 @@
 package com.jagdeep.monitor.kit
 
-/** How full something is: high above 85 %, critical above 95 % (the thresholds the Cosmos website uses). */
+/** How full something is: high above 85 %, critical above 95 % (the thresholds the AMC website uses). */
 enum class UsageLevel { Normal, High, Critical }
 
 /** The level of a percentage; a figure that wasn't read is [UsageLevel.Normal]. */

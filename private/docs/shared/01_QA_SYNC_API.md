@@ -1,12 +1,12 @@
 # Q&A sync API contract
 
-> **Generated copy, do not edit.** The source is the Cosmos–AutoPilot hub: `~/Projects/Agents/CosmosAutoPilotHub/docs/shared/01_QA_SYNC_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
+> **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/01_QA_SYNC_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 1 December 2026. Owner: Cosmos (the server owns the contract; AutoPilot adapts to it).
+Last checked: 1 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
-AutoPilot desktop apps share their routine question-and-answer banks through Cosmos (`https://cosmos.naikio.in`).
-Every app downloads the **approved** answers; answers an app learns go to Cosmos as **submissions**, which an admin
-reviews on the Cosmos website before any app receives them. Only the Q&A banks sync: course progress, routines, run
+AutoPilot desktop apps share their routine question-and-answer banks through AMC (`https://amc.naikio.in`).
+Every app downloads the **approved** answers; answers an app learns go to AMC as **submissions**, which an admin
+reviews on the AMC website before any app receives them. Only the Q&A banks sync: course progress, routines, run
 history, accounts on course sites and anything typed stay on the computer.
 
 On this page:
@@ -16,7 +16,7 @@ On this page:
 - [Banks and entries](#banks-and-entries)
 - [Downloading approved entries](#downloading-approved-entries)
 - [Submitting learned answers](#submitting-learned-answers)
-- [Reviewing submissions (Cosmos website)](#reviewing-submissions-cosmos-website)
+- [Reviewing submissions (AMC website)](#reviewing-submissions-amc-website)
 - [Correcting the database (admin)](#correcting-the-database-admin)
 - [Downloading the databases (admin)](#downloading-the-databases-admin)
 - [Seeding the server](#seeding-the-server)
@@ -26,18 +26,18 @@ On this page:
 ## Overview
 
 ```text
-AutoPilot (desktop) ──HTTPS──> cosmos.naikio.in /api ──> Cosmos backend (Express) ──> PostgreSQL
+AutoPilot (desktop) ──HTTPS──> amc.naikio.in /api ──> AMC backend (Express) ──> PostgreSQL
    local <routine>.db              ▲
-   (approved + learned)            └── Cosmos website: admins review submissions
+   (approved + learned)            └── AMC website: admins review submissions
 ```
 
-- All routes are under `/api` on `https://cosmos.naikio.in`. Requests and responses are JSON (`UTF-8`).
-- AutoPilot requires a Cosmos sign-in as its first screen, on every platform (owner decision, 1 December 2026; see
+- All routes are under `/api` on `https://amc.naikio.in`. Requests and responses are JSON (`UTF-8`).
+- AutoPilot requires an AMC sign-in as its first screen, on every platform (owner decision, 1 December 2026; see
   [04_SIGN_IN_AND_SESSIONS.md](04_SIGN_IN_AND_SESSIONS.md#the-autopilot-app-on-a-computer-or-phone)). Before it, the
   app sends nothing about Q&A; after the first sign-in on a computer it downloads every bank at once. Signed in, it
   works offline with the answers already on the computer.
 - AutoPilot sends `X-AutoPilot-App-Version: <SemVer identity>` (for example `1.1.0+build.165.ga542753`) on every
-  request. Cosmos records it with submissions; it never rejects a request because of it (yet).
+  request. AMC records it with submissions; it never rejects a request because of it (yet).
 
 ## Signing in
 
@@ -93,7 +93,7 @@ An **entry** is one question with its options and its accepted answers. Its iden
   example the `olp-apk-…` banks inside `olp.db`). It is a plain name, never a file name: lowercase letters, digits
   and hyphens, ending in `-v<number>` (regular expression `^[a-z0-9]+(-[a-z0-9]+)*-v[0-9]+$`, at most 200 characters).
 - **Bank names before 1.9.0** (owner decision, 29 November 2026: SQLite is the only Q&A store, no JSON anywhere). The
-  names used to be old JSON file names. They were renamed everywhere (Cosmos's database, the bundled SQLite files and
+  names used to be old JSON file names. They were renamed everywhere (AMC's database, the bundled SQLite files and
   every computer's files, in place with a backup):
 
     | Old name | New name |
@@ -107,10 +107,9 @@ An **entry** is one question with its options and its accepted answers. Its iden
     | `dgs-elearning-ver-1.0.json` | `dgs-elearning-v1` (reserved; no entries yet) |
 
     The rule for any other old name: drop `.json` or `.db`, turn `-ver-<major>.<minor>` into `-v<major>`, and replace
-    `_` with `-`. **Compatibility:** Cosmos accepts an old name anywhere a `bankName` is sent and stores the new one. It
+    `_` with `-`. **Compatibility:** AMC accepts an old name anywhere a `bankName` is sent and stores the new one. It
     answers old names to an app whose `X-AutoPilot-App-Version` is below `1.9.0` (or missing), so an older app keeps
-    syncing, and new names to 1.9.0 and later. Sessions of the Cosmos admin app (`client: "cosmos-admin"`) always
-    get the new names, whatever `X-AutoPilot-App-Version` they send or omit. The website shows only new names.
+    syncing, and new names to 1.9.0 and later. The website shows only new names.
 - **`questionKey`** is AutoPilot's key for a question **and its set of options**: the SHA-256 (lowercase hex) of the
   normalised question, `U+001F`, then the normalised option texts sorted and joined with `U+001E`. So two questions
   with the same wording but different options are different entries.
@@ -126,7 +125,7 @@ An **entry** is one question with its options and its accepted answers. Its iden
     - `answerKey(answer) = normalize(answer)`.
 - Lowercasing is plain Unicode lowercasing (Kotlin `lowercase()`, JavaScript `toLowerCase()`), **not** case folding:
   the micro sign `µ` (U+00B5) stays `µ`. Python's `casefold()` changes it and must not be used.
-- Cosmos compares keys byte for byte. It computes them only for admin corrections and problem checks below, with exactly
+- AMC compares keys byte for byte. It computes them only for admin corrections and problem checks below, with exactly
   these rules. Changing a rule is a breaking change to this contract.
 - **Revision:** every change to an entry (approval, new answer, retirement) gives it a new `revision`, a number that
   only grows across the whole server. Apps remember the highest revision they have seen per bank.
@@ -156,7 +155,7 @@ An **entry** is one question with its options and its accepted answers. Its iden
 
 - `source`: `bundled` (from AutoPilot's audited sources) or `learned` (approved from a submission).
 - `status`: `approved`, or `retired` when an admin withdraws the entry. Apps delete retired entries they got from
-  Cosmos; they never delete their own bundled or learned answers because of it.
+  AMC; they never delete their own bundled or learned answers because of it.
 
 ## Downloading approved entries
 
@@ -169,7 +168,7 @@ An **entry** is one question with its options and its accepted answers. Its iden
 - `after` defaults to `0`; `limit` defaults to 500, at most 1000. Entries come in ascending `revision` order;
   call again with `after = nextAfter` while `hasMore` is `true`.
 - An unknown bank returns `404`.
-- AutoPilot stores downloaded entries in that routine's local database with `source = 'cosmos'` and their
+- AutoPilot stores downloaded entries in that routine's local database with `source = 'amc'` and their
   `revision`, and uses them with exact matches only, never fuzzy.
 - `GET /api/qa/banks`'s `entryCount` (approved entries) is what AutoPilot shows in its first-download dialog.
 
@@ -219,7 +218,7 @@ Response `200`, one result per submission in the same order:
 - Only answers the user confirmed in AutoPilot (saved with "Save and continue" or reviewed after an attempt) are
   submitted. AutoPilot never submits a guess.
 
-## Reviewing submissions (Cosmos website)
+## Reviewing submissions (AMC website)
 
 The admin or an AutoPilot reviewer ([06_QA_COPIES_AND_REVIEW_API.md](06_QA_COPIES_AND_REVIEW_API.md#the-reviewer-permission)),
 checked on the server for every request.
@@ -265,7 +264,7 @@ never shows the submitter's email or tokens.
 
 ## Correcting the database (admin)
 
-The admin or an AutoPilot reviewer (the admin wins: [06](06_QA_COPIES_AND_REVIEW_API.md#deciding)). Admins browse every bank on the Cosmos website, find problems and correct entries in place. A correction is an ordinary
+The admin or an AutoPilot reviewer (the admin wins: [06](06_QA_COPIES_AND_REVIEW_API.md#deciding)). Admins browse every bank on the AMC website, find problems and correct entries in place. A correction is an ordinary
 entry change: it gets a new `revision`, so every app picks it up on its next sync.
 
 | Route | Purpose |
@@ -276,7 +275,7 @@ entry change: it gets a new `revision`, so every app picks it up on its next syn
 | `POST /api/qa/entries/:id/retire` · `POST /api/qa/entries/:id/restore` | Withdraw an entry, or bring it back |
 | `GET /api/qa/problems?bank=&kind=&page=&pageSize=` | Entries with problems, newest first, with counts per kind |
 
-Problem kinds, computed by Cosmos with the text rules above:
+Problem kinds, computed by AMC with the text rules above:
 
 | `kind` | Meaning |
 | --- | --- |
@@ -289,43 +288,43 @@ Problem kinds, computed by Cosmos with the text rules above:
 - A correction stores each answer as the chosen option's `text` (with `optionText` applied) and `answerKey =
   normalize(that text)`, records who changed what and when (with the note), and marks the entry **authoritative**:
   `"authoritative": true` in `Entry`. Retire and restore are recorded the same way.
-- **Cosmos is the source of truth for every entry** (owner decision, 28 November 2026). When AutoPilot applies any
+- **AMC is the source of truth for every entry** (owner decision, 28 November 2026). When AutoPilot applies any
   approved entry, its answers replace every local answer for that `(bankName, module, questionKey)`, whatever their
-  source (from an earlier bundled file, learned or earlier Cosmos rows), and nothing local brings it back. Local
-  answers are used only for questions Cosmos does not have yet, and the confirmed ones are submitted for review.
+  source (from an earlier bundled file, learned or earlier AMC rows), and nothing local brings it back. Local
+  answers are used only for questions AMC does not have yet, and the confirmed ones are submitted for review.
   `authoritative` now only records that an admin corrected the entry (shown on the website); the app treats every
   approved entry the same way.
 - Approving a submission also makes the entry authoritative.
-- **Disagreeing with Cosmos.** If a user confirms an answer that differs from an approved entry, the app uses it on
-  that computer and submits it; Cosmos answers `conflict` and the admin sees both answers in Q&A review. Until the
+- **Disagreeing with AMC.** If a user confirms an answer that differs from an approved entry, the app uses it on
+  that computer and submits it; AMC answers `conflict` and the admin sees both answers in Q&A review. Until the
   admin decides, that computer keeps the user's answer for that entry's current revision. **Rejecting** a conflict
-  gives the entry a new revision (its answers unchanged), so the next sync puts Cosmos's answer back on that computer;
+  gives the entry a new revision (its answers unchanged), so the next sync puts AMC's answer back on that computer;
   **approving** adds the answer (or the admin corrects the entry on the Q&A database page), which also gives a new
   revision. Automatic saves never do this: only answers the user confirmed.
 
 ## Downloading the databases (admin)
 
 The admin can download the approved entries as AutoPilot routine databases (owner decision, 1 December 2026), on the
-Cosmos website's Q&A database page (the Cosmos app has no Q&A pages since 1 December 2026). Anyone else gets
+AMC website's Q&A database page. Anyone else gets
 `403`; reviewers do not get them.
 
 | Route | Response `200` |
 | --- | --- |
 | `GET /api/admin/qa/databases/:bank` | `<bank>.db`, `Content-Type: application/vnd.sqlite3` |
-| `GET /api/admin/qa/databases` | `cosmos-qa-databases-<YYYY-MM-DD>.zip`, `Content-Type: application/zip`: one `<bank>.db` per bank |
+| `GET /api/admin/qa/databases` | `amc-qa-databases-<YYYY-MM-DD>.zip`, `Content-Type: application/zip`: one `<bank>.db` per bank |
 
 - An unknown bank returns `404`. A bank with no approved entries still gets a file, with no questions.
 - Each file has AutoPilot's current layout (schema version 5, `PRAGMA user_version = 5`, `metadata.format =
   autopilot-routine-qa.v1`) and is built from the approved entries at the moment of the request. Retired entries are
   left out. Every answer is stored as a bundled one (`source = 'source'`), and `sync_state` and `qa_authoritative`
   are empty, so `npm run qa:import` reads the file back unchanged.
-- `metadata` also holds `bank`, `cosmos_revision` (the bank's highest revision) and `exported_at` (ISO 8601).
+- `metadata` also holds `bank`, `amc_revision` (the bank's highest revision) and `exported_at` (ISO 8601).
 - The files are a snapshot for the admin, not a sync: AutoPilot never downloads them, and the sync above stays the
   only way apps receive entries.
 
 ## Seeding the server
 
-`npm run qa:import -- --bank <key> --file <path to the AutoPilot .db>` (Cosmos backend, admin machine only) imports a
+`npm run qa:import -- --bank <key> --file <path to the AutoPilot .db>` (AMC backend, admin machine only) imports a
 bundled AutoPilot database as approved `bundled` entries. It is idempotent: an entry that already exists keeps its
 revision unless its options or answers changed. It reads `qa_questions` (`id`, `bank_name`, `module`, `question_text`,
 `question_key`), `qa_options` (`question_id`, `position`, `option_text`) and the `qa_answers` rows (`question_id`,
@@ -348,8 +347,8 @@ Errors are `{ "error": "<sentence a person can read>" }`, never a stack trace or
 
 ## Rules both sides follow
 
-- **Opt-in and offline-first.** AutoPilot works fully without Cosmos; sync failures never pause a course routine.
-- **Never guess.** Cosmos serves only admin-approved answers; AutoPilot still pauses on any question it cannot
+- **Opt-in and offline-first.** AutoPilot works fully without AMC; sync failures never pause a course routine.
+- **Never guess.** AMC serves only admin-approved answers; AutoPilot still pauses on any question it cannot
   match exactly.
 - **Least data.** Submissions carry the question, options, chosen answer, module, times and app version. No page
   addresses, course-site accounts, screenshots or other page text.
@@ -358,9 +357,9 @@ Errors are `{ "error": "<sentence a person can read>" }`, never a stack trace or
   installation has no `answer-banks` folder.
 - **No Q&A ships with the app** (owner decision, 29 November 2026). A new installation creates each file empty, in the
   current schema, and fills it from `GET /api/qa/banks/:bank/entries` from `after=0` with `limit=1000`, after the user
-  agrees in the dialog that follows the first Cosmos sign-in. Course routines refuse to start until their bank's file
+  agrees in the dialog that follows the first AMC sign-in. Course routines refuse to start until their bank's file
   is complete. An installation updated from an earlier version keeps its files (marked `bundled-legacy`) and syncs as
-  before. Cosmos stores Q&A only in PostgreSQL; JSON is
+  before. AMC stores Q&A only in PostgreSQL; JSON is
   only the wire format of this API.
-- **Contract changes** are made here first, then in Cosmos (routes, validation, tests) and AutoPilot (client,
+- **Contract changes** are made here first, then in AMC (routes, validation, tests) and AutoPilot (client,
   tests) in the same piece of work.

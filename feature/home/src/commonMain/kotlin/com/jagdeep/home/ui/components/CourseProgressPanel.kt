@@ -91,10 +91,10 @@ internal fun CourseProgressHistory(accounts: List<LearningAccount>, summary: Cou
 
 @Composable
 private fun ProgressModuleOverview(history: CourseProgressSummary) {
-    // The same counts that go to Cosmos (smyModules): videos, quizzes and the assessment per module.
-    val counted = com.jagdeep.home.domain.cosmos.smyModules(history.records).associateBy { it.module }
+    // The same counts that go to AMC (smyModules): videos, quizzes and the assessment per module.
+    val counted = com.jagdeep.home.domain.amc.smyModules(history.records).associateBy { it.module }
     val modules = SAGAR_MEIN_YOG_MODULES.map { module ->
-        val own = history.records.filter { com.jagdeep.home.domain.cosmos.smyModuleOf(it.course) == module }
+        val own = history.records.filter { com.jagdeep.home.domain.amc.smyModuleOf(it.course) == module }
         val video = own.filter { it.kind == "module-videos" }.maxByOrNull { it.observedAt }
         val assessment = own.filter { it.kind == "assessment" }.maxByOrNull { it.observedAt }
         val counts = counted[module]
@@ -134,7 +134,7 @@ private data class ModuleOverview(
     val videos: Boolean,
     val assessment: Boolean,
     val durationMillis: Long,
-    val counts: com.jagdeep.home.domain.cosmos.CosmosSmyModule? = null,
+    val counts: com.jagdeep.home.domain.amc.AmcSmyModule? = null,
 )
 
 private fun formatDuration(millis: Long): String {

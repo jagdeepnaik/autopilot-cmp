@@ -5,14 +5,14 @@ import com.jagdeep.automation.InputAccessGate
 import com.jagdeep.persistence.preferences.InMemoryPreferencesStore
 import com.jagdeep.settings.ui.util.approximateCount
 import com.jagdeep.settings.ui.util.qaDatabasesText
-import com.jagdeep.shared.cosmos.CosmosAccount
-import com.jagdeep.shared.cosmos.CosmosSignInResult
-import com.jagdeep.shared.cosmos.CosmosSync
-import com.jagdeep.shared.cosmos.CosmosSyncOutcome
-import com.jagdeep.shared.cosmos.CosmosSyncState
-import com.jagdeep.shared.cosmos.QaBankFile
-import com.jagdeep.shared.cosmos.QaBankStatus
-import com.jagdeep.shared.cosmos.QaDatabasesState
+import com.jagdeep.shared.amc.AmcAccount
+import com.jagdeep.shared.amc.AmcSignInResult
+import com.jagdeep.shared.amc.AmcSync
+import com.jagdeep.shared.amc.AmcSyncOutcome
+import com.jagdeep.shared.amc.AmcSyncState
+import com.jagdeep.shared.amc.QaBankFile
+import com.jagdeep.shared.amc.QaBankStatus
+import com.jagdeep.shared.amc.QaDatabasesState
 import com.jagdeep.shared.preferences.AppPreferences
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,14 +35,14 @@ class QaDownloadSettingsTest {
         override fun requestAccess() = true
     }
 
-    private class FakeSync(status: QaBankStatus) : CosmosSync {
-        override val state = MutableStateFlow(CosmosSyncState(available = true,
+    private class FakeSync(status: QaBankStatus) : AmcSync {
+        override val state = MutableStateFlow(AmcSyncState(available = true,
             qaDatabases = QaDatabasesState(listOf("smy", "olp", "seagull", "marinesamraj").map { QaBankFile(it, status) })))
         var downloads = 0
         var sizes: Map<String, Int>? = mapOf("smy" to 689, "olp" to 24_464, "seagull" to 33_963, "marinesamraj" to 0)
-        override suspend fun signIn(email: String, password: String): CosmosSignInResult {
-            state.value = state.value.copy(account = CosmosAccount("Tester"))
-            return CosmosSignInResult.SignedIn
+        override suspend fun signIn(email: String, password: String): AmcSignInResult {
+            state.value = state.value.copy(account = AmcAccount("Tester"))
+            return AmcSignInResult.SignedIn
         }
         override suspend fun signOut() { state.value = state.value.copy(account = null) }
         override fun syncNow() = Unit
@@ -59,9 +59,9 @@ class QaDownloadSettingsTest {
     @Test fun signing_in_asks_nothing_and_the_settings_button_starts_or_continues_the_download() = test {
         val sync = FakeSync(QaBankStatus.Missing)
         val preferences = InMemoryPreferencesStore(AppPreferences())
-        val viewModel = SettingsViewModel(preferences, gate, cosmosSync = sync)
+        val viewModel = SettingsViewModel(preferences, gate, amcSync = sync)
         advanceUntilIdle()
-        viewModel.signInToCosmos("person@example.com", "test-password")
+        viewModel.signInToAmc("person@example.com", "test-password")
         advanceUntilIdle()
         // The engine downloads by itself after signing in; Settings no longer offers or starts it.
         assertEquals(0, sync.downloads)
@@ -73,11 +73,11 @@ class QaDownloadSettingsTest {
     @Test fun the_row_says_what_is_there_how_far_a_download_got_and_why_it_stopped() {
         fun state(vararg statuses: QaBankStatus) = QaDatabasesState(listOf("smy", "olp", "seagull", "marinesamraj").zip(statuses) { bank, status -> QaBankFile(bank, status) })
         val missing = state(QaBankStatus.Missing, QaBankStatus.Missing, QaBankStatus.Missing, QaBankStatus.Missing)
-        assertTrue(qaDatabasesText(missing).startsWith("Course routines need the Q&A databases from Cosmos"))
+        assertTrue(qaDatabasesText(missing).startsWith("Course routines need the Q&A databases from AMC"))
         val running = state(QaBankStatus.Ready, QaBankStatus.Partial, QaBankStatus.Missing, QaBankStatus.Missing).copy(downloading = true, currentBank = "olp", entriesDownloaded = 12_345)
         assertEquals("Downloading: 1 of 4 databases done, 12,345 entries so far (Ocean Learning Platform).", qaDatabasesText(running))
-        val offline = running.copy(downloading = false, currentBank = null, problem = CosmosSyncOutcome.Offline)
-        assertTrue(qaDatabasesText(offline).startsWith("Couldn't reach Cosmos, so the download stopped. 1 of 4 databases are ready."))
+        val offline = running.copy(downloading = false, currentBank = null, problem = AmcSyncOutcome.Offline)
+        assertTrue(qaDatabasesText(offline).startsWith("Couldn't reach AMC, so the download stopped. 1 of 4 databases are ready."))
         assertTrue(qaDatabasesText(offline).endsWith("It continues where it stopped."))
         assertTrue(qaDatabasesText(state(QaBankStatus.Ready, QaBankStatus.Ready, QaBankStatus.Ready, QaBankStatus.Ready)).startsWith("All 4 Q&A databases"))
         assertEquals("about 24,500", approximateCount(24_464))

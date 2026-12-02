@@ -57,6 +57,9 @@ import com.jagdeep.automation.HotKey
 import com.jagdeep.automation.InputAccess
 import com.jagdeep.settings.domain.SettingsViewModel
 import com.jagdeep.shared.preferences.ColorPalette
+import com.jagdeep.shared.notifications.NoProgressAlerts
+import com.jagdeep.shared.notifications.ProgressAlerts
+import com.jagdeep.shared.notifications.explanation
 import com.jagdeep.shared.preferences.ThemeMode
 import com.jagdeep.ui.components.AppBarTop
 import com.jagdeep.ui.components.LocalToastManager
@@ -72,9 +75,11 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     appVersion: String,
-    /** The admin's Cosmos pages; shown only while signed in as the admin. */
+    /** The admin's AMC pages; shown only while signed in as the admin. */
     onOpenAccounts: () -> Unit = {},
     onOpenMachines: () -> Unit = {},
+    /** Phone notifications for SMY progress; not available on desktop. */
+    progressAlerts: ProgressAlerts = NoProgressAlerts,
 ) {
     val state by viewModel.state.collectAsState()
     val topBarManager = LocalTopAppBarManager.current
@@ -120,6 +125,12 @@ fun SettingsScreen(
                 trailingContent = { TextButton(onClick = viewModel::testAssessmentSound,
                     enabled = preferences.assessmentSoundsEnabled && !state.testingSound) { Text(if (state.testingSound) "Playing…" else "Test sound") } })
 
+            val notifications by progressAlerts.state.collectAsState()
+            if (notifications.available) {
+                Group("Notifications")
+                SwitchRow("Progress notifications", notifications.explanation(), notifications.enabled, progressAlerts::setEnabled)
+            }
+
             // A phone has no pointer and no keyboard shortcuts, so these sections are desktop only.
             if (desktop) {
                 Group("Safety")
@@ -140,14 +151,14 @@ fun SettingsScreen(
             }
 
             if (desktop) {
-                Group("Cosmos sync")
-                com.jagdeep.settings.ui.components.CosmosSyncSection(
-                    state.cosmos, state.cosmosSigningIn, state.cosmosSignInProblem,
-                    onSignIn = viewModel::signInToCosmos, onSyncNow = viewModel::syncCosmosNow, onSignOut = viewModel::signOutOfCosmos,
+                Group("AMC sync")
+                com.jagdeep.settings.ui.components.AmcSyncSection(
+                    state.amc, state.amcSigningIn, state.amcSignInProblem,
+                    onSignIn = viewModel::signInToAmc, onSyncNow = viewModel::syncAmcNow, onSignOut = viewModel::signOutOfAmc,
                     runLogsAvailable = state.runLogsAvailable, onOpenRunLogs = viewModel::openRunLogsFolder,
-                    machinePending = state.cosmosMachinePending,
-                    changingPassword = state.cosmosChangingPassword, passwordProblem = state.cosmosPasswordProblem, onChangePassword = viewModel::changeCosmosPassword,
-                    openingCosmos = state.cosmosOpeningBrowser, onOpenCosmos = viewModel::openCosmos,
+                    machinePending = state.amcMachinePending,
+                    changingPassword = state.amcChangingPassword, passwordProblem = state.amcPasswordProblem, onChangePassword = viewModel::changeAmcPassword,
+                    openingAmc = state.amcOpeningBrowser, onOpenAmc = viewModel::openAmc,
                     onOpenAccounts = onOpenAccounts, onOpenMachines = onOpenMachines,
                     onDownloadQa = viewModel::downloadQaDatabases, onCancelQaDownload = viewModel::cancelQaDownload,
                 )
@@ -200,14 +211,14 @@ fun SettingsScreen(
             state.update?.let { update ->
                 val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
                 ListItem(colors = transparent(), headlineContent = { Text("Update available: ${update.version} (${update.build})") },
-                    supportingContent = { Text("Opens the Cosmos download page in your browser.") },
+                    supportingContent = { Text("Opens the AMC download page in your browser.") },
                     trailingContent = {
                         androidx.compose.material3.Button(onClick = { runCatching { uriHandler.openUri(update.downloadUrl) } }) { Text("Install") }
                     })
             }
             ListItem(colors = transparent(), headlineContent = { Text("Privacy") }, supportingContent = {
-                if (!desktop) Text("Settings, routines and diagnostic logs stay on this phone. Only your Cosmos sign-in and what the monitor shows come from Cosmos.")
-                else Text("Settings, routines and saved progress stay on this computer. Browser actions happen on the website you open. Only shortcut keys are monitored; typed text is not recorded. Each routine run is logged on this computer (steps and timings, never page text or answers). If you sign in to Cosmos sync, only Q&A answers, those run logs and an anonymous ID for this computer (for the admin's approval) are shared with Cosmos. AutoPilot also asks Cosmos whether a newer version is published.")
+                if (!desktop) Text("Settings, routines and diagnostic logs stay on this phone. Only your AMC sign-in and what the monitor shows come from AMC.")
+                else Text("Settings, routines and saved progress stay on this computer. Browser actions happen on the website you open. Only shortcut keys are monitored; typed text is not recorded. Each routine run is logged on this computer (steps and timings, never page text or answers). If you sign in to AMC sync, only Q&A answers, those run logs and an anonymous ID for this computer (for the admin's approval) are shared with AMC. AutoPilot also asks AMC whether a newer version is published.")
             })
         }
     }

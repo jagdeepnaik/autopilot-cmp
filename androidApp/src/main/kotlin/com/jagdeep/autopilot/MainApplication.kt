@@ -6,6 +6,6 @@ import android.app.Application
 class MainApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        AndroidPlatform.init(applicationContext)
+        AndroidPlatform.init(this, R.drawable.ic_stat_progress)
     }
 }

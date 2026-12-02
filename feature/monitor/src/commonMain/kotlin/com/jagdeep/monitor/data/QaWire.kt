@@ -173,9 +173,9 @@ data class ApiCopyAnswer(
 )
 
 @Serializable
-data class ApiCopyCosmos(val entryId: String, val answers: List<ApiQaAnswer> = emptyList())
+data class ApiCopyAmc(val entryId: String, val answers: List<ApiQaAnswer> = emptyList())
 
-/** [by]: `admin` or `reviewer`; [answerKey] null when Cosmos's answer was kept. */
+/** [by]: `admin` or `reviewer`; [answerKey] null when AMC's answer was kept. */
 @Serializable
 data class ApiCopyDecision(val by: String = "admin", val answerKey: String? = null, val decidedAt: String? = null)
 
@@ -187,8 +187,8 @@ data class ApiCopyItem(
     val questionKey: String,
     val question: String = "",
     val options: List<ApiQaOption> = emptyList(),
-    /** Null when Cosmos has no approved entry for the question. */
-    val cosmos: ApiCopyCosmos? = null,
+    /** Null when AMC has no approved entry for the question. */
+    val amc: ApiCopyAmc? = null,
     val answers: List<ApiCopyAnswer> = emptyList(),
     val accounts: Int = 0,
     val lastSeenAt: String? = null,

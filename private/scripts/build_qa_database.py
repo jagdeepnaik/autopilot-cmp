@@ -3,8 +3,8 @@
 
 The audit sources (JSON and CSV exports) stay unchanged in private/qa as the record of where every
 reviewed answer came from; they are read only here. The app ships no Q&A file (owner decision,
-29 November 2026): it downloads every entry from Cosmos. These files (private/qa/smy.db, olp.db,
-seagull.db, marinesamraj.db) are what Cosmos seeds its database from, with
+29 November 2026): it downloads every entry from AMC. These files (private/qa/smy.db, olp.db,
+seagull.db, marinesamraj.db) are what AMC seeds its database from, with
 `npm run qa:import -- --bank <key> --file <path>`. Each bank gets its plain name (the Q&A sync
 contract's bank names, for example sagarmeinyog-v1), never a file name.
 """
@@ -312,7 +312,7 @@ def split_routine_databases(master_path: Path) -> list[Path]:
     """Create compact routine databases. Source files in private/qa remain the audit record."""
     master = sqlite3.connect(master_path)
     outputs = {name: QA / name for name in {routine_database_name(row[0]) for row in master.execute("SELECT DISTINCT routine FROM qa_question_sources")}}
-    # MarineSamraj public pages are learned at run time; its routine database is written empty, so Cosmos
+    # MarineSamraj public pages are learned at run time; its routine database is written empty, so AMC
     # knows the bank and its schema matches the others.
     outputs.setdefault("marinesamraj.db", QA / "marinesamraj.db")
     for path in outputs.values():
@@ -324,7 +324,7 @@ def split_routine_databases(master_path: Path) -> list[Path]:
     # 'compass' answer source, the sync_state table (version 2) and the qa_authoritative table of
     # admin-corrected questions (version 3); version 4 only repairs keys in older files and version 5 only
     # renames old file-name banks to plain names (bank_name here is already plain). Bundled rows leave the new columns and table empty. The
-    # compass_* names and the 'compass' value are shipped storage identifiers (the Cosmos service's former
+    # compass_* names and the 'compass' value are shipped storage identifiers (the AMC service's former
     # name), kept unchanged so existing user files keep working; changing them needs an approved migration.
     schema = """
         CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);

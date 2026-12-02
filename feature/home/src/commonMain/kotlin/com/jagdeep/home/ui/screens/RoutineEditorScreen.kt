@@ -180,7 +180,7 @@ fun RoutineEditorScreen(viewModel: RoutineEditorViewModel, onBack: () -> Unit) {
                         )
                         ChoiceSetting("Assessment mode",draft.assessmentMode,modes) { mode -> update { it.copy(assessmentMode=mode) } }
                     }
-                    // No Q&A bank choice: SMY always uses the SMY bank that Cosmos keeps current (owner decision, 2 December 2026).
+                    // No Q&A bank choice: SMY always uses the SMY bank that AMC keeps current (owner decision, 2 December 2026).
                     Group("Help and history")
                     Text("Sign in to Sagar Mein Yog in Chrome and leave the course tab in front while running. Choose Save to apply changes.", modifier = Modifier.padding(horizontal = 16.dp),style=MaterialTheme.typography.bodySmall)
                     com.jagdeep.home.ui.components.CourseAutomationGuide()

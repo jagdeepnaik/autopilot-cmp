@@ -3,7 +3,7 @@ package com.jagdeep.monitor.smy.domain
 import com.jagdeep.monitor.kit.AppResult
 import com.jagdeep.monitor.kit.Paged
 
-// Sagar Mein Yog progress, combined on Cosmos from every AutoPilot account and computer (shared contract 08, owner
+// Sagar Mein Yog progress, combined on AMC from every AutoPilot account and computer (shared contract 08, owner
 // decision 1 December 2026). On the phone a reviewer reads every profile; any other AutoPilot account only the
 // profiles its own computers sent, with their combined progress.
 

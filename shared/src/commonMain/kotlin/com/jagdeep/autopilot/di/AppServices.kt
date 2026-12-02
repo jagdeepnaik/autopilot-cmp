@@ -57,21 +57,32 @@ internal class AppServices private constructor() {
     val displayWakeProblem = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val liveLog = MemoryLiveLog(AppClock::nowMillis)
     private val bridge: LocalBridge = createLocalBridge(BROWSER_LINK_PORT, BROWSER_EXTENSION_ORIGIN)
-    // Tells the Cosmos sync when SMY progress was saved, so the summary goes to Cosmos (08_SMY_PROGRESS_API.md).
-    private val courseProgress = com.jagdeep.home.domain.cosmos.NotifyingCourseProgressRepository(createCourseProgressRepository())
+    // Tells the AMC sync when SMY progress was saved, so the summary goes to AMC (08_SMY_PROGRESS_API.md).
+    private val courseProgress = com.jagdeep.home.domain.amc.NotifyingCourseProgressRepository(createCourseProgressRepository())
     private val courseCertificates = createCourseCertificateStore()
     val answerBanks = createCourseAnswerBankStore()
-    /** Always-on routine run logs (desktop), uploaded to Cosmos only while signed in. */
+    /** Always-on routine run logs (desktop), uploaded to AMC only while signed in. */
     private val runLogs = com.jagdeep.autopilot.platform.createRunLogServices()
     val runLogFiles: com.jagdeep.shared.diagnostics.RunLogFiles get() = runLogs.files
-    /** Opt-in Cosmos Q&A sync and run-log upload; idle until the user signs in. Never pauses a routine. */
-    /** Cosmos's public update check (no sign-in); asked at start-up and when Settings opens. */
+    /** Opt-in AMC Q&A sync and run-log upload; idle until the user signs in. Never pauses a routine. */
+    /** AMC's public update check (no sign-in); asked at start-up and when Settings opens. */
     val updateCheck: com.jagdeep.shared.update.UpdateCheck = com.jagdeep.autopilot.platform.createUpdateCheck(scope).also { it.check() }
-    val cosmosSync: com.jagdeep.shared.cosmos.CosmosSync =
-        com.jagdeep.autopilot.platform.createCosmosSync(
+    val amcSync: com.jagdeep.shared.amc.AmcSync =
+        com.jagdeep.autopilot.platform.createAmcSync(
             answerBanks, scope, runLogs,
-            com.jagdeep.home.domain.cosmos.SmyProgressSource(courseProgress, courseCertificates, courseProgress.smySaved),
+            com.jagdeep.home.domain.amc.SmyProgressSource(courseProgress, courseCertificates, courseProgress.smySaved),
         ) { line -> liveLog.log(LiveSource.App) { line } }
+    /** SMY progress notifications on Android and iPhone; null on desktop. */
+    val progressAlerts: com.jagdeep.autopilot.notifications.SmyProgressAlerts? =
+        com.jagdeep.autopilot.platform.createProgressNotifier()?.let { notifier ->
+            com.jagdeep.autopilot.notifications.SmyProgressAlerts(
+                amc = amcSync,
+                smy = com.jagdeep.monitor.smy.data.AmcSmyRepository(com.jagdeep.monitor.data.SmyApi(amcSync.requests)),
+                store = createDocumentStore(PROGRESS_ALERTS_STORE),
+                notifier = notifier,
+                scope = scope,
+            ).also { it.start() }
+        }
     private val dgsTimeOrigin=kotlin.time.TimeSource.Monotonic.markNow()
     val page = PageController(
         automation = automation,
@@ -197,6 +208,7 @@ internal class AppServices private constructor() {
     companion object {
         private const val ROUTINES_STORE = "routines"
         private const val RUN_HISTORY_STORE = "run_history"
+        private const val PROGRESS_ALERTS_STORE = "progress_alerts"
         private var instance: AppServices? = null
 
         /** The process-wide services, created on first use (after platform start-up, e.g. Android's Application). */

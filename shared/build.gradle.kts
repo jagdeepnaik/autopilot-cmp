@@ -9,35 +9,35 @@ plugins {
 // The shared app: everything the Android, iOS and desktop apps run. androidApp and desktopApp hold
 // only their platform entry points and packaging; the iOS app links the "Shared" framework.
 
-// cosmos/cosmos.properties: the Cosmos Q&A sync address, from the version catalog's cosmosUrl
-// (or -PcosmosUrl=…), so the address is set in exactly one place.
-val cosmosUrl = providers.gradleProperty("cosmosUrl").orElse(libs.versions.cosmosUrl.get())
-val generateCosmosConfig by tasks.registering {
-    val url = cosmosUrl
-    val output = layout.buildDirectory.dir("generated/cosmos-config")
-    inputs.property("cosmosUrl", url)
+// amc/amc.properties: the AMC Q&A sync address, from the version catalog's amcUrl
+// (or -PamcUrl=…), so the address is set in exactly one place.
+val amcUrl = providers.gradleProperty("amcUrl").orElse(libs.versions.amcUrl.get())
+val generateAmcConfig by tasks.registering {
+    val url = amcUrl
+    val output = layout.buildDirectory.dir("generated/amc-config")
+    inputs.property("amcUrl", url)
     outputs.dir(output)
     doLast {
-        output.get().file("cosmos/cosmos.properties").asFile.apply { parentFile.mkdirs(); writeText("url=${url.get()}\n") }
+        output.get().file("amc/amc.properties").asFile.apply { parentFile.mkdirs(); writeText("url=${url.get()}\n") }
     }
 }
 
 val desktopVersion = rootProject.extra["desktopVersion"] as String
 val desktopBuildIdentity = rootProject.extra["desktopBuildIdentity"] as String
 
-// MobileBuildInfo.kt: the phone apps' build identity (for Android's update check) and the Cosmos address.
+// MobileBuildInfo.kt: the phone apps' build identity (for Android's update check) and the AMC address.
 // Desktop reads both from launcher properties and resources instead.
 val generateMobileBuildInfo by tasks.registering {
     val identity = desktopBuildIdentity
-    val url = cosmosUrl
+    val url = amcUrl
     val output = layout.buildDirectory.dir("generated/mobile-build-info")
     inputs.property("identity", identity)
-    inputs.property("cosmosUrl", url)
+    inputs.property("amcUrl", url)
     outputs.dir(output)
     doLast {
         output.get().file("com/jagdeep/autopilot/platform/MobileBuildInfo.kt").asFile.apply {
             parentFile.mkdirs()
-            writeText("package com.jagdeep.autopilot.platform\n\ninternal object MobileBuildInfo {\n    const val BUILD_IDENTITY = \"$identity\"\n    const val COSMOS_URL = \"${url.get()}\"\n}\n")
+            writeText("package com.jagdeep.autopilot.platform\n\ninternal object MobileBuildInfo {\n    const val BUILD_IDENTITY = \"$identity\"\n    const val AMC_URL = \"${url.get()}\"\n}\n")
         }
     }
 }
@@ -104,7 +104,7 @@ kotlin {
             implementation(libs.ui.tooling.preview)
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.core.ktx)
-            // Cosmos sign-in: the platform's HTTPS engine for feature:home's client.
+            // AMC sign-in: the platform's HTTPS engine for feature:home's client.
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.android)
         }
@@ -114,7 +114,7 @@ kotlin {
             implementation(libs.kotlinx.coroutinesSwing)
             // Windows title bar colours (DWM).
             implementation(libs.jna.platform)
-            // Cosmos Q&A sync: the HTTPS engine for feature:home's client.
+            // AMC Q&A sync: the HTTPS engine for feature:home's client.
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.cio)
         }
@@ -126,15 +126,15 @@ kotlin {
 
         jvmTest.dependencies {
             implementation(compose.desktop.uiTestJUnit4)
-            // QaImportSourceKeysTest reads the Q&A files the build script writes to private/qa (Cosmos imports them).
+            // QaImportSourceKeysTest reads the Q&A files the build script writes to private/qa (AMC imports them).
             implementation(libs.androidx.sqlite.bundled)
         }
-        jvmMain { resources.srcDir(generateCosmosConfig) }
+        jvmMain { resources.srcDir(generateAmcConfig) }
         androidMain { kotlin.srcDir(generateMobileBuildInfo) }
         iosMain {
             kotlin.srcDir(generateMobileBuildInfo)
             dependencies {
-                // Cosmos sign-in: the platform's HTTPS engine for feature:home's client.
+                // AMC sign-in: the platform's HTTPS engine for feature:home's client.
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.darwin)
             }

@@ -1,11 +1,13 @@
 # SMY progress sync API
 
-> **Generated copy, do not edit.** The source is the Cosmos–AutoPilot hub: `~/Projects/Agents/CosmosAutoPilotHub/docs/shared/08_SMY_PROGRESS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
+> **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/08_SMY_PROGRESS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-AutoPilot sends each Sagar Mein Yog (SMY) profile's progress to Cosmos, and the admin and the AutoPilot reviewers see
-every profile combined, from every account and computer, on the Cosmos website and in the Cosmos app (owner
+AutoPilot sends each Sagar Mein Yog (SMY) profile's progress to AMC, and the admin and the AutoPilot reviewers see
+every profile combined, from every account and computer, on the AMC website (owner
 decision, 1 December 2026). AutoPilot's phone app (Android and iOS) reads it too, from AutoPilot's namespace: a
-reviewer sees every profile, any other AutoPilot account only its own. Only a summary per module leaves the computer.
+reviewer sees every profile, any other AutoPilot account only its own. The phone app also reads it to notify the
+important points (an assessment passed, a certificate saved, a person finished; owner decision, 2 December 2026): the
+same `GET /smy/profiles`, at most every 5 minutes while open and about every 15 minutes in the background. Only a summary per module leaves the computer.
 
 ## Contents
 
@@ -18,25 +20,25 @@ reviewer sees every profile, any other AutoPilot account only its own. Only a su
 
 ## The rules
 
-- **Opt-in, like the Q&A sync.** AutoPilot sends progress only while signed in to Cosmos, and queues it while offline.
+- **Opt-in, like the Q&A sync.** AutoPilot sends progress only while signed in to AMC, and queues it while offline.
   A failed send never pauses a routine.
 - **A summary per module, nothing else.** Sent: the profile's name and AutoPilot's key for it, and for each module the
   videos done, the quizzes done, whether the assessment was passed and its best score, whether the certificate was
   saved, and when it was checked. Never sent: page text, attempt details, certificate files, time spent, the course
   site's sign-in or anything about other routines (DGS included).
 - **Combined across accounts and computers.** A profile is one person on the SMY site, whoever runs the routine for
-  them. Cosmos merges every send of the same `profileKey`; for each module the newest `checkedAt` wins.
+  them. AMC merges every send of the same `profileKey`; for each module the newest `checkedAt` wins.
 - **Who sees it.** The admin and the AutoPilot reviewers
   ([06](06_QA_COPIES_AND_REVIEW_API.md#the-reviewer-permission)) see every profile. In AutoPilot's namespace any other
   account sees only the profiles its own account sent ([below](#reading-progress-in-autopilot)); on the website's
   path it gets `403`.
-- **Storage.** Cosmos keeps only the SHA-256 of `profileKey` (lowercase hex) and the display name encrypted at rest, as
+- **Storage.** AMC keeps only the SHA-256 of `profileKey` (lowercase hex) and the display name encrypted at rest, as
   account names are.
 
 ## Profiles and modules
 
 - `profileKey`: AutoPilot's key for the profile, `sagarmeinyog:` followed by the normalised name (1 to 300
-  characters). Opaque to Cosmos.
+  characters). Opaque to AMC.
 - The ten modules, in this order: Emotional Wellness, Economic Wellness, Physical Wellness, Occupational Wellness,
   Social Wellness, Environmental Wellness, Climatic Wellness, Intellectual Wellness, Cultural Wellness, Spiritual
   Wellness. Any other name is `400`.
@@ -88,9 +90,9 @@ reviewer sees every profile, any other AutoPilot account only its own. Only a su
 - What AutoPilot counts: `videosTotal` and `videosCompleted` are the module page's own video rows and those finished
   on the site (never fewer than the videos it watched); `quizzesTotal` is the page's quiz count (never fewer than the
   quizzes completed). It sends a profile about a second after each video, quiz or assessment result it records.
-- `200 { "saved": <profiles> }`. Sending the same progress again changes nothing. A module older than what Cosmos has
+- `200 { "saved": <profiles> }`. Sending the same progress again changes nothing. A module older than what AMC has
   is ignored; the display name follows the newest send.
-- Cosmos records which account and computer sent each profile, and when.
+- AMC records which account and computer sent each profile, and when.
 
 ## Reading progress (admin and reviewers)
 

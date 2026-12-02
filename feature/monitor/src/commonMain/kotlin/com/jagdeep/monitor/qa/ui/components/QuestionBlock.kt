@@ -17,7 +17,7 @@ import com.jagdeep.monitor.qa.domain.QaOption
 import com.jagdeep.monitor.kit.BadgeTone
 import com.jagdeep.monitor.kit.StatusBadge
 
-/** A label shown beside an option, such as "Submitted" or "Cosmos has". */
+/** A label shown beside an option, such as "Submitted" or "AMC has". */
 data class OptionMark(val label: String, val tone: BadgeTone)
 
 /** A question and its numbered options, each with its [marks]. */

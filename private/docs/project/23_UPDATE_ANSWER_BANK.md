@@ -28,8 +28,8 @@ Active database folder:
 
 **Open Q&A database folder** inside routine options (or **Settings → Routine files → Q&A database folder**) opens it.
 
-No database ships with the app (owner decision, 29 November 2026). A new installation downloads them from Cosmos after
-the first sign-in (**Settings → Cosmos sync → Download Q&A databases**); until a routine's database is downloaded, its
+No database ships with the app (owner decision, 29 November 2026). A new installation downloads them from AMC after
+the first sign-in (**Settings → AMC sync → Download Q&A databases**); until a routine's database is downloaded, its
 course routines don't start. An installation updated from an earlier version keeps the databases it has.
 
 ## Choose a bank for a routine
@@ -40,14 +40,14 @@ course routines don't start. An installation updated from an earlier version kee
 
 Approved corrections and learned answers are written to the chosen bank inside its routine database.
 
-## Update the reviewed answers on Cosmos (developers)
+## Update the reviewed answers on AMC (developers)
 
 The reviewed audit sources stay in `private/qa/` (JSON and CSV exports, for example
 `private/qa/sagarmeinyog-ver-1.0.json`); they are read only by the build script, never by the app. After changing a
 source record, run `python3 private/scripts/build_qa_database.py`. It rebuilds `private/qa/smy.db`, `olp.db`,
 `seagull.db` and `marinesamraj.db` with plain bank names (a source named `<bank>-ver-<major>.<minor>.json` becomes
-`<bank>-v<major>`); `QaImportSourceKeysTest` (`shared`) checks their keys. These files are not packaged: Cosmos imports
-them as approved entries (`npm run qa:import -- --bank <key> --file <path>`, in the Cosmos project), and every app gets
+`<bank>-v<major>`); `QaImportSourceKeysTest` (`shared`) checks their keys. These files are not packaged: AMC imports
+them as approved entries (`npm run qa:import -- --bank <key> --file <path>`, in the AMC project), and every app gets
 the change with its next sync, without touching its learned answers.
 
 ## Sagar Mein Yog answer format

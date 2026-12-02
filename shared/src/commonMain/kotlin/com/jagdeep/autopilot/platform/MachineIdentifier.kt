@@ -1,9 +1,9 @@
 package com.jagdeep.autopilot.platform
 
-import com.jagdeep.home.domain.cosmos.MachineIdentifierSource
+import com.jagdeep.home.domain.amc.MachineIdentifierSource
 
 /**
- * This computer's own identifier for Cosmos machine approval (macOS IOPlatformUUID, Windows MachineGuid,
+ * This computer's own identifier for AMC machine approval (macOS IOPlatformUUID, Windows MachineGuid,
  * Linux /etc/machine-id, Android ANDROID_ID). The raw value is only hashed, never sent or logged.
  */
 internal expect fun createMachineIdentifierSource(): MachineIdentifierSource

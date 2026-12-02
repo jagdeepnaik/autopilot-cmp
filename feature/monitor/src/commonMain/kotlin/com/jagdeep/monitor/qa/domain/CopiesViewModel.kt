@@ -31,7 +31,7 @@ data class CopiesUiState(
 
 /**
  * The Q&A copies, as on the website (shared contract 06): the questions where the AutoPilot apps' answers differ from
- * Cosmos, with how many accounts give each answer (never which). The admin uses one of the answers or keeps Cosmos's;
+ * AMC, with how many accounts give each answer (never which). The admin uses one of the answers or keeps AMC's;
  * the decision is sent once and the list then reloads, so a decided question leaves it. The app signs in only as the
  * admin, so every decision is the admin's and may replace a reviewer's.
  */
@@ -60,18 +60,18 @@ class CopiesViewModel(private val repository: QaRepository) : ViewModel() {
 
     fun refresh() = load()
 
-    /** Makes [answer] Cosmos's approved answer; every app receives it at its next sync. */
+    /** Makes [answer] AMC's approved answer; every app receives it at its next sync. */
     fun useAnswer(item: CopyItem, answer: CopyAnswer, note: String?) = decide(
         item,
         answer.key,
         note,
-        "Saved. Cosmos's approved answer is now this one, and every app receives it on its next sync.",
+        "Saved. AMC's approved answer is now this one, and every app receives it on its next sync.",
     )
 
-    /** Keeps Cosmos's answer as it is; the decision is recorded with the question. */
-    fun keepCosmos(item: CopyItem, note: String?) {
-        if (item.cosmosAnswers == null) return
-        decide(item, null, note, "Saved. Cosmos keeps its answer.")
+    /** Keeps AMC's answer as it is; the decision is recorded with the question. */
+    fun keepAmc(item: CopyItem, note: String?) {
+        if (item.amcAnswers == null) return
+        decide(item, null, note, "Saved. AMC keeps its answer.")
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }
@@ -106,7 +106,7 @@ class CopiesViewModel(private val repository: QaRepository) : ViewModel() {
                     },
                 )
             }
-            // Either way the list shows what Cosmos has now (a decided question leaves it).
+            // Either way the list shows what AMC has now (a decided question leaves it).
             load()
         }
     }

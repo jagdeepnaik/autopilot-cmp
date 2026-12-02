@@ -3,7 +3,7 @@ package com.jagdeep.autopilot.platform
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import com.jagdeep.home.domain.cosmos.MachineIdentifierSource
+import com.jagdeep.home.domain.amc.MachineIdentifierSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

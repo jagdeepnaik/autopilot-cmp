@@ -585,7 +585,7 @@ class PageController(
     }
 
     private fun startOrRefuse(routine: Routine): String? {
-        // No Q&A file ships with the app: a course routine waits until its bank's database is downloaded from Cosmos.
+        // No Q&A file ships with the app: a course routine waits until its bank's database is downloaded from AMC.
         courseAnswerBank(routine)?.let { bank -> if (!answerBankStore.databaseReady(bank)) return com.jagdeep.shared.answers.QA_DATABASES_NEEDED }
         state.value.problem?.let { return it }
         if (!state.value.isConnected) return NOT_CONNECTED
@@ -1333,7 +1333,7 @@ class PageController(
                             if (previous == null || CourseAnswerBank.optionText(previous) != CourseAnswerBank.optionText(correct.text)) {
                                 val result = try {
                                     // The site's own feedback is the correct answer (owner decision, 2 December 2026): it
-                                    // replaces the saved one, a Cosmos answer included, and goes to Cosmos for review.
+                                    // replaces the saved one, an AMC answer included, and goes to AMC for review.
                                     activeAnswerBankStore.saveConfirmed(module, listOf(ReviewedAnswer(
                                         CourseAnswer(question.text, question.options.map { it.text }, correct.text), previous)))
                                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
@@ -1348,7 +1348,7 @@ class PageController(
                                     quizLearningStatusUntil = now() + 5_000
                                     if (existing == null) quizNewQuestions++ else quizUpdatedQuestions++
                                     quizSavedAnswers++
-                                    // Counted per module for the progress sent to Cosmos (quizAnswersLearned).
+                                    // Counted per module for the progress sent to AMC (quizAnswersLearned).
                                     val learnedKey = "quiz-learned:" + runLogQuestionKey(question.text, question.options.map { it.text })
                                     runner.pendingCompletions[learnedKey] = CourseCompletion(learnedKey, module, "quiz-learned",
                                         if (existing == null) "New quiz answer" else "Corrected quiz answer", "")
@@ -1468,7 +1468,7 @@ class PageController(
         val profile = summary?.displayName ?: return SAGAR_MEIN_YOG_MODULES.map { CourseModuleStatus(it, false, false, false) }
         val records = summary.records
         return SAGAR_MEIN_YOG_MODULES.map { module ->
-            val own = records.filter { com.jagdeep.home.domain.cosmos.smyModuleOf(it.course) == module }
+            val own = records.filter { com.jagdeep.home.domain.amc.smyModuleOf(it.course) == module }
             val counts = own.filter { it.kind == "module-counts" }.maxByOrNull { it.observedAt }?.details.orEmpty()
             fun count(name: String) = Regex("(?:^|\\n)$name=([0-9]+)").find(counts)?.groupValues?.get(1)?.toIntOrNull() ?: 0
             val videos = own.any { it.kind == "module-videos" && it.status == "completed" } ||

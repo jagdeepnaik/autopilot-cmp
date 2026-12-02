@@ -18,7 +18,7 @@ import com.jagdeep.monitor.smy.domain.SmyStatus
 import com.jagdeep.monitor.kit.PageInfo
 import com.jagdeep.monitor.kit.Paged
 
-class CosmosSmyRepository(private val api: SmyApi) : SmyRepository {
+class AmcSmyRepository(private val api: SmyApi) : SmyRepository {
     // The profiles listed this session, so a profile's screen can show its heading without waiting.
     private val listed = mutableMapOf<String, SmyProfile>()
 

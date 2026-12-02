@@ -26,8 +26,8 @@ data class AppPreferences(
     val developerMode: Boolean = false,
     val assessmentSoundsEnabled: Boolean = true,
     /**
-     * The answer to the old offer, after the first Cosmos sign-in, to download the routine Q&A databases. No longer
-     * read since 1.10.0: the Cosmos sign-in is required and the databases download by themselves. Kept so settings
+     * The answer to the old offer, after the first AMC sign-in, to download the routine Q&A databases. No longer
+     * read since 1.10.0: the AMC sign-in is required and the databases download by themselves. Kept so settings
      * saved by earlier versions still read the same.
      */
     val qaDownload: QaDownloadChoice = QaDownloadChoice.NotAsked,

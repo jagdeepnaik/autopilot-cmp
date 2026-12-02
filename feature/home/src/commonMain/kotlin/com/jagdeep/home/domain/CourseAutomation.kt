@@ -146,7 +146,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         savedPassedTitles = summary?.records.orEmpty().filter { it.kind == "assessment" && it.status == "passed" && hasCertificate(it.course) }
             .map { CourseAnswerBank.normalize(it.course) }.toSet()
         passedSmyModules = records.filter { it.kind == "assessment" && it.status == "passed" }
-            .mapNotNull { com.jagdeep.home.domain.cosmos.smyModuleOf(it.course) }.toSet()
+            .mapNotNull { com.jagdeep.home.domain.amc.smyModuleOf(it.course) }.toSet()
         savedFailedTitles = summary?.records.orEmpty().filter { it.kind == "assessment" && it.status == "failed" }
             .map { CourseAnswerBank.normalize(it.course) }.toSet() - savedPassedTitles
     }
@@ -1198,7 +1198,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
      * The module's real counts as its page shows them (owner decision, 2 December 2026): every video row (Watch,
      * Resume or Rewatch video, whether its chapter is open or not), the ones already finished on the site, and the
      * chapter quizzes it offers. Counts only grow, so a page showing one chapter never lowers what another showed. A
-     * change is saved as a `module-counts` progress record, which goes to Cosmos with the module's progress.
+     * change is saved as a `module-counts` progress record, which goes to AMC with the module's progress.
      */
     private fun recordModuleCounts(snapshot: CourseSnapshot, path: String) {
         val title = moduleTitles[path] ?: currentModule ?: return
@@ -1221,7 +1221,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     /**
      * The end of an SMY run with automatic certificates (owner decision, 2 December 2026): once all ten module
      * assessments are passed, confirm that the profile's folder holds all ten certificates, and record the check so
-     * the progress (each module's certificate saved) goes to Cosmos at once. Missing ones are named for the user.
+     * the progress (each module's certificate saved) goes to AMC at once. Missing ones are named for the user.
      */
     private fun checkAllCertificates() {
         if (!isSmyCatalogueActive || !autoDownloadCertificates || !certificateTrackingActive) return
@@ -1234,7 +1234,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             "present=$present\nmissing=${missing.joinToString(",")}",
         )
         detail = if (missing.isEmpty()) {
-            "All 10 module assessments passed and all 10 certificates are in the profile folder. Cosmos is updated."
+            "All 10 module assessments passed and all 10 certificates are in the profile folder. AMC is updated."
         } else {
             "All 10 module assessments passed, but the profile folder has $present of 10 certificates. Missing: ${missing.joinToString()}. Download them from the site."
         }

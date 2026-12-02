@@ -130,7 +130,7 @@ sealed interface AnswerBankSaveResult {
 interface CourseAnswerBankStore : com.jagdeep.shared.answers.AnswerBankFiles {
     fun forName(name: String): CourseAnswerBankStore = this
     /**
-     * True when the Q&A database that holds bank [name] is on this computer and complete: downloaded from Cosmos, or
+     * True when the Q&A database that holds bank [name] is on this computer and complete: downloaded from AMC, or
      * kept from an earlier version that shipped it. Course routines refuse to start until it is. Quick enough to call
      * when a routine starts (a file check and, once per file, one small read).
      */
@@ -142,7 +142,7 @@ interface CourseAnswerBankStore : com.jagdeep.shared.answers.AnswerBankFiles {
     suspend fun saveReviewed(module: String, answers: List<ReviewedAnswer>): AnswerBankSaveResult = AnswerBankSaveResult.Unavailable
     /**
      * Answers the user confirmed themselves: "Save and continue", or a review after an attempt.
-     * Saved like [saveReviewed]; only these may be shared through Cosmos sync.
+     * Saved like [saveReviewed]; only these may be shared through AMC sync.
      */
     suspend fun saveConfirmed(module: String, answers: List<ReviewedAnswer>): AnswerBankSaveResult = saveReviewed(module, answers)
     /** Combines independent, size-limited bank files without weakening per-file validation. */

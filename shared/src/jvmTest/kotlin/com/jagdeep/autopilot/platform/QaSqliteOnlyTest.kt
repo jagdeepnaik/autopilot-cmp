@@ -17,7 +17,7 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * SQLite is the only Q&A store, and no Q&A file ships with the app (owner decisions, 29 November 2026): a new
- * installation has no Q&A file until the first download from Cosmos, and never a JSON answer bank.
+ * installation has no Q&A file until the first download from AMC, and never a JSON answer bank.
  */
 class QaSqliteOnlyTest {
     private val root = createTempDirectory("autopilot-qa-home-").toFile()

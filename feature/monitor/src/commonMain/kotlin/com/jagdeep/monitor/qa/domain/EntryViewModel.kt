@@ -32,7 +32,7 @@ data class EntryUiState(
 
 /**
  * One entry of the Q&A database: its question and options with the current answers, its problems, the same question
- * elsewhere and its history. The admin corrects the answers by choosing options (Cosmos stores the option's text),
+ * elsewhere and its history. The admin corrects the answers by choosing options (AMC stores the option's text),
  * retires it or restores it, each with an optional note; every change gives it a new revision for the apps.
  */
 class EntryViewModel(private val id: String, private val repository: QaRepository) : ViewModel() {

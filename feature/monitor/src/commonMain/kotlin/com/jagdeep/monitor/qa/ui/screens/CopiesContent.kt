@@ -48,13 +48,13 @@ import com.jagdeep.monitor.kit.ReadableLazyColumn
 import com.jagdeep.monitor.kit.StatusBadge
 import com.jagdeep.monitor.kit.Loadable
 
-/** A decision waiting for the admin's confirmation: [answer] null keeps Cosmos's answer. */
+/** A decision waiting for the admin's confirmation: [answer] null keeps AMC's answer. */
 private data class PendingDecision(val item: CopyItem, val answer: CopyAnswer?)
 
 /**
- * The Q&A copies (shared contract 06): the questions where the AutoPilot apps' answers differ from Cosmos, with how
- * many accounts give each answer, never which. Using an answer makes it Cosmos's approved answer, which every app
- * receives at its next sync; keeping Cosmos's answer records the decision.
+ * The Q&A copies (shared contract 06): the questions where the AutoPilot apps' answers differ from AMC, with how
+ * many accounts give each answer, never which. Using an answer makes it AMC's approved answer, which every app
+ * receives at its next sync; keeping AMC's answer records the decision.
  */
 @Composable
 internal fun CopiesContent(viewModel: CopiesViewModel, banks: List<Bank>) {
@@ -93,7 +93,7 @@ internal fun CopiesContent(viewModel: CopiesViewModel, banks: List<Bank>) {
                             message = if (filtered) {
                                 "No differences match these filters."
                             } else {
-                                "Every app's answers agree with Cosmos."
+                                "Every app's answers agree with AMC."
                             },
                             actionLabel = "Check again",
                             onAction = viewModel::refresh,
@@ -105,7 +105,7 @@ internal fun CopiesContent(viewModel: CopiesViewModel, banks: List<Bank>) {
                         item = copy,
                         busy = copy.id in state.busy,
                         onUseAnswer = { pending = PendingDecision(copy, it) },
-                        onKeepCosmos = { pending = PendingDecision(copy, null) },
+                        onKeepAmc = { pending = PendingDecision(copy, null) },
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
@@ -117,20 +117,20 @@ internal fun CopiesContent(viewModel: CopiesViewModel, banks: List<Bank>) {
         var note by remember(decision) { mutableStateOf("") }
         val answer = decision.answer
         ConfirmDialog(
-            title = if (answer != null) "Use this answer?" else "Keep Cosmos's answer?",
+            title = if (answer != null) "Use this answer?" else "Keep AMC's answer?",
             text = if (answer != null) {
-                "Cosmos's approved answer to this question becomes “${answer.text}”, and every app receives it " +
+                "AMC's approved answer to this question becomes “${answer.text}”, and every app receives it " +
                     "on its next sync."
             } else {
-                "Cosmos's approved answer stays as it is. The decision is recorded with the question."
+                "AMC's approved answer stays as it is. The decision is recorded with the question."
             },
-            confirmLabel = if (answer != null) "Use this answer" else "Keep Cosmos's answer",
+            confirmLabel = if (answer != null) "Use this answer" else "Keep AMC's answer",
             onConfirm = {
                 pending = null
                 if (answer != null) {
                     viewModel.useAnswer(decision.item, answer, note)
                 } else {
-                    viewModel.keepCosmos(decision.item, note)
+                    viewModel.keepAmc(decision.item, note)
                 }
             },
             onDismiss = { pending = null },
@@ -146,12 +146,12 @@ internal fun CopiesContent(viewModel: CopiesViewModel, banks: List<Bank>) {
 }
 
 @Composable
-private fun CopyItemView(item: CopyItem, busy: Boolean, onUseAnswer: (CopyAnswer) -> Unit, onKeepCosmos: () -> Unit) {
-    val cosmos = item.cosmosAnswers
-    val cosmosPositions = cosmos?.let { positionsOf(item.options, it) }.orEmpty()
+private fun CopyItemView(item: CopyItem, busy: Boolean, onUseAnswer: (CopyAnswer) -> Unit, onKeepAmc: () -> Unit) {
+    val amc = item.amcAnswers
+    val amcPositions = amc?.let { positionsOf(item.options, it) }.orEmpty()
     val marks = item.options.associate { option ->
         option.position to listOfNotNull(
-            OptionMark("Cosmos has", BadgeTone.Positive).takeIf { option.position in cosmosPositions },
+            OptionMark("AMC has", BadgeTone.Positive).takeIf { option.position in amcPositions },
         )
     }
     Column(
@@ -159,9 +159,9 @@ private fun CopyItemView(item: CopyItem, busy: Boolean, onUseAnswer: (CopyAnswer
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val decision = item.decision
-        if (cosmos == null || decision != null) {
+        if (amc == null || decision != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (cosmos == null) StatusBadge("No Cosmos answer yet", BadgeTone.Attention)
+                if (amc == null) StatusBadge("No AMC answer yet", BadgeTone.Attention)
                 if (decision != null) {
                     StatusBadge(
                         if (decision.byAdmin) "Decided by the admin" else "Decided by a reviewer",
@@ -177,10 +177,10 @@ private fun CopyItemView(item: CopyItem, busy: Boolean, onUseAnswer: (CopyAnswer
         )
         QuestionBlock(item.question, item.options, marks)
         Text(
-            "Cosmos's answer: " + when {
-                cosmos == null -> "No Cosmos answer yet"
-                cosmos.isEmpty() -> "None"
-                else -> cosmos.joinToString(", ") { it.text }
+            "AMC's answer: " + when {
+                amc == null -> "No AMC answer yet"
+                amc.isEmpty() -> "None"
+                else -> amc.joinToString(", ") { it.text }
             },
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -213,8 +213,8 @@ private fun CopyItemView(item: CopyItem, busy: Boolean, onUseAnswer: (CopyAnswer
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (cosmos != null) {
-            OutlinedButton(onClick = onKeepCosmos, enabled = !busy) { Text("Keep Cosmos's answer") }
+        if (amc != null) {
+            OutlinedButton(onClick = onKeepAmc, enabled = !busy) { Text("Keep AMC's answer") }
         }
     }
 }

@@ -129,7 +129,7 @@ private fun EntryBody(
         if (entry.retired) {
             "Restore the entry to correct it."
         } else {
-            "Choose every option that is right, then save. Apps take Cosmos's answers over their own."
+            "Choose every option that is right, then save. Apps take AMC's answers over their own."
         },
     )
     entry.options.forEach { option ->

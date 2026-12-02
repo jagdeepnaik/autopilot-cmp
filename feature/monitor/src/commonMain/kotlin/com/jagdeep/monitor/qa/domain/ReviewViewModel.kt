@@ -32,7 +32,7 @@ data class ReviewUiState(
 
 /**
  * Q&A review, as on the website: the submissions of one status (waiting first), one bank or all, a page at a time.
- * Approving or rejecting is sent once; the list then reloads, so it shows what Cosmos has now.
+ * Approving or rejecting is sent once; the list then reloads, so it shows what AMC has now.
  */
 class ReviewViewModel(private val repository: QaRepository) : ViewModel() {
     private val _state = MutableStateFlow(ReviewUiState())
@@ -98,7 +98,7 @@ class ReviewViewModel(private val repository: QaRepository) : ViewModel() {
                     },
                 )
             }
-            // Either way the list shows what Cosmos has now (another admin session may have decided first).
+            // Either way the list shows what AMC has now (another admin session may have decided first).
             load()
         }
     }

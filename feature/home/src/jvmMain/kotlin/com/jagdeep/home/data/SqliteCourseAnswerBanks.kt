@@ -20,7 +20,7 @@ import kotlinx.coroutines.sync.withLock
  * Q&A store (owner decision, 29 November 2026): nothing here creates, reads or imports a JSON answer bank.
  *
  * No Q&A file ships with the app (owner decision, 29 November 2026): a routine file exists only once the first
- * download from Cosmos created it ([createRoutineDatabase]), or because an earlier version seeded it from its bundle.
+ * download from AMC created it ([createRoutineDatabase]), or because an earlier version seeded it from its bundle.
  * Until then reads find nothing and writes are unavailable; nothing here creates a file on its own.
  */
 class SqliteCourseAnswerBanks(
@@ -31,7 +31,7 @@ class SqliteCourseAnswerBanks(
     private var migrated = false
     private val stores = mutableMapOf<String, SqliteQuestionAnswerStore>()
     private val mutableReviewedSaves = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
-    /** Emits after the user confirms answers ("Save and continue" or a post-attempt review): the ones Cosmos sync uploads. */
+    /** Emits after the user confirms answers ("Save and continue" or a post-attempt review): the ones AMC sync uploads. */
     val reviewedSaves: kotlinx.coroutines.flow.SharedFlow<Unit> = mutableReviewedSaves
 
     /** The routine file named [databaseName] (for example `smy.db`), after any pending migration. */
@@ -46,7 +46,7 @@ class SqliteCourseAnswerBanks(
         routineStore(databaseName).let { store -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.origin() } }
             .also { origin -> if (origin.usable) ready += databaseName }
 
-    /** Creates the routine file [databaseName] for the first download from Cosmos; an existing file is kept as it is. */
+    /** Creates the routine file [databaseName] for the first download from AMC; an existing file is kept as it is. */
     suspend fun createRoutineDatabase(databaseName: String): Boolean = routineStore(databaseName).createForDownload()
 
     override fun databaseReady(name: String): Boolean {

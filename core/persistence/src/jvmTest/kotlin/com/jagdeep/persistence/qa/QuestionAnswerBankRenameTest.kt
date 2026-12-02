@@ -64,13 +64,13 @@ class QuestionAnswerBankRenameTest {
             // Learned, confirmed and upload state stay with the answer.
             assertEquals(1L, db.long("SELECT count(*) FROM qa_answers WHERE answer_text='Up' AND source='learned' AND client_id='c-1' AND learned_at=100 AND reviewed_at=200 AND confirmed_at=200 AND submit_status='accepted'"))
             assertEquals(1L, db.long("SELECT count(*) FROM qa_answers WHERE answer_text='Two' AND client_id='c-2' AND confirmed_at=300"))
-            // The Cosmos link and its record, and the sync cursor, are unchanged.
+            // The AMC link and its record, and the sync cursor, are unchanged.
             assertEquals(1L, db.long("SELECT count(*) FROM qa_questions WHERE question_text='Remote?' AND compass_entry_id='e1' AND compass_revision=7"))
             assertEquals(7L, db.long("SELECT revision FROM qa_authoritative WHERE entry_id='e1'"))
             assertEquals(0L, db.long("SELECT count(*) FROM qa_answers WHERE question_id NOT IN (SELECT id FROM qa_questions)"))
             assertEquals(0L, db.long("SELECT count(*) FROM qa_options WHERE question_id NOT IN (SELECT id FROM qa_questions)"))
         }
-        assertEquals("7", store.syncValue("cosmos_revision"))
+        assertEquals("7", store.syncValue("amc_revision"))
         // Uploads carry the new name.
         assertEquals(listOf("sagarmeinyog-v1"), store.pendingUploads(10)!!.map { it.bankName }.distinct())
 
@@ -116,7 +116,7 @@ class QuestionAnswerBankRenameTest {
             db.sql("INSERT INTO qa_answers(question_id,answer_text,answer_key,source,learned_at,reviewed_at,confirmed_at) VALUES(6,'Left','left','learned',400,400,400)")
             question(db, 7, "ces_qa.db", "Seagull?", listOf("Yes", "No"))
             db.sql("INSERT INTO qa_answers(question_id,answer_text,answer_key,source) VALUES(7,'Yes','yes','source')")
-            db.sql("INSERT OR REPLACE INTO sync_state VALUES('cosmos_revision','7')")
+            db.sql("INSERT OR REPLACE INTO sync_state VALUES('amc_revision','7')")
             db.sql("INSERT OR REPLACE INTO metadata VALUES('superseded_requeued','1')")
             db.sql("INSERT OR REPLACE INTO metadata VALUES('cosmos_owns_entries','1')")
         }

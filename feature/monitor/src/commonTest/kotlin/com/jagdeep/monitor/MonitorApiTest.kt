@@ -5,15 +5,15 @@ import com.jagdeep.monitor.data.QaApi
 import com.jagdeep.monitor.data.SmyApi
 import com.jagdeep.monitor.kit.AppError
 import com.jagdeep.monitor.kit.AppResult
-import com.jagdeep.monitor.smy.data.CosmosSmyRepository
+import com.jagdeep.monitor.smy.data.AmcSmyRepository
 import com.jagdeep.monitor.smy.domain.SmySort
 import com.jagdeep.monitor.smy.domain.SmyStatus
 import com.jagdeep.monitor.ui.RouteMonitor
 import com.jagdeep.monitor.ui.monitorTopLevelRoutes
-import com.jagdeep.shared.cosmos.CosmosAdminResult
-import com.jagdeep.shared.cosmos.CosmosMethod
-import com.jagdeep.shared.cosmos.CosmosProblem
-import com.jagdeep.shared.cosmos.CosmosRequests
+import com.jagdeep.shared.amc.AmcAdminResult
+import com.jagdeep.shared.amc.AmcMethod
+import com.jagdeep.shared.amc.AmcProblem
+import com.jagdeep.shared.amc.AmcRequests
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,11 +21,11 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-private class Sent(val method: CosmosMethod, val path: List<String>, val query: Map<String, String>, val body: String?)
+private class Sent(val method: AmcMethod, val path: List<String>, val query: Map<String, String>, val body: String?)
 
-private class FakeRequests(private val answer: (Sent) -> CosmosAdminResult<String>) : CosmosRequests {
+private class FakeRequests(private val answer: (Sent) -> AmcAdminResult<String>) : AmcRequests {
     val sent = mutableListOf<Sent>()
-    override suspend fun send(method: CosmosMethod, path: List<String>, query: Map<String, String>, body: String?): CosmosAdminResult<String> {
+    override suspend fun send(method: AmcMethod, path: List<String>, query: Map<String, String>, body: String?): AmcAdminResult<String> {
         val call = Sent(method, path, query, body)
         sent += call
         return answer(call)
@@ -43,8 +43,8 @@ class MonitorApiTest {
 
     @Test
     fun givenAUserWhenListingSmyThenTheOwnScopeAndComputersAreRead() = runTest {
-        val requests = FakeRequests { CosmosAdminResult.Done(ownPage) }
-        val result = CosmosSmyRepository(SmyApi(requests)).profiles("as", SmyStatus.All, SmySort.Progress, "m_1", 1)
+        val requests = FakeRequests { AmcAdminResult.Done(ownPage) }
+        val result = AmcSmyRepository(SmyApi(requests)).profiles("as", SmyStatus.All, SmySort.Progress, "m_1", 1)
         val page = assertIs<AppResult.Success<*>>(result).value as com.jagdeep.monitor.smy.domain.SmyProfilePage
         assertFalse(page.everyone)
         assertEquals(listOf("m_1"), page.computers.map { it.id })
@@ -58,18 +58,18 @@ class MonitorApiTest {
 
     @Test
     fun givenAProblemWhenCallingThenItBecomesAnAppError() = runTest {
-        val api = QaApi(FakeRequests { CosmosAdminResult.Failed(CosmosProblem.NotAllowed) })
+        val api = QaApi(FakeRequests { AmcAdminResult.Failed(AmcProblem.NotAllowed) })
         assertEquals(AppResult.Failure(AppError.Forbidden), api.approve("s1"))
-        val offline = QaApi(FakeRequests { CosmosAdminResult.Failed(CosmosProblem.Offline) })
+        val offline = QaApi(FakeRequests { AmcAdminResult.Failed(AmcProblem.Offline) })
         assertEquals(AppResult.Failure(AppError.Offline), offline.banks())
     }
 
     @Test
-    fun givenKeepingCosmosAnswerWhenDecidingThenAnswerKeyIsSentAsNull() = runTest {
-        val requests = FakeRequests { CosmosAdminResult.Done("""{"entry":null,"decision":{"by":"reviewer"}}""") }
+    fun givenKeepingAmcAnswerWhenDecidingThenAnswerKeyIsSentAsNull() = runTest {
+        val requests = FakeRequests { AmcAdminResult.Done("""{"entry":null,"decision":{"by":"reviewer"}}""") }
         QaApi(requests).decide(CopyQuestion("smy", "sagarmeinyog-v1", "Module 3", "a".repeat(64)), null, "  ")
         val call = requests.sent.single()
-        assertEquals(CosmosMethod.Post, call.method)
+        assertEquals(AmcMethod.Post, call.method)
         assertEquals(listOf("qa", "copies", "decide"), call.path)
         assertTrue(call.body!!.contains("\"answerKey\":null"))
         assertFalse(call.body!!.contains("note"), "a blank note is left out")
@@ -77,7 +77,7 @@ class MonitorApiTest {
 
     @Test
     fun givenAnUnreadableBodyWhenCallingThenItIsUnexpected() = runTest {
-        val api = SmyApi(FakeRequests { CosmosAdminResult.Done("not json") })
+        val api = SmyApi(FakeRequests { AmcAdminResult.Done("not json") })
         assertEquals(AppResult.Failure(AppError.Unexpected), api.profile("x"))
     }
 

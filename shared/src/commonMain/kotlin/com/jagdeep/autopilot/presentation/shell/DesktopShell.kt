@@ -141,7 +141,7 @@ internal fun DesktopShell(
 }
 
 /**
- * The desktop window before the app opens (the Cosmos sign-in screen): the same frame and toolbar row as
+ * The desktop window before the app opens (the AMC sign-in screen): the same frame and toolbar row as
  * [DesktopShell], so the window buttons and dragging keep working, with only the app's name in the row.
  */
 @Composable

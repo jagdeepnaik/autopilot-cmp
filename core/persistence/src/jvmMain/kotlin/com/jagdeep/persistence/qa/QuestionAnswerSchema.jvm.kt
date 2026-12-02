@@ -13,7 +13,7 @@ import java.io.File
  *
  * Version 3 adds `qa_authoritative`: the questions an admin corrected in the remote service. Their
  * remote answers replace every local answer, and the record outlives the question row, so an automatic save never
- * brings the old answer back (bundle merges, which it also guarded against, ended in 1.9.0). Since Cosmos became the source of truth for
+ * brings the old answer back (bundle merges, which it also guarded against, ended in 1.9.0). Since AMC became the source of truth for
  * every approved entry, the table records every question an applied entry owns, not only corrections (no schema change).
  *
  * Version 4 repairs keys: every `question_key` and `answer_key` is recomputed with [QuestionAnswerText],
@@ -64,7 +64,7 @@ internal object QuestionAnswerSchema {
 
     /**
      * Writes the complete current schema into [db], an empty file the app is creating for the first download from
-     * Cosmos (owner decision, 29 November 2026: no Q&A file ships with the app). It is the schema
+     * AMC (owner decision, 29 November 2026: no Q&A file ships with the app). It is the schema
      * `private/scripts/build_qa_database.py` writes and [upgrade] gives older files, at [VERSION].
      */
     fun create(db: SQLiteConnection) {

@@ -35,7 +35,9 @@ import com.jagdeep.monitor.ui.MONITOR_ROUTES
 import com.jagdeep.monitor.ui.RouteMonitor
 import com.jagdeep.monitor.ui.monitorEntryProvider
 import com.jagdeep.monitor.ui.monitorTopLevelRoutes
-import com.jagdeep.shared.cosmos.CosmosSync
+import com.jagdeep.shared.amc.AmcSync
+import com.jagdeep.shared.notifications.NoProgressAlerts
+import com.jagdeep.shared.notifications.ProgressAlerts
 import com.jagdeep.ui.components.AdaptiveNavigationScaffold
 import com.jagdeep.ui.navigation.MainNavigationItem
 import com.jagdeep.ui.navigation.Navigator
@@ -43,12 +45,12 @@ import com.jagdeep.ui.navigation.TopLevelPager
 import kotlinx.coroutines.launch
 
 /**
- * AutoPilot on iPhone (owner decision, 1 December 2026): a monitor over AutoPilot's namespace on Cosmos. SMY progress
+ * AutoPilot on iPhone (owner decision, 1 December 2026): a monitor over AutoPilot's namespace on AMC. SMY progress
  * for every AutoPilot account, Review for reviewers, and the account. Routines run on desktop and Android (whose tabs
  * are in App). [account] is the signed-in account's id; [topBar] is the bar the current screen set.
  */
 @Composable
-fun MonitorHost(cosmos: CosmosSync, canReview: Boolean, account: String, topBar: @Composable () -> Unit, modifier: Modifier = Modifier) {
+fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Composable () -> Unit, modifier: Modifier = Modifier, alerts: ProgressAlerts = NoProgressAlerts) {
     val navigationState = rememberNavigationState(RouteMonitor.Progress, MONITOR_ROUTES)
     val navigator = remember(navigationState) { Navigator(navigationState) }
     val tabs = monitorTopLevelRoutes(canReview)
@@ -60,7 +62,7 @@ fun MonitorHost(cosmos: CosmosSync, canReview: Boolean, account: String, topBar:
             put(RouteMonitor.Account, MainNavigationItem("Account", Icons.Outlined.AccountCircle))
         }
     }
-    val stacks = navigationState.rememberDecoratedStacks(entryProvider { monitorEntryProvider(navigator, cosmos, account) })
+    val stacks = navigationState.rememberDecoratedStacks(entryProvider { monitorEntryProvider(navigator, amc, account, alerts = alerts) })
     AdaptiveNavigationScaffold(
         selectedRoute = navigationState.topLevelRoute,
         navigationItems = items,
@@ -112,19 +114,19 @@ fun ResetOnAccountSwitch(navigationState: NavigationState, navigator: Navigator,
 
 /** The admin signed in on a phone: AutoPilot's phone app is for AutoPilot users and reviewers only. */
 @Composable
-fun AdminOnPhoneScreen(cosmos: CosmosSync, modifier: Modifier = Modifier) {
+fun AdminOnPhoneScreen(amc: AmcSync, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     Column(
         modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Use the Cosmos app", style = MaterialTheme.typography.headlineSmall)
+        Text("Use the AMC website", style = MaterialTheme.typography.headlineSmall)
         Text(
             "AutoPilot on a phone is for AutoPilot users and reviewers. The admin manages everything, SMY progress " +
-                "and review included, in the Cosmos app or on the Cosmos website.",
+                "and review included, on the AMC website.",
             textAlign = TextAlign.Center,
         )
-        Button(onClick = { scope.launch { cosmos.signOut() } }) { Text("Sign out") }
+        Button(onClick = { scope.launch { amc.signOut() } }) { Text("Sign out") }
     }
 }

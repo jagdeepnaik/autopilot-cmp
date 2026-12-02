@@ -65,9 +65,10 @@ import com.jagdeep.ui.navigation.Navigator
 import com.jagdeep.ui.navigation.RouteTopLevel
 import com.jagdeep.ui.themes.AppTheme
 import com.jagdeep.ui.themes.Palette
-import com.jagdeep.settings.domain.CosmosGate
-import com.jagdeep.settings.domain.cosmosGate
-import com.jagdeep.settings.ui.CosmosSignInScreen
+import com.jagdeep.settings.domain.AmcGate
+import com.jagdeep.settings.domain.amcGate
+import com.jagdeep.settings.ui.AmcSignInScreen
+import com.jagdeep.shared.notifications.NoProgressAlerts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.painterResource
@@ -132,14 +133,14 @@ fun App(
         // The desktop shell's frame colour, so a title bar joins the toolbar below it.
         SideEffect { onThemeApplied(darkTheme, scheme.surfaceContainer, scheme.onSurface) }
         Surface(Modifier.fillMaxSize()) {
-            // Cosmos sign-in comes first (owner decision, 1 December 2026): nothing else shows until the app is signed
-            // in, and signing out or Cosmos ending the session brings this screen back. Local data stays either way.
-            val cosmos by services.cosmosSync.state.collectAsState()
-            val gate = cosmosGate(cosmos)
-            if (gate != CosmosGate.Open) {
+            // AMC sign-in comes first (owner decision, 1 December 2026): nothing else shows until the app is signed
+            // in, and signing out or AMC ending the session brings this screen back. Local data stays either way.
+            val amc by services.amcSync.state.collectAsState()
+            val gate = amcGate(amc)
+            if (gate != AmcGate.Open) {
                 val screen: @Composable () -> Unit = {
-                    if (gate == CosmosGate.SignIn) {
-                        CosmosSignInScreen(services.cosmosSync, AppConfig.APP_NAME, { AppLogo(56.dp) }, Modifier.fillMaxSize())
+                    if (gate == AmcGate.SignIn) {
+                        AmcSignInScreen(services.amcSync, AppConfig.APP_NAME, { AppLogo(56.dp) }, Modifier.fillMaxSize())
                     }
                 }
                 if (isDesktopPlatform()) {
@@ -162,7 +163,7 @@ fun App(
                 LocalTopAppBarManager provides topAppBarManager,
                 LocalToastManager provides toastHost,
             ) {
-                val account = cosmos.account
+                val account = amc.account
                 val navHost: @Composable (Modifier, List<NavKey>) -> Unit = { hostModifier, tabs ->
                     AppNavHost(
                         navigationState = navigationState,
@@ -178,9 +179,10 @@ fun App(
                         liveLog = services.liveLog,
                         routineFiles = routineFiles,
                         answerBanks = services.answerBanks,
-                        cosmosSync = services.cosmosSync,
+                        amcSync = services.amcSync,
                         runLogFiles = services.runLogFiles,
                         updateCheck = services.updateCheck,
+                        progressAlerts = services.progressAlerts ?: NoProgressAlerts,
                         displayWakeProblem = services.displayWakeProblem,
                         accessGate = services.automation.access,
                         appVersion = appVersionName,
@@ -189,15 +191,16 @@ fun App(
                         appIcon = { if (isDesktopPlatform()) Icon(Icons.Default.Home, "Home", Modifier.size(20.dp)) else AppLogo() },
                         modifier = hostModifier,
                         extraEntries = {
-                            if (androidPhone) monitorEntryProvider(navigator, services.cosmosSync, account?.id.orEmpty(), routinesHere = true)
+                            if (androidPhone) monitorEntryProvider(navigator, services.amcSync, account?.id.orEmpty(), routinesHere = true)
                         },
                     )
                 }
                 if (!isDesktopPlatform()) {
                     // Phones monitor SMY progress and review (owner decision, 1 December 2026); Android also runs
-                    // routines. The admin uses the Cosmos app.
+                    // routines. The admin uses the AMC website.
+                    if (account?.isAdmin != true) LaunchedEffect(services) { services.progressAlerts?.askOnce() }
                     if (account?.isAdmin == true) {
-                        AdminOnPhoneScreen(services.cosmosSync, Modifier.safeDrawingPadding())
+                        AdminOnPhoneScreen(services.amcSync, Modifier.safeDrawingPadding())
                     } else if (androidPhone) {
                         val canReview = account?.canReviewQa == true
                         val tabs = androidTopLevelRoutes(canReview)
@@ -209,7 +212,7 @@ fun App(
                             topBar = { topAppBar.content() },
                         ) { padding -> navHost(Modifier.fillMaxSize().padding(padding), tabs) }
                     } else {
-                        MonitorHost(services.cosmosSync, canReview = account?.canReviewQa == true, account = account?.id.orEmpty(), topBar = { topAppBar.content() })
+                        MonitorHost(services.amcSync, canReview = account?.canReviewQa == true, account = account?.id.orEmpty(), topBar = { topAppBar.content() }, alerts = services.progressAlerts ?: NoProgressAlerts)
                     }
                 } else {
                     val shellModel = remember(services) { ShellModel(services.controller, services.routines) }
@@ -254,14 +257,14 @@ private fun AppLogo(size: Dp = 28.dp) {
     Image(painterResource(Res.drawable.autopilot_logo), contentDescription = null, modifier = Modifier.size(size))
 }
 
-/** Why a course routine didn't start, with the way to Settings → Cosmos sync, where the download is. */
+/** Why a course routine didn't start, with the way to Settings → AMC sync, where the download is. */
 @Composable
 private fun QaDatabasesNeededDialog(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { androidx.compose.material3.Text("Q&A databases needed") },
         text = { androidx.compose.material3.Text(com.jagdeep.shared.answers.QA_DATABASES_NEEDED) },
-        confirmButton = { androidx.compose.material3.Button(onClick = onOpenSettings) { androidx.compose.material3.Text("Open Cosmos sync") } },
+        confirmButton = { androidx.compose.material3.Button(onClick = onOpenSettings) { androidx.compose.material3.Text("Open AMC sync") } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text("Not now") } },
     )
 }

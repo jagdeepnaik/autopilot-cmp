@@ -18,7 +18,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.kotlinx.serialization.json)
-            // The Cosmos HTTP client (KtorCosmosApi); each app supplies the engine.
+            // The AMC HTTP client (KtorAmcApi); each app supplies the engine.
             implementation(libs.ktor.client.core)
             implementation(project(":core:automation"))
             implementation(project(":core:common"))

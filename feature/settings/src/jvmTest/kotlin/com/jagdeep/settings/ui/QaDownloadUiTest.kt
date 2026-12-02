@@ -12,13 +12,13 @@ import com.jagdeep.automation.InputAccessGate
 import com.jagdeep.persistence.preferences.InMemoryPreferencesStore
 import com.jagdeep.settings.domain.SettingsViewModel
 import com.jagdeep.settings.ui.screens.SettingsScreen
-import com.jagdeep.shared.cosmos.CosmosAccount
-import com.jagdeep.shared.cosmos.CosmosSignInResult
-import com.jagdeep.shared.cosmos.CosmosSync
-import com.jagdeep.shared.cosmos.CosmosSyncState
-import com.jagdeep.shared.cosmos.QaBankFile
-import com.jagdeep.shared.cosmos.QaBankStatus
-import com.jagdeep.shared.cosmos.QaDatabasesState
+import com.jagdeep.shared.amc.AmcAccount
+import com.jagdeep.shared.amc.AmcSignInResult
+import com.jagdeep.shared.amc.AmcSync
+import com.jagdeep.shared.amc.AmcSyncState
+import com.jagdeep.shared.amc.QaBankFile
+import com.jagdeep.shared.amc.QaBankStatus
+import com.jagdeep.shared.amc.QaDatabasesState
 import com.jagdeep.shared.preferences.AppPreferences
 import com.jagdeep.ui.themes.AppTheme
 import kotlin.test.Test
@@ -32,14 +32,14 @@ class QaDownloadUiTest {
         override fun requestAccess() = true
     }
 
-    private class FakeSync : CosmosSync {
-        override val state = MutableStateFlow(CosmosSyncState(available = true,
+    private class FakeSync : AmcSync {
+        override val state = MutableStateFlow(AmcSyncState(available = true,
             qaDatabases = QaDatabasesState(listOf("smy", "olp", "seagull", "marinesamraj").map { QaBankFile(it, QaBankStatus.Missing) })))
         var downloads = 0
         var cancels = 0
-        override suspend fun signIn(email: String, password: String): CosmosSignInResult {
-            state.value = state.value.copy(account = CosmosAccount("Tester"))
-            return CosmosSignInResult.SignedIn
+        override suspend fun signIn(email: String, password: String): AmcSignInResult {
+            state.value = state.value.copy(account = AmcAccount("Tester"))
+            return AmcSignInResult.SignedIn
         }
         override suspend fun signOut() = Unit
         override fun syncNow() = Unit
@@ -51,7 +51,7 @@ class QaDownloadUiTest {
 
     @Test fun after_the_first_sign_in_no_dialog_asks_and_the_settings_button_downloads() = runDesktopComposeUiTest(1000, 2400) {
         val sync = FakeSync()
-        val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, cosmosSync = sync)
+        val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, amcSync = sync)
         setContent { AppTheme(darkTheme = false) { SettingsScreen(vm, {}, "1.0.0") } }
         onNodeWithText("Email").performScrollTo().performTextInput("person@example.com")
         onNodeWithText("Password").performTextInput("test-password")

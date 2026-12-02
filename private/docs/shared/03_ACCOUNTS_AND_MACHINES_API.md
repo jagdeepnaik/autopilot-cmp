@@ -1,11 +1,11 @@
 # Accounts and machines contract
 
-> **Generated copy, do not edit.** The source is the Cosmos–AutoPilot hub: `~/Projects/Agents/CosmosAutoPilotHub/docs/shared/03_ACCOUNTS_AND_MACHINES_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
+> **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/03_ACCOUNTS_AND_MACHINES_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 1 December 2026. Owner: Cosmos (the server owns the contract; AutoPilot adapts to it).
+Last checked: 1 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
-Cosmos accounts are created only by the admin. Apps that sign in to Cosmos (AutoPilot, and other apps later) work
-only on the machines the admin approved; the Cosmos website is independent of any app and signs in with email and
+AMC accounts are created only by the admin. Apps that sign in to AMC (AutoPilot, and other apps later) work
+only on the machines the admin approved; the AMC website is independent of any app and signs in with email and
 password from any browser. This replaces open
 registration and changes sign-in in [01_QA_SYNC_API.md](01_QA_SYNC_API.md#signing-in).
 
@@ -15,7 +15,7 @@ On this page:
 - [Accounts](#accounts)
 - [Machines](#machines)
 - [Signing in from the app](#signing-in-from-the-app)
-- [Opening Cosmos from the app (shortcut)](#opening-cosmos-from-the-app-shortcut)
+- [Opening AMC from the app (shortcut)](#opening-amc-from-the-app-shortcut)
 - [Signing in on the website](#signing-in-on-the-website)
 - [Admin routes (website and app)](#admin-routes-website-and-app)
 - [Errors](#errors)
@@ -32,11 +32,11 @@ On this page:
 
 - Open registration is removed: `POST /api/auth/register` answers `404`, and the website has no "Create account".
 - The admin creates each account with a name, an email, a **machine limit** (default 1, at most 20) and a password
-  (the admin's own, or one Cosmos makes up and shows once). **The password the admin gives is the account's password**
+  (the admin's own, or one AMC makes up and shows once). **The password the admin gives is the account's password**
   (owner decision, 1 December 2026): AutoPilot and the website sign in with it and never ask to change it. The account may change it
   later in Settings on the website. `mustChangePassword` stays only for accounts flagged before that decision.
 - An account is `active` or `disabled`. Disabling ends all its sessions and machine links at once.
-- The admin can reset an account's password (a new one Cosmos makes up, shown once and used as given; the reset ends
+- The admin can reset an account's password (a new one AMC makes up, shown once and used as given; the reset ends
   the account's sessions) and change its machine limit.
 - **Can download AutoPilot** (`canDownloadAutoPilot`, owner decision 30 November 2026): off for every new and existing
   account until the admin turns it on per account (in create or edit). The admin can always download AutoPilot,
@@ -45,7 +45,7 @@ On this page:
   most three accounts. A reviewer may review submissions and correct the Q&A database on the website, and nothing else
   of the admin's. What it controls: [06_QA_COPIES_AND_REVIEW_API.md](06_QA_COPIES_AND_REVIEW_API.md).
 - **Account types** (owner decision, 1 December 2026): the admin creates an account by choosing its type, a preset of
-  the permissions above, grouped by the service it is for. Cosmos owns the list; the website and the Cosmos app show
+  the permissions above, grouped by the service it is for. AMC owns the list; the website shows
   it from `GET /api/admin/account-types`, so a new service's types need no change in either. For now:
 
     | `key` | Name | `canDownloadAutoPilot` | `canReviewQa` |
@@ -56,8 +56,8 @@ On this page:
     An account's `accountType` is the type whose permissions match it exactly, or `null` (the admin, or a mix no type
     has). Changing the permissions later in edit changes the type shown.
 - **First password** (owner decision, 1 December 2026): when creating an account the admin may set it, usually with
-  the password generator on the website or in the Cosmos app (made on the device, at least 12 characters). Without
-  one Cosmos makes one up and shows it once. Either way the account signs in with it as given and is never asked to
+  the password generator on the website (made on the device, at least 12 characters). Without
+  one AMC makes one up and shows it once. Either way the account signs in with it as given and is never asked to
   change it.
 
 ## Machines
@@ -77,18 +77,12 @@ On this page:
 `POST /api/auth/app/login` takes `{ "email", "password", "deviceName", "machineId", "platform", "client"? }`.
 
 - `platform` is `windows`, `macos`, `linux`, `android` or `ios`.
-- `client` names the app: `"autopilot"` (the default when absent; AutoPilot sends none) or `"cosmos-admin"` (the
-  Cosmos admin app for Android, iOS and desktop, owner decision 30 November 2026). Any other value answers `400`.
+- `client` names the app: `"autopilot"` (the default when absent; AutoPilot sends none). Any other value answers `400`.
 - Order of checks: the password (`401 { "error": "Invalid email or password" }`, the same for an unknown email whatever
-  the `client`); a disabled account (`403 ACCOUNT_DISABLED`); for `"cosmos-admin"`, an account whose role is not
-  `admin` answers `403 { "error": "Only the Cosmos admin can use this app.", "code": "ADMIN_ONLY" }` and nothing is
-  recorded (no machine, no session); then the machine as below. The admin's own new device is approved at once, as for
+  the `client`); a disabled account (`403 ACCOUNT_DISABLED`); then the machine as below. The admin's own new device is approved at once, as for
   AutoPilot.
-- The Cosmos admin app computes `machineId` with the prefix `"cosmos-app-machine-v1:"` (AutoPilot:
-  `"autopilot-machine-v1:"`), so the two apps on one computer are separate machines. It sends
-  `X-Cosmos-App-Version: <SemVer identity>` on every request instead of `X-AutoPilot-App-Version`; Cosmos stores it
-  with the session and updates it on each refresh. Its sign-ins are counted separately (`admin_app_sign_in`), and
-  AutoPilot's figures in Analytics leave its sessions out.
+- AutoPilot computes `machineId` with the prefix `"autopilot-machine-v1:"` and sends `X-AutoPilot-App-Version` on every
+  request; AMC stores it with the session and updates it on each refresh.
 
 - Approved machine: `200 AppSession` as before, plus `"machine": { "id", "status": "approved" }` and
   `"mustChangePassword": boolean`.
@@ -105,19 +99,19 @@ On this page:
 - Refresh tokens and app access tokens carry the machine; they stop working as soon as the machine is revoked or the
   account disabled.
 
-## Opening Cosmos from the app (shortcut)
+## Opening AMC from the app (shortcut)
 
-**Open Cosmos** in a signed-in app signs the computer's default browser in to the website without typing the password
+**Open AMC** in a signed-in app signs the computer's default browser in to the website without typing the password
 again. It is a convenience only: the website does not need it.
 
-1. The app calls `POST /api/auth/app/browser-link` and gets `{ "url": "https://cosmos.naikio.in/link#<token>",
+1. The app calls `POST /api/auth/app/browser-link` and gets `{ "url": "https://amc.naikio.in/link#<token>",
    "expiresIn": 60 }`. The token is random (at least 32 bytes), stored only as a SHA-256 hash, valid for 60 seconds
    and usable once.
 2. The app opens that URL; the token is in the URL **fragment**, so it never reaches server logs or `Referer`
    headers. The page calls `POST /api/auth/browser-link/redeem` `{ "token" }`.
 3. The server marks the token used (`UPDATE … SET used_at … RETURNING`) and answers with the ordinary website session
-   cookie (`cosmos_token`). A used, expired or unknown token answers `400 { "error": "This link has expired. Open
-   Cosmos from the AutoPilot app again." }`.
+   cookie (`amc_token`). A used, expired or unknown token answers `400 { "error": "This link has expired. Open
+   AMC from the AutoPilot app again." }`.
 
 ## Signing in on the website
 
@@ -128,10 +122,10 @@ again. It is a convenience only: the website does not need it.
   on the website (`POST /api/auth/change-password`) or in the app. New and reset passwords are never flagged.
 - Forgotten password: the email-code reset works from any browser and never reveals whether an account exists.
 - Each sign-in on the website (password, the one-time link, or the new session after a password change) starts a
-  **website session** for that browser, held in the `cosmos_token` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` in
+  **website session** for that browser, held in the `amc_token` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` in
   production). Like a Google account on a device (owner decision, 29 November 2026), a website session has no absolute
-  limit: it stays signed in while the browser is used and ends after 180 days without use. Cosmos renews it on use (at
-  most every 10 minutes) by answering with a fresh `cosmos_token` cookie for the same session; only the cookie is
+  limit: it stays signed in while the browser is used and ends after 180 days without use. AMC renews it on use (at
+  most every 10 minutes) by answering with a fresh `amc_token` cookie for the same session; only the cookie is
   renewed, never a Bearer token.
 - Website sessions end when that browser signs out, when it is signed out from Settings → Signed-in browsers, when the
   account is disabled, when the admin resets its password, or when the account holder changes or resets the password
@@ -155,7 +149,7 @@ Responses never include password hashes or tokens.
 | `GET /api/admin/accounts?status=&q=&page=&pageSize=` | `{ "accounts": [Account], "page", "pageSize", "total" }` |
 | `GET /api/admin/accounts/:id` | `{ "account": Account }` (the same `Account` as a list item); `404` when unknown |
 | `GET /api/admin/account-types` | `{ "accountTypes": [{ "key", "name", "service", "description", "canDownloadAutoPilot", "canReviewQa", "available" }] }`; `available` is `false` while the type cannot go to one more account (all reviewer places taken) |
-| `POST /api/admin/accounts` | `{ "name", "email", "machineLimit", "accountType"?, "password"?, "canDownloadAutoPilot"?, "canReviewQa"? }` → `201 { "account": Account, "temporaryPassword"? }`. `accountType` sets both permissions and is never sent with them (`400`); without it both default `false`. `password` (12 to 1,024 characters) is the first password; without it Cosmos makes one up and returns it once as `temporaryPassword`. A fourth reviewer is `409 REVIEWER_LIMIT_REACHED` |
+| `POST /api/admin/accounts` | `{ "name", "email", "machineLimit", "accountType"?, "password"?, "canDownloadAutoPilot"?, "canReviewQa"? }` → `201 { "account": Account, "temporaryPassword"? }`. `accountType` sets both permissions and is never sent with them (`400`); without it both default `false`. `password` (12 to 1,024 characters) is the first password; without it AMC makes one up and returns it once as `temporaryPassword`. A fourth reviewer is `409 REVIEWER_LIMIT_REACHED` |
 | `PATCH /api/admin/accounts/:id` | `{ "name"?, "machineLimit"?, "status"?, "canDownloadAutoPilot"?, "canReviewQa"? }` (at least one; a fourth reviewer is `409 REVIEWER_LIMIT_REACHED`) → `{ "account": Account }` |
 | `POST /api/admin/accounts/:id/reset-password` | `{ "temporaryPassword" }` (shown once; ends the account's sessions) |
 | `GET /api/admin/machines?status=pending&page=&pageSize=` | `{ "machines": [Machine & { "account": { "id", "name", "email" } }], "page", "pageSize", "total" }` |
@@ -177,5 +171,5 @@ older clients ignore `canReviewQa` and `accountType`). `Machine`: the record abo
 As in the Q&A contract: `{ "error": "<sentence>", "code"?: "<CODE>" }`, rate limits on sign-in, password changes,
 browser links and admin writes, and no account enumeration (sign-in answers the same for an unknown email as for a
 wrong password, before any machine check reveals anything). Codes: `ACCOUNT_DISABLED`, `MACHINE_PENDING`,
-`MACHINE_REVOKED`, `MACHINE_LIMIT_REACHED`, `PASSWORD_CHANGE_REQUIRED` `ADMIN_ONLY` (the Cosmos admin app only) and
+`MACHINE_REVOKED`, `MACHINE_LIMIT_REACHED`, `PASSWORD_CHANGE_REQUIRED` and
 `DOWNLOAD_NOT_ALLOWED` (downloads, see 02).

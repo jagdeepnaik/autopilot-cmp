@@ -31,10 +31,19 @@ import com.jagdeep.monitor.kit.ContentSidePadding
 import com.jagdeep.monitor.kit.MonitorTopBar
 import com.jagdeep.monitor.kit.SectionCard
 import com.jagdeep.monitor.kit.SupportingText
-import com.jagdeep.shared.cosmos.CosmosSync
+import com.jagdeep.shared.amc.AmcSync
 import com.jagdeep.ui.components.LocalTopAppBarManager
 import com.jagdeep.ui.components.TopAppBarState
 import kotlinx.coroutines.launch
+import com.jagdeep.shared.notifications.explanation
+import com.jagdeep.shared.notifications.ProgressAlerts
+import com.jagdeep.shared.notifications.NoProgressAlerts
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.Row
 
 /**
  * Who is signed in and what they see here; on a phone that keeps several accounts (owner decision, 1 December 2026),
@@ -42,19 +51,20 @@ import kotlinx.coroutines.launch
  * phone (Android). [onBack] is set when the screen was opened from another one.
  */
 @Composable
-fun AccountScreen(cosmos: CosmosSync, routinesHere: Boolean = false, onBack: (() -> Unit)? = null) {
+fun AccountScreen(amc: AmcSync, routinesHere: Boolean = false, onBack: (() -> Unit)? = null, alerts: ProgressAlerts = NoProgressAlerts) {
     val bars = LocalTopAppBarManager.current
     SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Account", onBack) }) }
-    val state by cosmos.state.collectAsState()
+    val state by amc.state.collectAsState()
     val account = state.account
     val others = state.otherAccounts.filter { it.id != null }
     val scope = rememberCoroutineScope()
+    val notifications by alerts.state.collectAsState()
     var confirm by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = ContentSidePadding, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        SectionCard(title = "Signed in to Cosmos", icon = Icons.Outlined.AccountCircle) {
+        SectionCard(title = "Signed in to AMC", icon = Icons.Outlined.AccountCircle) {
             Text(account?.name ?: "Signed out", style = MaterialTheme.typography.titleMedium)
             if (account != null) Text(account.roleLabel, style = MaterialTheme.typography.bodyMedium)
         }
@@ -64,12 +74,12 @@ fun AccountScreen(cosmos: CosmosSync, routinesHere: Boolean = false, onBack: (()
                     SupportingText("Add another AutoPilot account to switch between them without signing in again.")
                 } else {
                     others.forEach { other ->
-                        TextButton(onClick = { scope.launch { cosmos.switchAccount(other.id!!) } }, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { scope.launch { amc.switchAccount(other.id!!) } }, modifier = Modifier.fillMaxWidth()) {
                             Text("Switch to ${other.name} · ${other.roleLabel}", Modifier.fillMaxWidth())
                         }
                     }
                 }
-                OutlinedButton(onClick = { scope.launch { cosmos.addAccount() } }) {
+                OutlinedButton(onClick = { scope.launch { amc.addAccount() } }) {
                     Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
                     Text("Add account")
                 }
@@ -90,18 +100,32 @@ fun AccountScreen(cosmos: CosmosSync, routinesHere: Boolean = false, onBack: (()
                 ).joinToString(" "),
             )
         }
+        // iPhone has no Settings tab; on Android this is in Settings.
+        if (notifications.available) {
+            SectionCard(title = "Notifications", icon = Icons.Outlined.Notifications) {
+                Row(
+                    Modifier.fillMaxWidth().toggleable(value = notifications.enabled, role = Role.Switch, onValueChange = alerts::setEnabled),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Progress notifications", Modifier.weight(1f))
+                    Switch(checked = notifications.enabled, onCheckedChange = null)
+                }
+                SupportingText(notifications.explanation())
+            }
+        }
         OutlinedButton(onClick = { confirm = true }, enabled = account != null) { Text("Sign out") }
     }
     if (confirm) {
         ConfirmDialog(
-            title = "Sign out of ${account?.name ?: "Cosmos"}?",
+            title = "Sign out of ${account?.name ?: "AMC"}?",
             text = if (others.isEmpty()) {
                 "You'll need your email and password to sign in again."
             } else {
                 "Only this account is signed out; ${others.first().name} takes over. You'll need this account's email and password to add it again."
             },
             confirmLabel = "Sign out",
-            onConfirm = { confirm = false; scope.launch { cosmos.signOut() } },
+            onConfirm = { confirm = false; scope.launch { amc.signOut() } },
             onDismiss = { confirm = false },
         )
     }

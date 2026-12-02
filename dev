@@ -101,7 +101,7 @@ VERSION RELEASE AND PUBLISH
   ./dev version major          Increment the breaking-change version, tag, push, then publish.
   ./dev version patch --no-publish   Release without publishing.
   ./dev publish                Build the DMG and APK here, the MSI on Legion and the DEB on
-                               legion-linux from the pushed commit, then publish to Cosmos.
+                               legion-linux from the pushed commit, then publish to AMC.
   ./dev publish --dry-run      Print the plan and the manifest; build and change nothing remote.
   ./dev publish --skip windows Leave a platform out (macos, android, windows, linux; repeatable).
 
@@ -1097,7 +1097,7 @@ This command requires a clean, up-to-date main branch. It updates versionName,
 creates one release commit, creates an annotated v<version> tag, and pushes both.
 The Git-generated build number continues increasing and is never reset.
 It then runs ./dev publish, which builds every installer from the release commit
-and publishes it to Cosmos downloads; --no-publish stops after the push.
+and publishes it to AMC downloads; --no-publish stops after the push.
 EOF
     }
 
@@ -1145,7 +1145,7 @@ EOF
     mv "$temp" "$catalog"
     trap - RETURN
 
-    # The Unreleased notes become this release's section (kept for the Cosmos release notes).
+    # The Unreleased notes become this release's section (kept for the AMC release notes).
     if [ -f "$ROOT/CHANGELOG.md" ] && grep -q '^## \[Unreleased\]' "$ROOT/CHANGELOG.md"; then
         awk -v version="$next" -v day="$(date -u +%Y-%m-%d)" '
             /^## \[Unreleased\]/ && !done { print; print ""; print "## [" version "] - " day; done = 1; next }
@@ -1162,24 +1162,24 @@ EOF
     echo "Released $next. The next desktop build keeps its increasing Git build number."
     if [ "$publish" -eq 1 ]; then
         echo
-        echo "Publishing $next to Cosmos downloads (./dev publish). If it stops, run ./dev publish again to retry."
+        echo "Publishing $next to AMC downloads (./dev publish). If it stops, run ./dev publish again to retry."
         "$ROOT/dev" publish
     else
-        echo "Not published (--no-publish). Run ./dev publish when the installers should go to Cosmos."
+        echo "Not published (--no-publish). Run ./dev publish when the installers should go to AMC."
     fi
 }
 
 publish_main() {
-# Build every installer from the pushed release commit and publish it to Cosmos downloads.
+# Build every installer from the pushed release commit and publish it to AMC downloads.
 #
 #   ./dev publish [--dry-run] [--skip <platform>]... [--no-tests] [--remote]
 #
 #   platform  macos (DMG, this Mac), android (APK, this Mac), windows (MSI, Legion),
 #             linux (DEB, Legion's x86-64 Debian VM legion-linux; the home server only as a fallback)
 #
-# The home server only serves the files: /srv/sites/cosmos/downloads/autopilot/<version>/ plus
+# The home server only serves the files: /srv/sites/amc/downloads/autopilot/<version>/ plus
 # manifest.json, replaced atomically. Only the newest version folder is kept (owner decision, 30 November 2026). It ends by asking
-# Cosmos's public update check for each published platform and printing "Published <version> (<build>)".
+# AMC's public update check for each published platform and printing "Published <version> (<build>)".
 set -euo pipefail
 
 local dry_run=0 tests=1 remote=0 skip=() arg expect_skip=0
@@ -1199,13 +1199,13 @@ for arg in "$@"; do
 done
 [ "$expect_skip" -eq 0 ] || { echo "--skip needs a platform: macos, android, windows or linux." >&2; exit 2; }
 
-local server="${PUBLISH_SERVER_HOST:-home-server}" downloads_dir='/srv/sites/cosmos/downloads/autopilot'
+local server="${PUBLISH_SERVER_HOST:-home-server}" downloads_dir='/srv/sites/amc/downloads/autopilot'
 [ "$remote" -eq 1 ] && server="${PUBLISH_SERVER_HOST:-home-server-remote}"
 local legion_host=home-legion; [ "$remote" -eq 1 ] && legion_host=home-legion-remote
 local legion_msi_dir='C:/Users/jagdeep/Projects/AutoPilot/desktopApp/build/compose/binaries/main-release/msi'
 local linux_host="${LEGION_LINUX_HOST:-home-legion-debian1}" linux_dir="${LEGION_LINUX_DIR:-/home/jagdeep/Projects/AutoPilot}"
-local cosmos_url
-cosmos_url="$(sed -n 's/^cosmosUrl = "\(.*\)"/\1/p' "$ROOT/gradle/libs.versions.toml")"
+local amc_url
+amc_url="$(sed -n 's/^amcUrl = "\(.*\)"/\1/p' "$ROOT/gradle/libs.versions.toml")"
 
 pstep() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 pwarn() { printf '\033[33m%s\033[0m\n' "$*" >&2; }
@@ -1266,7 +1266,7 @@ if [ "$dry_run" -eq 1 ]; then
     if skipped linux; then plan "linux: skipped"; else plan "linux: ./dev build legion-linux$( [ "$tests" -eq 1 ] || echo ' --no-tests') on Legion's Debian VM ($linux_host) (home server if that fails), then copy and verify autopilot_${package}_amd64.deb"; fi
     plan "upload: rsync to $server:$downloads_dir/$version.uploading/, rename it to $version/, then write manifest.json.tmp and mv it over manifest.json"
     plan "prune: keep only the newest version folder in $server:$downloads_dir"
-    plan "check: GET $cosmos_url/api/app/<platform> for each published platform, then print \"Published $version ($build)\""
+    plan "check: GET $amc_url/api/app/<platform> for each published platform, then print \"Published $version ($build)\""
     # The manifest uses installers already built on this Mac, if any (their sizes and hashes are real).
     local dmg apk
     dmg="$ROOT/desktopApp/build/compose/binaries/main-release/dmg/AutoPilot-$package.dmg"
@@ -1366,11 +1366,11 @@ import json, os, re
 files = []
 for line in open(os.environ["FILES"], encoding="utf-8"):
     platform, kind, name, size, sha, minimum = line.rstrip("\n").split("\t")
-    # Cosmos refuses a manifest without the full 64-character hex digest and the real size.
+    # AMC refuses a manifest without the full 64-character hex digest and the real size.
     assert re.fullmatch(r"[0-9a-f]{64}", sha) and int(size) > 0, name
     files.append({"platform": platform, "kind": kind, "fileName": name, "bytes": int(size), "sha256": sha, "minimumOs": minimum})
 def clip(note, limit=500):
-    # Cosmos accepts notes up to 500 characters; a longer one ends at a word, never mid-word.
+    # AMC accepts notes up to 500 characters; a longer one ends at a word, never mid-word.
     note = " ".join(note.split())
     return note if len(note) <= limit else note[:limit - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 notes = [clip(n) for n in open(os.environ["NOTES"], encoding="utf-8") if n.strip()][:20]
@@ -1401,7 +1401,7 @@ while IFS=$'\t' read -r _ _ name _ _ _; do names+=("$stage/$name"); done <"$file
 ssh "$server" "mkdir -p '$downloads_dir/${version:?}.uploading'" || pfail "couldn't create the upload folder on $server."
 chmod 644 "${names[@]}"; rsync -a --checksum "${names[@]}" "$server:$downloads_dir/$version.uploading/" || pfail "the upload to $server failed; the published manifest is unchanged."
 # The new folder replaces any older copy of this version, then the manifest is swapped in one rename. Both steps hold
-# .publish.lock, which Cosmos's downloads-prune job (deleting releases the admin removed) also takes.
+# .publish.lock, which AMC's downloads-prune job (deleting releases the admin removed) also takes.
 ssh "$server" "set -e; cd '$downloads_dir'; exec 9>.publish.lock; flock -w 60 9
 rm -rf './${version:?}.previous'; if [ -d './$version' ]; then mv './$version' './$version.previous'; fi
 mv './$version.uploading' './$version'; chmod 755 './$version'; chmod 644 './$version'/*; rm -rf './${version:?}.previous'
@@ -1415,20 +1415,20 @@ ssh "$server" "cd '$downloads_dir/$version' && sha256sum -- *" | while read -r s
         || pwarn "$name on $server doesn't match its manifest SHA-256."
 done
 
-pstep "Check what Cosmos answers"
+pstep "Check what AMC answers"
 local platform answer listed mismatch=0
 while IFS=$'\t' read -r platform _ _ _ _ _; do
-    answer="$(curl -fsS --max-time 15 "$cosmos_url/api/app/$platform" 2>/dev/null || true)"
+    answer="$(curl -fsS --max-time 15 "$amc_url/api/app/$platform" 2>/dev/null || true)"
     listed="$(printf '%s' "$answer" | python3 -c 'import json, sys
 try:
     d = json.load(sys.stdin); print("%s (%s)" % (d["version"], d["build"]))
 except Exception:
     print("")')"
-    if [ "$listed" = "$version ($build)" ]; then echo "$platform: Cosmos lists $listed"
-    else pwarn "Mismatch: Cosmos lists ${listed:-nothing} for $platform, expected $version ($build)."; mismatch=1; fi
+    if [ "$listed" = "$version ($build)" ]; then echo "$platform: AMC lists $listed"
+    else pwarn "Mismatch: AMC lists ${listed:-nothing} for $platform, expected $version ($build)."; mismatch=1; fi
 done <"$files_tsv"
 [ "${#failed[@]}" -eq 0 ] || pwarn "Left out (failed to build or copy): ${failed[*]}"
-[ "$mismatch" -eq 0 ] || pwarn "Cosmos doesn't list this release for every platform; check $cosmos_url/downloads."
+[ "$mismatch" -eq 0 ] || pwarn "AMC doesn't list this release for every platform; check $amc_url/downloads."
 printf '\n\033[32mPublished %s (%s)\033[0m\n' "$version" "$build"
 }
 

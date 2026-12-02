@@ -83,12 +83,12 @@ class QuestionAnswerSyncTest {
         assertEquals(QuestionAnswerOrigin.BundledLegacy, store.origin())
     }
 
-    @Test fun given_remote_entries_when_applied_then_new_questions_are_added_and_cosmos_answers_replace_local_ones() = runBlocking {
+    @Test fun given_remote_entries_when_applied_then_new_questions_are_added_and_amc_answers_replace_local_ones() = runBlocking {
         val bundle = oldSchemaFile("bundle.db")
         val store = store(File(root, "smy.db"), bundle)
         val result = store.applyRemote(listOf(
             remote("e1", "Remote?", listOf("Red", "Blue"), listOf("Blue"), 10),
-            // Same question and options as the bundled row, with a different answer: Cosmos's answer replaces it.
+            // Same question and options as the bundled row, with a different answer: AMC's answer replaces it.
             remote("e2", "Bundled?", listOf("A", "B"), listOf("A"), 11),
             // An answer that isn't one of the options is never stored.
             remote("e3", "Broken?", listOf("X", "Y"), listOf("Z"), 12),
@@ -122,7 +122,7 @@ class QuestionAnswerSyncTest {
         assertTrue(entries.none { it.question == "Remote?" })
         // The entry replaced the bundled row, so retiring it leaves the question empty: no bundled answer comes back.
         assertEquals(emptyList(), entries.single { it.question == "Bundled?" }.answers)
-        // A question Cosmos never had keeps its learned answer.
+        // A question AMC never had keeps its learned answer.
         assertEquals(listOf("No"), entries.single { it.question == "Learned?" }.answers)
     }
 
@@ -216,7 +216,7 @@ class QuestionAnswerSyncTest {
         store.applyRemote(listOf(remote("e4", "Remote?", listOf("Red", "Blue"), listOf("Blue"), 5)), "revision", 5)
         assertEquals(1, store.pendingUploadCount())
         val result = store.applyRemote(listOf(
-            // Not one of them is flagged authoritative: Cosmos is the source of truth for every approved entry.
+            // Not one of them is flagged authoritative: AMC is the source of truth for every approved entry.
             remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10),
             remote("e2", "Learned?", listOf("Yes", "No"), listOf("Yes"), 11),
             remote("e3", "Mine?", listOf("Up", "Down"), listOf("Down"), 12),
@@ -234,7 +234,7 @@ class QuestionAnswerSyncTest {
         assertTrue(store.pendingUploads(100)!!.isEmpty())
     }
 
-    @Test fun given_a_synced_question_when_the_app_starts_again_then_the_cosmos_answer_is_kept() = runBlocking {
+    @Test fun given_a_synced_question_when_the_app_starts_again_then_the_amc_answer_is_kept() = runBlocking {
         val installed = File(root, "smy.db")
         val store = store(installed, oldSchemaFile("bundle.db"))
         store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10)), "revision", 10)
@@ -350,11 +350,11 @@ class QuestionAnswerSyncTest {
         assertEquals(listOf("No"), entries.single { it.question == "Learned?" }.answers)
     }
 
-    @Test fun given_learned_answers_for_questions_cosmos_lacks_when_a_full_download_is_applied_then_they_are_kept_and_queued() = runBlocking {
+    @Test fun given_learned_answers_for_questions_amc_lacks_when_a_full_download_is_applied_then_they_are_kept_and_queued() = runBlocking {
         val store = store(File(root, "smy.db"), oldSchemaFile("bundle.db"))
         store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Mine?", listOf("Up", "Down"), "Up")), reviewed = true, confirmed = true)
         store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Seen?", listOf("Here", "There"), "There")), reviewed = false)
-        // Cosmos has only the bundled question.
+        // AMC has only the bundled question.
         assertEquals(RemoteApplyResult(updated = 1), store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10)), "revision", 10))
         val entries = store.entries("bank-v1")!!.associateBy { it.question }
         assertEquals(listOf("A"), entries.getValue("Bundled?").answers)
@@ -362,7 +362,7 @@ class QuestionAnswerSyncTest {
         assertEquals(listOf("There"), entries.getValue("Seen?").answers)
         assertEquals(listOf("No"), entries.getValue("Learned?").answers)
         assertEquals("Mine?", store.pendingUploads(100)!!.single().question)
-        // A new start leaves both the Cosmos answer and the learned ones alone.
+        // A new start leaves both the AMC answer and the learned ones alone.
         val merged = store(File(root, "smy.db")).entries("bank-v1")!!.associateBy { it.question }
         assertEquals(listOf("A"), merged.getValue("Bundled?").answers)
         assertEquals("compass", merged.getValue("Bundled?").source)

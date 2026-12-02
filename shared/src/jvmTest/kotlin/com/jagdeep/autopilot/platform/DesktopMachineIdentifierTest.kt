@@ -1,6 +1,6 @@
 package com.jagdeep.autopilot.platform
 
-import com.jagdeep.home.domain.cosmos.MachineIdentity
+import com.jagdeep.home.domain.amc.MachineIdentity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

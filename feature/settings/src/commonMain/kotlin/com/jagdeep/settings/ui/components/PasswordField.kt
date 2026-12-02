@@ -21,7 +21,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 
 /**
- * A Cosmos password field with an eye button to show or hide what was typed (owner decision, 1 December 2026), so the
+ * An AMC password field with an eye button to show or hide what was typed (owner decision, 1 December 2026), so the
  * password the admin gave can be checked before signing in. Hidden by default; nothing is kept.
  */
 @Composable

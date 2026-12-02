@@ -1,17 +1,17 @@
 # Routine diagnostics and app downloads contract
 
-> **Generated copy, do not edit.** The source is the Cosmos–AutoPilot hub: `~/Projects/Agents/CosmosAutoPilotHub/docs/shared/02_DIAGNOSTICS_AND_DOWNLOADS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
+> **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/02_DIAGNOSTICS_AND_DOWNLOADS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 28 November 2026. Owner: Cosmos (the server owns the contract; AutoPilot adapts to it).
+Last checked: 28 November 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
-Two more connections between AutoPilot and Cosmos, both using the app sign-in from
+Two more connections between AutoPilot and AMC, both using the app sign-in from
 [01_QA_SYNC_API.md](01_QA_SYNC_API.md#signing-in):
 
 - **Routine diagnostics:** AutoPilot writes a detailed log of every routine run to a local file and, when signed in,
-  uploads finished runs to Cosmos, where admins read them to fix stuck routines (Chrome needing a refresh, a video
+  uploads finished runs to AMC, where admins read them to fix stuck routines (Chrome needing a refresh, a video
   that never plays).
-- **Downloads:** Cosmos serves the installers of two products: every AutoPilot release, for the admin and the accounts
-  the admin allowed, and the admin's own Cosmos app, for the admin only. Accounts download them from the Cosmos
+- **Downloads:** AMC serves the installers of two products: every AutoPilot release, for the admin and the accounts
+  the admin allowed. Accounts download them from the AMC
   website.
 
 On this page:
@@ -19,7 +19,7 @@ On this page:
 - [Run logs on the computer](#run-logs-on-the-computer)
 - [What a run log may contain](#what-a-run-log-may-contain)
 - [Uploading run logs](#uploading-run-logs)
-- [Reading run logs (Cosmos website)](#reading-run-logs-cosmos-website)
+- [Reading run logs (AMC website)](#reading-run-logs-amc-website)
 - [Downloads](#downloads)
 - [Publishing a release](#publishing-a-release)
 
@@ -28,7 +28,7 @@ On this page:
 - One file per run: `~/.autopilot/logs/runs/<YYYY-MM-DD>/<runId>.jsonl` (`%USERPROFILE%\.autopilot\…` on Windows),
   one JSON object per line, UTF-8. `runId` is a UUID made when the run starts.
 - Written as the run happens and flushed at least every second, so a run that hangs or crashes still leaves its log.
-- Always on, whether or not the user is signed in to Cosmos. Local files older than 30 days are deleted at start-up.
+- Always on, whether or not the user is signed in to AMC. Local files older than 30 days are deleted at start-up.
 - The first line is the run header, the last the run end; everything between is an event:
 
 ```json
@@ -51,7 +51,7 @@ AutoPilot's privacy rules (its `AGENTS.md`) still apply to logs:
 | Routine kind, name and settings; step names; decisions and their reasons; timings and counts | Page addresses (URLs), page titles or page text |
 | Video and page **state** (playing, paused, times, ready and network state, error codes, element found or not) | Anything typed, passwords, cookies, tokens, course-site account names or emails |
 | A target's label (up to 40 characters), change hashes, question **keys** (`questionKey`) | Question, option or answer **text**, screenshots |
-| Extension and bridge connection state, message types and sizes | Personal details from Cosmos or the computer (user names, paths with user names) |
+| Extension and bridge connection state, message types and sizes | Personal details from AMC or the computer (user names, paths with user names) |
 | Error class and a safe one-line message (no stack traces with paths) | |
 
 AutoPilot strips these before writing, not only before uploading, and `data` values are numbers, booleans, `null` or
@@ -74,9 +74,9 @@ strings of at most 200 characters.
 - `400` for a malformed body, `413` when too large, `401` and `429` as in the Q&A contract.
 - AutoPilot marks a run sent after `stored` or `duplicate`, keeps local files for 30 days either way, and never uploads
   while signed out. Upload failures never affect a routine.
-- Cosmos keeps uploaded runs for 90 days, then deletes them.
+- AMC keeps uploaded runs for 90 days, then deletes them.
 
-## Reading run logs (Cosmos website)
+## Reading run logs (AMC website)
 
 Admin only, checked on the server.
 
@@ -95,9 +95,8 @@ filterable list and, for one run, a timeline with level and source filters, high
 
 ## Downloads
 
-Two products, each with its own releases (owner decision, 30 November 2026): **AutoPilot** (`autopilot`) and the
-admin's **Cosmos app** (`cosmos-app`; platforms `android` apk, `ios` ipa, `macos` dmg, `windows` msi, `linux` deb).
-Both use the same `Release` shape and the same file rules.
+One product today, **AutoPilot** (`autopilot`). Each product has its own releases and folder, so a new app's downloads are
+added beside it.
 
 **Who may download:**
 
@@ -106,8 +105,6 @@ Both use the same `Release` shape and the same file rules.
   per account). Any other signed-in account gets `403 { "error": "Ask the admin to let this account download
   AutoPilot.", "code": "DOWNLOAD_NOT_ALLOWED" }` for the list and every file, and the website's Downloads page shows
   that sentence instead of the files.
-- **Cosmos app:** the admin only. Everyone else gets `404 { "error": "Not found" }` for every one of its routes (as for
-  a route that does not exist) and never sees it on the website.
 - Checked against the account as stored now, never the token.
 
 | Route | Who | Response |
@@ -115,26 +112,21 @@ Both use the same `Release` shape and the same file rules.
 | `GET /api/downloads/autopilot` | the admin and allowed accounts (website cookie or app token) | `{ "latest": Release, "previous": [Release] }` (up to 2 previous) or `404` before the first release; `403 DOWNLOAD_NOT_ALLOWED` |
 | `GET /api/downloads/autopilot/files/:version/:fileName` | the same | The file, `Content-Disposition: attachment`; `403 DOWNLOAD_NOT_ALLOWED` |
 | `DELETE /api/admin/downloads/autopilot/:version` | the admin | `200 { "deletion": { "version": "1.1.0", "requestedAt": "…", "doneAt": null } }`; `404` when the manifest does not list the version; `409` when it is the only release left. Asking again answers the same record |
-| `GET /api/downloads/cosmos-app` | the admin | As AutoPilot's list; `404` for everyone else |
-| `GET /api/downloads/cosmos-app/files/:version/:fileName` | the admin | As AutoPilot's files; `404` for everyone else |
-| `DELETE /api/admin/downloads/cosmos-app/:version` | the admin | As AutoPilot's deletion; `404` for everyone else |
 
 **Update checks:**
 
 | Route | Who | Response `200` |
 | --- | --- | --- |
-| `GET /api/app/:platform` | public, no sign-in (so a signed-out AutoPilot can still learn about updates) | AutoPilot's: `{ "platform": "windows", "version": "1.1.0", "build": 170, "commit": "fadd6e3", "releasedAt": "…", "downloadUrl": "https://cosmos.naikio.in/downloads" }`, `Cache-Control: public, max-age=300` |
-| `GET /api/app/cosmos-app/:platform` | the Cosmos admin app only: an app session of client `cosmos-admin` held by the admin | The Cosmos app's, the same six fields, `Cache-Control: private, no-store`. No token answers `404`, a token that fails answers `401` (refresh it), and any other caller answers `404` |
+| `GET /api/app/:platform` | public, no sign-in (so a signed-out AutoPilot can still learn about updates) | AutoPilot's: `{ "platform": "windows", "version": "1.1.0", "build": 170, "commit": "fadd6e3", "releasedAt": "…", "downloadUrl": "https://amc.naikio.in/downloads" }`, `Cache-Control: public, max-age=300` |
 
-- `GET /api/app/:platform` takes `windows`, `macos`, `linux` or `android`; `GET /api/app/cosmos-app/:platform` takes
-  those and `ios`. Each answers `404` when the product's latest release has no file for that platform or nothing is
+- `GET /api/app/:platform` takes `windows`, `macos`, `linux` or `android`. It answers `404` when AutoPilot's latest release has no file for that platform or nothing is
   published yet. They answer only these fields (never file paths or hashes). AutoPilot's update check answers every
   caller, also an account not allowed to download AutoPilot (it reveals only version and build); its `downloadUrl`
   still opens the Downloads page, which says what to do.
 - The app compares the server's `build` with its own build number (the commit count): if the server's is higher it
   shows "Update available: <version> (<build>)" with an **Install** button that opens `downloadUrl`. If the call fails,
   answers `404` or has no build number, it shows nothing.
-- **Deleting a release** (admin, to free the server's disk; owner decision, 29 November 2026), per product: Cosmos
+- **Deleting a release** (admin, to free the server's disk; owner decision, 29 November 2026), per product: AMC
   records it and from that moment leaves the version out of every answer above for that product, its update check
   included. When the latest is
   deleted, the newest remaining release becomes `latest`, and a deleted release's files answer `404`. The response
@@ -150,7 +142,7 @@ Both use the same `Release` shape and the same file rules.
     "build": 170,
     "commit": "fadd6e3",
     "releasedAt": "2026-11-28T12:00:00.000Z",
-    "notes": ["Android click routines", "Cosmos Q&A sync"],
+    "notes": ["Android click routines", "AMC Q&A sync"],
     "files": [
         { "platform": "windows", "kind": "msi", "fileName": "AutoPilot-1.1.170.msi", "bytes": 136314880, "sha256": "e6b8…", "minimumOs": "Windows 10 64-bit" },
         { "platform": "macos", "kind": "dmg", "fileName": "AutoPilot-1.1.170.dmg", "bytes": 0, "sha256": "…", "minimumOs": "macOS 13, Apple silicon" },
@@ -163,32 +155,31 @@ Both use the same `Release` shape and the same file rules.
 - `sha256` is the full 64-character lowercase hex digest and `bytes` the real size; a manifest that breaks either rule
   makes the list answer `503`.
 - `platform` is `windows`, `macos`, `linux`, `android` or `ios`; a platform without a file in a release is left out
-  (AutoPilot has no iOS file; the Cosmos app's iOS file is an ad-hoc `.ipa` for registered devices).
+  (AutoPilot has no iOS file).
 - The website shows each product's latest release first with each file's size, SHA-256 and minimum system, and how to
   install it (Android: install over USB or allow the source, and for AutoPilot, Play Protect may block apps that use
-  Accessibility services; Cosmos app on iOS: install on a registered iPhone or iPad from Finder or Apple
-  Configurator). The admin sees AutoPilot, then "Cosmos app (admin only)".
+  Accessibility services).
 
 ## Publishing a release
 
-- **Where files live on the server:** one folder per product under `/srv/sites/cosmos/downloads/`: `autopilot/` and
-  `cosmos-app/`, each with `<version>/` folders and one `manifest.json` (the shape of the `GET` response above). The
-  app container mounts `/srv/sites/cosmos/downloads` read-only; the Cosmos app never writes there (only the host prune
+- **Where files live on the server:** one folder per product under `/srv/sites/amc/downloads/`: `autopilot/`,
+  with `<version>/` folders and one `manifest.json` (the shape of the `GET` response above). The
+  app container mounts `/srv/sites/amc/downloads` read-only; the app never writes there (only the host prune
   job below does, for releases the admin deleted).
-- **Who builds what:** the Mac builds the DMG and the Android APK (and the Cosmos app's iOS `.ipa`); **Legion** builds
+- **Who builds what:** the Mac builds the DMG and the Android APK; **Legion** builds
   the Windows MSI (never the home server, which only serves); a Linux VM (on Legion or the Mac, not the home server)
   builds the DEB. Every build comes from the release commit. Android APKs are signed with each app's own release key
   (`~/Projects/AndroidStudio/Keystore/<App>.jks`, password in the macOS Keychain).
 - **How:** each product's publisher (AutoPilot's `./dev publish`, run by `./dev version patch|minor|major` after it
-  tags and pushes; the Cosmos app's own `./dev publish`) builds or fetches every installer, checks each SHA-256, copies
+  tags and pushes) builds or fetches every installer, checks each SHA-256, copies
   the new version folder to `<product>/` on the server over SSH, then replaces `<product>/manifest.json` atomically
   (write a temporary file, then rename). It keeps only the newest version folder and deletes older ones, and the
   manifest lists no previous releases (owner decision, 30 November 2026: only the latest release of each product is
   offered). A platform
   that fails to build is reported and left out; the rest are still published.
 - **Lock:** while it replaces `manifest.json` and deletes old version folders, the publisher holds
-  `flock -w 60 /srv/sites/cosmos/downloads/<product>/.publish.lock` on the server. Cosmos's prune job
+  `flock -w 60 /srv/sites/amc/downloads/<product>/.publish.lock` on the server. AMC's prune job
   (`scripts/server/downloads-prune.sh`, a systemd timer on the host, not the app container) handles each product in
   turn under the same per-product lock to remove deleted releases. On every run it removes every deleted version
-  again, so a publish that read the manifest before a deletion and writes it back is corrected within a minute; Cosmos
+  again, so a publish that read the manifest before a deletion and writes it back is corrected within a minute; AMC
   hides the version meanwhile.

@@ -25,8 +25,8 @@ Active database: `~/.autopilot/databases/autopilot.db`, using the original core 
 
 On the first open, the app imports existing accounts and learning history from `course-progress.db` into an empty destination in one transaction. Existing newer destination records are not overwritten. The old database and its files remain as a backup. DGS study/page/video records are preserved too. An invalid import pauses access rather than deleting the source or accepting a partial account import.
 
-While signed in to Cosmos, a summary of each profile's progress per module (no page text, attempts or time) is sent
-to Cosmos for the admin and the AutoPilot reviewers ([SMY progress](../shared/08_SMY_PROGRESS_API.md); see
+While signed in to AMC, a summary of each profile's progress per module (no page text, attempts or time) is sent
+to AMC for the admin and the AutoPilot reviewers ([SMY progress](../shared/08_SMY_PROGRESS_API.md); see
 [How AutoPilot works](30_HOW_AUTOPILOT_WORKS.md#smy-progress-each-profiles-summary)). The records themselves stay here.
 
 Unused transfer-history tables/classes were removed. Routine JSON import/export is a different feature and remains available.
