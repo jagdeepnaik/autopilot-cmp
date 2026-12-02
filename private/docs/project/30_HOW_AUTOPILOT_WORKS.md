@@ -844,9 +844,9 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ./gradlew iosSimulatorA
 | Link | `JvmLocalBridgeTest` | Long polling and header checks |
 | Screens | `*ScreenUiTest`, `HomeScreensUiTest` | What each state shows. Set `UI_TEST_SHOT_DIR` to save images |
 | Wiring | `AppWiringTest`, `BrowserExtensionTest`, `QaSqliteOnlyTest`, `QaImportSourceKeysTest` | Registration, extension ID, port agreement, permissions; no packaged Q&A database and nothing created without a download; keys of the files AMC imports |
-| Browser | `shared` `integration/` (`LiveChromeExtensionTest`, `LiveCourseAutomationTest`, `ProgressCollectorBrowserTest`, `DgsCollectorBrowserTest`) | The extension's scripts in a real browser engine |
+| Browser | `shared` `integration/` (`LiveChromeExtensionTest`, `LiveCourseAutomationTest`, `LiveAssessmentPracticeTest`, `ProgressCollectorBrowserTest`, `DgsCollectorBrowserTest`) | The extension's scripts in a real browser engine |
 
-Two tests are opt-in because they do real things:
+Three kinds of test are opt-in because they do real things:
 
 ```shell
 # Runs the extension's scripts in headless Chrome, with a throwaway profile.
@@ -856,6 +856,19 @@ AUTOPILOT_LIVE_CHROME_TEST="/Applications/Google Chrome.app/Contents/MacOS/Googl
 # Sends real clicks and a key press to its own window. Keep your hands off the mouse.
 AUTOPILOT_LIVE_INPUT_TEST=1 ./gradlew :core:automation:jvmTest --tests '*LiveInputTest*' --rerun
 ```
+
+**Practice assessment** (`LiveAssessmentPracticeTest`, opt-in): the rehearsal for "Answer and monitor remotely". A page
+that imitates an SMY assessment runs in headless Chrome with the real extension scripts, the real runner, the real
+computer and phone clients and a real AMC on this computer. It cuts and freezes each client's connection, restarts AMC,
+and has a person answer in Chrome first; every question must be answered exactly once, with the phone's choice, and
+submitted once.
+
+- It needs an AMC started on this computer with a throwaway database and account, two approved machines of that account
+  (one computer, one phone) and their access tokens. Never use the live AMC or a real account.
+- `AUTOPILOT_PRACTICE_AMC_PORT`, `AUTOPILOT_PRACTICE_COMPUTER_TOKEN`, `AUTOPILOT_PRACTICE_PHONE_TOKEN`, and
+  `AUTOPILOT_PRACTICE_RESTART` (a script that restarts that AMC; without it the restart step is skipped), beside
+  `AUTOPILOT_LIVE_CHROME_TEST`. It takes about three minutes:
+  `./gradlew :shared:jvmTest --tests '*LiveAssessmentPracticeTest*' --rerun`.
 
 **What the automated tests can't prove:**
 

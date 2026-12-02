@@ -154,6 +154,8 @@ class LiveCourseAutomationTest {
             .replace("report('play')", "report('play2')").replace("report('ended')", "report('ended2')").replace("report('back')", "report('back2')"))
         val stub = """
             const listeners = [];
+            // The page loads the worker's scripts itself.
+            window.importScripts = () => {};
             Object.defineProperty(document, 'hasFocus', {value: () => $pageFocused});
             window.chrome = {
               runtime: {id:'test', getManifest:()=>(${bundled("manifest.json")}), getPlatformInfo() {}, onMessage:{addListener(l){listeners.push(l)}}, onStartup:{addListener(){}}, onInstalled:{addListener(){}},
