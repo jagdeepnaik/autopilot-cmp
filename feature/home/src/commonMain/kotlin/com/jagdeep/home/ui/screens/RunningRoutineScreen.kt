@@ -9,7 +9,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import kotlinx.datetime.toLocalDateTime
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jagdeep.home.domain.*
@@ -63,6 +66,7 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                     page.context.lesson?.let { Detail("Lesson",it) }
                     (page.manualAnswer?.question ?: page.context.question)?.let { Detail("Question",it) }
                 }
+                if(page is PageActivity.Automation) QuizLog(page.quizLog)
                 if(page is PageActivity.Dgs) {
                     RunSection("DGS study progress")
                     page.progress.courseName?.let { Detail("Selected course",it) }
@@ -221,6 +225,29 @@ private fun formatDuration(millis: Long): String {
     val minutes = (totalSeconds % 3600) / 60
     val seconds = totalSeconds % 60
     return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m ${seconds}s"
+}
+
+/** Quiz and assessment steps as they happen, newest first (owner request, 4 December 2026). */
+@Composable
+private fun QuizLog(entries: List<QuizLogEntry>) {
+    RunSection("Quizzes and assessments")
+    if (entries.isEmpty()) Text("Nothing yet. Each question, the answer chosen, the site's verdict and what was learned show here.",
+        Modifier.padding(horizontal=16.dp), style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.padding(horizontal=16.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        entries.take(15).forEach { entry ->
+            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text(clockTime(entry.atMillis), Modifier.widthIn(min=64.dp), style=MaterialTheme.typography.bodySmall,
+                    color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(entry.text, Modifier.weight(1f), style=MaterialTheme.typography.bodyMedium,
+                    color=if (entry.problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+}
+
+private fun clockTime(millis: Long): String {
+    val time = kotlin.time.Instant.fromEpochMilliseconds(millis).toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()).time
+    return "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}:${time.second.toString().padStart(2, '0')}"
 }
 
 @Composable

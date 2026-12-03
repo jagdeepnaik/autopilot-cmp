@@ -75,6 +75,15 @@ class BrowserExtensionTest {
     }
 
     @Test
+    fun `SMY helper reads a lone Correct badge as the right practice answer`() {
+        // Live layout, 4 December 2026: the wrong choice shows "Your Answer" + "Incorrect", the right one only "Correct".
+        val course = bundled("course-automation.js")
+        assertTrue("const badgeWords = /^(?:Your Answer|Correct Answer|Correct|Incorrect)$/;" in course)
+        assertTrue("badges(node).some(badge => /^Correct(?: Answer)?$/.test(badge))" in course)
+        assertTrue("id: identify(node), text: optionText(node)," in course)
+    }
+
+    @Test
     fun `OLP helper targets the clickable chapter row rather than its heading`() {
         val ocean = bundled("oceantg.js")
         assertTrue("[data-test=\"ChapletRow\"]" in ocean)

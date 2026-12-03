@@ -41,6 +41,9 @@ import kotlinx.serialization.json.Json
 
 data class CourseRunContext(val module: String? = null, val lesson: String? = null, val question: String? = null)
 
+/** One line of the running routine's quiz and assessment log: what happened, when, and whether it went wrong. */
+data class QuizLogEntry(val atMillis: Long, val text: String, val problem: Boolean = false)
+
 /** The Chrome routine that's running. */
 sealed interface PageActivity {
     val routine: Routine
@@ -69,6 +72,8 @@ sealed interface PageActivity {
         val answerSaveError: String? = null,
         /** The live connection in words while assessments are monitored remotely. */
         val liveStatus: String? = null,
+        /** Quiz and assessment steps of this run, newest first (owner request, 4 December 2026). */
+        val quizLog: List<QuizLogEntry> = emptyList(),
     ) : PageActivity
 
     data class Ocean(override val routine: OceanTGRoutine, val progress: OceanProgress) : PageActivity
@@ -400,6 +405,18 @@ class PageController(
     private val courseProgressMutex = Mutex()
     private val savedQuizFeedback = mutableSetOf<String>()
     private var quizLearningProblem: String? = null
+    /** Newest first; capped at [QUIZ_LOG_SIZE]. */
+    private val quizLog = ArrayDeque<QuizLogEntry>()
+    private var quizLogDetail: String? = null
+    private var quizLogFeedback: String? = null
+    private var quizLogResult: String? = null
+
+    /** Adds a line to the quiz and assessment log unless it repeats the newest one. */
+    private fun quizEvent(text: String, problem: Boolean = false) {
+        if (quizLog.firstOrNull()?.text == text) return
+        quizLog.addFirst(QuizLogEntry(now(), text, problem))
+        while (quizLog.size > QUIZ_LOG_SIZE) quizLog.removeLast()
+    }
     private var quizLearningStatus: String? = null
     private var quizLearningStatusUntil = 0L
     private var quizNewQuestions = 0
@@ -620,6 +637,10 @@ class PageController(
                 quizLearningProblem = null
                 quizLearningStatus = null
                 quizLearningStatusUntil = 0L
+                quizLog.clear()
+                quizLogDetail = null
+                quizLogFeedback = null
+                quizLogResult = null
                 quizNewQuestions = 0
                 quizUpdatedQuestions = 0
                 quizSavedAnswers = 0
@@ -1357,6 +1378,20 @@ class PageController(
             val progressHandled = tracking?.process(snapshot, now(), learningActionPending = runner.action != null) == true
             if (courseAutomation !== runner) return true
             if (!progressHandled) {
+                snapshot.assessment?.takeIf { it.practice && it.practiceFeedback }?.let { practice ->
+                    val question = practice.questions.singleOrNull()
+                    val chosen = question?.options?.singleOrNull { it.selected }?.text
+                    val right = practice.practiceCorrectAnswer
+                    val key = "${question?.text}|$chosen|$right"
+                    if (key != quizLogFeedback) {
+                        quizLogFeedback = key
+                        when {
+                            right == null -> quizEvent("The site didn't show the right answer, so nothing was learned.", problem = true)
+                            chosen != null && CourseAnswerBank.optionText(chosen) == CourseAnswerBank.optionText(right) -> quizEvent("Correct: $right")
+                            else -> quizEvent("Wrong${chosen?.let { " ($it)" }.orEmpty()}. The right answer is: $right", problem = true)
+                        }
+                    }
+                }
                 if (snapshot.assessment?.practice == true && snapshot.assessment.practiceFeedback && snapshot.assessment.practiceCorrectAnswer == null) {
                     quizLearningProblem = "Quiz answer not shown, so not saved. Review it in Chrome."
                 }
@@ -1393,7 +1428,9 @@ class PageController(
                                     runner.pendingCompletions[learnedKey] = CourseCompletion(learnedKey, module, "quiz-learned",
                                         if (existing == null) "New quiz answer" else "Corrected quiz answer", "")
                                     live.log(LiveSource.Routine) { "Saved practice quiz answer for $module: ${question.text.take(120)}" }
+                                    quizEvent(if (existing == null) "Learned the answer and saved it to the answer bank." else "Corrected the saved answer (was: $previous).")
                                 } else {
+                                    quizEvent("Couldn't save the right answer to the answer bank.", problem = true)
                                     quizLearningProblem = "Couldn't save the quiz answer. Check the answer bank."
                                     live.log(LiveSource.Routine) { "Could not save practice quiz answer for $module: $result" }
                                 }
@@ -1427,6 +1464,14 @@ class PageController(
                 live.log(LiveSource.Chrome) {
                     "Course target ${target?.id}: ${target?.tag} '${target?.label}' · ${target?.context?.take(180)}"
                 }
+                runner.action?.takeIf { it.kind.startsWith("assessment") || it.kind.startsWith("quiz") }?.let { action ->
+                    val label = action.expectedLabel ?: target?.label
+                    val question = snapshot.assessment?.questions?.firstOrNull { q -> q.options.any { it.id == action.element } }?.text
+                    quizEvent(when (action.kind) {
+                        "assessmentAnswer" -> "${question?.let { "$it → " }.orEmpty()}Chose: ${label.orEmpty()}"
+                        else -> runner.detail.trimEnd('.') + (label?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty())
+                    })
+                }
             }
         }
         val decision = listOf(runner.approval?.kind?.name, runner.attention?.hashCode(), runner.manualAnswer?.token?.hashCode(), runner.failure?.token?.hashCode(),
@@ -1444,6 +1489,26 @@ class PageController(
         logReason(courseProgress?.takeIf { it.action != null || it.request != null || it.isChecking }?.detail ?: runner.detail,
             listOf(runner.currentModule, courseProgress?.summary?.displayName, lastCourseSnapshot?.profileName, (state.value.activity as? PageActivity.Automation)?.routine?.answerBank),
             mapOf("moduleIndex" to moduleIndex(runner.currentModule), "clicks" to runner.clicks))
+        lastCourseSnapshot?.assessment?.let { assessment ->
+            if (runner.detail != quizLogDetail && runner.action == null) {
+                quizLogDetail = runner.detail
+                if (runner.attention != null || runner.detail.contains("quiz", true) || runner.detail.contains("assessment", true) ||
+                    runner.detail.contains("answer", true)) quizEvent(runner.detail, problem = runner.attention != null)
+            }
+            assessment.result?.takeIf { it != "completed" || assessment.practice }?.let { result ->
+                val key = "${assessment.module}|$result|${assessment.score}"
+                if (key != quizLogResult) {
+                    quizLogResult = key
+                    val score = assessment.score?.let { " with ${it.toString().removeSuffix(".0")}%" }.orEmpty()
+                    val name = assessment.module.ifBlank { runner.currentModule.orEmpty() }
+                    when (result) {
+                        "passed" -> quizEvent("Assessment passed$score${name.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()}.")
+                        "failed" -> quizEvent("Assessment not cleared$score${name.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()}.", problem = true)
+                        "completed" -> quizEvent("Practice quiz finished.")
+                    }
+                }
+            }
+        }
         val activity = state.value.activity as? PageActivity.Automation ?: return true
         val progressDetail = courseProgress?.takeIf { it.action != null || it.request != null || it.isChecking }?.detail
         val detail = courseFrontNotice ?: progressDetail ?: runner.detail
@@ -1455,7 +1520,7 @@ class PageController(
             manualAnswer = runner.manualAnswer, failure = runner.failure,
             progressProfile = courseProgress?.request, progressSummary = courseProgress?.summary,
             modules = moduleStatuses(courseProgress?.summary), moduleAction = runner.moduleAction,
-            liveStatus = liveStatus(runner),
+            liveStatus = liveStatus(runner), quizLog = quizLog.toList(),
             savingAnswer = activity.savingAnswer && activity.manualAnswer?.token == runner.manualAnswer?.token,
             answerSaveError = activity.answerSaveError.takeIf { activity.manualAnswer?.token == runner.manualAnswer?.token })) }
         publish()
@@ -1639,6 +1704,7 @@ class PageController(
         const val MAX_LABEL_LENGTH = 60
         const val MAX_SIGNATURE_LENGTH = 128
         const val MAX_LOGGED_MESSAGE = 300
+        const val QUIZ_LOG_SIZE = 40
         const val NOT_CONNECTED = "Open Chrome with the extension added first. The steps are in Help."
         const val NOT_STARTED = "NotStarted"
         const val SOUND_UNAVAILABLE = "Sound unavailable. Check the audio output."

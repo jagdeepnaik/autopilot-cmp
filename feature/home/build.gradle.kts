@@ -18,6 +18,8 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.kotlinx.serialization.json)
+            // Clock times in the running routine's quiz log.
+            implementation(libs.kotlinx.datetime)
             // The AMC HTTP client (KtorAmcApi); each app supplies the engine.
             implementation(libs.ktor.client.core)
             implementation(project(":core:automation"))

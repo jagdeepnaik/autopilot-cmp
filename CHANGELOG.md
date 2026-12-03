@@ -5,6 +5,11 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Sagar Mein Yog quizzes learn from wrong answers again:** after a wrong practice-quiz answer the course site now marks
+  the right option with a plain "Correct" badge. AutoPilot reads it, saves the right answer to the answer bank and
+  sends it to AMC. Reload AutoPilot Page Helper (version 1.18.1).
+- **Quizzes and assessments section** on the running routine screen: each question, the answer chosen, the site's
+  verdict (correct, or wrong with the right answer), what was learned and each assessment result, live as they happen.
 - **Every browser routine runs in the background:** DGS e-learning, OLP, MarineSamraj and scroll and click keep going
   in their own tab while you work elsewhere, like Sagar Mein Yog. Start each with its tab selected. Scroll and click
   brings the page to the front, after a 5-second notice, only for a click at a picked screen spot.

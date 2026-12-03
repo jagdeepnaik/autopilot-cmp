@@ -327,7 +327,7 @@ This stops **web pages** from driving the app. It doesn't stop **another program
 
 ## 8. The Chrome extension
 
-The files are in `shared/src/jvmMain/resources/chrome-extension/` and ship inside the app (version **1.18.0**, "AutoPilot Page Helper"). At every start the app writes them to `~/.autopilot/extensions/chrome/`, rewriting only changed files, and Chrome loads them from there as an unpacked extension. After an update, press reload on the extension in `chrome://extensions`; Settings shows the bundled and running versions.
+The files are in `shared/src/jvmMain/resources/chrome-extension/` and ship inside the app (version **1.18.1**, "AutoPilot Page Helper"). At every start the app writes them to `~/.autopilot/extensions/chrome/`, rewriting only changed files, and Chrome loads them from there as an unpacked extension. After an update, press reload on the extension in `chrome://extensions`; Settings shows the bundled and running versions.
 
 **Permissions:** `alarms`; `debugger`, used only for DGS navigation when a plain in-page click moved nothing (it attaches to the bound DGS tab for one pending request, then detaches, and is never used to read pages or network traffic; Chrome shows "started debugging this browser" while it is attached), never for Sagar Mein Yog (owner decision, 2 December 2026); `scripting`, used only to put `course-automation.js` back into an open sagarmeinyog.com tab whose copy was cut off (see [reloading the extension](#reloading-the-extension)); and `host_permissions` for `127.0.0.1:47613` and `sagarmeinyog.com` only. `content.js` runs on all pages, because Scroll and click works on whichever page you use; the course scripts run only on their sites (sagarmeinyog.com, DGS and its YouTube embeds). A test confirms the only address in the scripts is the local one.
 
@@ -407,6 +407,14 @@ Both course routines run in `PageController` like Scroll and click, but the exte
 3. Assessments follow the routine's mode (see [Assessment modes and learning order](#assessment-modes-and-learning-order)). Answers come only from the selected answer bank, matched on the exact question and its full option set, after display-order labels are removed. There's no fuzzy matching and no AI. A missing or ambiguous answer pauses the run and plays the question alert.
 4. Progress is saved to `autopilot.db` as it happens: completed lessons, all-video module markers and real assessment results, per user profile. The next run skips finished work ([saved progress](24_SAVED_COURSE_PROGRESS.md)).
 5. The **Running routine** screen shows the current module, question, approvals and progress. Stop stays at the bottom.
+   Its **Quizzes and assessments** section (owner request, 4 December 2026) lists the run's last 15 quiz and
+   assessment steps, newest first, with the time: each question and the answer chosen, the site's verdict (correct,
+   or wrong with the right answer), what was learned or corrected in the answer bank, and each assessment result.
+   Problems show in the error colour.
+6. After a wrong practice-quiz answer the site marks the chosen option "Your Answer" + "Incorrect" and the right option
+   with a lone "Correct" badge (live layout, 4 December 2026). The extension reads the badges as separate elements, so
+   option text never includes them, and sends the right option as `practiceCorrectAnswer` (extension 1.18.1). Older
+   layouts ("Correct Answer" in an option or in a panel below) are still read.
 
 The app uses the Sagar Mein Yog SQLite database in `~/.autopilot/databases/qa/` (bank `sagarmeinyog-v1`; [updating the sources](23_UPDATE_ANSWER_BANK.md)). Approved corrections are saved to that same routine database. SQLite is the only Q&A store (owner decision, 29 November 2026): the app never creates, reads or imports a JSON answer bank, and an existing `~/.autopilot/answer-banks/` folder from an older version is left untouched and unused.
 

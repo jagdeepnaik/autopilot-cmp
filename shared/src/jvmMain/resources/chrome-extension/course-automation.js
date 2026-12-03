@@ -84,24 +84,34 @@
         (question.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) &&
         (actionEnd.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING) &&
         !/^(?:previous|next|submit)$/i.test(label(node))).slice(0, 8) : [];
-      // The site has two feedback layouts: markers embedded in an option, and a separate
-      // feedback panel below the options. Read both, then return the actual option text so the
-      // app can correct the routine bank after a wrong practice-quiz answer.
+      // The site marks options with badges after Submit: "Your Answer" with "Correct" or "Incorrect"
+      // on the chosen option, and a lone "Correct" badge on the right one when the choice was wrong
+      // (seen live on 4 December 2026). Older layouts said "Correct Answer" in the option or in a
+      // panel below. Badges are read as separate elements so option text never carries them.
+      const badgeWords = /^(?:Your Answer|Correct Answer|Correct|Incorrect)$/;
+      const badges = (node) => [...node.querySelectorAll('span,div,p')]
+        .filter(child => child.childElementCount === 0 && badgeWords.test(safeText(child, 40))).map(child => safeText(child, 40));
+      const optionText = (node) => {
+        let text = label(node);
+        for (const badge of badges(node).reverse()) if (text.endsWith(' ' + badge)) text = text.slice(0, -badge.length - 1).trim();
+        return text.replace(/\s+(?:Your Answer\s+(?:Correct|Incorrect)|Correct Answer)$/, '');
+      };
       const feedbackText = safeText(root, 12000);
-      const feedback = options.some(node => /Your Answer\s+(?:Correct|Incorrect)/i.test(safeText(node))) ||
+      const feedback = options.some(node => badges(node).length > 0) ||
         /Your Answer\s+(?:Correct|Incorrect)/i.test(feedbackText);
-      const correct = options.find(node => /\bCorrect Answer\b/i.test(safeText(node))) ||
+      const correct = options.find(node => badges(node).some(badge => /^Correct(?: Answer)?$/.test(badge))) ||
+        options.find(node => /\bCorrect Answer\b/i.test(safeText(node))) ||
         options.find(node => /Your Answer\s+Correct\b/i.test(safeText(node)));
       const correctPanelText = [...root.querySelectorAll('p,span,div')]
         .filter(node => node.childElementCount === 0 && visible(node))
         .map(node => safeText(node, 500))
         .map(text => text.match(/\bCorrect Answer\s*:?\s*(.+)$/i)?.[1]?.trim() || null)
         .find(Boolean);
-      const correctAnswer = correct ? label(correct).replace(/\s+(?:Your Answer\s+(?:Correct|Incorrect)|Correct Answer).*$/i, '') : correctPanelText;
+      const correctAnswer = correct ? optionText(correct) : correctPanelText;
       const module = [...document.querySelectorAll('a[href]')].find(node => /\/dashboard\/courses\/[A-Za-z0-9_-]+$/.test(node.getAttribute('href') || ''))?.textContent?.trim() || '';
       return { module, questions: text ? [{ id: text, text, options: options.map(node => ({
-        id: identify(node), text: label(node).replace(/\s+(?:Your Answer\s+(?:Correct|Incorrect)|Correct Answer).*$/i, ''),
-        selected: practiceChoices.get(text) === label(node).replace(/\s+(?:Your Answer\s+(?:Correct|Incorrect)|Correct Answer).*$/i, ''), enabled: !node.matches(':disabled'), visible: true })) }] : [],
+        id: identify(node), text: optionText(node),
+        selected: practiceChoices.get(text) === optionText(node), enabled: !node.matches(':disabled'), visible: true })) }] : [],
         result: null,
         quiz: true, practice: true, practiceFeedback: feedback,
         practiceCorrectAnswer: correctAnswer || null,
