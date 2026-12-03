@@ -18,6 +18,7 @@ import com.jagdeep.settings.domain.AmcMachinesViewModel
 import com.jagdeep.settings.domain.SettingsViewModel
 import com.jagdeep.settings.ui.screens.AmcAccountsScreen
 import com.jagdeep.settings.ui.screens.AmcMachinesScreen
+import com.jagdeep.settings.ui.screens.AmcSyncScreen
 import com.jagdeep.settings.ui.screens.SettingsScreen
 import com.jagdeep.shared.amc.AmcAccount
 import com.jagdeep.shared.amc.AmcAccountQuery
@@ -79,7 +80,7 @@ class AmcAccountsUiTest {
         var opened = ""
         val sync = FakeSync(AmcSyncState(available = true, account = AmcAccount("Admin", "admin")))
         val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, amcSync = sync)
-        setContent { AppTheme(darkTheme = false) { SettingsScreen(vm, {}, "1.0.0", onOpenAccounts = { opened = "accounts" }, onOpenMachines = { opened = "machines" }) } }
+        setContent { AppTheme(darkTheme = false) { AmcSyncScreen(vm, onBack = {}, onOpenAccounts = { opened = "accounts" }, onOpenMachines = { opened = "machines" }) } }
         onNodeWithText("Open AMC").performScrollTo().assertExists()
         onNodeWithText("Accounts").performScrollTo().performClick()
         assertEquals("accounts", opened)
@@ -89,7 +90,7 @@ class AmcAccountsUiTest {
 
     @Test fun given_an_ordinary_account_then_the_admin_pages_are_not_offered() = runDesktopComposeUiTest(1000, 2400) {
         val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, amcSync = FakeSync(AmcSyncState(available = true, account = AmcAccount("Tester", "seafarer"))))
-        setContent { AppTheme(darkTheme = false) { SettingsScreen(vm, {}, "1.0.0") } }
+        setContent { AppTheme(darkTheme = false) { AmcSyncScreen(vm, onBack = {}) } }
         onNodeWithText("Open AMC").performScrollTo().assertExists()
         onNodeWithText("Accounts").assertDoesNotExist()
         onNodeWithText("Machines").assertDoesNotExist()
@@ -97,7 +98,7 @@ class AmcAccountsUiTest {
 
     @Test fun given_a_waiting_computer_when_signing_in_then_try_again_is_offered_with_the_password_still_typed() = runDesktopComposeUiTest(1000, 2400) {
         val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, amcSync = FakeSync(AmcSyncState(available = true)))
-        setContent { AppTheme(darkTheme = false) { SettingsScreen(vm, {}, "1.0.0") } }
+        setContent { AppTheme(darkTheme = false) { AmcSyncScreen(vm, onBack = {}) } }
         onNodeWithText("Email").performScrollTo().performTextInput("person@example.com")
         onNodeWithText("Password").performTextInput("test-password")
         onNodeWithText("Sign in").performClick()
@@ -109,7 +110,7 @@ class AmcAccountsUiTest {
     @Test fun given_a_temporary_password_then_the_change_form_needs_twelve_characters() = runDesktopComposeUiTest(1000, 2400) {
         val sync = FakeSync(AmcSyncState(available = true, account = AmcAccount("Tester"), passwordChangeRequired = true))
         val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, amcSync = sync)
-        setContent { AppTheme(darkTheme = false) { SettingsScreen(vm, {}, "1.0.0") } }
+        setContent { AppTheme(darkTheme = false) { AmcSyncScreen(vm, onBack = {}) } }
         onNodeWithText("Choose a new AMC password").performScrollTo().assertExists()
         onNodeWithText("Current password").performTextInput("temporary-pass")
         onNodeWithText("New password").performTextInput("too-short")

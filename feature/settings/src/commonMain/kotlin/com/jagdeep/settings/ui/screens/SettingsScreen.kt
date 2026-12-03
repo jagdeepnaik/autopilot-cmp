@@ -150,19 +150,8 @@ fun SettingsScreen(
                     trailingContent={ Icon(Icons.Default.ChevronRight,null) })
             }
 
-            if (desktop) {
-                Group("AMC sync")
-                com.jagdeep.settings.ui.components.AmcSyncSection(
-                    state.amc, state.amcSigningIn, state.amcSignInProblem,
-                    onSignIn = viewModel::signInToAmc, onSyncNow = viewModel::syncAmcNow, onSignOut = viewModel::signOutOfAmc,
-                    runLogsAvailable = state.runLogsAvailable, onOpenRunLogs = viewModel::openRunLogsFolder,
-                    machinePending = state.amcMachinePending,
-                    changingPassword = state.amcChangingPassword, passwordProblem = state.amcPasswordProblem, onChangePassword = viewModel::changeAmcPassword,
-                    openingAmc = state.amcOpeningBrowser, onOpenAmc = viewModel::openAmc,
-                    onOpenAccounts = onOpenAccounts, onOpenMachines = onOpenMachines,
-                    onDownloadQa = viewModel::downloadQaDatabases, onCancelQaDownload = viewModel::cancelQaDownload,
-                )
-            }
+            // AMC (account, Q&A databases, run logs, admin pages) lives in the AMC sync section, not here
+            // (owner decision, 3 December 2026).
 
             if (desktop && state.access != InputAccess.Unsupported) {
                 Group("Controls")

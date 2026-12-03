@@ -11,6 +11,7 @@ import com.jagdeep.automation.InputAccess
 import com.jagdeep.automation.InputAccessGate
 import com.jagdeep.persistence.preferences.InMemoryPreferencesStore
 import com.jagdeep.settings.domain.SettingsViewModel
+import com.jagdeep.settings.ui.screens.AmcSyncScreen
 import com.jagdeep.settings.ui.screens.SettingsScreen
 import com.jagdeep.shared.amc.AmcAccount
 import com.jagdeep.shared.amc.AmcSignInResult
@@ -52,7 +53,7 @@ class QaDownloadUiTest {
     @Test fun after_the_first_sign_in_no_dialog_asks_and_the_settings_button_downloads() = runDesktopComposeUiTest(1000, 2400) {
         val sync = FakeSync()
         val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, amcSync = sync)
-        setContent { AppTheme(darkTheme = false) { SettingsScreen(vm, {}, "1.0.0") } }
+        setContent { AppTheme(darkTheme = false) { AmcSyncScreen(vm, onBack = {}) } }
         onNodeWithText("Email").performScrollTo().performTextInput("person@example.com")
         onNodeWithText("Password").performTextInput("test-password")
         onNodeWithText("Sign in").performClick()

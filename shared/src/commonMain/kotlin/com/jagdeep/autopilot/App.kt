@@ -248,7 +248,7 @@ fun App(
                 }
                 ToastHost(toastHost)
                 if (qaDatabasesNeeded) QaDatabasesNeededDialog(
-                    onOpenSettings = { qaDatabasesNeeded = false; navigator.navigate(RouteTopLevel.Settings) },
+                    onOpenSettings = { qaDatabasesNeeded = false; navigator.navigate(RouteTopLevel.Sync) },
                     onDismiss = { qaDatabasesNeeded = false },
                 )
             }
@@ -262,7 +262,7 @@ private fun AppLogo(size: Dp = 28.dp) {
     Image(painterResource(Res.drawable.autopilot_logo), contentDescription = null, modifier = Modifier.size(size))
 }
 
-/** Why a course routine didn't start, with the way to Settings → AMC sync, where the download is. */
+/** Why a course routine didn't start, with the way to the AMC sync section, where the download is. */
 @Composable
 private fun QaDatabasesNeededDialog(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
     androidx.compose.material3.AlertDialog(

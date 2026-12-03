@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **All AMC items in AMC sync:** the account, Q&A databases, AMC website, admin pages and run logs moved there from
+  Settings.
 - **Sagar Mein Yog:** the playback speed setting is gone; the course plays its videos at 1× only.
 - **Shorter status messages** while a routine runs; extra notes show on their own line.
 - **AMC sync section** in the desktop sidebar: sync status, answers and run logs waiting, Sync now, and a list of

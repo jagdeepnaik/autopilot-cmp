@@ -86,6 +86,9 @@ class SettingsViewModel(
         catch (_: Exception) { mutableMessages.send("Couldn't open the Q&A database folder. Check folder permissions.") }
     } }
 
+    /** The AMC connection this view model signs in and out of, for the AMC sync section. */
+    internal val amc: com.jagdeep.shared.amc.AmcSync get() = amcSync
+
     fun openRunLogsFolder() { viewModelScope.launch {
         try { runLogFiles.openFolder()?.let { mutableMessages.send(it) } }
         catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
@@ -292,7 +295,7 @@ internal fun amcPasswordProblem(result: com.jagdeep.shared.amc.AmcPasswordChange
 fun amcProblemText(problem: com.jagdeep.shared.amc.AmcProblem, action: String): String = when (problem) {
     com.jagdeep.shared.amc.AmcProblem.Offline -> "Couldn't $action: AMC can't be reached. Check your internet connection and try again."
     com.jagdeep.shared.amc.AmcProblem.RateLimited -> "Couldn't $action: too many requests. Wait a minute, then try again."
-    com.jagdeep.shared.amc.AmcProblem.SignInNeeded -> "Couldn't $action: your AMC session ended. Sign in again in Settings."
+    com.jagdeep.shared.amc.AmcProblem.SignInNeeded -> "Couldn't $action: your AMC session ended. Sign in again."
     com.jagdeep.shared.amc.AmcProblem.NotAllowed -> "Couldn't $action: this account isn't allowed to do that."
     com.jagdeep.shared.amc.AmcProblem.NotFound -> "Couldn't $action: AMC doesn't have it any more. Refresh the list."
     com.jagdeep.shared.amc.AmcProblem.Conflict -> "Couldn't $action: it conflicts with what AMC already has. Refresh the list and check."

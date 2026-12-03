@@ -1626,7 +1626,7 @@ class PageController(
         const val MAX_LABEL_LENGTH = 60
         const val MAX_SIGNATURE_LENGTH = 128
         const val MAX_LOGGED_MESSAGE = 300
-        const val NOT_CONNECTED = "Open Chrome with the extension added first. The steps are in Settings."
+        const val NOT_CONNECTED = "Open Chrome with the extension added first. The steps are in Help."
         const val NOT_STARTED = "NotStarted"
         const val SOUND_UNAVAILABLE = "Sound unavailable. Check the audio output."
         const val TICK_MILLIS = 1_000L

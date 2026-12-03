@@ -433,7 +433,9 @@ your other windows. See [in front only for answering](40_CHROME_EXTENSION_ARCHIT
 **The AMC sync section** (desktop sidebar, owner request, 3 December 2026) shows where sync stands (last sync, answers
 waiting, run logs waiting, **Sync now**) and every exchange with AMC since the app started, newest first: answers,
 each bank's copy, SMY progress, run logs, the Q&A download and signing in or out, each with its time, a short result
-and whether it worked (`AmcSyncState.history`, at most 200, kept in memory). Signing in and out stays in Settings.
+and whether it worked (`AmcSyncState.history`, at most 200, kept in memory). Its account rows (sign out,
+password, Q&A databases, AMC website, the admin's accounts and machines, run logs) moved there from Settings the same
+day, so Settings has no AMC rows.
 
 **Help** (desktop sidebar, above Settings) explains setting up AutoPilot Page Helper in Chrome, Edge and Firefox,
 reloading it after an update, what each routine needs from the browser, and common fixes. It shows the bundled and
@@ -522,7 +524,7 @@ bundled file. Desktop only: Android has no course routines, so it downloads noth
 
 - **Automatic** (owner decision, 1 December 2026). The engine downloads every missing or unfinished file by itself: right
   after a sign-in that leaves sync usable, right after a temporary password is changed, and at start with a saved
-  sign-in (so a cancelled, failed or interrupted download carries on). Nothing is asked. **Settings → AMC sync →
+  sign-in (so a cancelled, failed or interrupted download carries on). Nothing is asked. **AMC sync (desktop sidebar) →
   Q&A databases** shows the progress, **Cancel**, and **Continue download** for a download that stopped. The old
   Download now / Later offer and its stored answer (`AppPreferences.qaDownload`, key `qa_download_choice`) are no
   longer used; the key is still read so older settings load.
@@ -550,7 +552,7 @@ bundled file. Desktop only: Android has no course routines, so it downloads noth
 
   Course routines (Sagar Mein Yog, OLP, Seagull and MarineSamraj; DGS uses no bank) check their bank's file when they
   start (`CourseAnswerBankStore.databaseReady`, a file check and one small read, remembered once usable) and refuse
-  with "Sign in to AMC and download the Q&A databases first (Settings → AMC sync)."; the app shows it in a dialog
+  with "Download the Q&A databases first, in AMC sync."; the app shows it in a dialog
   with **Open AMC sync**, which opens Settings. Click and scroll routines are unaffected. Normal sync works only on
   usable files, so it never creates a file or fills a partial one, and nothing is ever deleted or re-created to
   "download again".
@@ -578,7 +580,7 @@ Every routine run, of every kind (click, multi-point, scroll and click, Sagar Me
 - **The file.** `~/.autopilot/logs/runs/<YYYY-MM-DD>/<runId>.jsonl`: a `run.start` header (routine kind, name, numeric settings, app version, OS), one `event` per line (`seq`, `level`, `source`, `event`, flat `data`), and `run.end` (outcome, event count, duration). `FileRunLog` (`shared` `data/`) writes it as the run happens and flushes at least twice a second, and at once on an error, so a hang or crash still leaves the log. Folders older than 30 days are deleted at start-up. Refused starts (Chrome not connected, extension out of date, no Accessibility access) are logged as short `NotStarted` runs.
 - **What is logged.** Routine steps as reason templates (the status line with quoted text, names and numbers removed), every action sent to the page (kind, request, element id, label up to 40 characters), decisions (approvals, attention, manual answers, failures), answer lookups by `questionKey` and hit or miss, pauses and safety stops, the stall monitor, alerts, bridge connect/disconnect/problems, message types and sizes (the first of each type, then a summary every 5 seconds), silences over 5 seconds, every published command (size and action), and video state changes (paused, ended, `readyState`, `networkState`, error code, muted, buffering) with a heartbeat every 5 seconds that warns when a playing video's time stops moving. Clicks are sampled: the first ten one by one, then a count every 5 seconds. Extension 1.15.24 reports the player state for this (state only); 1.16.0 adds why a play request failed (`problem` on `extension.ack`: `notAllowed`, `notSupported`, `aborted`, `playFailed`, `pausedAgain`), script injections and the stall recovery's steps.
 - **Privacy.** `RunLogSanitizer` (`feature:shared`) runs on every line before it is written: strings become one line of at most 200 characters (labels 40), URLs, e-mail addresses, tokens, user folders and the computer's user name are replaced, and strings under keys that name page text, questions, answers, titles, accounts, paths or course names are dropped.
-- **Upload.** Only while signed in to AMC: after each run ends, and at start-up for runs not yet sent, `AmcSyncEngine.uploadRunLogs` sends each finished run (never the open one) as gzipped JSON to `POST /api/diagnostics/runs`, at most 50,000 events (the first 49,000 and last 1,000, marked `truncated`) and 10 MB. `RunLogUploadBody` re-checks the contract's shape rules (only its fields, flat `data` of at most 50 keys, rising `seq`, length limits). `stored` and `duplicate` write a `<runId>.sent` marker; a `400` or `413` writes `.rejected` so it isn't resent forever; failures retry later with back-off and never touch a routine. **Settings → AMC sync** shows how many are waiting and **Open logs folder**.
+- **Upload.** Only while signed in to AMC: after each run ends, and at start-up for runs not yet sent, `AmcSyncEngine.uploadRunLogs` sends each finished run (never the open one) as gzipped JSON to `POST /api/diagnostics/runs`, at most 50,000 events (the first 49,000 and last 1,000, marked `truncated`) and 10 MB. `RunLogUploadBody` re-checks the contract's shape rules (only its fields, flat `data` of at most 50 keys, rising `seq`, length limits). `stored` and `duplicate` write a `<runId>.sent` marker; a `400` or `413` writes `.rejected` so it isn't resent forever; failures retry later with back-off and never touch a routine. **AMC sync (desktop sidebar)** shows how many are waiting and **Open logs folder**.
 
 ### Update check
 

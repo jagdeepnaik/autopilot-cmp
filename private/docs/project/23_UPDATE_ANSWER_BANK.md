@@ -29,7 +29,7 @@ Active database folder:
 **Open Q&A database folder** inside routine options (or **Settings → Routine files → Q&A database folder**) opens it.
 
 No database ships with the app (owner decision, 29 November 2026). A new installation downloads them from AMC after
-the first sign-in (**Settings → AMC sync → Download Q&A databases**); until a routine's database is downloaded, its
+the first sign-in (**AMC sync (desktop sidebar) → Download Q&A databases**); until a routine's database is downloaded, its
 course routines don't start. An installation updated from an earlier version keeps the databases it has.
 
 ## Choose a bank for a routine

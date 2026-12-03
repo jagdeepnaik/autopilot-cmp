@@ -55,8 +55,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The desktop's AMC sync section (owner request, 3 December 2026): where sync stands, what is waiting, and every
- * exchange with AMC since the app started. Signing in and out stays in Settings.
+ * The desktop's AMC sync section (owner request, 3 December 2026): everything about AMC in one place. [accountRows]
+ * are the account rows (sign out, password, Q&A databases, AMC website, admin pages, run logs; they left Settings the
+ * same day); without them a short status shows. Below: every exchange with AMC since the app started.
  */
 @Composable
 fun AmcSyncScreen(
@@ -64,6 +65,7 @@ fun AmcSyncScreen(
     onBack: () -> Unit,
     runLogFiles: RunLogFiles = NoRunLogFiles,
     now: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
+    accountRows: (@Composable () -> Unit)? = null,
 ) {
     val state by amcSync.state.collectAsState()
     val topBarManager = LocalTopAppBarManager.current
@@ -79,12 +81,15 @@ fun AmcSyncScreen(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(Modifier.fillMaxSize().widthIn(max = 840.dp)) {
             item {
-                SectionTitle("Status", first = true)
+                SectionTitle("Account and status", first = true)
+                accountRows?.invoke()
+            }
+            if (accountRows == null) item {
                 val account = state.account
                 ListItem(colors = transparent,
                     headlineContent = { Text(if (account != null) "Signed in as ${account.name}" else "Not signed in") },
                     supportingContent = {
-                        Text(if (account != null) amcStatusText(state, clock) else "Sign in from Settings → AMC sync.",
+                        Text(if (account != null) amcStatusText(state, clock) else "Sign in to sync.",
                             Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     },
                     trailingContent = {
@@ -99,6 +104,8 @@ fun AmcSyncScreen(
                     trailingContent = {
                         TextButton(onClick = { scope.launch { runLogFiles.openFolder()?.let { toast.show(it) } } }) { Text("Open folder") }
                     })
+            }
+            item {
                 SectionTitle("Activity")
                 Text("Every exchange with AMC since AutoPilot started, newest first.",
                     Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall,
@@ -109,6 +116,32 @@ fun AmcSyncScreen(
             items(state.history, key = { "${it.atMillis}:${it.what}:${it.result}" }) { event -> SyncEventRow(event) }
         }
     }
+}
+
+/** The AMC sync section with its account rows, driven by the same view model as Settings. */
+@Composable
+fun AmcSyncScreen(
+    viewModel: com.jagdeep.settings.domain.SettingsViewModel,
+    onBack: () -> Unit,
+    runLogFiles: RunLogFiles = NoRunLogFiles,
+    onOpenAccounts: () -> Unit = {},
+    onOpenMachines: () -> Unit = {},
+) {
+    val state by viewModel.state.collectAsState()
+    val toast = LocalToastManager.current
+    LaunchedEffect(viewModel) { viewModel.messages.collect { toast.show(it) } }
+    AmcSyncScreen(viewModel.amc, onBack = onBack, runLogFiles = runLogFiles, accountRows = {
+        com.jagdeep.settings.ui.components.AmcSyncSection(
+            state.amc, state.amcSigningIn, state.amcSignInProblem,
+            onSignIn = viewModel::signInToAmc, onSyncNow = viewModel::syncAmcNow, onSignOut = viewModel::signOutOfAmc,
+            runLogsAvailable = state.runLogsAvailable, onOpenRunLogs = viewModel::openRunLogsFolder,
+            machinePending = state.amcMachinePending,
+            changingPassword = state.amcChangingPassword, passwordProblem = state.amcPasswordProblem, onChangePassword = viewModel::changeAmcPassword,
+            openingAmc = state.amcOpeningBrowser, onOpenAmc = viewModel::openAmc,
+            onOpenAccounts = onOpenAccounts, onOpenMachines = onOpenMachines,
+            onDownloadQa = viewModel::downloadQaDatabases, onCancelQaDownload = viewModel::cancelQaDownload,
+        )
+    })
 }
 
 @Composable

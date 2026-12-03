@@ -852,7 +852,7 @@ class AmcSyncEngine(
         runCatching { credentials.clear() }
         mutableState.update { it.copy(account = null, signInExpired = true, passwordChangeRequired = false, sessionEnd = reason.takeIf { it != AmcSessionEnd.Expired }) }
         log(when (reason) {
-            AmcSessionEnd.Expired -> "AMC session ended; sign in again in Settings"
+            AmcSessionEnd.Expired -> "AMC session ended; sign in again"
             AmcSessionEnd.MachineRevoked -> "AMC session ended: this computer is no longer approved"
             AmcSessionEnd.AccountDisabled -> "AMC session ended: the account is disabled"
         })

@@ -292,6 +292,6 @@ class AmcAccountsSettingsTest {
         val machines = AmcMachinesViewModel(failing)
         advanceUntilIdle()
         assertEquals("Couldn't load the accounts: this account isn't allowed to do that.", accounts.state.value.problem)
-        assertEquals("Couldn't load the machines: your AMC session ended. Sign in again in Settings.", machines.state.value.problem)
+        assertEquals("Couldn't load the machines: your AMC session ended. Sign in again.", machines.state.value.problem)
     }
 }

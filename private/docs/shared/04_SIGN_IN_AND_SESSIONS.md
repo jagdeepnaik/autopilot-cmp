@@ -143,7 +143,7 @@ was optional, under Settings.
 
 1. Open AutoPilot. Without a sign-in it shows only the **Sign in to AMC** screen.
 2. Enter the AMC email and password; choose **Sign in**.
-3. If this computer is approved for the account, the app opens. **Settings → AMC sync** shows **Signed in to
+3. If this computer is approved for the account, the app opens. **AMC sync (desktop sidebar)** shows **Signed in to
    AMC as <name>**, with **Sync now**, **Open AMC** and **Sign out**, and the first sync starts. The admin also
    sees **Accounts** and **Machines**.
 4. On a computer, the first sign-in also downloads the Q&A databases at once (no question asked), with progress,
@@ -204,7 +204,7 @@ password is required; to change a password at any other time, use the website.
 
 #### Signing out
 
-**Settings → AMC sync → Sign out** removes the sign-in from this computer at once and tells AMC when it can be
+**AMC sync (desktop sidebar) → Sign out** removes the sign-in from this computer at once and tells AMC when it can be
 reached, and the app returns to the sign-in screen. Nothing else is touched: the routine files, learned answers and
 run logs stay on the computer, and the website stays signed in.
 
