@@ -71,7 +71,13 @@ internal data class CourseSnapshot(
 @Serializable
 internal data class CourseAction(val request: Long, val document: String, val element: String, val kind: String = "click", val expectedLabel: String? = null,
     /** For "play" only: pause first, then play, because the video reports playing while its time stands still. */
-    val restart: Boolean = false)
+    val restart: Boolean = false,
+    /** An ungraded chapter quiz step: with routines in several browsers it's answered in the background (1.19.0+). */
+    val practice: Boolean = false)
+
+/** Steps of a graded assessment and its certificate: only the browser holding the [AssessmentTurn] takes them. */
+internal val TURN_KINDS = setOf("assessmentOpen", "assessmentStart", "assessmentAnswer", "assessmentNext", "assessmentSubmit",
+    "assessmentConfirmSubmit", "assessmentRetry", "certificateDownload", "certificateClose")
 
 @Serializable
 internal data class CourseCommand(
@@ -81,6 +87,10 @@ internal data class CourseCommand(
     val findSmyPageRequest: Long = 0,
     /** While non-zero: reload the course tab once for this request (see [CourseStallRecovery]). */
     val reloadPageRequest: Long = 0,
+    /** False while another browser holds the assessment turn: this tab must not come to the front (1.19.0+). */
+    val frontAllowed: Boolean = true,
+    /** Routines run in several browsers: chapter-quiz steps go ahead with the tab in the background (1.19.0+). */
+    val practiceInBackground: Boolean = false,
 )
 
 /** A chapter quiz's start control: "Quiz", "Start Quiz", "Take Quiz" or "Begin Quiz". */
@@ -109,6 +119,30 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     private val moduleTitles = mutableMapOf<String, String>()
     private val newlyWatchedCourses = mutableSetOf<String>()
     private var assessmentPass = false
+    /** The last assessment read was an ungraded chapter quiz, so its steps are marked [CourseAction.practice]. */
+    private var practicePage = false
+
+    /**
+     * Asked before a module's assessment opens: true while another browser holds the assessment turn. The module is
+     * then set aside ([deferredAssessments]) and the run carries on with the next module (owner decision, 4 December
+     * 2026); a single browser never sees this.
+     */
+    var assessmentTurnBusy: () -> Boolean = { false }
+    /** Modules whose assessment waits for the turn: course path to the dashboard card that opened it. */
+    private val deferredAssessments = mutableMapOf<String, String?>()
+    val hasDeferredAssessments: Boolean get() = deferredAssessments.isNotEmpty()
+    /** In "All videos first", the assessment pass has started: the turn is kept until it ends. */
+    val inAssessmentPass: Boolean get() = assessmentPass && !completed
+
+    /** The turn is free or ours: go back to the modules set aside, in the order they were. */
+    fun resumeDeferredAssessments() {
+        for ((path, card) in deferredAssessments) {
+            completedCourses.remove(path)
+            card?.let(completedCards::remove)
+        }
+        deferredAssessments.clear()
+        completed = false
+    }
     private var waitingForAssessmentPass = false
     private var rewindDashboard = false
     internal val pendingCompletions = linkedMapOf<String, CourseCompletion>()
@@ -674,7 +708,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             if (kind == "quizOpen") quizFlow = true
             action = CourseAction(++sequence, snapshot.document, element.id, kind, element.label.takeIf {
                 kind.startsWith("assessment") || kind == "quizOpen" || kind in setOf("certificateDownload", "certificateClose")
-            }, restart = restart)
+            }, restart = restart, practice = kind.startsWith("assessment") && (practicePage || quizFlow))
             pendingAt = now
             detail = message
         }
@@ -728,6 +762,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 return
             }
             val rawAssessment = snapshot.assessment ?: return
+            practicePage = rawAssessment.practice
             // Active assessment pages do not always include a course link or title. Preserve the
             // course title already learned from the module page so the local answer bank still
             // matches on the live test route.
@@ -1247,6 +1282,14 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             }
             if (answerAssessments && (learningOrder == LearningOrder.AssessmentAfterModule || assessmentPass) && path !in passedAssessments) {
                 if (assessmentMode != AssessmentMode.Manual && answerBank == null) { detail = "Videos done. Check $answerBankName before the assessment."; return }
+                if (learningOrder == LearningOrder.AssessmentAfterModule && focusedModule == null && assessmentTurnBusy()) {
+                    // Another browser is answering: this assessment waits, the next module's videos don't.
+                    deferredAssessments[path] = openedCard
+                    completedCourses.add(path)
+                    openedCard?.let(completedCards::add)
+                    detail = "Videos done. Another browser is in its assessment, so this one waits; carrying on with the next module."
+                    return
+                }
                 val assessment = elements.firstOrNull { it.label.trim().equals("Assessment", true) }
                 if (assessment != null) {
                     val module = elements.firstOrNull { it.href == path }?.label?.takeIf { it.isNotBlank() } ?: path
@@ -1271,6 +1314,8 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     pendingAt = now
                     detail = "Videos done. Back to the course list for: ${missingSmyModules.joinToString()}."
                     blockedPath = pageId
+                } else if (hasDeferredAssessments) {
+                    detail = "Only assessments are left. Waiting for the assessment turn."
                 } else {
                     completed = true
                     detail = "Videos done. Quizzes and assessments are yours."
@@ -1363,6 +1408,11 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     approval = CourseApprovalRequest("$session:assessment-pass", CourseApprovalKind.StartAssessmentPass, "Unfinished module assessments")
                     detail = if (isSmyCatalogueActive) "All 10 module videos done. Confirm to start the assessments."
                         else "All videos done. Confirm to start the assessments."
+                    return
+                }
+                if (hasDeferredAssessments) {
+                    // Never finished while an assessment only waits for its turn.
+                    detail = "Only assessments are left. Waiting for the assessment turn."
                     return
                 }
                 completed = true

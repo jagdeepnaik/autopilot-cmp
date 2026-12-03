@@ -70,6 +70,8 @@ class ClickController(
     private val live: LiveLog = NoLiveLog,
     /** The always-on run log (desktop); every click routine run gets one, sampled so fast clicking stays small. */
     private val runLog: RunLog = NoRunLog,
+    /** Browser routines in several browsers at once (desktop); null keeps one routine at a time. */
+    val browserRuns: BrowserRuns? = null,
 ) {
     private val run = ClickRun(automation.pointer, automation.apps, automation.access, now, random, runLog)
     private val currentPreferences: StateFlow<AppPreferences> = preferences.stateIn(scope, SharingStarted.Eagerly, AppPreferences())
@@ -138,7 +140,7 @@ class ClickController(
 
     /** Stops whatever is happening, or starts the selected routine. */
     /** True while any routine runs, of any kind. */
-    val isActive: Boolean get() = state.value != RunState.Idle || page.isActive
+    val isActive: Boolean get() = state.value != RunState.Idle || page.isActive || browserRuns?.others?.value?.isNotEmpty() == true
 
     fun toggle() {
         // This key stops everything: it never stops one routine and starts another in the same press.
@@ -150,8 +152,18 @@ class ClickController(
         if (routine == null) mutableMessages.tryEmit("Create a routine first.") else start(routine)
     }
 
-    /** Starts [routine] unless a routine is already running: only one runs at a time. */
-    fun start(routine: Routine) {
+    /**
+     * Starts [routine]. Browser routines may run side by side, one per browser ([browser]; owner decision, 4 December
+     * 2026); a routine that uses the mouse or keyboard, scroll and click included, runs only when nothing else does.
+     */
+    fun start(routine: Routine, browser: String? = null) {
+        val runs = browserRuns
+        if (runs != null && runs.runsInParallel(routine) && state.value == RunState.Idle) {
+            runs.start(routine, browser)?.let { refusal ->
+                if (refusal == com.jagdeep.shared.answers.QA_DATABASES_NEEDED) mutableQaDatabasesNeeded.tryEmit(Unit) else mutableMessages.tryEmit(refusal)
+            }
+            return
+        }
         if (isActive) return
         if (routine !is ClickRoutine) {
             page.start(routine)?.let { refusal ->
@@ -199,6 +211,7 @@ class ClickController(
     fun stop() {
         job?.cancel()
         page.stop()
+        browserRuns?.stopAll()
     }
 
     private suspend fun perform(routine: ClickRoutine) {

@@ -161,6 +161,26 @@ class CourseAutomationTest {
         assertEquals("assessment",runner.action?.element)
     }
 
+    @Test fun `while another browser holds the assessment turn the assessment waits and comes back when the turn is free`() {
+        val runner=CourseAutomationSession("session",answerAssessments=true,assessmentMode=AssessmentMode.Automatic)
+        runner.configureAnswers(testBank("""{"Wellness":[{"question":"Q?","options":["A","B"],"answer":"A"}]}"""))
+        runner.configureProgress(CourseProgressSummary("u","User",100,listOf(
+            com.jagdeep.persistence.room.learning.LearningRecord("u","videos","Wellness","module-videos","Videos","completed",details=course,observedAt=100))))
+        var busy=true
+        runner.assessmentTurnBusy={ busy }
+        val page=snapshot(course,CourseElement("module",tag="a",href=course,label="Wellness"),
+            CourseElement("chapter",label="1. Chapter In Progress 1 Material",expanded=false),CourseElement("assessment",label="Assessment"))
+        runner.read(page,0)
+        assertNull(runner.action,"No assessment step while another browser answers")
+        assertTrue(runner.hasDeferredAssessments)
+        assertFalse(runner.completed)
+        busy=false
+        runner.resumeDeferredAssessments()
+        runner.read(page.copy(document="again"),1000)
+        assertEquals("assessmentOpen",runner.action?.kind)
+        assertFalse(runner.hasDeferredAssessments)
+    }
+
     @Test
     fun `given saved assessment pass then still inspect module videos before considering completion`() {
         val runner = CourseAutomationSession("session")

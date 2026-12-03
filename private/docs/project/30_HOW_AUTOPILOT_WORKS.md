@@ -434,7 +434,26 @@ Both course routines run in `PageController` like Scroll and click, but the exte
     - **Phones:** `LiveMonitor` keeps `runs` and the latest `commands`. Each SMY user card shows its run with
       **Refresh page**, and the Live screen lists every running routine. `LiveAlerts` notifies once per run and phase
       for `needsYou`, `stalled` and `failed`, while the app is open.
-8. After a wrong practice-quiz answer the site marks the chosen option "Your Answer" + "Incorrect" and the right option
+8. **Several browsers at once** (owner decisions, 4 December 2026; design in
+   [45_PLAN_MULTI_BROWSER_ROUTINES.md](45_PLAN_MULTI_BROWSER_ROUTINES.md)).
+    - **Starting.** `BrowserRuns` starts browser routines (SMY, DGS, OLP, MarineSamraj) one per browser, at most
+      five. The first run uses the app's own `PageController`, bound to its browser through `ScopedBridge`. Each
+      further run gets its own controller, bridge, coroutine scope, live assessment (`runKey`) and run log, and they
+      all end with the run.
+    - **The mouse routines** stay exclusive in `ClickController`.
+    - **The assessment turn.** `AssessmentTurn` has one holder and a first-come queue.
+        - `PageController.turnAllows` holds back graded assessment and certificate steps (`TURN_KINDS`) until the run
+          holds the turn. Chapter-quiz steps (`CourseAction.practice`) never wait.
+        - The command tells Page Helper `frontAllowed` (false while another browser holds the turn: no notice, no
+          focus, no video brought forward) and `practiceInBackground` (several runs: quiz steps go ahead hidden).
+        - `followTurn` lets go of the turn after 15 seconds without an assessment, an assessment pass, a certificate,
+          an approval or a question for the person.
+    - **Carrying on while waiting.** In "assessment after each module", `CourseAutomationSession` sets aside a module
+      whose assessment would open while another browser holds the turn (`deferredAssessments`). It carries on with the
+      next module, and comes back (`resumeDeferredAssessments`) once the turn is free.
+        - It never counts as finished while an assessment waits.
+        - With only assessments left, it queues for the turn.
+9. After a wrong practice-quiz answer the site marks the chosen option "Your Answer" + "Incorrect" and the right option
    with a lone "Correct" badge (live layout, 4 December 2026). The extension reads the badges as separate elements, so
    option text never includes them, and sends the right option as `practiceCorrectAnswer` (extension 1.18.1). Older
    layouts ("Correct Answer" in an option or in a panel below) are still read.

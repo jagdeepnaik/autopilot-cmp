@@ -309,6 +309,10 @@ async function gateCourseAction(course, tabId) {
   if (front) settleSmyFront(course.session);
   if (!action) return null;
   if (SMY_FRONT_KINDS.has(action.kind)) {
+    // Routines in several browsers (1.19.0): an ungraded chapter quiz goes ahead in the background, and only the browser
+    // holding the assessment turn may come to the front. An older app sends neither field.
+    if (action.practice === true && course.practiceInBackground === true) return action;
+    if (course.frontAllowed === false) return null;
     if (front) return action;
     requestSmyFront(course.session, tabId, 'answer');
     return null;
@@ -327,7 +331,7 @@ async function gateCourseAction(course, tabId) {
     else {
       if (now - smyHiddenPlay.lastSeen > SMY_PLAY_GAP_MILLIS) smyHiddenPlay.since = now;
       smyHiddenPlay.lastSeen = now;
-      if (!smyHiddenPlay.brought && now - smyHiddenPlay.since >= SMY_HIDDEN_PLAY_MILLIS) {
+      if (!smyHiddenPlay.brought && course.frontAllowed !== false && now - smyHiddenPlay.since >= SMY_HIDDEN_PLAY_MILLIS) {
         smyHiddenPlay.brought = true;
         requestSmyFront(course.session, tabId, 'video');
       }

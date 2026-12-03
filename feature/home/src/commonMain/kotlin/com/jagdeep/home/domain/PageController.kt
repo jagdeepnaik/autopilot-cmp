@@ -229,6 +229,11 @@ class PageController(
     private val browserDirectory: BrowserDirectory? = null,
     /** The name of the browser this run is bound to ("Browser 2"), or null with one unnamed browser. */
     private val browserLabel: () -> String? = { null },
+    /** The assessment turn shared by every browser's run, and this run's name in it; null with one browser. */
+    private val turn: AssessmentTurn? = null,
+    private val turnId: String = "primary",
+    /** Routines run in more than one browser now. */
+    private val parallel: () -> Boolean = { false },
 ) : PageRunner {
     private var historySelection = ""
     private var lastCourseSnapshot: CourseSnapshot? = null
@@ -418,6 +423,8 @@ class PageController(
     /** A phone's refresh being carried out: its command, the reload request and when it was sent. */
     private var pendingRefresh: Triple<String, Long, Long>? = null
     private var lastRefreshAt: Long? = null
+    /** Since when this run has held the assessment turn without needing it. */
+    private var turnIdleSince: Long? = null
     private var questionAlertAt: Long? = null
     private val alertedAssessmentFailures = mutableSetOf<String>()
     private val assessmentAlertMutex = Mutex()
@@ -672,7 +679,10 @@ class PageController(
                 quizSavedAnswers = 0
                 lastCourseSnapshot = null
                 courseAutomation = CourseAutomationSession("${newId()}:${now()}:${++courseRunSequence}", routine.waitAfterClickMillis, routine.playbackSpeed, routine.answerAssessments, routine.assessmentMode, routine.learningOrder, bankFile, routine.answerQuizzes, routine.autoDownloadCertificates, routine.remoteAssist)
-                    .also { session -> session.onAnswerLookup = { question, found -> logLookup(question, found, session.currentModule) } }
+                    .also { session ->
+                        session.onAnswerLookup = { question, found -> logLookup(question, found, session.currentModule) }
+                        session.assessmentTurnBusy = { turn?.busyFor(turnId) == true }
+                    }
                 courseProgress = if (progressRepository.available) CourseProgressSession(progressRepository, courseAutomation!!.session, routine.waitAfterClickMillis) else null
                 courseChunks.clear()
                 stallRecovery = CourseStallRecovery()
@@ -907,7 +917,7 @@ class PageController(
                     }
                 }
                 if (runner != null) updateAssessmentAlerts(runner)
-                if (runner != null) courseProgressMutex.withLock { reportRun(runner); expireRefresh() }
+                if (runner != null) courseProgressMutex.withLock { followTurn(runner); reportRun(runner); expireRefresh() }
                 if (runner != null && now() - lastCourseInventoryAt > 5_000 && runner.approval == null && runner.attention == null && runner.failure == null && runner.manualAnswer == null && courseProgress?.request == null) {
                     mutableState.update { state ->
                         val activity = state.activity as? PageActivity.Automation ?: return@update state
@@ -1006,6 +1016,8 @@ class PageController(
     private fun endActivity() {
         ticker?.cancel()
         ticker = null
+        turn?.release(turnId)
+        turnIdleSince = null
         pendingRefresh?.let { liveRuns.result(it.first, done = false, reason = "The run stopped") }
         pendingRefresh = null
         runClientId?.let(liveRuns::end)
@@ -1278,8 +1290,10 @@ class PageController(
             course = false,
             dgs = dgsSession?.command,
             courseAutomation = courseAutomation?.let {
-                CourseCommand(it.session, if (courseProgress?.blocksActions == true) null else courseProgress?.action ?: it.action,
-                    it.playbackSpeed, focusBrowserRequest, stallRecovery?.pendingRequest ?: 0)
+                val wanted = if (courseProgress?.blocksActions == true) null else courseProgress?.action ?: it.action
+                CourseCommand(it.session, wanted?.takeIf { action -> turnAllows(action) },
+                    it.playbackSpeed, focusBrowserRequest, stallRecovery?.pendingRequest ?: 0,
+                    frontAllowed = turn?.busyFor(turnId) != true, practiceInBackground = parallel())
             },
             oceanTG = oceanTG?.let { OceanCommand(it.session, it.action) },
             marineSamraj = marineSamraj?.let {
@@ -1549,7 +1563,7 @@ class PageController(
         }
         val activity = state.value.activity as? PageActivity.Automation ?: return true
         val progressDetail = courseProgress?.takeIf { it.action != null || it.request != null || it.isChecking }?.detail
-        val detail = courseFrontNotice ?: progressDetail ?: runner.detail
+        val detail = courseFrontNotice ?: progressDetail ?: turnWait() ?: runner.detail
         mutableState.update { it.copy(activity = activity.copy(detail = detail, note = courseNote(runner),
             detailIsAlert = courseFrontNotice == null && progressDetail == null && runner.attention != null && (runner.remoteQuestion == null || phoneSilent(runner)),
             clicks = runner.clicks, approval = runner.approval,
@@ -1703,6 +1717,48 @@ class PageController(
         }
     }
 
+    /**
+     * A graded assessment step goes out only while this run holds the assessment turn (owner decision, 4 December 2026);
+     * otherwise the run queues for it and the step waits. Chapter quizzes and everything else never wait.
+     */
+    private fun turnAllows(action: CourseAction): Boolean {
+        val turn = turn ?: return true
+        if (action.kind !in TURN_KINDS || action.practice) return true
+        return turn.request(turnId)
+    }
+
+    /** When this run's turn has come or is free: back to modules set aside; when its assessments are done: let go. */
+    private fun followTurn(runner: CourseAutomationSession) {
+        val turn = turn ?: return
+        val time = now()
+        if (runner.hasDeferredAssessments && !turn.busyFor(turnId)) {
+            runner.resumeDeferredAssessments()
+            runLog.event(RunLogSource.Routine, "turn.resumed", mapOf("moduleIndex" to moduleIndex(runner.currentModule)))
+        }
+        if (runner.hasDeferredAssessments && runner.action == null && runner.detail.startsWith("Only assessments are left")) turn.request(turnId)
+        if (!turn.holds(turnId)) { turnIdleSince = null; return }
+        val busy = runner.inAssessment(time) || runner.inAssessmentPass || runner.certificateDownload != null ||
+            runner.approval != null || runner.manualAnswer != null || runner.failure != null || runner.attention != null ||
+            runner.action?.let { it.kind in TURN_KINDS && !it.practice } == true
+        if (busy) { turnIdleSince = null; return }
+        val since = turnIdleSince ?: time.also { turnIdleSince = it }
+        if (time - since >= TURN_RELEASE_MILLIS) {
+            turnIdleSince = null
+            turn.release(turnId)
+            runLog.event(RunLogSource.Routine, "turn.released", emptyMap())
+            quizEvent("Assessment turn handed on.")
+            publish()
+        }
+    }
+
+    /** What this run waits for while another browser answers, for the status line; null when it isn't waiting. */
+    private fun turnWait(): String? {
+        val turn = turn ?: return null
+        val place = turn.place(turnId)?.takeIf { it > 0 } ?: return null
+        return if (place == 1) "Waiting for the assessment turn: another browser is answering; this one is next."
+            else "Waiting for the assessment turn: ${place - 1} ahead of this one."
+    }
+
     /** Sends this run's status to the phones when it changed, or every 30 seconds (Runs and refresh). */
     private fun reportRun(runner: CourseAutomationSession) {
         val clientId = runClientId ?: return
@@ -1712,6 +1768,7 @@ class PageController(
             runner.failure != null -> "failed"
             runner.attention != null || runner.approval != null || runner.manualAnswer != null || courseProgress?.request != null -> "needsYou"
             state.value.inactivityWarning != null -> "stalled"
+            turnWait() != null -> "waitingForTurn"
             runner.inAssessment(time) -> "assessment"
             runner.completed -> "finished"
             else -> "learning"
@@ -1825,6 +1882,8 @@ class PageController(
         const val MAX_LOGGED_MESSAGE = 300
         const val QUIZ_LOG_SIZE = 40
         const val RUN_STATUS_EVERY_MILLIS = 30_000L
+        /** The holder lets go of the assessment turn after this long without an assessment or certificate. */
+        const val TURN_RELEASE_MILLIS = 15_000L
         const val REFRESH_SPACING_MILLIS = 60_000L
         const val REFRESH_WAIT_MILLIS = 25_000L
         const val NOT_CONNECTED = "Open Chrome with the extension added first. The steps are in Help."

@@ -5,6 +5,12 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Routines in several browsers at once:** Sagar Mein Yog, DGS, OLP and MarineSamraj can each run in their own Chrome
+  profile at the same time, up to five. The mouse and keyboard routines, scroll and click included, still run alone.
+  With Sagar Mein Yog, one browser at a time answers an assessment, with its tab in front, and keeps that turn until
+  its certificates are saved; the others queue, first come first served. A browser waiting for the turn carries on with
+  its other modules' videos and chapter quizzes (answered in the background), and waits only when assessments are all
+  that's left. Reload Page Helper (1.19.0).
 - **Every Chrome profile is its own browser:** AutoPilot Page Helper 1.19.0 gives each Chrome profile its own id, so
   AutoPilot can tell them apart. Help lists them under **Browsers** ("Browser 1", "Browser 2"…), connected or not, with
   the course user each showed; rename one to know it at a glance. Reload Page Helper in every profile.

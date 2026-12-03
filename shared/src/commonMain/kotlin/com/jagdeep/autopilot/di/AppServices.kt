@@ -111,11 +111,21 @@ internal class AppServices private constructor() {
     val browserClaims = com.jagdeep.home.domain.BrowserClaims()
     /** The first run's view of the link: unbound it is the link itself, exactly as with one browser. */
     private val primaryBridge = com.jagdeep.home.domain.ScopedBridge(bridge, browserClaims, scope)
-    val page = PageController(
+    /** The assessment turn shared by every browser's run (owner decision, 4 December 2026). */
+    val assessmentTurn = com.jagdeep.home.domain.AssessmentTurn()
+    private val liveRuns = com.jagdeep.home.domain.amc.AmcLiveRuns(amcSync.requests, scope, AppClock::nowMillis)
+
+    /** One browser's run: the first uses [primaryBridge]; each further one its own bridge, scope and run log. */
+    private fun pageController(
+        link: com.jagdeep.home.domain.ScopedBridge,
+        runScope: kotlinx.coroutines.CoroutineScope,
+        log: com.jagdeep.shared.diagnostics.RunLog,
+        turnId: String,
+    ) = PageController(
         automation = automation,
-        bridge = primaryBridge,
+        bridge = link,
         preferences = preferences.data,
-        scope = scope,
+        scope = runScope,
         history = runHistory,
         now = AppClock::nowMillis,
         newId = ::newId,
@@ -127,14 +137,26 @@ internal class AppServices private constructor() {
         dgsStudyRepository = com.jagdeep.home.data.StoredDgsStudyRepository(courseProgress),
         dgsElapsedMillis = {dgsTimeOrigin.elapsedNow().inWholeMilliseconds},
         extensionStatus = browserExtensionStatus,
-        runLog = runLogs.log,
-        liveAssessment = com.jagdeep.home.domain.amc.AmcLiveAssessment(amcSync.requests, scope, AppClock::nowMillis,
-            runKey = { primaryBridge.browser.value }),
+        runLog = log,
+        liveAssessment = com.jagdeep.home.domain.amc.AmcLiveAssessment(amcSync.requests, runScope, AppClock::nowMillis,
+            runKey = { link.browser.value }),
         attentionNotifier = attentionNotifier,
-        liveRuns = com.jagdeep.home.domain.amc.AmcLiveRuns(amcSync.requests, scope, AppClock::nowMillis),
+        liveRuns = liveRuns,
         browserDirectory = browserDirectory,
-        browserLabel = { browserName(primaryBridge.browser.value) },
+        browserLabel = { browserName(link.browser.value) },
+        turn = assessmentTurn,
+        turnId = turnId,
+        // A controller publishes while it is being made, before [browserRuns] exists.
+        parallel = { runsMade?.parallel == true },
     )
+
+    val page = pageController(primaryBridge, scope, runLogs.log, "primary")
+
+    private var runsMade: com.jagdeep.home.domain.BrowserRuns? = null
+
+    /** Browser routines side by side, one per browser, at most five; the first uses [page]. */
+    val browserRuns: com.jagdeep.home.domain.BrowserRuns = com.jagdeep.home.domain.BrowserRuns(page, primaryBridge, bridge, browserClaims, scope,
+        { link, browser, runScope -> pageController(link, runScope, runLogs.newLog(), browser) }).also { runsMade = it }
 
     // Runs every kind of routine, one at a time, handing Chrome routines to [page].
     val controller: ClickController = ClickController(
@@ -148,6 +170,7 @@ internal class AppServices private constructor() {
         page = page,
         live = liveLog,
         runLog = runLogs.log,
+        browserRuns = browserRuns,
     )
 
     init {
