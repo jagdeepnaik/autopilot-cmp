@@ -141,8 +141,8 @@ class LiveAssessmentPracticeTest {
         window.chrome = {
           runtime: {id:'practice', getManifest:()=>(${bundled("manifest.json")}), getPlatformInfo() {}, onMessage:{addListener(l){listeners.push(l)}}, onStartup:{addListener(){}}, onInstalled:{addListener(){}},
             sendMessage(message){return new Promise(resolve => {let waiting=false; const sender={documentId:'practice-document',tab:{id:1,url:'https://sagarmeinyog.com'+location.pathname},frameId:0,url:'https://sagarmeinyog.com/dashboard'}; for(const l of listeners) waiting=l(message,sender,resolve)===true || waiting; if(!waiting) resolve();});}},
-          tabs:{query:async()=>[{id:1}],sendMessage:async()=>null},
-          windows:{getLastFocused:async()=>({focused:true}),onFocusChanged:{addListener(){}}},alarms:{create(){},onAlarm:{addListener(){}}}
+          tabs:{query:async()=>[{id:1}],get:async(id)=>({id,active:true,windowId:1,status:'complete'}),update:async()=>({}),sendMessage:async()=>null},
+          windows:{get:async(id)=>({id,state:'normal'}),update:async()=>({}),getLastFocused:async()=>({id:1,focused:true}),onFocusChanged:{addListener(){}}},alarms:{create(){},onAlarm:{addListener(){}}}
         };
     """.trimIndent()
 

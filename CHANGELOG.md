@@ -5,6 +5,12 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Sagar Mein Yog in the background:** the course tab no longer has to stay in front. Videos, moving between lessons
+  and certificates run while you work in other windows. Before a quiz or assessment is answered, a notice says the
+  course comes to the front in 5 seconds, then it does. Reload AutoPilot Page Helper after updating (version 1.17.0).
+- **Firefox:** AutoPilot Page Helper also loads in Firefox (Sagar Mein Yog and the other routines except DGS). Microsoft
+  Edge works like Chrome.
+- **AutoPilot icon** on the browser extension, so it is easy to find in the toolbar.
 - **AMC:** AutoPilot now works with AMC at `https://amc.naikio.in` instead of Cosmos. Everyone signs in again once, and
   the first sync downloads the approved answers again; answers you confirmed and have not sent yet are kept and sent.
 - **Phone notifications (Android and iPhone):** AutoPilot tells you when someone passes an assessment, a certificate is

@@ -423,6 +423,8 @@ class PageController(
     private var courseProgress: CourseProgressSession? = null
     /** Reloads the Sagar Mein Yog tab once when a run stops moving; null outside such a run. */
     private var stallRecovery: CourseStallRecovery? = null
+    /** Shown instead of the usual status while the course tab is coming to the front, or waits for the user. */
+    private var courseFrontNotice: String? = null
     private val courseChunks = CourseSnapshotAssembler()
     /**
      * Messages from Chrome wait here, so a slow step (a database write, an answer-bank save) never
@@ -620,6 +622,7 @@ class PageController(
                 courseProgress = if (progressRepository.available) CourseProgressSession(progressRepository, courseAutomation!!.session, routine.waitAfterClickMillis) else null
                 courseChunks.clear()
                 stallRecovery = CourseStallRecovery()
+                courseFrontNotice = null
                 launchActivity(
                     PageActivity.Automation(
                         routine.copy(answerBank = bankFile),
@@ -955,6 +958,7 @@ class PageController(
         marineSamrajChunks.clear()
         courseProgress = null
         stallRecovery = null
+        courseFrontNotice = null
         courseChunks.clear()
         questionAlertKey = null
         questionAlertAt = null
@@ -1230,9 +1234,24 @@ class PageController(
 
     private suspend fun handleCourseMessage(raw: String): Boolean {
         val event = runCatching { json.decodeFromString(CourseWireEvent.serializer(), raw) }.getOrNull() ?: return false
-        if (event.type !in setOf("courseChunk", "courseAction", "smyPageFound", "smyPageReloaded", "smyScriptInjected")) return false
+        if (event.type !in setOf("courseChunk", "courseAction", "smyPageFound", "smyPageReloaded", "smyScriptInjected", "smyFrontSoon", "smyFront", "smyFrontWaiting")) return false
         val runner = courseAutomation ?: return true
         if (event.session != runner.session) return true
+        if (event.type in setOf("smyFrontSoon", "smyFront", "smyFrontWaiting")) {
+            val forVideo = event.reason == "video"
+            val (notice, level) = when {
+                event.type == "smyFrontSoon" -> (if (forVideo) "Bringing the course to the front in 5 s to start the video." else "Bringing the course to the front in 5 s to answer.") to RunLogLevel.Info
+                event.type == "smyFrontWaiting" -> "Bring the course tab to the front to continue answering." to RunLogLevel.Warn
+                event.success -> null to RunLogLevel.Info
+                else -> "Couldn't bring the course to the front. Click its Chrome window." to RunLogLevel.Warn
+            }
+            courseFrontNotice = notice
+            runLog.event(RunLogSource.Extension, "extension.${event.type}", mapOf("reason" to event.reason, "success" to event.success, "problem" to event.problem), level)
+            live.log(LiveSource.Chrome) { notice ?: "The course tab is in front" }
+            updateDetail(notice ?: runner.detail)
+            publish()
+            return true
+        }
         if (event.type == "smyScriptInjected") {
             runLog.event(RunLogSource.Extension, "extension.scriptInjected", mapOf("success" to event.success, "problem" to event.problem),
                 if (event.success) RunLogLevel.Info else RunLogLevel.Warn)
@@ -1413,7 +1432,7 @@ class PageController(
             mapOf("moduleIndex" to moduleIndex(runner.currentModule), "clicks" to runner.clicks))
         val activity = state.value.activity as? PageActivity.Automation ?: return true
         val key = runner.attention ?: runner.failure?.token
-        val detail = (courseProgress?.takeIf { it.action != null || it.request != null || it.isChecking }?.detail ?: runner.detail) +
+        val detail = courseFrontNotice ?: (courseProgress?.takeIf { it.action != null || it.request != null || it.isChecking }?.detail ?: runner.detail) +
             (quizLearningStatus?.takeIf { now() < quizLearningStatusUntil }?.let { " $it" } ?: "") +
             (quizLearningProblem?.let { " $it" } ?: "") +
             if (key != null && key == failedAudioAttention) " Sound unavailable; check the audio output." else ""

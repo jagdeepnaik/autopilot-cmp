@@ -15,6 +15,8 @@ internal data class CourseWireEvent(
     val success: Boolean = false,
     /** A short code saying why an action, reload or script injection failed (extension 1.16.0+), for the run log. */
     val problem: String? = null,
+    /** Why the course tab is coming to the front: "answer" or "video" (extension 1.17.0+). */
+    val reason: String? = null,
 )
 
 /** Bounded, ordered assembly. A partial, duplicated or mixed inventory never triggers an action. */

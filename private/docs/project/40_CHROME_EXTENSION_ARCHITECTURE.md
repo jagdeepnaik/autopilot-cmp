@@ -143,9 +143,21 @@ The source files are bundled under [`shared/src/jvmMain/resources/chrome-extensi
 The manifest currently grants only the permissions needed by the extension:
 
 - `alarms` keeps the service worker recoverable;
+- `notifications` shows the 5-second "bringing the course to the front" notice (1.17.0);
 - `debugger` supports the controlled DGS/native-click path only, never Sagar Mein Yog;
 - `scripting` puts `course-automation.js` back into an open sagarmeinyog.com tab whose copy was cut off by an extension reload or update (only that file, only that site);
 - `http://127.0.0.1:47613/*` permits the local bridge calls, and `https://sagarmeinyog.com/*` the course tab.
+
+The extension shows AutoPilot's icon (`icon-16/32/48/128.png`, from the desktop app icon) in the browser toolbar and
+on the extensions page.
+
+**Firefox (1.17.0).** The same folder loads in Firefox 128 or later: the manifest lists the background files under
+`background.scripts` (Firefox has no extension service workers), `background.js` only calls `importScripts` where it
+exists, and `browser_specific_settings.gecko.id` is `page-helper@autopilot.local`. Firefox ignores `key` and `debugger`,
+so DGS (which needs the debugger) stays Chrome-only. Load it from `about:debugging` → This Firefox → Load Temporary
+Add-on, choosing `manifest.json` in the extension folder; Firefox removes a temporary add-on when it quits, so a
+permanent install needs the add-on signed by Mozilla. Microsoft Edge loads the folder like Chrome (`edge://extensions`,
+Developer mode, Load unpacked). Internet Explorer has no extensions and is retired, so it can't be supported.
 
 The content scripts use page matches, but each specialized script performs its own origin and frame checks before doing work. After an app update, reload **AutoPilot Page Helper** from `chrome://extensions` so Chrome loads the changed unpacked files.
 
@@ -230,7 +242,8 @@ Actions are document-bound. Before clicking, the script checks the session, requ
 
 It only authorizes:
 
-- the active, focused Chrome tab;
+- before the run has found its course tab, the selected tab of the last-focused Chrome window; after that, only that
+    course tab, in front or in the background (1.17.0);
 - the Sagar dashboard origin;
 - a current `courseAutomation.session` from the app;
 - a fresh top-frame dashboard/course report;
@@ -239,7 +252,29 @@ It only authorizes:
 
 It removes assessment/profile/progress data from child frames and limits cross-origin frames to video state. It rejects oversized snapshots and sends accepted snapshots back as `courseChunk` events.
 
-It also keeps the course tab working (1.16.0): every second during a run it sends `courseWake` to the course tab, so the page script reads the page even when Chrome slows a hidden or covered tab's timers; a tab that doesn't answer gets a new copy of the script (`chrome.scripting`, at most every 10 seconds), as does every open course tab after an install, update or reload. On the app's `reloadPageRequest` it reloads the course tab once, only if that tab is active, and replies `smyPageReloaded`. See [when a run stops moving](30_HOW_AUTOPILOT_WORKS.md#when-a-sagar-mein-yog-run-stops-moving).
+It also keeps the course tab working (1.16.0): every second during a run it sends `courseWake` to the course tab, so the page script reads the page even when Chrome slows a hidden or covered tab's timers; a tab that doesn't answer gets a new copy of the script (`chrome.scripting`, at most every 10 seconds), as does every open course tab after an install, update or reload. On the app's `reloadPageRequest` it reloads the run's own course tab once, in front or in the background, and replies `smyPageReloaded`. See [when a run stops moving](30_HOW_AUTOPILOT_WORKS.md#when-a-sagar-mein-yog-run-stops-moving).
+
+**In front only for answering (1.17.0, owner decision, 3 December 2026).** Everything else (the dashboard, module pages,
+videos, moving between lessons, reloads, certificate downloads) runs with the course tab in the background, so you can
+work in another window. `gateCourseAction` holds back these actions while the tab is behind: `assessmentStart`,
+`assessmentAnswer`, `assessmentNext`, `assessmentSubmit`, `assessmentConfirmSubmit` and `assessmentRetry`, for chapter
+quizzes and module assessments alike.
+
+1. The extension shows a browser notification, "Bringing the course to the front in 5 seconds", and sends
+    `smyFrontSoon` (reason `answer`); the app shows the same line as the run's status, on the desktop and the phone.
+2. After 5 seconds it selects the tab and focuses its window (restoring it if minimised), checks that it is in front,
+    and sends `smyFront` with `success`. Only then is the answer handed to the page.
+3. If you switch away while it answers, it is brought back once more (5-second notice again). After that it sends
+    `smyFrontWaiting` and waits, with "Bring the course tab to the front to continue answering", until you do.
+4. Any other step (a video, the dashboard) ends the answering stretch and resets that count.
+
+"In front" means the selected tab of a window that isn't minimised and that Chrome focused last; Chrome needn't be the
+focused app (on Linux the AutoPilot window takes focus while it shows live status).
+
+A video that won't start while hidden (play requested for 10 seconds without success) brings the tab forward once per
+video, with the same notice, then you can switch away again. The course tab is marked `autoDiscardable: false` for the
+run, so Memory Saver doesn't put it to sleep, and released when the run stops. Keep the course in its own window and
+don't switch tabs inside it; a covered window is fine.
 
 Snapshots are split into 1000-character chunks because the local bridge limits event bodies to 16 KiB. A snapshot has a generated id, an ordered index and a total count. The Kotlin assembler refuses missing, duplicated, mixed-session or out-of-order chunks.
 
@@ -308,8 +343,8 @@ Every course action follows this sequence:
 
 ```text
 1. Kotlin publishes session + request + document + action.
-2. The active page reports a matching inventory.
-3. The service worker verifies tab, origin, focus and session.
+2. The course page reports a matching inventory.
+3. The service worker verifies tab, origin and session; an answering action also needs the tab in front.
 4. The page verifies document, page identity and visible control.
 5. The page performs the single requested action.
 6. The service worker reports accepted/refused.
@@ -339,7 +374,7 @@ The Kotlin [`CourseSnapshotAssembler`](../../../feature/home/src/commonMain/kotl
 
 - The bridge listens only on `127.0.0.1:47613`.
 - Requests are checked using browser-controlled origin/fetch headers.
-- Course actions require the active, focused Chrome tab.
+- Course actions come only from the run's own course tab; answering also needs it in front.
 - Session, document, page and request identities must all match.
 - Child frames cannot report assessment controls or profile/progress data.
 - Cross-origin frames are limited to video state where needed.
@@ -356,14 +391,16 @@ The Kotlin [`CourseSnapshotAssembler`](../../../feature/home/src/commonMain/kotl
 1. Confirm AutoPilot is running.
 2. Open `chrome://extensions`.
 3. Find **AutoPilot Page Helper** and click **Reload**.
-4. Return to the course tab and keep it in the foreground.
+4. Return to the course tab (it may stay in the background except while answering).
 5. Check Settings → Browser connection for the connected extension version.
 
 If the extension folder is missing or stale, use the app's **Show extension folder** action. The desktop app rewrites changed files from its bundled copy at startup.
 
 ### The app waits for the course list
 
-The course script requires the active, focused Sagar dashboard tab. Refresh the dashboard after reloading the extension. The app will not act on a background tab or a page outside the allowed dashboard path.
+At the start of a run the course tab must be the selected tab in Chrome, so the run can find it; after that it may
+go to the background. Refresh the dashboard after reloading the extension. The app never acts on another tab or a page
+outside the allowed dashboard path.
 
 ### The app is waiting at a quiz or certificate page
 

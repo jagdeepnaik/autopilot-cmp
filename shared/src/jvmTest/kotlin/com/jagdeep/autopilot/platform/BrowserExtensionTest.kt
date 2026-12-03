@@ -104,9 +104,11 @@ class BrowserExtensionTest {
     }
 
     @Test
-    fun `extension permissions stay limited to alarms, the DGS debugger and re-attaching the course script`() {
+    fun `extension permissions stay limited to alarms, the DGS debugger, the bring-to-front notice and re-attaching the course script`() {
         val manifest = kotlinx.serialization.json.Json.parseToJsonElement(bundled("manifest.json")) as kotlinx.serialization.json.JsonObject
-        assertEquals("[\"alarms\",\"debugger\",\"scripting\"]", manifest["permissions"].toString())
+        assertEquals("[\"alarms\",\"debugger\",\"notifications\",\"scripting\"]", manifest["permissions"].toString())
+        // No "tabs" permission: the course tab is found through the Sagar Mein Yog host permission.
+        assertEquals("[\"http://127.0.0.1:47613/*\",\"https://sagarmeinyog.com/*\"]", manifest["host_permissions"].toString())
         // Injection is only ever into Sagar Mein Yog tabs, which the host permissions already cover.
         val worker = bundled("course-automation-background.js")
         assertTrue("files: ['course-automation.js']" in worker)
@@ -122,6 +124,18 @@ class BrowserExtensionTest {
     }
 
     @Test
+    fun `the same extension folder loads in Chrome and Firefox and shows the AutoPilot icon`() {
+        val manifest = kotlinx.serialization.json.Json.parseToJsonElement(bundled("manifest.json")) as kotlinx.serialization.json.JsonObject
+        val background = manifest["background"].toString()
+        assertTrue("\"service_worker\":\"background.js\"" in background, "Chrome")
+        assertTrue("\"scripts\":[\"background.js\"" in background, "Firefox loads background.js first, then the rest")
+        assertTrue("page-helper@autopilot.local" in manifest["browser_specific_settings"].toString())
+        assertTrue("if (typeof importScripts === \"function\")" in bundled("background.js"))
+        listOf("16", "32", "48", "128").forEach { size -> assertTrue("icon-$size.png" in BROWSER_EXTENSION_FILES, size) }
+        assertTrue("icon-128.png" in manifest["action"].toString())
+    }
+
+    @Test
     fun `SMY helper survives an extension reload, a hidden tab and a lost reply`() {
         val course = bundled("course-automation.js")
         // A cut-off copy (or a pre-1.16 `true` flag) is replaced; a working copy is kept.
@@ -133,7 +147,8 @@ class BrowserExtensionTest {
         val worker = bundled("course-automation-background.js")
         assertTrue("type: 'courseWake'" in worker)
         assertTrue("SMY_RELOAD_FRESH_MILLIS" in worker)
-        assertTrue("!tab.active) problem = 'inactiveTab'" in worker)
+        // Reloads only ever touch the run's own course tab, in front or in the background.
+        assertTrue("tab.id !== courseTab) problem = 'inactiveTab'" in worker)
         val background = bundled("background.js")
         assertTrue("POLL_TIMEOUT_MILLIS" in background && "AbortSignal.timeout" in background)
     }

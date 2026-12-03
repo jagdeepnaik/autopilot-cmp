@@ -66,6 +66,10 @@ class LiveCourseAutomationTest {
         verifyFlow(spa = true, multiple = true, directNext = true, assessmentMode = true, liveLayout = true, automaticAssessment = true)
 
     @Test
+    fun `with the course tab in the background videos run there and the tab comes to the front only before answering`() =
+        verifyFlow(spa = true, multiple = true, directNext = true, assessmentMode = true, liveLayout = true, automaticAssessment = true, courseTabBehind = true)
+
+    @Test
     fun `given the observed live test route and div question layout then the app answers automatically and confirms final submission`() =
         verifyFlow(spa = true, multiple = true, directNext = true, assessmentMode = true, liveLayout = true)
 
@@ -77,9 +81,11 @@ class LiveCourseAutomationTest {
     fun `given a live NOT CLEARED result then the app reports failure without retrying`() =
         verifyFlow(spa = true, multiple = true, directNext = true, assessmentMode = true, liveLayout = true, failedResult = true)
 
-    private fun verifyFlow(spa: Boolean, multiple: Boolean = false, pageFocused: Boolean = true, directNext: Boolean = false, assessmentMode: Boolean = false, liveLayout: Boolean = false, unknownAnswer: Boolean = false, manualStart: Boolean = false, failedResult: Boolean = false, automaticAssessment: Boolean = false) {
+    private fun verifyFlow(spa: Boolean, multiple: Boolean = false, pageFocused: Boolean = true, directNext: Boolean = false, assessmentMode: Boolean = false, liveLayout: Boolean = false, unknownAnswer: Boolean = false, manualStart: Boolean = false, failedResult: Boolean = false, automaticAssessment: Boolean = false, courseTabBehind: Boolean = false) {
         val chrome = System.getenv("AUTOPILOT_LIVE_CHROME_TEST") ?: return
         val reports = ConcurrentLinkedQueue<String>()
+        // How many page reports had arrived when the extension brought the course tab to the front (null: never).
+        val frontAfterReports = java.util.concurrent.atomic.AtomicReference<Int?>(null)
         val scripts = """
             <script src="/stub.js"></script><script src="/background.js"></script>
             <script src="/course-automation-background.js"></script>
@@ -156,12 +162,13 @@ class LiveCourseAutomationTest {
             const listeners = [];
             // The page loads the worker's scripts itself.
             window.importScripts = () => {};
+            window.courseTabActive = ${!courseTabBehind};
             Object.defineProperty(document, 'hasFocus', {value: () => $pageFocused});
             window.chrome = {
               runtime: {id:'test', getManifest:()=>(${bundled("manifest.json")}), getPlatformInfo() {}, onMessage:{addListener(l){listeners.push(l)}}, onStartup:{addListener(){}}, onInstalled:{addListener(){}},
                 sendMessage(message){return new Promise(resolve => {let waiting=false; const sender={documentId:'fixture-document',tab:{id:1,url:'https://sagarmeinyog.com'+location.pathname},frameId:0,url:'https://sagarmeinyog.com'+${if (spa) "'/dashboard'" else "location.pathname"}}; for(const l of listeners) waiting=l(message,sender,resolve)===true || waiting; if(!waiting) resolve();});}},
-              tabs:{query:async()=>[{id:1}],sendMessage:async()=>null},
-              windows:{getLastFocused:async()=>({focused:true}),onFocusChanged:{addListener(){}}},alarms:{create(){},onAlarm:{addListener(){}}}
+              tabs:{query:async()=>[{id:1}],get:async(id)=>({id,active:window.courseTabActive,windowId:1,status:'complete'}),update:async(id,change)=>{if(change.active&&!window.courseTabActive){window.courseTabActive=true;fetch('/front')}return {}},sendMessage:async()=>null},
+              windows:{get:async(id)=>({id,state:'normal'}),update:async()=>({}),getLastFocused:async()=>({id:1,focused:true}),onFocusChanged:{addListener(){}}},alarms:{create(){},onAlarm:{addListener(){}}}
             };
         """.trimIndent()
         fun clientPage(page: String) = Regex("location.href='([^']+)'").replace(page) { "go('${it.groupValues[1]}')" }
@@ -191,7 +198,11 @@ class LiveCourseAutomationTest {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.path
-            if (path == "/report") {
+            if (path == "/front") {
+                frontAfterReports.compareAndSet(null, reports.size)
+                exchange.sendResponseHeaders(204, -1)
+                exchange.close()
+            } else if (path == "/report") {
                 reports += exchange.requestURI.query.substringAfter('=')
                 exchange.sendResponseHeaders(204, -1)
                 exchange.close()
@@ -270,6 +281,11 @@ class LiveCourseAutomationTest {
                 else listOf("open-course", "lesson", "play", "ended", "back", "dashboard")
             // A rate can be applied on an earlier inventory tick, before play is requested.
             assertEquals(expected.filterNot { it.startsWith("speed") }, reports.filterNot { it.startsWith("speed") }, "History: ${history.records.value}; received: ${received.joinToString("\n")}")
+            if (courseTabBehind) {
+                // Every video and navigation step ran with the tab behind; it came forward only right before answering.
+                val firstAnswer = reports.indexOfFirst { it.startsWith("answer-") }
+                assertEquals(firstAnswer, frontAfterReports.get(), "Brought to the front after ${frontAfterReports.get()} reports; first answer at $firstAnswer: $reports")
+            } else assertNull(frontAfterReports.get(), "A course tab already in front is never moved")
             assertEquals(expected.filter { it.startsWith("speed") }.sorted(), reports.filter { it.startsWith("speed") }.sorted())
             assertEquals(if (liveLayout) 10 else if (assessmentMode) 8 else if (directNext) 5 else if (multiple) 6 else 4, history.records.value.single().clicks)
             assertFalse("quiz" in reports || "wrong-course" in reports || "wrong-header" in reports)

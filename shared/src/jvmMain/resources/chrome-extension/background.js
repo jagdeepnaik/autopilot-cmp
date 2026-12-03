@@ -6,7 +6,9 @@ const STALE_MILLIS = 3000;
 // hung, or the connection died while the computer slept): give up and ask again rather than wait forever.
 const POLL_TIMEOUT_MILLIS = 30000;
 const EVENT_TIMEOUT_MILLIS = 10000;
-importScripts("course-automation-background.js", "dgs-elearning-background.js", "dgs-browser-clicks.js", "oceantg-background.js", "marinesamraj-background.js");
+// Chrome runs this file as a service worker and loads the rest here. Firefox has no service workers for extensions:
+// it loads the same files from the manifest's "background.scripts" list instead, so importScripts doesn't exist there.
+if (typeof importScripts === "function") importScripts("course-automation-background.js", "dgs-elearning-background.js", "dgs-browser-clicks.js", "oceantg-background.js", "marinesamraj-background.js");
 
 let command = null;
 let polling = false;
