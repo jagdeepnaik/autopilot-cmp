@@ -21,7 +21,7 @@ internal enum class PageVideo {
 
 /** What the extension last said about the page being scrolled. */
 internal data class PageReading(
-    /** False while another app is in front, so a click would land in the wrong place. */
+    /** False while the page isn't the selected tab of Chrome in front, so a screen-spot click would land elsewhere. */
     val focused: Boolean,
     val atBottom: Boolean,
     /** Identifies the page's contents at the bottom, to tell whether a click changed anything. */
@@ -43,8 +43,10 @@ data class ScrollClickProgress(
 
 /**
  * Scrolls to the bottom, stopping for any video until it ends, then clicks its steps in order, each
- * after its own wait, waits for the page to change, and repeats. Safety checks run throughout every wait, and it never clicks unless
- * Chrome is in front.
+ * after its own wait, waits for the page to change, and repeats. Safety checks run throughout every wait.
+ * The page may be in a background tab (owner request, 3 December 2026): scrolling, videos and button-text steps
+ * work there. Only a screen-spot click needs the page in front, so the run asks for it first ([bringToFront]: a
+ * 5-second notice, then the tab comes forward) and never clicks until it is.
  */
 internal class ScrollClickRun(
     private val pointer: PointerDevice,
@@ -59,6 +61,7 @@ internal class ScrollClickRun(
         pages: StateFlow<PageReading?>,
         setScrolling: (Boolean) -> Unit,
         texts: TextClicker? = null,
+        bringToFront: () -> Unit = {},
         onProgress: (ScrollClickProgress) -> Unit,
     ): RunOutcome {
         var clicks = 0L
@@ -97,12 +100,6 @@ internal class ScrollClickRun(
                         placedAt = null
                         report(if (page.video == PageVideo.Playing) ScrollClickPhase.WatchingVideo else ScrollClickPhase.VideoNeedsPlay)
                     }
-                    !page.focused -> {
-                        // The user may well move the pointer to bring Chrome forward.
-                        heldMillis = 0
-                        placedAt = null
-                        report(ScrollClickPhase.WaitingForChrome)
-                    }
                     !page.atBottom -> {
                         // More content arrived, so this wasn't the end after all.
                         heldMillis = 0
@@ -129,18 +126,21 @@ internal class ScrollClickRun(
                 var waited = 0L
                 while (waited < (step.delayMillis ?: 0)) {
                     safetyStop()?.let { return it }
-                    if (pages.value?.focused != false) waited += CHECK_MILLIS
+                    waited += CHECK_MILLIS
                     delay(CHECK_MILLIS)
                 }
-                // Never into another app: with Chrome away, wait for it to come back.
-                while (pages.value?.focused == false) {
-                    safetyStop()?.let { return it }
-                    placedAt = null
-                    report(ScrollClickPhase.WaitingForChrome, number)
-                    delay(CHECK_MILLIS)
+                val text = step.text?.takeIf { it.isNotBlank() }
+                if (text == null || texts == null) {
+                    // A screen-spot click, never into another app or tab: ask for the page in front, then wait for it.
+                    if (pages.value?.focused == false) bringToFront()
+                    while (pages.value?.focused == false) {
+                        safetyStop()?.let { return it }
+                        placedAt = null
+                        report(ScrollClickPhase.WaitingForChrome, number)
+                        delay(CHECK_MILLIS)
+                    }
                 }
                 safetyStop()?.let { return it }
-                val text = step.text?.takeIf { it.isNotBlank() }
                 if (text != null && texts != null) {
                     // Chrome finds the button wherever it is; it may appear only after a video ends.
                     val request = texts.request(text)
@@ -150,7 +150,7 @@ internal class ScrollClickRun(
                             texts.clear()
                             return it
                         }
-                        if (pages.value?.focused != false) looked += CHECK_MILLIS
+                        looked += CHECK_MILLIS
                         if (looked >= BUTTON_WAIT_MILLIS) {
                             texts.clear()
                             return RunOutcome.ButtonNotFound
@@ -175,7 +175,7 @@ internal class ScrollClickRun(
                 val page = pages.value
                 // A video starting means the click did something, whatever else stayed the same.
                 if (page != null && page.video != PageVideo.None) break
-                if (page != null && page.focused) {
+                if (page != null) {
                     if (!page.atBottom || page.signature != signatureBefore) break
                     waitedMillis += CHECK_MILLIS
                     if (waitedMillis >= PAGE_CHANGE_TIMEOUT_MILLIS) return RunOutcome.PageUnchanged
@@ -192,7 +192,7 @@ internal class ScrollClickRun(
         /** Late-loading content can extend the page, so the bottom has to stay the bottom this long. */
         const val BOTTOM_HOLD_MILLIS = 2_000L
 
-        /** How long a button step waits for its button to appear, counting only while Chrome is in front. */
+        /** How long a button step waits for its button to appear. */
         const val BUTTON_WAIT_MILLIS = 30_000L
 
         /** A click that changes nothing for this long won't: stop rather than keep clicking a dead end. */

@@ -5,6 +5,11 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Every browser routine runs in the background:** DGS e-learning, OLP, MarineSamraj and scroll and click keep going
+  in their own tab while you work elsewhere, like Sagar Mein Yog. Start each with its tab selected. Scroll and click
+  brings the page to the front, after a 5-second notice, only for a click at a picked screen spot.
+- **DGS without the "debugging this browser" bar:** DGS first tries a plain click on course links and Next. Only if
+  that moves nothing does it use Chrome input, which shows that bar. Reload AutoPilot Page Helper (version 1.18.0).
 - **Sagar Mein Yog profile name:** the name read from the course site no longer includes the avatar's initials
   ("JN Jagdeep Naik" becomes "Jagdeep Naik"). Reload AutoPilot Page Helper (version 1.17.1).
 - **All AMC items in AMC sync:** the account, Q&A databases, AMC website, admin pages and run logs moved there from

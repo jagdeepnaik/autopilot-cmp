@@ -2,14 +2,20 @@ let oceanSession = null;
 let oceanTab = null;
 async function oceanAuthorized(sender) {
   const current = command?.enabled ? command.oceanTG : null;
-  if (!current) { oceanSession = null; oceanTab = null; return null; }
+  if (!current) { oceanSession = null; oceanTab = null; releaseAwakeTab('ocean'); return null; }
+  if (oceanSession !== current.session) { oceanSession = current.session; oceanTab = null; }
   const tab = sender.tab;
-  if (!tab || tab.id !== await activeTabId()) return null;
+  if (!tab) return null;
   let url; try { url = new URL(sender.url); } catch { return null; }
   if (url.origin !== 'https://app1.oceantg.com') return null;
+  // Once bound, the run follows its own tab, in front or in the background (owner request, 3 December 2026).
+  if (oceanTab !== null) return oceanTab === tab.id ? current : null;
+  // The run binds the tab that is selected, with Chrome in front, when it starts.
+  if (tab.id !== await activeTabId()) return null;
   const focused = await chrome.windows.getLastFocused();
-  if (!focused.focused || (oceanTab !== null && oceanTab !== tab.id)) return null;
-  oceanSession = current.session; oceanTab = tab.id;
+  if (!focused.focused) return null;
+  oceanTab = tab.id;
+  keepTabAwake('ocean', tab.id, 'oceanWake');
   return current;
 }
 chrome.runtime.onMessage.addListener((message, sender, respond) => {

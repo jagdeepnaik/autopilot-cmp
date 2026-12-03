@@ -125,8 +125,12 @@ fun HelpScreen(
                 "Before a quiz or assessment is answered, a notice says the course comes to the front in 5 seconds.",
                 "Keep the course alone in its own window. Don't minimise it or switch tabs inside it.",
                 "Allow notifications from the browser so you see the notice.")
-            Topic("DGS e-learning", "Chrome or Edge only. Keep the course tab in front while it runs.")
-            Topic("OLP, MarineSamraj and scroll and click", "Keep the routine's tab selected while it runs.")
+            Topic("DGS e-learning", "Chrome or Edge only. Select the course tab, then start the routine.",
+                "After that the tab can stay in the background. Keep it open.",
+                "If a plain click doesn't move the page, Chrome may show \"started debugging this browser\" while AutoPilot clicks.")
+            Topic("OLP and MarineSamraj", "Select the routine's tab, then start it. After that it can stay in the background.")
+            Topic("Scroll and click", "Scrolling, videos and button-text steps run in the background.",
+                "A click at a picked screen spot needs the page in front: a notice says it comes to the front in 5 seconds, then it does.")
 
             Title("Troubleshooting")
             Topic("Not connected", "Check AutoPilot is open, the extension is turned on, and press reload on it.")

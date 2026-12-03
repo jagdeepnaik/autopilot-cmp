@@ -154,5 +154,7 @@
     }
     finally {busy = false;}
   }
+  // The worker's once-a-second wake-up keeps the run going while the tab is in the background.
+  chrome.runtime.onMessage?.addListener((message) => { if (message?.type === 'marineSamrajWake') tick(); return false; });
   const timer = setInterval(tick, 1000); tick();
 })();

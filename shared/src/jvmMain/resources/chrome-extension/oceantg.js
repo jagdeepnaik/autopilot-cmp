@@ -53,5 +53,7 @@
   // Keep asking briefly even when the page is unchanged: the app can publish the next action
   // just after it handles this page's previous reading.
   async function tick() { const hello=await chrome.runtime.sendMessage({type:'oceanHello'}).catch(()=>null); if(!hello?.session) { session=null; return; } session=hello.session; const value=reading(), encoded=JSON.stringify(value), now=Date.now(); if(encoded!==last || now-lastSentAt>=1500) { last=encoded; lastSentAt=now; const reply=await chrome.runtime.sendMessage({type:'oceanReading',session,document:documentId,reading:value}).catch(()=>null); if(reply?.session===session) execute(reply.action); } }
+  // The worker's once-a-second wake-up keeps the run going while the tab is in the background.
+  chrome.runtime.onMessage?.addListener((message) => { if (message?.type === 'oceanWake') tick(); return false; });
   setInterval(tick, 1000); tick();
 })();

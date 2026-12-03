@@ -186,6 +186,15 @@ The script sends a `tick` every 700 ms while active and less frequently while id
 
 ### `background.js`
 
+**Every routine in the background (1.18.0, owner request, 3 December 2026).** DGS, OLP, MarineSamraj and scroll and
+click each bind the tab selected when the run starts, then follow that tab whether or not it is in front.
+`keepTabAwake(key, tabId, type)` sends the routine's wake message (`dgsWake`, `oceanWake`, `marineSamrajWake`,
+`scrollWake`) to every frame of the bound tab each second, because Chrome slows a hidden tab's own timers, and turns
+off auto-discard for the run. Scroll and click scrolls on a timer when the tab is hidden (no animation frames there)
+and reports `focused` only when its tab is the selected tab of the Chrome window in front. Before a click at a picked
+screen spot the app raises `frontRequest`; `bringTabToFront` shows a 5-second notice, then selects the tab and focuses
+its window, and reports `pageFront`. Button-text steps click inside the page and need no front.
+
 [`background.js`](../../../shared/src/jvmMain/resources/chrome-extension/background.js) is the Manifest V3 service worker for the shared channel. It:
 
 - long-polls the app;
@@ -333,7 +342,7 @@ Assessments in this channel remain manual. The script deliberately does not inve
 
 ### `dgs-elearning-background.js`
 
-[`dgs-elearning-background.js`](../../../shared/src/jvmMain/resources/chrome-extension/dgs-elearning-background.js) verifies the DGS origin, active tab, session, page, request and permitted action before returning a DGS command. It reports `dgsReading`, `dgsBrowserAction` and validated click events to the app.
+[`dgs-elearning-background.js`](../../../shared/src/jvmMain/resources/chrome-extension/dgs-elearning-background.js) verifies the DGS origin, bound tab, session, page, request and permitted action before returning a DGS command. The run binds the tab selected when it starts; after that the tab may be in the background (1.18.0). It reports `dgsReading`, `dgsBrowserAction` and validated click events to the app.
 
 ### `dgs-browser-clicks.js`
 

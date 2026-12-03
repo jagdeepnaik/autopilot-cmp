@@ -150,6 +150,8 @@ internal data class HelperCommand(
     val clickRequest: Long = 0,
     /** Monotonic request for the extension to focus Chrome when a routine starts. */
     val focusBrowserRequest: Long = 0,
+    /** During a scroll and click run: bring the run's tab to the front (after a 5-second notice) for a screen-spot click. */
+    val frontRequest: Long = 0,
     /** Always false; retained until older installed extensions have been reloaded. */
     val course: Boolean = false,
     val courseAutomation: CourseCommand? = null,
@@ -416,6 +418,7 @@ class PageController(
     private var lastPublished: String? = null
     private var textRequest = 0L
     private var focusBrowserRequest = 0L
+    private var frontRequest = 0L
     private var pendingText: String? = null
     private var courseAutomation: CourseAutomationSession? = null
     private var oceanTG: OceanTGSession? = null
@@ -771,6 +774,11 @@ class PageController(
                 pages = pageReading,
                 setScrolling = ::setRunScrolling,
                 texts = textClicks,
+                bringToFront = {
+                    frontRequest = maxOf(now(), frontRequest + 1)
+                    live.log(LiveSource.Chrome) { "Bringing the page to the front in 5 seconds to click" }
+                    publish()
+                },
                 onProgress = { progress ->
                     val previous = (state.value.activity as? PageActivity.ScrollClick)?.progress
                     if (progress.clicks > clicks) {
@@ -1051,6 +1059,10 @@ class PageController(
                 runLog.event(RunLogSource.Click, "click.text", mapOf("request" to event.request, "current" to (event.request == textRequest)))
                 if (event.request == textRequest) textClicks.done.value = textRequest
             }
+            "pageFront" -> {
+                runLog.event(RunLogSource.Extension, "extension.pageFront", mapOf("request" to event.request, "success" to event.success), if (event.success) RunLogLevel.Info else RunLogLevel.Warn)
+                live.log(LiveSource.Chrome) { if (event.success) "The page is in front" else "Couldn't bring the page forward; select its tab" }
+            }
             "browserFocus" -> {
                 runLog.event(RunLogSource.Extension, "extension.browserFocus", mapOf("success" to event.success), if (event.success) RunLogLevel.Info else RunLogLevel.Warn)
                 live.log(LiveSource.Chrome) {
@@ -1209,6 +1221,7 @@ class PageController(
             clickText = pendingText.takeIf { activity is PageActivity.ScrollClick },
             clickRequest = textRequest,
             focusBrowserRequest = focusBrowserRequest,
+            frontRequest = frontRequest.takeIf { activity is PageActivity.ScrollClick } ?: 0,
             course = false,
             dgs = dgsSession?.command,
             courseAutomation = courseAutomation?.let {

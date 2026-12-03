@@ -1004,6 +1004,11 @@ class PageControllerTest {
         page(atBottom = true, focused = false)
         advanceTimeBy(60_000)
         assertTrue(desktop.clicks.isEmpty())
+        // Scrolling went on in the background; only the screen-spot click asks for the page in front, once.
+        assertTrue(lastCommand().frontRequest > 0, "Asks the extension to bring the page forward")
+        val asked = lastCommand().frontRequest
+        advanceTimeBy(10_000)
+        assertEquals(asked, lastCommand().frontRequest)
         page(atBottom = true, focused = true)
         advanceTimeBy(2_200)
         assertEquals(1, desktop.clicks.size)

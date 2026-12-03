@@ -16,6 +16,8 @@ let lastPage = null; // what the app last heard about the page being scrolled
 let handledTextRequest = 0; // the last "click the button with this text" request carried out
 let textClickInFlight = false;
 let handledFocusRequest = 0;
+let scrollTab = null; // the tab a scroll and click run started in; it keeps running there in the background
+let handledFrontRequest = 0;
 const frames = new Map(); // "tabId:frameId" -> scroll, video and requested-text state
 
 const sleep = (millis) => new Promise((resolve) => setTimeout(resolve, millis));
@@ -57,7 +59,15 @@ function applyCommand(next) {
     handledFocusRequest = focusRequest;
     focusChromeOnLinux();
   }
-  if (!next || !next.autoRun) lastPage = null;
+  if (!next || !next.autoRun) { lastPage = null; scrollTab = null; releaseAwakeTab("scroll"); }
+  const frontRequest = Number(next?.frontRequest ?? 0);
+  if (next?.autoRun && frontRequest > handledFrontRequest && scrollTab !== null) {
+    handledFrontRequest = frontRequest;
+    const tabId = scrollTab;
+    bringTabToFront(tabId, "AutoPilot · Scroll and click", "Bringing the page to the front in 5 seconds to click.")
+      .then(async (success) => { report({ type: "pageFront", request: frontRequest, success }); if (lastPage) reportPage({ ...lastPage, focused: await tabInFront(tabId) }); });
+  }
+  if (next && frontRequest < handledFrontRequest) handledFrontRequest = 0;
   // A restarted app counts its requests from the start again.
   if (next && (next.clickRequest ?? 0) < handledTextRequest) handledTextRequest = 0;
 }
@@ -80,6 +90,66 @@ async function focusChromeOnLinux() {
   } catch {
     report({ type: "browserFocus", success: false });
   }
+}
+
+// Routines run in a background tab (owner request, 3 December 2026). Each routine binds the tab it starts in; while it
+// runs, the worker wakes that tab every second (Chrome slows a hidden tab's own timers to once a minute) and keeps
+// Chrome from discarding it. key -> { tabId, type }.
+const awakeTabs = new Map();
+let awakeTimer = null;
+let awakeInFlight = new Set();
+function keepTabAwake(key, tabId, type) {
+  const current = awakeTabs.get(key);
+  if (current?.tabId === tabId && current.type === type) return;
+  if (current) releaseAwakeTab(key);
+  awakeTabs.set(key, { tabId, type });
+  try { chrome.tabs.update(tabId, { autoDiscardable: false })?.catch?.(() => {}); } catch {}
+  if (awakeTimer === null) awakeTimer = setInterval(wakeAwakeTabs, 1000);
+}
+function releaseAwakeTab(key) {
+  const current = awakeTabs.get(key);
+  if (!current) return;
+  awakeTabs.delete(key);
+  if (![...awakeTabs.values()].some((entry) => entry.tabId === current.tabId)) {
+    try { chrome.tabs.update(current.tabId, { autoDiscardable: true })?.catch?.(() => {}); } catch {}
+  }
+  if (awakeTabs.size === 0 && awakeTimer !== null) { clearInterval(awakeTimer); awakeTimer = null; }
+}
+function wakeAwakeTabs() {
+  for (const [key, { tabId, type }] of awakeTabs) {
+    if (awakeInFlight.has(key)) continue; // A busy tab answers late; don't pile up wake-ups.
+    awakeInFlight.add(key);
+    // Every frame of the tab: a routine's page or player can sit in an iframe.
+    Promise.race([chrome.tabs.sendMessage(tabId, { type }), sleep(5000)])
+      .catch(() => {}).finally(() => awakeInFlight.delete(key));
+  }
+}
+chrome.tabs.onRemoved?.addListener((tabId) => {
+  for (const [key, entry] of [...awakeTabs]) if (entry.tabId === tabId) releaseAwakeTab(key);
+});
+
+// The selected tab of the window Chrome last focused, and Chrome in front: a mouse click at a screen spot lands there.
+async function tabInFront(tabId) {
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (!tab.active) return false;
+    const window = await chrome.windows.getLastFocused();
+    return window.focused === true && window.id === tab.windowId && window.state !== 'minimized';
+  } catch { return false; }
+}
+
+// Brings a routine's tab to the front after a 5-second notice (the screen-spot click of scroll and click).
+async function bringTabToFront(tabId, title, message) {
+  const id = `autopilot-front-${tabId}`;
+  try { chrome.notifications?.create(id, { type: 'basic', iconUrl: 'icon-128.png', title, message, priority: 2 }, () => void chrome.runtime.lastError); } catch {}
+  await sleep(5000);
+  try { chrome.notifications?.clear(id, () => void chrome.runtime.lastError); } catch {}
+  try {
+    const tab = await chrome.tabs.update(tabId, { active: true });
+    const window = await chrome.windows.get(tab.windowId);
+    await chrome.windows.update(tab.windowId, window.state === 'minimized' ? { state: 'normal', focused: true } : { focused: true });
+    return true;
+  } catch { return false; }
 }
 
 async function activeTabId() {
@@ -129,19 +199,24 @@ function pageSignature(tabId) {
 // Only the frame being scrolled speaks for the page; the top frame does when nothing scrolls.
 async function reportPageFrom(tabId, frameId, scroller, reading, video) {
   if (!reading || frameId !== (scroller ? scroller.frameId : 0)) return;
-  const window = await chrome.windows.getLastFocused();
   const progress = `${reading.scrollPosition ?? 0}|${frameEntries(tabId).sort((a,b) => a.frameId-b.frameId).map(f => `${f.frameId}:${f.mediaPosition ?? ""}`).join("|")}`;
   // Player state of the first frame with a watched video (run log only).
   const videoDetail = frameEntries(tabId).sort((a, b) => a.frameId - b.frameId).find((f) => f.videoDetail)?.videoDetail ?? null;
-  const page = { progress, focused: window.focused, atBottom: reading.atBottom, signature: pageSignature(tabId), video, videoDetail };
+  // "focused": a mouse click at the picked spot would land on this page. Scrolling and videos don't need it.
+  const page = { progress, focused: await tabInFront(tabId), atBottom: reading.atBottom, signature: pageSignature(tabId), video, videoDetail };
   if (JSON.stringify(page) !== JSON.stringify(lastPage)) reportPage(page);
 }
 
 async function onTick(message, sender) {
   const tabId = sender.tab?.id;
   const frameId = sender.frameId ?? 0;
-  const active = tabId !== undefined && tabId === (await activeTabId());
-  if (!command || !command.enabled || !active) return { enabled: false };
+  if (!command || !command.enabled || tabId === undefined) return { enabled: false };
+  if (command.autoRun) {
+    // A run binds the tab it starts in, then keeps going there while you work elsewhere.
+    if (scrollTab === null && tabId === (await activeTabId())) scrollTab = tabId;
+    if (tabId !== scrollTab) return { enabled: false };
+    keepTabAwake("scroll", tabId, "scrollWake");
+  } else if (tabId !== (await activeTabId())) return { enabled: false };
   frames.set(`${tabId}:${frameId}`, {
     tabId, frameId, area: message.area, video: message.video, videoDetail: message.videoDetail ?? null,
     content: message.reading?.content, mediaPosition: message.reading?.mediaPosition, textRank: message.textRank ?? null, at: Date.now(),
@@ -195,9 +270,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 });
 
 // Pages report only every so often, and the app must hear at once when Chrome leaves the front.
-chrome.windows.onFocusChanged.addListener((windowId) => {
-  if (lastPage) reportPage({ ...lastPage, focused: windowId !== chrome.windows.WINDOW_ID_NONE });
-});
+async function reportFront() {
+  if (!lastPage) return;
+  const focused = scrollTab !== null ? await tabInFront(scrollTab) : (await chrome.windows.getLastFocused()).focused === true;
+  if (lastPage && focused !== lastPage.focused) reportPage({ ...lastPage, focused });
+}
+chrome.windows.onFocusChanged.addListener(() => { reportFront().catch(() => {}); });
+chrome.tabs.onActivated?.addListener(() => { reportFront().catch(() => {}); });
 
 // Chrome stops an idle worker after about 30 seconds, and a waiting fetch doesn't count as activity.
 // Any extension API call does, so this keeps the link to the app alive between key presses.

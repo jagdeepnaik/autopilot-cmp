@@ -249,7 +249,16 @@
     return pressPlayControl(roots) ? "playing" : "none";
   }
 
-  function scrollStep(time) {
+  // A hidden tab gets no animation frames, so scrolling steps on a timer there, and on the worker's wake-ups
+  // once Chrome slows that timer down (the run goes on in a background tab).
+  const nextFrame = (step) => document.hidden ? setTimeout(() => step(performance.now()), 250) : requestAnimationFrame(step);
+  let stepScheduled = false;
+  function scheduleScroll() {
+    if (stepScheduled) return;
+    stepScheduled = true;
+    nextFrame((time) => { stepScheduled = false; scrollStep(time); });
+  }
+  function scrollStep(time, schedule = true) {
     if (!settings.enabled || !settings.scrolling || !scroller) {
       lastFrameTime = null;
       carry = 0;
@@ -269,7 +278,7 @@
       } else if (time - lastMovedAt >= CANNOT_SCROLL_MILLIS) {
         cannotScroll = true;
       }
-      carry += (settings.pixelsPerSecond * (time - lastFrameTime)) / 1000;
+      carry += (settings.pixelsPerSecond * Math.min(1500, Math.max(0, time - lastFrameTime))) / 1000;
       const whole = Math.floor(carry);
       if (whole > 0) {
         // A running target, because a browser zoom can round away a small step every time, and
@@ -281,10 +290,18 @@
       }
     }
     lastFrameTime = time;
-    requestAnimationFrame(scrollStep);
+    if (schedule) scheduleScroll();
   }
 
-  async function tick() {
+  let ticking = false;
+  async function tick(reschedule = true) {
+    if (ticking) { if (reschedule) setTimeout(tick, ACTIVE_TICK_MILLIS); return; }
+    ticking = true;
+    try { await tickOnce(); } finally { ticking = false; }
+    if (reschedule && chrome.runtime?.id) setTimeout(tick, settings.enabled ? ACTIVE_TICK_MILLIS : IDLE_TICK_MILLIS);
+  }
+
+  async function tickOnce() {
     let area = 0;
     let reading = null;
     let video = "none";
@@ -311,11 +328,17 @@
     }
     const wasScrolling = settings.enabled && settings.scrolling;
     settings = response || { enabled: false };
-    if (settings.enabled && settings.scrolling && !wasScrolling) requestAnimationFrame(scrollStep);
-    setTimeout(tick, settings.enabled ? ACTIVE_TICK_MILLIS : IDLE_TICK_MILLIS);
+    if (settings.enabled && settings.scrolling && !wasScrolling) scheduleScroll();
   }
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (message.type === "scrollWake") {
+      // The worker's once-a-second wake-up while the run's tab is in the background.
+      tick(false).then(() => {
+        if (document.hidden && settings.enabled && settings.scrolling) { scrollStep(performance.now(), false); scheduleScroll(); }
+      });
+      return;
+    }
     if (message.type === "clickText") {
       // Found again at the moment of clicking, so it's still there and still enabled.
       const match = findButton([message.text], allRoots());

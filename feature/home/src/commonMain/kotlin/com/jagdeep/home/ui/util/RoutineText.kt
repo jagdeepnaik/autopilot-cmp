@@ -74,7 +74,7 @@ internal fun pauseLabel(reason: PauseReason): String = when (reason) {
 
 internal fun scrollClickDetail(progress: ScrollClickProgress): String = when (progress.phase) {
     ScrollClickPhase.ReadingPage -> "Reading the page. If this stays, refresh the page in Chrome."
-    ScrollClickPhase.WaitingForChrome -> "Bring Chrome to the front to continue. ${clicksLabel(progress.clicks)} so far."
+    ScrollClickPhase.WaitingForChrome -> "Bringing the page to the front to click. ${clicksLabel(progress.clicks)} so far."
     ScrollClickPhase.Scrolling -> "Scrolling to the bottom. ${clicksLabel(progress.clicks)} so far."
     ScrollClickPhase.WatchingVideo -> "Playing a video. It carries on when the video ends."
     ScrollClickPhase.VideoNeedsPlay -> "Press play on the video in Chrome. It carries on when the video ends."

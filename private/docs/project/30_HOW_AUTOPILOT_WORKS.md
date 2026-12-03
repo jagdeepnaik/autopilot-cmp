@@ -327,9 +327,9 @@ This stops **web pages** from driving the app. It doesn't stop **another program
 
 ## 8. The Chrome extension
 
-The files are in `shared/src/jvmMain/resources/chrome-extension/` and ship inside the app (version **1.16.1**, "AutoPilot Page Helper"). At every start the app writes them to `~/.autopilot/extensions/chrome/`, rewriting only changed files, and Chrome loads them from there as an unpacked extension. After an update, press reload on the extension in `chrome://extensions`; Settings shows the bundled and running versions.
+The files are in `shared/src/jvmMain/resources/chrome-extension/` and ship inside the app (version **1.18.0**, "AutoPilot Page Helper"). At every start the app writes them to `~/.autopilot/extensions/chrome/`, rewriting only changed files, and Chrome loads them from there as an unpacked extension. After an update, press reload on the extension in `chrome://extensions`; Settings shows the bundled and running versions.
 
-**Permissions:** `alarms`; `debugger`, used only for DGS navigation (it attaches to the bound, foreground DGS tab for one pending request, then detaches, and is never used to read pages or network traffic), never for Sagar Mein Yog (owner decision, 2 December 2026); `scripting`, used only to put `course-automation.js` back into an open sagarmeinyog.com tab whose copy was cut off (see [reloading the extension](#reloading-the-extension)); and `host_permissions` for `127.0.0.1:47613` and `sagarmeinyog.com` only. `content.js` runs on all pages, because Scroll and click works on whichever page you use; the course scripts run only on their sites (sagarmeinyog.com, DGS and its YouTube embeds). A test confirms the only address in the scripts is the local one.
+**Permissions:** `alarms`; `debugger`, used only for DGS navigation when a plain in-page click moved nothing (it attaches to the bound DGS tab for one pending request, then detaches, and is never used to read pages or network traffic; Chrome shows "started debugging this browser" while it is attached), never for Sagar Mein Yog (owner decision, 2 December 2026); `scripting`, used only to put `course-automation.js` back into an open sagarmeinyog.com tab whose copy was cut off (see [reloading the extension](#reloading-the-extension)); and `host_permissions` for `127.0.0.1:47613` and `sagarmeinyog.com` only. `content.js` runs on all pages, because Scroll and click works on whichever page you use; the course scripts run only on their sites (sagarmeinyog.com, DGS and its YouTube embeds). A test confirms the only address in the scripts is the local one.
 
 ### Two scripts, two roles
 
@@ -591,7 +591,8 @@ At start-up and when Settings opens, the desktop and Android apps ask AMC's publ
 `DgsSession` reads DGS e-books (dgsstcwlms.aduacademy.in) until the study-time target:
 
 - It opens the course chosen in the app's popup, scrolls each page slowly (at least 30 seconds a page), watches videos to their real end, and presses Next. When the book is finished and time remains, it starts again from the first page.
-- Course links and the e-book's Next button need real input, so the extension uses Chrome-native input through the `debugger` permission, attached only for that request.
+- Course links and the e-book's Next button: the extension first makes a plain in-page click and waits up to 5 seconds for the page to change. Only if nothing changes does it use Chrome-native input through the `debugger` permission, attached only for that request, and keeps using it for that kind of click for the rest of the page (1.18.0, owner request, 3 December 2026: the plain click avoids Chrome's "debugging this browser" bar).
+- The run binds the DGS tab selected when it starts and then runs there in the background too.
 - Active study time is saved per DGS user and course in `autopilot.db`. It's an estimate, separate from DGS's official credit. Login, verification, unsupported videos and pages that don't change pause the run.
 
 ## 10. Scroll and click, step by step

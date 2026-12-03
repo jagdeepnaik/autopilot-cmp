@@ -37,6 +37,7 @@ internal data class DgsReading(
     val scroll: Double = 0.0,
     val videos: List<DgsVideoProgress> = emptyList(),
     val ready: Boolean = false,
+    /** The run's bound tab sent this. Since extension 1.18.0 that tab may be in the background. */
     val focused: Boolean = false,
     val atBottom: Boolean = false,
     val next: Boolean? = null,
@@ -77,7 +78,7 @@ data class DgsProgress(
     val courseName: String? = null,
 )
 
-/** Real foreground time only. Missing snapshots, verification, page loads and blocked videos earn no local time. */
+/** Time the run drove the bound DGS tab (in front or in the background). Missing snapshots, verification, page loads and blocked videos earn no local time. */
 internal class DgsSession(val session: String, private val routine: DgsELearningRoutine, private val nativeClicks: Boolean = false) {
     var progress = DgsProgress(baselineHours=routine.creditedHours,requiredHours=routine.requiredHours); private set
     var completed = false; private set
@@ -150,7 +151,7 @@ internal class DgsSession(val session: String, private val routine: DgsELearning
         progress=progress.copy(detail=message,needsAttention=true)
     }
 
-    fun stale() { action = "pause"; lastAt = null; previousActive = false; lastUsable=false; progress = progress.copy(detail = "Waiting for the DGS page. Keep its tab in front.", needsAttention = true) }
+    fun stale() { action = "pause"; lastAt = null; previousActive = false; lastUsable=false; progress = progress.copy(detail = "Waiting for the DGS page. Keep its tab open.", needsAttention = true) }
 
     fun read(value: DgsReading, now: Long) {
         if (value.session != session || completed) return
@@ -185,7 +186,7 @@ internal class DgsSession(val session: String, private val routine: DgsELearning
         action = "pause"
         if (!usable) {
             bottomAt = null
-            progress = progress.copy(detail = value.problem ?: if (!value.focused) "Bring the DGS course tab to the front." else "Sign in, choose your course and open E-BOOK.", needsAttention = true)
+            progress = progress.copy(detail = value.problem ?: if (!value.focused) "Select the DGS course tab to start." else "Sign in, choose your course and open E-BOOK.", needsAttention = true)
             return
         }
         if (page != value.page) {

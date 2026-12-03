@@ -24,9 +24,46 @@
     if(video.playbackRate!==speed) { try { video.playbackRate=speed; } catch {} }
     if(video.paused) { try { await video.play(); } catch {} }
   }
+  // Plain in-page clicks need no Chrome input, so Chrome shows no "debugging this browser" bar (owner request,
+  // 3 December 2026). If one changes nothing, this kind of click uses Chrome input for the rest of the page's life.
+  const plainFailed=new Set();
+  function pageChanged(command,path) {
+    if(location.pathname!==path) return true;
+    try { return collect().reading.page!==command.page; } catch { return false; }
+  }
+  async function plainClick(node,command,frame) {
+    const kind=command.action==='selectCourse'?'course':'page';
+    if(plainFailed.has(kind) || !node?.isConnected || (frame && !frame.isConnected)) return false;
+    const path=location.pathname;
+    syntheticClick(node);
+    for(let waited=0;waited<5000;waited+=250) {
+      await new Promise(resolve=>setTimeout(resolve,250));
+      if(pageChanged(command,path)) {
+        diagnostic('Plain click worked');
+        await chrome.runtime.sendMessage({type:'dgsPlainClicked',session:command.session,request:command.request}).catch(()=>null);
+        return true;
+      }
+    }
+    plainFailed.add(kind);
+    diagnostic('Plain click changed nothing; using Chrome input');
+    return false;
+  }
+  function syntheticClick(node) {
+    // DGS controls can listen to press/release as well as click. Follow the ordinary mouse sequence.
+    const win=node.ownerDocument.defaultView;
+    const rect=node.getBoundingClientRect();
+    const details={bubbles:true,cancelable:true,view:win,button:0,detail:1,clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2,pointerType:"mouse"};
+    for(const type of ['pointerdown','mousedown','pointerup','mouseup']) {
+      if(!node.isConnected) return;
+      const EventType=type.startsWith('pointer') ? win.PointerEvent : win.MouseEvent;
+      node.dispatchEvent(new EventType(type,{...details,buttons:type.endsWith('down')?1:0}));
+    }
+    if(node.isConnected) node.dispatchEvent(new win.MouseEvent("click",{...details,buttons:0}));
+  }
   async function clickControl(node,command,frame=null) {
     if(command?.action==='selectCourse') observedCourseName=command.courseLabel || '';
     if(command?.browserClicks) {
+      if(await plainClick(node,command,frame)) return;
       await chrome.runtime.sendMessage({type:'dgsBrowserClick',session:command.session,request:command.request,page:command.page,action:command.action,courseId:command.courseId,courseLabel:command.courseLabel,path:location.pathname,viewportHeight:window.innerHeight});
       return;
     }
@@ -45,16 +82,7 @@
       await chrome.runtime.sendMessage({type:'dgsClick',session:command.session,request:command.request,page:command.page,action:command.action,courseId:command.courseId,courseLabel:command.courseLabel,path:location.pathname,x,y});
       return;
     }
-    // DGS controls can listen to press/release as well as click. Follow the ordinary mouse sequence.
-    const win=node.ownerDocument.defaultView;
-    const rect=node.getBoundingClientRect();
-    const details={bubbles:true,cancelable:true,view:win,button:0,detail:1,clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2,pointerType:"mouse"};
-    for(const type of ['pointerdown','mousedown','pointerup','mouseup']) {
-      if(!node.isConnected) return;
-      const EventType=type.startsWith('pointer') ? win.PointerEvent : win.MouseEvent;
-      node.dispatchEvent(new EventType(type,{...details,buttons:type.endsWith('down')?1:0}));
-    }
-    if(node.isConnected) node.dispatchEvent(new win.MouseEvent("click",{...details,buttons:0}));
+    syntheticClick(node);
   }
   function enabled(n) {
     if(!n) return null;
@@ -135,7 +163,7 @@
       const cmd=await chrome.runtime.sendMessage({type:'dgsTick',reading:{...value.reading,path:location.pathname},source:value.source});
       lastCommand=cmd;
       diagnostic(cmd ? 'Command: '+cmd.action : 'Waiting for an authorized app command');
-      if(cmd?.action==='selectCourse' && location.pathname==='/form/studenthome' && document.visibilityState==='visible' && cmd.page===value.reading.page) {
+      if(cmd?.action==='selectCourse' && location.pathname==='/form/studenthome' && cmd.page===value.reading.page) {
         const choice=value.reading.courses?.find(c=>c.id===cmd.courseId && c.label===cmd.courseLabel && c.available);
         const key=cmd.session+':'+cmd.selectionRequest+':'+cmd.courseId+':'+cmd.page;
         if(choice && lastAction!==key) {
@@ -146,7 +174,7 @@
         }
         return;
       }
-      if(!cmd || !value.reading.ready || document.visibilityState!=='visible') { restoreRates(); lastScroll=0; return; }
+      if(!cmd || !value.reading.ready) { restoreRates(); lastScroll=0; return; }
       if(session!==cmd.session || lastPage!==value.reading.page) {session=cmd.session;lastPage=value.reading.page;lastAction=null;lastScroll=0;ended=new WeakSet();restoreRates();value.root.scrollTop=0;return;}
       if(cmd.page!==value.reading.page) return;
       if(value.source && cmd.media==='ended') ended.add(value.media);
@@ -154,7 +182,7 @@
         if(value.media) value.media.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
         if(value.video && !value.video.ended) { await play(value.video,cmd.playbackSpeed); lastScroll=0; return; }
         if(value.media && !ended.has(value.media)) { lastScroll=0; return; }
-        const now=performance.now(), delta=lastScroll?Math.min(700,now-lastScroll):0; lastScroll=now;
+        const now=performance.now(), delta=lastScroll?Math.min(1500,now-lastScroll):0; lastScroll=now;
         value.root.scrollTop+=Math.max(0,delta)*Math.min(400,Math.max(10,cmd.pixelsPerSecond))/1000;
       } else {
         lastScroll=0;
@@ -165,11 +193,16 @@
       }
     } catch(error) { const message=String(error?.message || error); if(message!==lastError) { lastError=message; console.warn("[AutoPilot DGS]",message); } } finally {busy=false;}
   }
+  chrome.runtime.onMessage?.addListener((message)=>{
+    // The worker's once-a-second wake-up keeps the run going while the tab is in the background.
+    if(message?.type==='dgsWake') tick();
+    return false;
+  });
   chrome.runtime.onMessage?.addListener((message,_sender,respond)=>{
     if(message.type!=='dgsResolveClick' || youtube || window!==window.top) return false;
     const cmd=lastCommand;
     if(message.action==='selectCourse') {
-      if(!cmd?.browserClicks || cmd.action!=='selectCourse' || message.session!==cmd.session || message.request!==cmd.request || message.page!==cmd.page || message.courseId!==cmd.courseId || message.courseLabel!==cmd.courseLabel || location.pathname!=='/form/studenthome' || document.visibilityState!=='visible') {respond(null);return false;}
+      if(!cmd?.browserClicks || cmd.action!=='selectCourse' || message.session!==cmd.session || message.request!==cmd.request || message.page!==cmd.page || message.courseId!==cmd.courseId || message.courseLabel!==cmd.courseLabel || location.pathname!=='/form/studenthome') {respond(null);return false;}
       const value=collect();
       const choice=value.reading.courses?.find(c=>c.available && c.id===cmd.courseId && c.label===cmd.courseLabel);
       const row=[...document.querySelectorAll('fieldset[data-bc] div[data-bcc][data-scc]')].find(n=>n.getAttribute('data-scc')===choice?.id);
@@ -180,7 +213,7 @@
       respond({session:cmd.session,request:cmd.request,page:cmd.page,x:r.left+r.width/2,y:r.top+r.height/2,width:window.innerWidth,height:window.innerHeight});
       return false;
     }
-    if(!cmd?.browserClicks || message.session!==cmd.session || message.request!==cmd.request || message.page!==cmd.page || message.action!==cmd.action || !['next','first'].includes(message.action) || location.pathname!=='/form/ebook' || document.visibilityState!=='visible') {respond(null);return false;}
+    if(!cmd?.browserClicks || message.session!==cmd.session || message.request!==cmd.request || message.page!==cmd.page || message.action!==cmd.action || !['next','first'].includes(message.action) || location.pathname!=='/form/ebook') {respond(null);return false;}
     const value=collect();
     if(!value.reading.ready || value.reading.page!==message.page || !['none','ended'].includes(value.reading.media)) {respond(null);return false;}
     if(!value.reading.atBottom) {

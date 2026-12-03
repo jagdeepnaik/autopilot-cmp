@@ -4,7 +4,7 @@ let marineSamrajWaitingReason = '';
 
 async function marineSamrajAuthorized(sender) {
   const current = command?.enabled ? command.marineSamraj : null;
-  if (!current) { marineSamrajSession = null; marineSamrajTab = null; marineSamrajWaitingReason = 'Start the MarineSamraj routine in AutoPilot.'; return null; }
+  if (!current) { marineSamrajSession = null; marineSamrajTab = null; marineSamrajWaitingReason = 'Start the MarineSamraj routine in AutoPilot.'; releaseAwakeTab('marineSamraj'); return null; }
   if (marineSamrajSession !== current.session) { marineSamrajSession = current.session; marineSamrajTab = null; }
   const tab = sender.tab;
   if (!tab) return null;
@@ -21,9 +21,9 @@ async function marineSamrajAuthorized(sender) {
     catch { marineSamrajTab = null; marineSamrajWaitingReason = 'Chrome could not select the public collection tab.'; return null; }
   }
   if (marineSamrajTab !== tab.id) { marineSamrajWaitingReason = 'This run is bound to another tab. Stop and restart with this tab active.'; return null; }
-  const [selected] = await chrome.tabs.query({active:true,windowId:tab.windowId});
-  if (selected?.id !== tab.id) { marineSamrajWaitingReason = 'Select this collection tab in its Chrome window.'; return null; }
-  // Public collection is bound to this active tab, but does not require OS foreground focus.
+  // The bound tab may stay in the background while you work elsewhere (owner request, 3 December 2026).
+  keepTabAwake('marineSamraj', tab.id, 'marineSamrajWake');
+  // Public collection is bound to this tab, and needs neither the tab selected nor Chrome in front.
   // It performs no assessment submissions, account edits or native mouse/keyboard input.
   marineSamrajWaitingReason = '';
   marineSamrajSession = current.session; marineSamrajTab = tab.id;
