@@ -16,6 +16,8 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.SideEffect
@@ -76,7 +78,7 @@ import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.painterResource
 
 /** Top-level destinations, in the order they appear in navigation. */
-internal val TOP_LEVEL_ROUTES: List<NavKey> = listOf(RouteTopLevel.Home, RouteTopLevel.Activity, RouteTopLevel.Settings)
+internal val TOP_LEVEL_ROUTES: List<NavKey> = listOf(RouteTopLevel.Home, RouteTopLevel.Activity, RouteTopLevel.Sync, RouteTopLevel.Help, RouteTopLevel.Settings)
 
 /** Application UI shell: hands the process-scoped [AppServices] to feature entry providers. */
 /**
@@ -104,6 +106,9 @@ fun App(
         linkedMapOf<NavKey, MainNavigationItem>(
             RouteTopLevel.Home to MainNavigationItem("Routines", Icons.Default.AdsClick),
             RouteTopLevel.Activity to MainNavigationItem("Activity", Icons.Default.History),
+            // AMC sync and Help (owner request, 3 December 2026).
+            RouteTopLevel.Sync to MainNavigationItem("AMC sync", Icons.Default.Sync),
+            RouteTopLevel.Help to MainNavigationItem("Help", Icons.AutoMirrored.Filled.HelpOutline),
             RouteTopLevel.Settings to MainNavigationItem("Settings", Icons.Default.Settings),
         )
     }
@@ -224,9 +229,9 @@ fun App(
                     DesktopShell(
                         state = shellState,
                         selectedRoute = navigationState.topLevelRoute,
-                        // Settings sits at the foot of the strip, as in Android Studio.
-                        navigationItems = navigationItems.filterKeys { it != RouteTopLevel.Settings },
-                        footerItems = navigationItems.filterKeys { it == RouteTopLevel.Settings },
+                        // Help and Settings sit at the foot of the strip, as in Android Studio.
+                        navigationItems = navigationItems.filterKeys { it != RouteTopLevel.Settings && it != RouteTopLevel.Help },
+                        footerItems = navigationItems.filterKeys { it == RouteTopLevel.Help || it == RouteTopLevel.Settings },
                         onNavigate = navigator::navigate,
                         now = AppClock::nowMillis,
                         appVersion = appVersionName,

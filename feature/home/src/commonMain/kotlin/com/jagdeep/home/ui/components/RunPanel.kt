@@ -132,8 +132,8 @@ internal fun RunPanel(
         state.selected == null -> "Create a routine to get started."
         else -> state.lastRun?.let(::lastRunLabel) ?: state.selected.name
     }
-    val detailIsError = detail.startsWith("Assessment paused: no exact saved answer") ||
-        detail.startsWith("No local answer bank")
+    val detailIsError = activity is PageActivity.Automation && activity.detailIsAlert
+    val note = (activity as? PageActivity.Automation)?.note
     val isActive = state.isActive
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -143,6 +143,7 @@ internal fun RunPanel(
             Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
                 Text(statusHeading ?: title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
                 Text(detail, style = MaterialTheme.typography.bodyMedium, color = if (detailIsError) colors.error else colors.onSurfaceVariant)
+                note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant.copy(alpha = 0.75f)) }
             }
         }
         if (activity is PageActivity.Automation && activity.failure != null) {

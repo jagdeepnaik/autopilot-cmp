@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 class AppWiringTest {
     @Test
     fun `given the app shell when listing destinations then routines come first`() {
-        assertEquals(listOf(RouteTopLevel.Home, RouteTopLevel.Activity, RouteTopLevel.Settings), TOP_LEVEL_ROUTES)
+        assertEquals(listOf(RouteTopLevel.Home, RouteTopLevel.Activity, RouteTopLevel.Sync, RouteTopLevel.Help, RouteTopLevel.Settings), TOP_LEVEL_ROUTES)
     }
 
     @Test

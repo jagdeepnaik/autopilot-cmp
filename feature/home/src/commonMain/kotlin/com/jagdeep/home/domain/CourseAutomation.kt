@@ -252,6 +252,10 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         private set
     var attention: String? = null
         private set
+    /** The question that has no saved answer, kept with the [attention] it belongs to. */
+    private var unknownQuestion: Pair<String, String>? = null
+    /** The question waiting for the user while [attention] is about it, shown under the status line. */
+    val attentionQuestion: String? get() = unknownQuestion?.takeIf { it.first == attention }?.second
     var manualAnswer: ManualAnswerRequest? = null
         private set
     var failure: AssessmentFailureRequest? = null
@@ -311,17 +315,19 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             blockedDocument = null
             lastPath = null
             currentModule = null
-            detail = "Assessment pass approved. Finding unfinished assessments."
+            detail = "Approved. Finding unfinished assessments."
         } else if (request.kind == CourseApprovalKind.StartAssessment) approvedStarts.add(coursePath ?: return)
         else if (request.kind == CourseApprovalKind.CertificateDownloaded) {
             val target = pendingCertificate ?: return
             certificateStore.confirmDownloaded(target)
             certificateDownloaded(target)
-            detail = "Certificate download confirmed for ${target.module}. Returning to the dashboard."
+            detail = "${target.module} certificate recorded. Returning to the dashboard."
         } else approvedSubmission = token
         approval = null
     }
-    val playbackSpeed = playbackSpeed.takeIf { it in setOf(1.0, 1.5, 2.0) } ?: 1.0
+    // Always 1×: the course site plays its videos at normal speed only (owner decision, 3 December 2026). A speed
+    // saved in an older routine file is ignored.
+    val playbackSpeed = 1.0
     var action: CourseAction? = null
         private set
     var detail: String = "Open the course dashboard in Chrome."
@@ -415,7 +421,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         failure = null
         blockedPath = null
         blockedDocument = null
-        detail = "Pausing the main routine. Finding $module to run its ${when (moduleAction) {
+        detail = "Opening $module to run its ${when (moduleAction) {
             CourseModuleAction.Videos -> "videos"
             CourseModuleAction.Quizzes -> "quizzes"
             CourseModuleAction.Assessment -> "assessment"
@@ -434,7 +440,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         manualAnswer = null
         failure = null
         blockedPath = null
-        detail = "Selected module stopped. The main routine has resumed."
+        detail = "Module stopped. Main routine resumed."
     }
 
     private fun finishFocusedModule(message: String) {
@@ -444,7 +450,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         completed = false
         action = null
         blockedPath = null
-        detail = "$message The main routine has resumed."
+        detail = "$message Main routine resumed."
     }
 
     internal val moduleAction: CourseModuleAction? get() = focusedAction
@@ -476,7 +482,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     fun acknowledge(request: Long, success: Boolean, now: Long = pendingAt, problem: String? = null) {
         val pending = action?.takeIf { it.request == request } ?: return
         if (!success && pending.kind == "play" && problem == "notAllowed") {
-            detail = "Chrome blocked playback with sound. Click once on the course page in Chrome; AutoPilot keeps retrying."
+            detail = "Chrome blocked sound. Click the course page once."
         }
         if (success && pending.kind != "play") clicks++
         if (success && pending.kind == "certificateDownload" && pending.expectedLabel?.trim().equals("Download PDF", true)) {
@@ -489,12 +495,12 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         } else if (!success && pending.kind in setOf("assessmentStart", "quizOpen")) {
             attempted.removeAll { it.endsWith(":${pending.element}:${pending.kind}") }
             blockedDocument = null
-            detail = "Chrome did not confirm opening the ${if (pending.kind == "quizOpen") "quiz" else "assessment"}. Retrying when the start control is available."
+            detail = "${if (pending.kind == "quizOpen") "Quiz" else "Assessment"} didn't open. Retrying."
         } else if (!success && pending.kind != "play") {
             detail = if (pending.kind == "assessmentAnswer") {
                 attention = "${pending.document}:answer:${pending.element}"
-                "Chrome could not select the saved answer. Select it manually in Chrome, then continue."
-            } else "The page changed before the action. Stop and start again to retry."
+                "Couldn't select the saved answer. Select it in Chrome."
+            } else "The page changed first. Stop and start again."
             blockedDocument = pending.document
         }
         action = null
@@ -538,24 +544,24 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         lastPath = null
         lastVideoPlayAt.clear()
         videoMotion.clear()
-        detail = "Reloaded the course page after no progress. Reading it again."
+        detail = "Page reloaded. Reading it again."
     }
 
     private fun requestManualCertificate(now: Long) {
         val target = pendingCertificate ?: return
         val token = "$session:certificate:${CourseAnswerBank.normalize(target.module)}:${pendingCertificateAt ?: now}"
         approval = CourseApprovalRequest(token, CourseApprovalKind.CertificateDownloaded, target.module)
-        detail = "${target.module} assessment passed. Download the certificate manually in Chrome, then confirm here to record it and continue."
+        detail = "${target.module} passed. Download the certificate in Chrome, then confirm here."
     }
 
     fun read(snapshot: CourseSnapshot, now: Long) {
         if (snapshot.session != session || !snapshot.ready) return
         if (waitingForAssessmentPass) {
             approval = CourseApprovalRequest("$session:assessment-pass", CourseApprovalKind.StartAssessmentPass, "Unfinished module assessments")
-            detail = "All available videos finished. Confirm in the app before beginning unfinished assessments."
+            detail = "All videos done. Confirm to start the assessments."
             return
         }
-        if (snapshot.truncated) { detail = "This page has too many controls to read safely. Stop and continue in Chrome."; return }
+        if (snapshot.truncated) { detail = "Page too large to read. Continue in Chrome."; return }
         val reportedPath = snapshot.path.trimEnd('/')
         if (!Regex("/dashboard(?:/courses(?:/[A-Za-z0-9_-]+(?:/(?:test/[A-Za-z0-9_-]+|assessment/result/[A-Za-z0-9_-]+|[A-Za-z0-9_-]+))?)?)?").matches(reportedPath)) return
         val view = viewOf(snapshot)
@@ -620,11 +626,11 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 if (action?.kind == "certificateDownload") requestManualCertificate(now)
                 else if (action?.kind in setOf("assessmentStart", "quizOpen")) {
                     attempted.removeAll { it.endsWith(":${action?.element}:${action?.kind}") }
-                    detail = "Chrome did not confirm opening the ${if (action?.kind == "quizOpen") "quiz" else "assessment"}. Retrying when the start control is available."
+                    detail = "${if (action?.kind == "quizOpen") "Quiz" else "Assessment"} didn't open. Retrying."
                     blockedDocument = null
                 }
                 else {
-                    detail = "Chrome did not confirm the action. Stop and start again to retry."
+                    detail = "Chrome didn't confirm the click. Stop and start again."
                     blockedDocument = action?.document
                 }
                 action = null
@@ -637,14 +643,14 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         }
         if (blockedDocument == snapshot.document) return
         if (blockedPath == pageId) {
-            detail = "Waiting for the page to open. Stop and start again if Chrome stays here."
+            detail = "Waiting for the page to open."
             return
         }
         val elements = snapshot.elements.filter { it.visible && it.enabled }
         val focusedHere = focusedModule != null && CourseAnswerBank.normalize(currentModule.orEmpty()) == focusedModule
         fun issue(element: CourseElement, kind: String = "click", message: String, repeat: Boolean = false, restart: Boolean = false) {
             val key = "$pageId:${snapshot.document}:${element.id}:$kind"
-            if (!repeat && !attempted.add(key)) { detail = "Waiting for the page to change. Stop and start again if it stays here."; return }
+            if (!repeat && !attempted.add(key)) { detail = "Waiting for the page to change."; return }
             if (kind.startsWith("assessment") || kind.startsWith("quiz")) { inAssessmentFlow = true; assessmentResultSeen = false }
             if (kind == "quizOpen") quizFlow = true
             action = CourseAction(++sequence, snapshot.document, element.id, kind, element.label.takeIf {
@@ -665,10 +671,10 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             if (kind == CourseApprovalKind.SubmitAssessment && approvedSubmission == token) return true
             approval = CourseApprovalRequest(token, kind, module)
             detail = if (kind == CourseApprovalKind.StartAssessment) {
-                if (path in videoFinishedCourses) "All videos finished. Approve starting $module assessment; it may be timed or consume an attempt."
-                else "Approve starting $module assessment now. Course videos may be incomplete; this may be timed or consume an attempt."
+                if (path in videoFinishedCourses) "Videos done. Approve the $module assessment."
+                else "Approve the $module assessment. Videos may be unfinished."
             }
-                else "All displayed answers matched. Review $module and approve submission in the app."
+                else "All answers matched. Review $module and approve submission."
             return false
         }
         if (view == CourseView.Assessment) {
@@ -699,7 +705,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             // It must remain reachable in a videos-first run so a passed certificate can be
             // collected (and a failed result can be reported) before returning to the course.
             if (!isQuiz && learningOrder == LearningOrder.VideosFirst && !assessmentPass && snapshot.assessment?.result == null) {
-                detail = "This run watches videos only. Assessments are left for a later run. Return to the course in Chrome to continue videos."
+                detail = "Videos-only run. Go back to the course in Chrome."
                 return
             }
             val rawAssessment = snapshot.assessment ?: return
@@ -712,12 +718,12 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 ?: "")
             if (assessment.practice) {
                 if (!answerQuizzes) {
-                    detail = "Quiz handling is disabled. Enable Answer chapter quizzes in the routine options."
+                    detail = "Quizzes are off. Turn on Answer chapter quizzes."
                     return
                 }
                 val question = assessment.questions.singleOrNull()
                 if (question == null || question.options.size < 2) {
-                    detail = "Waiting for the practice quiz question and options."
+                    detail = "Waiting for the quiz question."
                     return
                 }
                 val selected = question.options.singleOrNull { it.selected }
@@ -734,13 +740,13 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     val option = candidate?.takeIf { it.enabled }
                     if (option != null) {
                         automaticAnswerKeys += "${CourseAnswerBank.normalize(assessment.module)}:${CourseAnswerBank.normalize(question.text)}"
-                        issue(CourseElement(option.id, tag = "button", label = option.text), "assessmentAnswer", "Selecting the saved practice quiz answer.")
+                        issue(CourseElement(option.id, tag = "button", label = option.text), "assessmentAnswer", "Selecting the quiz answer.")
                     }
                     return
                 }
                 val submit = elements.firstOrNull { it.id == assessment.submit && it.label.trim().equals("Submit", true) && it.enabled }
                 if (submit != null) issue(submit, "assessmentSubmit", "Checking the practice quiz answer.")
-                else detail = "Waiting for practice quiz feedback."
+                else detail = "Waiting for quiz feedback."
                 return
             }
             // Count the actual question attempt, not time spent waiting on the module's
@@ -755,7 +761,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     if (remoteActive && remoteBlocked != null) { detail = "Waiting to retry ${assessment.module}: $remoteBlocked."; return }
                     authorizedRetryToken = null
                     val retry = elements.firstOrNull { it.id == assessment.retry && it.label.trim().equals("Re-attempt", true) }
-                    if (retry == null) { detail = "Retry unavailable. Use the website's retry control manually."; return }
+                    if (retry == null) { detail = "Retry unavailable. Retry on the website."; return }
                     submittedAssessments.remove(path)
                     confirmedSubmissions.remove(path)
                     explicitlyStartedAssessments.remove(path)
@@ -769,7 +775,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     assessmentCourse = path
                     assessmentEpochs[path] = (assessmentEpochs[path] ?: 0) + 1
                     retryStartedAt = now
-                    issue(retry, "assessmentRetry", "Starting one explicitly approved retry using this routine's assessment mode.")
+                    issue(retry, "assessmentRetry", "Starting the approved retry.")
                     return
                 }
                 if (retryStartedAt?.let { now - it < 15_000 } == true) {
@@ -783,7 +789,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                         question.options.singleOrNull { it.selected }?.text, persistedAnswerBank?.entry(assessment.module, question)?.answer) }
                 failure = AssessmentFailureRequest(failureToken, assessment.module,
                     elements.any { it.id == assessment.retry && it.label.trim().equals("Re-attempt", true) }, review)
-                detail = "The assessment did not pass. Review it in Chrome; it will not be retried automatically."
+                detail = "Assessment failed. Review it; no automatic retry."
                 return
             }
             retryStartedAt = null
@@ -791,6 +797,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 val unknown = assessment.questions.firstOrNull { answerBank.lookup(assessment.module, it) == null }
                 if (unknown != null) {
                     attention = "$path:${CourseAnswerBank.normalize(unknown.text)}:" + unknown.options.map { CourseAnswerBank.optionText(it.text) }.sorted().joinToString("|")
+                    unknownQuestion = attention!! to unknown.text
                     val selected = unknown.options.singleOrNull { it.selected && it.visible && it.enabled }
                     if (selected != null && unknown.options.map { CourseAnswerBank.optionText(it.text) }.distinct().size == unknown.options.size) {
                         manualAnswerKeys += "${CourseAnswerBank.normalize(assessment.module)}:${CourseAnswerBank.normalize(unknown.text)}"
@@ -798,8 +805,8 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                             unknown.options.map { it.text }, selected.text, persistedAnswerBank?.entry(assessment.module, unknown)?.answer)
                     }
                 }
-                detail = if (unknown != null) "No exact saved answer for “${unknown.text.take(180)}”. Answer manually in Chrome; saving to the bank requires your approval."
-                    else "Manual mode: start, answer, move between questions and submit in Chrome. The app will not click assessment controls."
+                detail = if (unknown != null) "No saved answer. Answer it in Chrome."
+                    else "Manual mode: do the assessment in Chrome."
                 return
             }
             val hasQuizStartControl = isQuiz && elements.any {
@@ -807,13 +814,13 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             }
             if (answerThisPage && (assessment.start != null || hasQuizStartControl)) {
                 if (path in explicitlyStartedAssessments || path in submittedAssessments) {
-                    detail = "This assessment was already started in this run. No additional attempt will be started."
+                    detail = "Already started in this run. No new attempt."
                     return
                 }
                 val module = assessment.module.takeIf { it.isNotBlank() } ?: currentModule.orEmpty()
                 val videosComplete = isQuiz || path in videoFinishedCourses || CourseAnswerBank.normalize(module) in savedVideoTitles
                 if (!videosComplete) {
-                    detail = "${module.ifBlank { "This module" }} assessment is locked until all of its videos are complete."
+                    detail = "${module.ifBlank { "This module" }} assessment locked until its videos are done."
                     return
                 }
                 // Chapter practice quizzes can teach the answer bank from the site's feedback,
@@ -821,7 +828,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 // Graded assessments still require their validated module bank.
                 if (!isQuiz && assessmentMode != AssessmentMode.Manual && answerBank?.module(assessment.module) == null) {
                     attention = "$path:module:${assessment.module}"
-                    detail = "No local answer bank matches this module. Stop and check $answerBankName."
+                    detail = "No saved answers for this module. Check $answerBankName."
                     return
                 }
                 if (!isQuiz && !requireApproval(CourseApprovalKind.StartAssessment, assessment.module, path)) return
@@ -840,13 +847,13 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 if (start != null) {
                     assessmentCourse = path
                     explicitlyStartedAssessments.add(path)
-                    issue(start, "assessmentStart", if (isQuiz) "Starting the chapter quiz." else "Starting the module assessment using this routine’s mode.")
-                } else detail = if (isQuiz) "Waiting for the recognized Start Quiz control." else "Waiting for the recognized Start Assessment control."
+                    issue(start, "assessmentStart", if (isQuiz) "Starting the chapter quiz." else "Starting the module assessment.")
+                } else detail = if (isQuiz) "Waiting for the Start Quiz button." else "Waiting for the Start Assessment button."
                 return
             }
             if (!answerThisPage) {
-                detail = if (isQuiz) "Quiz handling is disabled. Enable Answer chapter quizzes in this routine's options." else
-                    "Assessment handling is disabled. Enable Handle module assessments in this routine's options."
+                detail = if (isQuiz) "Quizzes are off. Turn on Answer chapter quizzes." else
+                    "Assessments are off. Turn on Handle module assessments."
                 return
             }
             // An existing attempt can outlive the app session. Resume its questions without
@@ -857,7 +864,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             }
             if (assessment.result == "passed") assessmentCourse = path
             if (assessment.result != "passed" && ((path !in videoFinishedCourses && path !in explicitlyStartedAssessments && path !in approvedRetryCourses) || assessmentCourse != path)) {
-                detail = "Assessment paused. Start from the module or open its active assessment questions to continue."
+                detail = "Assessment paused. Start it from the module page."
                 return
             }
             if (assessment.result == "passed") {
@@ -866,7 +873,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 assessmentDurations[CourseAnswerBank.normalize(module)] = assessmentDuration
                 val target = certificateProfileName?.let { CourseCertificateTarget(it, module) }
                 if (certificateTrackingActive && target == null) {
-                    detail = "Assessment passed. Choose a progress profile so its certificate can be saved."
+                    detail = "Assessment passed. Choose a profile to save the certificate."
                     return
                 }
                 if (certificateTrackingActive && recordedResultUrls.add(snapshot.path)) {
@@ -886,7 +893,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                             val waited = now - askedAt
                             val busy = certificateStore.downloadInProgress(requireNotNull(target))
                             if (waited < CERTIFICATE_WAIT_MILLIS || (busy && waited < CERTIFICATE_BUSY_MILLIS)) {
-                                detail = if (busy) "Chrome is still downloading the $module certificate." else "Waiting for the $module certificate to arrive in Downloads."
+                                detail = if (busy) "Chrome is still downloading the $module certificate." else "Waiting for the $module certificate download."
                                 return
                             }
                             if (certificateAsks >= MAX_CERTIFICATE_ASKS) {
@@ -894,11 +901,11 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                                 return
                             }
                             // Nothing arrived (a blocked or failed download): asking again is safe, the site makes the PDF afresh.
-                            certificate?.let { button -> issue(button, "certificateDownload", "The $module certificate didn't arrive. Downloading it again (${certificateAsks + 1} of $MAX_CERTIFICATE_ASKS).", repeat = true) }
+                            certificate?.let { button -> issue(button, "certificateDownload", "$module certificate missing. Downloading again (${certificateAsks + 1} of $MAX_CERTIFICATE_ASKS).", repeat = true) }
                             return
                         }
                         if (certificate != null) {
-                            issue(certificate, "certificateDownload", "Assessment passed. Opening the certificate and downloading it automatically.")
+                            issue(certificate, "certificateDownload", "Assessment passed. Downloading the certificate.")
                             return
                         }
                         // A missing or stalled certificate control falls back to the same safe
@@ -909,12 +916,12 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 }
                 val certificateClose = elements.firstOrNull { it.id == assessment.certificateClose && it.label.trim().equals("Close", true) }
                 if (certificateClose != null) {
-                    issue(certificateClose, "certificateClose", "Closing the downloaded certificate preview.")
+                    issue(certificateClose, "certificateClose", "Closing the certificate preview.")
                     return
                 }
                 pendingCertificate = null
                 if (focusedAction == CourseModuleAction.Assessment && focusedHere) {
-                    finishFocusedModule("$module assessment and certificate are complete.")
+                    finishFocusedModule("$module assessment and certificate done.")
                     return
                 }
                 passedAssessments.add(path)
@@ -924,32 +931,33 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     ?: elements.firstOrNull { it.href == path }
                     ?: elements.firstOrNull { it.label.trim().lowercase() in setOf("back to dashboard", "back to course", "back home") }
                 if (back != null) { issue(back, "assessmentReturn", "Assessment passed. Returning to the dashboard."); blockedPath = pageId }
-                else detail = "Assessment passed. Waiting for the dashboard or course link."
+                else detail = "Assessment passed. Waiting for the dashboard link."
                 return
             }
             if (path in submittedAssessments) {
                 val confirm = elements.firstOrNull { it.id == assessment.confirmSubmit && it.label.trim().equals("End Test", true) }
                 if (confirm != null && confirmedSubmissions.add(path)) {
-                    issue(confirm, "assessmentConfirmSubmit", "Confirming the approved assessment submission once.")
-                } else detail = "Assessment submitted. Waiting for an explicit pass result; no retry will be sent."
+                    issue(confirm, "assessmentConfirmSubmit", "Confirming the submission.")
+                } else detail = "Assessment submitted. Waiting for the result."
                 return
             }
             val bank = answerBank
             val saved = bank?.module(assessment.module)
             if (saved == null && assessment.questions.isEmpty()) {
                 attention = "$path:module:${assessment.module}"
-                detail = "No local answer bank matches this module. Stop and check $answerBankName."
+                detail = "No saved answers for this module. Check $answerBankName."
                 return
             }
-            if (assessment.questions.isEmpty()) { detail = "Waiting for assessment questions; unknown start or confirmation buttons are left for review."; return }
+            if (assessment.questions.isEmpty()) { detail = "Waiting for the assessment questions."; return }
             if (assessment.questions.map { it.id }.toSet().size != assessment.questions.size) {
-                detail = "Assessment paused: duplicate question controls need review."; return
+                detail = "Paused: duplicate questions. Check the page in Chrome."; return
             }
             val answers = assessment.questions.map { q -> q to bank.lookup(assessment.module, q) }
             val unknown = answers.firstOrNull { it.second == null }?.first
             if (unknown != null) {
                 attention = "$path:${CourseAnswerBank.normalize(unknown.text)}:" +
                     unknown.options.map { CourseAnswerBank.normalize(it.text) }.sorted().joinToString("|")
+                unknownQuestion = attention!! to unknown.text
                 val selected = unknown.options.singleOrNull { it.selected && it.visible && it.enabled }
                 if (selected != null && unknown.options.map { CourseAnswerBank.optionText(it.text) }.distinct().size == unknown.options.size) {
                     manualAnswerKeys += "${CourseAnswerBank.normalize(assessment.module)}:${CourseAnswerBank.normalize(unknown.text)}"
@@ -958,10 +966,10 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 }
                 if (remoteActive && !isQuiz && unknown.answerableRemotely()) {
                     remoteQuestion = liveQuestion(path, assessment, unknown).let { it.copy(number = confirmedAnswers[path].orEmpty().size + 1) }
-                    detail = "Asking your phone: “${unknown.text.take(180)}”. You can also answer it in Chrome."
+                    detail = "Asked your phone. You can also answer in Chrome."
                     return
                 }
-                detail = "Assessment paused: no exact saved answer for “${unknown.text.take(180)}”. Check the question and options in $answerBankName."
+                detail = "No saved answer. Answer it in Chrome."
                 return
             }
             remoteQuestion = null
@@ -974,12 +982,12 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             if (unanswered != null) {
                 val option = unanswered.second!!
                 automaticAnswerKeys += "${CourseAnswerBank.normalize(assessment.module)}:${CourseAnswerBank.normalize(unanswered.first.text)}"
-                issue(CourseElement(option.id, tag = "radio", label = option.text), "assessmentAnswer", "Selecting a matching answer from the local file.")
+                issue(CourseElement(option.id, tag = "radio", label = option.text), "assessmentAnswer", "Selecting the saved answer.")
                 return
             }
             val next = elements.firstOrNull { it.id == assessment.next && it.label.trim().lowercase() in setOf("next", "next question") }
             val expectedCount = assessment.totalQuestions ?: saved?.size ?: 0
-            if (next != null && confirmed.size < expectedCount) { issue(next, "assessmentNext", "Opening the next assessment question."); return }
+            if (next != null && confirmed.size < expectedCount) { issue(next, "assessmentNext", "Opening the next question."); return }
             val submit = elements.firstOrNull { it.id == assessment.submit && it.label.trim().lowercase() in setOf("submit", "submit assessment", "submit quiz", "submit answers", "end test") }
             // A full known bank must be covered, with every displayed answer observed selected.
             // Never submit based on click acknowledgements or a guessed last-page button. Review
@@ -990,14 +998,14 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 (assessment.totalQuestions != null || saved.orEmpty().all { CourseAnswerBank.normalize(it.question) in confirmed.values })
             val readyForReview = assessmentMode == AssessmentMode.Review && submit != null && answers.all { it.second!!.selected }
             if (!allQuestionsConfirmed && !readyForReview) {
-                detail = "Assessment paused: not all assessment questions have been confirmed."; return
+                detail = "Paused: not all answers are confirmed."; return
             }
             if (submit != null) {
                 if (!isQuiz && !requireApproval(CourseApprovalKind.SubmitAssessment, assessment.module, confirmed.entries.sortedBy { it.key }.joinToString() + assessment.questions.toString())) return
                 submittedAssessments.add(path)
                 approvedSubmission = null
-                issue(submit, "assessmentSubmit", "Submitting the fully matched assessment once.")
-            } else detail = "All known answers are selected. Waiting for a recognized assessment submit control."
+                issue(submit, "assessmentSubmit", "Submitting the assessment.")
+            } else detail = "All answers selected. Waiting for the Submit button."
             return
         }
         if (view == CourseView.Lesson) {
@@ -1012,7 +1020,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 val back = elements.firstOrNull { it.href == coursePath && it.tag == "a" }
                     ?: elements.firstOrNull { it.label.equals("Back to Course", true) }
                 if (back != null) {
-                    issue(back, message = "This video is already finished. Checking the remaining module videos.")
+                    issue(back, message = "Video already done. Checking the rest.")
                     blockedPath = pageId
                     return
                 }
@@ -1037,11 +1045,11 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                         val lastPlayAt = lastVideoPlayAt[key]
                         if (lastPlayAt == null || now - lastPlayAt >= FROZEN_VIDEO_RETRY_MILLIS) {
                             lastVideoPlayAt[key] = now
-                            issue(video, "play", "The video says it's playing, but its time isn't moving. Pausing and playing it again.", repeat = true, restart = true)
+                            issue(video, "play", "Video stuck. Restarting playback.", repeat = true, restart = true)
                             return
                         }
                     }
-                    detail = "Watching the video. It continues when the video ends."; return
+                    detail = "Watching the video."; return
                 }
                 // Use the player's own start control first: it may initialize its media source.
                 // Calling HTMLVideoElement.play() alone can fail before that initialization.
@@ -1057,7 +1065,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     // repeat; a generic Play control gets one initialization attempt then the
                     // media fallback below takes over.
                     val resume = playButton.label.trim().lowercase() in setOf("resume", "resume video")
-                    issue(playButton, message = "Resuming the paused video with its player control.", repeat = resume)
+                    issue(playButton, message = "Resuming the video.", repeat = resume)
                     return
                 }
                 // Playback is repeatable: an unfinished lesson can pause again after it starts.
@@ -1065,20 +1073,20 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 val playKey = "${snapshot.document}:${video.id}"
                 val lastPlayAt = lastVideoPlayAt[playKey]
                 if (lastPlayAt != null && now - lastPlayAt < 5_000) {
-                    detail = "Video is paused. Retrying playback shortly. Press play in Chrome if playback is blocked."
+                    detail = "Video paused. Retrying soon. Press play if it stays."
                     return
                 }
                 lastVideoPlayAt[playKey] = now
-                issue(video, "play", "Resuming the video. If Chrome refuses, press play in Chrome.", repeat = true)
+                issue(video, "play", "Resuming the video.", repeat = true)
                 return
             }
             if (videos.isEmpty() && !completionScreen) {
                 val play = elements.firstOrNull { it.label.lowercase() in setOf("play", "play video") }
                 if (play != null) issue(play, message = "Opening the video player.")
-                else detail = "Waiting for a video. If the player needs a click, press play in Chrome."
+                else detail = "Waiting for the video. Press play if needed."
                 return
             }
-            if (!completionScreen && videos.values.any { !it.ended }) { detail = "Waiting for the video to finish. Press play in Chrome if paused."; return }
+            if (!completionScreen && videos.values.any { !it.ended }) { detail = "Waiting for the video to end. Press play if paused."; return }
             lastLesson?.let(completedLessons::add)
             val completedPage = lessonPage ?: reportedPath.takeIf { Regex("/dashboard/courses/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+").matches(it) }
             completedPage?.let {
@@ -1095,7 +1103,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 ?: elements.firstOrNull { it.tag == "a" && it.href == coursePath }
             if (returnToCourseAfterLesson && courseReturn != null && snapshot.top && offeredQuiz == null) {
                 returnToCourseAfterLesson = false
-                issue(courseReturn, message = "Video finished. Checking module completion before replaying completed lessons.")
+                issue(courseReturn, message = "Video done. Checking the module.")
                 blockedPath = pageId
                 return
             }
@@ -1104,12 +1112,12 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             // navigation skips the quiz entirely.
             if (offeredQuiz != null) {
                     pendingQuizKey = quizKey
-                    issue(offeredQuiz, "quizOpen", "Video finished. Opening the chapter quiz before continuing.")
+                    issue(offeredQuiz, "quizOpen", "Video done. Opening the chapter quiz.")
                     return
             }
             val next = elements.firstOrNull { it.tag in setOf("button", "a") && it.label.trim().equals("Next", true) }
             if (next != null && snapshot.top) {
-                issue(next, message = "Video finished. Opening the next video.")
+                issue(next, message = "Video done. Opening the next one.")
                 blockedPath = pageId
                 lastLesson = null
                 return
@@ -1117,9 +1125,9 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             val back = elements.firstOrNull { it.label.equals("Back to Course", true) }
                 ?: elements.firstOrNull { it.tag == "a" && it.href == coursePath }
             if (back != null && snapshot.top) {
-                issue(back, message = "Video finished. Returning to the course.")
+                issue(back, message = "Video done. Returning to the course.")
                 blockedPath = pageId
-            } else detail = "Video finished. Waiting for Back to Course; quizzes remain manual."
+            } else detail = "Video done. Waiting for Back to Course."
             return
         }
         if (!snapshot.top) return
@@ -1128,7 +1136,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 val quiz = elements.firstOrNull { it.label.trim().matches(Regex("(?:(?:Start|Take|Begin)\\s+)?Quiz", RegexOption.IGNORE_CASE)) }
                 if (quiz != null) {
                     pendingQuizKey = "$path:focused"
-                    issue(quiz, "quizOpen", "Opening the selected $currentModule quiz.")
+                    issue(quiz, "quizOpen", "Opening the $currentModule quiz.")
                     return
                 }
             }
@@ -1141,7 +1149,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 val module = currentModule ?: "this module"
                 if (!requireApproval(CourseApprovalKind.StartAssessment, module, path)) return
                 assessmentCourse = path
-                issue(assessment, "assessmentOpen", "Opening the selected $module assessment.")
+                issue(assessment, "assessmentOpen", "Opening the $module assessment.")
                 return
             }
             recordModuleCounts(snapshot, path)
@@ -1181,7 +1189,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 returnToCourseAfterLesson = allLessons.any(::finished) && allLessons.filter { it.id != next.id }.all(::finished) &&
                     elements.filter { it.expanded != null && isChapter(it) && it.id != expandedChapter?.id }.all { done(it.label) || chapterKey(it) in completedChapters }
                 lastLesson = key(next)
-                issue(next, message = "Opening unfinished video lesson ${allLessons.indexOf(next) + 1}.")
+                issue(next, message = "Opening lesson ${allLessons.indexOf(next) + 1}.")
                 blockedPath = pageId
                 return
             }
@@ -1189,12 +1197,12 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             if (nextChapter != null) { issue(nextChapter, message = "Opening the next chapter."); return }
             val chapters = elements.filter { it.expanded != null && isChapter(it) }
             if (chapters.any { !done(it.label) && chapterKey(it) !in completedChapters }) {
-                detail = "Waiting for the remaining module chapters to become available."
+                detail = "Waiting for the remaining chapters."
                 return
             }
-            if (allLessons.isEmpty() && chapters.isEmpty()) { detail = "Waiting for video lessons. Open a chapter in Chrome if needed."; return }
+            if (allLessons.isEmpty() && chapters.isEmpty()) { detail = "Waiting for lessons. Open a chapter if needed."; return }
             if (allLessons.any { !finished(it) }) {
-                detail = "Waiting for the next lesson to become available in Chrome."
+                detail = "Waiting for the next lesson to be available."
                 return
             }
             if (!settled(snapshot, now)) return
@@ -1206,7 +1214,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             }
             val moduleTitle = moduleTitles[path] ?: currentModule
             if (focusedAction == CourseModuleAction.Videos && focusedHere) {
-                finishFocusedModule("$moduleTitle videos are complete.")
+                finishFocusedModule("$moduleTitle videos done.")
                 return
             }
             if (moduleTitle != null && CourseAnswerBank.normalize(moduleTitle) in savedPassedTitles) passedAssessments.add(path)
@@ -1214,26 +1222,26 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 val quiz = elements.firstOrNull { it.label.trim().matches(Regex("(?:(?:Start|Take|Begin)\\s+)?Quiz", RegexOption.IGNORE_CASE)) &&
                     it.label.trim().isNotEmpty() && path !in completedQuizzes }
                 if (quiz != null) {
-                    issue(quiz, "quizOpen", "All videos finished. Opening the chapter quiz.")
+                    issue(quiz, "quizOpen", "Videos done. Opening the chapter quiz.")
                     return
                 }
             }
             if (answerAssessments && (learningOrder == LearningOrder.AssessmentAfterModule || assessmentPass) && path !in passedAssessments) {
-                if (assessmentMode != AssessmentMode.Manual && answerBank == null) { detail = "Videos finished. Validate $answerBankName in the routine options before starting the assessment."; return }
+                if (assessmentMode != AssessmentMode.Manual && answerBank == null) { detail = "Videos done. Check $answerBankName before the assessment."; return }
                 val assessment = elements.firstOrNull { it.label.trim().equals("Assessment", true) }
                 if (assessment != null) {
                     val module = elements.firstOrNull { it.href == path }?.label?.takeIf { it.isNotBlank() } ?: path
                     if (!requireApproval(CourseApprovalKind.StartAssessment, module, path)) return
                     assessmentCourse = path
-                    issue(assessment, "assessmentOpen", "All module videos finished. Opening its assessment.")
-                } else detail = "Videos finished. Waiting for this module's Assessment button."
+                    issue(assessment, "assessmentOpen", "Videos done. Opening the assessment.")
+                } else detail = "Videos done. Waiting for the Assessment button."
                 return
             }
             if (completedCourses.add(path) && newlyWatchedCourses.remove(path)) progressCheckpoint++
             openedCard?.let(completedCards::add)
             val back = elements.firstOrNull { it.href in setOf("/dashboard", "/dashboard/courses") && !forbidden(it.label) }
                 ?: elements.firstOrNull { it.label.lowercase() in setOf("back to dashboard", "dashboard", "back to courses", "all courses") }
-            if (back != null) { issue(back, message = "Videos finished. Returning to the dashboard."); blockedPath = pageId }
+            if (back != null) { issue(back, message = "Videos done. Returning to the dashboard."); blockedPath = pageId }
             else {
                 val missingSmyModules = if (isSmyCatalogueActive) missingSmyVideoModules() else emptyList()
                 if (missingSmyModules.isNotEmpty()) {
@@ -1242,11 +1250,11 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     // first page of modules; the dashboard can then expose the remaining modules.
                     action = CourseAction(++sequence, snapshot.document, "", "courseDashboard")
                     pendingAt = now
-                    detail = "Videos finished. Returning to the course list for: ${missingSmyModules.joinToString()}."
+                    detail = "Videos done. Back to the course list for: ${missingSmyModules.joinToString()}."
                     blockedPath = pageId
                 } else {
                     completed = true
-                    detail = "Available videos finished. Quizzes and assessments remain yours to complete."
+                    detail = "Videos done. Quizzes and assessments are yours."
                 }
             }
             return
@@ -1255,7 +1263,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         if (rewindDashboard) {
             val previous = elements.firstOrNull { it.tag in setOf("button","a") && it.label.trim().lowercase() in setOf("first","previous","previous page") }
             if (previous != null) {
-                issue(previous, message = "Returning to the first dashboard page for unfinished assessments.", repeat = true)
+                issue(previous, message = "Back to the first page for unfinished assessments.", repeat = true)
                 blockedPath = pageId
                 return
             }
@@ -1263,7 +1271,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         }
         val loadRetry = elements.firstOrNull { it.tag == "button" && it.label.trim().equals("Try again", true) }
         if (loadRetry != null) {
-            issue(loadRetry, repeat = true, message = "Course list unavailable. Retrying; waiting at least 10 seconds between retries. Stop to cancel.")
+            issue(loadRetry, repeat = true, message = "Course list unavailable. Retrying.")
             nextActionAt = now + maxOf(10_000L, waitAfterClickMillis.coerceIn(0, 86_400_000))
             return
         }
@@ -1303,7 +1311,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         else if (allCards.isNotEmpty() && cards.isEmpty() && settled(snapshot, now)) {
             val nextPage = elements.firstOrNull { it.label.trim().equals("Next", true) && it.tag in setOf("button", "a") }
             if (nextPage != null && finishedDashboardPages.add(pageId)) {
-                issue(nextPage, message = "This dashboard page is finished. Opening the next page of modules.", repeat = true)
+                issue(nextPage, message = "Page done. Opening the next page of modules.", repeat = true)
                 blockedPath = pageId
             } else {
                 val missingSmyModules = if (isSmyCatalogueActive) missingSmyVideoModules() else emptyList()
@@ -1317,36 +1325,36 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     finishedDashboardPages.clear()
                     rewindDashboard = true
                     completionCandidate = null
-                    detail = "Looking through the dashboard pages again for: ${(missingSmyModules + missingAssessments).distinct().joinToString()}."
+                    detail = "Searching the dashboard again for: ${(missingSmyModules + missingAssessments).distinct().joinToString()}."
                     return
                 }
                 if (missingSmyModules.isNotEmpty()) {
                     // Do not stop at nine modules just because the site has not yet rendered its
                     // final course card. A later snapshot can still expose it and resume normally.
-                    detail = "Waiting for the remaining SMY video module${if (missingSmyModules.size == 1) "" else "s"}: ${missingSmyModules.joinToString()}."
+                    detail = "Waiting for video module${if (missingSmyModules.size == 1) "" else "s"}: ${missingSmyModules.joinToString()}."
                     return
                 }
                 if (missingAssessments.isNotEmpty()) {
                     // Never claim the assessments are done while one isn't.
-                    detail = "Waiting for the remaining SMY assessment${if (missingAssessments.size == 1) "" else "s"}: ${missingAssessments.joinToString()}."
+                    detail = "Waiting for assessment${if (missingAssessments.size == 1) "" else "s"}: ${missingAssessments.joinToString()}."
                     return
                 }
                 if (learningOrder == LearningOrder.VideosFirst && answerAssessments && !assessmentPass && videoFinishedCourses.any { it !in passedAssessments }) {
                     waitingForAssessmentPass = true
                     approval = CourseApprovalRequest("$session:assessment-pass", CourseApprovalKind.StartAssessmentPass, "Unfinished module assessments")
-                    detail = if (isSmyCatalogueActive) "All 10 SMY module videos finished. Confirm in the app before beginning unfinished assessments."
-                        else "All available videos finished. Confirm in the app before beginning unfinished assessments."
+                    detail = if (isSmyCatalogueActive) "All 10 module videos done. Confirm to start the assessments."
+                        else "All videos done. Confirm to start the assessments."
                     return
                 }
                 completed = true
-                detail = if (learningOrder == LearningOrder.VideosFirst && !assessmentPass) "All available videos finished. No unfinished assessments are enabled for this run."
-                    else if (answerAssessments) "Available modules and assessments finished." else "Available course videos finished. Quizzes and assessments remain manual."
+                detail = if (learningOrder == LearningOrder.VideosFirst && !assessmentPass) "All videos done. Assessments are off for this run."
+                    else if (answerAssessments) "All modules and assessments done." else "All videos done. Quizzes and assessments are yours."
                 checkAllCertificates()
             }
         }
         else detail = if (elements.any { it.label.trim().equals("Try again", true) })
-            "The website could not load the course list. Use Try again in Chrome when the site is available."
-        else "Waiting for available courses. If the list is empty, check the website for a loading or connection error."
+            "Course list didn't load. Use Try again in Chrome."
+        else "Waiting for the course list."
     }
 
     /**
@@ -1393,9 +1401,9 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             "present=$present\nmissing=${missing.joinToString(",")}",
         )
         detail = if (missing.isEmpty()) {
-            "All 10 module assessments passed and all 10 certificates are in the profile folder. AMC is updated."
+            "All 10 assessments passed and certificates saved."
         } else {
-            "All 10 module assessments passed, but the profile folder has $present of 10 certificates. Missing: ${missing.joinToString()}. Download them from the site."
+            "$present of 10 certificates saved. Missing: ${missing.joinToString()}."
         }
     }
 
@@ -1429,7 +1437,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     private fun settled(snapshot: CourseSnapshot, now: Long): Boolean {
         val candidate = snapshot.path + snapshot.elements.joinToString { "${it.id}:${it.context}:${it.enabled}:${it.visible}" }
         if (completionCandidate != candidate) { completionCandidate = candidate; completionSince = now }
-        if (now - completionSince < 2000) { detail = "Checking that all available videos have finished loading."; return false }
+        if (now - completionSince < 2000) { detail = "Checking all videos are done."; return false }
         return true
     }
     private fun lessonKey(path: String, element: CourseElement, index: Int) = "$path:" + (element.href ?: element.context.lowercase()

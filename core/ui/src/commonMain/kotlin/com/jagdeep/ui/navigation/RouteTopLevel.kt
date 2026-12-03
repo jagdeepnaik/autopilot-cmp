@@ -11,9 +11,13 @@ interface RouteTopLevel : NavKey {
     @Serializable
     data object Activity : RouteTopLevel
 
-    /** Folders synced with paired devices. */
+    /** AMC sync: status and every exchange with AMC (desktop). */
     @Serializable
     data object Sync : RouteTopLevel
+
+    /** How to set up and use the browser extension (desktop). */
+    @Serializable
+    data object Help : RouteTopLevel
 
     @Serializable
     data object Settings : RouteTopLevel

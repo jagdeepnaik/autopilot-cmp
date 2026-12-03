@@ -17,6 +17,10 @@ fun PolymorphicModuleBuilder<NavKey>.topLevelSavedStateSerializer() {
         serializer = RouteTopLevel.Sync.serializer()
     )
     subclass(
+        subclass = RouteTopLevel.Help::class,
+        serializer = RouteTopLevel.Help.serializer()
+    )
+    subclass(
         subclass = RouteTopLevel.Settings::class,
         serializer = RouteTopLevel.Settings.serializer()
     )

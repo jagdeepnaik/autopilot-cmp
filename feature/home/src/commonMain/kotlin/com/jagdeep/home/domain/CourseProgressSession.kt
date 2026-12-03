@@ -46,7 +46,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
             )
             profilesPrepared = true
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { fatal = true; request = null; detail = "Could not load saved profiles. Check local storage and restart." }
+        catch (_: Exception) { fatal = true; request = null; detail = "Couldn't load saved profiles. Restart AutoPilot." }
     }
 
     /**
@@ -61,7 +61,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
             ?: return
         detectedProfileName = name
         request = request?.copy(detectedProfileName = name)
-        detail = "Detected signed-in Sagar Mein Yog profile $name. Confirm it to continue."
+        detail = "Signed in as $name. Confirm the profile."
     }
     suspend fun confirm(requestToken: String, localName: String, now: Long = 0): Boolean {
         val current = request?.takeIf { it.token == requestToken && !it.loading } ?: return false
@@ -84,19 +84,19 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
             detail = "Using progress profile ${selected.displayName}."
             return true
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { fatal = true; detail = "Could not save the selected profile. Check local storage and restart."; return false }
+        catch (_: Exception) { fatal = true; detail = "Couldn't save the profile. Check storage and restart."; return false }
     }
     fun requireSync() {
         if (!fatal) {
             phase = "ready"
-            detail = profile?.displayName?.let { "Saving local progress for $it automatically." }
-                ?: "Local progress is saved automatically as videos and assessments finish."
+            detail = profile?.displayName?.let { "Saving progress for $it." }
+                ?: "Progress saves as you go."
         }
     }
     fun acknowledge(id: Long, success: Boolean, now: Long): Boolean {
         if (action?.request != id) return false
         action = null
-        if (!success) { fatal = true; detail = "Progress navigation was refused. Stop and restart after checking the page." }
+        if (!success) { fatal = true; detail = "Chrome refused to open progress. Stop and restart." }
         nextAt = maxOf(nextAt, now + wait.coerceAtLeast(1000))
         return true
     }
@@ -138,7 +138,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
             summary = CourseProgressSummary(account.key, account.displayName, account.checkedAt, learningRecords(repository.records(account.key)))
             updates.forEach { runner.pendingCompletions.remove(it.key) }
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { fatal = true; action = null; detail = "Could not save completed course progress. Check local storage before continuing." }
+        catch (_: Exception) { fatal = true; action = null; detail = "Couldn't save progress. Check storage and restart." }
     }
 
     suspend fun process(snapshot: CourseSnapshot, now: Long, learningActionPending: Boolean = false): Boolean {
@@ -154,17 +154,17 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
         /*
         if (!snapshot.top) return phase != "ready"
         if (fatal) return true
-        if (snapshot.session != token || !snapshot.ready || snapshot.truncated) { identityMissing = true; detail = "Waiting for a complete page to check progress."; return true }
+        if (snapshot.session != token || !snapshot.ready || snapshot.truncated) { identityMissing = true; detail = "Waiting for the page to load."; return true }
         prepareProfiles()
         if (fatal) return true
         if (profile == null) {
-            detail = "Choose a saved progress profile or create one in the app. Use the profile for the account signed into Chrome."
+            detail = "Choose the profile for the Chrome account."
             return true
         }
         identityMissing = false
         if (learningActionPending) return false
         if (action != null) {
-            if (now - pendingAt > 15_000) { fatal = true; action = null; detail = "Progress navigation was not confirmed. Stop and restart to retry." }
+            if (now - pendingAt > 15_000) { fatal = true; action = null; detail = "Progress page didn't open. Stop and restart." }
             return true
         }
         if (now < nextAt && phase != "ready") return true
@@ -206,13 +206,13 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
                         lessonDigest = digest
                     }
                     catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                    catch (_: Exception) { detail = "Could not save lesson progress. Check local storage and restart."; fatal = true; return true }
+                    catch (_: Exception) { detail = "Couldn't save lesson progress. Check storage and restart."; fatal = true; return true }
                 }
             }
             return false
         }
         if (!isProgress) {
-            click(snapshot, snapshot.elements.firstOrNull { it.href == "/dashboard/progress" }?.id, now, "Opening Your Progress before continuing courses.")
+            click(snapshot, snapshot.elements.firstOrNull { it.href == "/dashboard/progress" }?.id, now, "Opening Your Progress.")
             return true
         }
         if (phase == "ready") requireSync()
@@ -221,14 +221,14 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
             val retry = snapshot.elements.firstOrNull { it.tag == "button" && it.label.equals("Try again",true) && it.visible && it.enabled }
             if (retry != null && table?.error != null) {
                 requireSync()
-                click(snapshot,retry.id,now,"Progress could not load. Retrying in Chrome; saved history is unchanged.")
+                click(snapshot,retry.id,now,"Progress didn't load. Retrying.")
                 nextAt = now + wait.coerceAtLeast(10000)
-            } else detail = table?.error ?: "Waiting for the progress table to load. Previous saved progress is unchanged."
+            } else detail = table?.error ?: "Waiting for the progress table."
             return true
         }
-        if (!table.unfiltered) { detail = "In Your Progress choose All Time and clear table filters, then leave Chrome in front."; return true }
+        if (!table.unfiltered) { detail = "In Your Progress, choose All Time and clear filters."; return true }
         if (table.page !in 1..table.pages.coerceAtLeast(1) || table.pages > 2000 || table.total !in 0..20000) {
-            detail = "Progress pagination is not recognized. Saved progress is unchanged."; return true
+            detail = "Progress page layout not recognised."; return true
         }
         if (phase == "return") {
             click(snapshot, snapshot.elements.firstOrNull { it.href == "/dashboard" }?.id, now, "Progress saved for ${account.displayName}. Returning to courses.")
@@ -247,36 +247,36 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
                 }
                 val maximum = choices.maxByOrNull { it.value }
                 if (maximum == null || choices.count { it.value == maximum.value } != 1) {
-                    detail = "Page-size choices are unavailable or ambiguous. Check Rows per page in Chrome."; return true
+                    detail = "Rows per page unclear. Check it in Chrome."; return true
                 }
                 sizeTarget = maximum.value
-                click(snapshot,maximum.id,now,"Selecting the largest available page size: ${maximum.value} rows.",kind="progressPageSize")
+                click(snapshot,maximum.id,now,"Showing ${maximum.value} rows per page.",kind="progressPageSize")
                 return true
             } else if (sizeOpenAttempts < 3) {
                 sizeOpenAttempts++
-                click(snapshot,table.pageSizeControl,now,"Checking the largest available Rows per page option.",kind="progressPageSize")
+                click(snapshot,table.pageSizeControl,now,"Checking Rows per page.",kind="progressPageSize")
                 return true
             } else {
                 fatal = true
-                detail = "Rows per page did not stay open after three tries. Stop the routine, check the page in Chrome, then restart. Saved progress is unchanged."
+                detail = "Rows per page failed three times. Check Chrome and restart."
                 return true
             }
         }
         if (scanSize != null && table.pageSize != scanSize) { requireSync(); detail = "Page size changed. Restarting the progress check."; return true }
         if (totalPages == 0) scanSize = table.pageSize
-        if (expectedPage == 1 && table.page != 1) { click(snapshot,table.first,now,"Opening the first page of progress history."); return true }
+        if (expectedPage == 1 && table.page != 1) { click(snapshot,table.first,now,"Opening progress page 1."); return true }
         if (table.page != expectedPage) { detail = "Waiting for progress page $expectedPage."; return true }
         if (totalPages == 0) { totalPages = table.pages; totalRows = table.total }
-        if (table.pages != totalPages || table.total != totalRows) { requireSync(); detail = "Progress history changed while reading it. Checking again from page one."; return true }
-        if (assessmentRecords(account.key, table.rows, now) == null) { detail = "Progress contains unrecognized rows. Saved history is unchanged."; return true }
+        if (table.pages != totalPages || table.total != totalRows) { requireSync(); detail = "Progress changed. Checking again from page 1."; return true }
+        if (assessmentRecords(account.key, table.rows, now) == null) { detail = "Progress has unrecognised rows. Nothing saved."; return true }
         collected.addAll(table.rows)
         if (table.page < table.pages) {
-            if (table.next == null) { collected.clear(); fatal = true; detail = "Progress pagination is incomplete. Stop and restart; saved history is unchanged."; return true }
+            if (table.next == null) { collected.clear(); fatal = true; detail = "Progress pages incomplete. Stop and restart."; return true }
             expectedPage++
             click(snapshot,table.next,now,"Reading progress page ${table.page} of ${table.pages} for ${account.displayName}.")
             return true
         }
-        if (collected.size != totalRows) { fatal = true; detail = "Progress row count changed. Stop and restart; saved history is unchanged."; return true }
+        if (collected.size != totalRows) { fatal = true; detail = "Progress rows changed. Stop and restart."; return true }
         val records = assessmentRecords(account.key,collected,now) ?: return true
         try {
             val checked = account.copy(checkedAt = now)
@@ -287,7 +287,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
             phase = "return"
             detail = "Saved ${records.size} assessment and quiz attempts for ${account.displayName}."
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { fatal = true; detail = "Could not save progress. Check local storage and restart. Courses remain paused." }
+        catch (_: Exception) { fatal = true; detail = "Couldn't save progress. Check storage and restart." }
         return true
         */
     }

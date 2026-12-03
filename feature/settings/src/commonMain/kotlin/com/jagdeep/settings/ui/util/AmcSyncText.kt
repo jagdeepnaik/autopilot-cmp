@@ -2,6 +2,7 @@ package com.jagdeep.settings.ui.util
 
 import com.jagdeep.shared.amc.AmcSyncOutcome
 import com.jagdeep.shared.amc.AmcSyncState
+import kotlinx.datetime.toLocalDateTime
 
 /** The AMC sync status in plain words: what happened, and what happens next. */
 internal fun amcStatusText(state: AmcSyncState, nowMillis: Long): String {
@@ -41,6 +42,12 @@ private fun syncedCounts(downloaded: Int, sent: Int): String = when {
 }
 
 private fun count(value: Int, noun: String) = if (value == 1) "1 $noun" else "$value ${noun}s"
+
+/** "14:05" in this computer's time zone, for the AMC sync activity list. */
+internal fun timeOfDay(millis: Long, timeZone: kotlinx.datetime.TimeZone = kotlinx.datetime.TimeZone.currentSystemDefault()): String {
+    val time = kotlin.time.Instant.fromEpochMilliseconds(millis).toLocalDateTime(timeZone).time
+    return "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
+}
 
 internal fun timeAgo(elapsedMillis: Long): String {
     val minutes = elapsedMillis.coerceAtLeast(0) / 60_000

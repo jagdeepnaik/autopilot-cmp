@@ -10,11 +10,47 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.put
 import com.jagdeep.shared.browser.BrowserExtensionStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal val BROWSER_EXTENSION_FILES = listOf("manifest.json", "background.js", "content.js", "course-automation.js", "course-automation-background.js", "dgs-elearning.js", "dgs-elearning-background.js", "dgs-browser-clicks.js", "oceantg.js", "oceantg-background.js", "marinesamraj.js", "marinesamraj-background.js", "icon-16.png", "icon-32.png", "icon-48.png", "icon-128.png")
+
+/** The worker's files: Chrome's service worker loads the rest with importScripts, Firefox lists them all. */
+internal val BROWSER_EXTENSION_BACKGROUND = listOf("background.js", "course-automation-background.js", "dgs-elearning-background.js", "dgs-browser-clicks.js", "oceantg-background.js", "marinesamraj-background.js")
+
+/** The Firefox copy sits in this folder inside the Chrome one; Chrome ignores it. */
+internal const val FIREFOX_EXTENSION_FOLDER = "firefox"
+
+/**
+ * Firefox's manifest from Chrome's (1.17.0): Firefox has no extension service workers, so it gets
+ * `background.scripts`; it needs an add-on id; it doesn't know `key` or the DGS-only `debugger`. Chrome keeps its own
+ * manifest without these, because it warns about `background.scripts` in Manifest V3.
+ */
+internal fun firefoxManifest(chrome: String): String {
+    val json = Json { prettyPrint = true }
+    val source = Json.parseToJsonElement(chrome).jsonObject
+    val result = buildJsonObject {
+        source.forEach { (name, value) ->
+            when (name) {
+                "key" -> Unit
+                "permissions" -> put(name, JsonArray(value.jsonArray.filter { it.jsonPrimitive.content != "debugger" }))
+                "background" -> put(name, buildJsonObject { put("scripts", JsonArray(BROWSER_EXTENSION_BACKGROUND.map(::JsonPrimitive))) })
+                else -> put(name, value)
+            }
+        }
+        put("browser_specific_settings", buildJsonObject {
+            put("gecko", buildJsonObject { put("id", "page-helper@autopilot.local"); put("strict_min_version", "128.0") })
+        })
+    }
+    return json.encodeToString(JsonObject.serializer(), result) + "\n"
+}
 
 internal fun bundledBrowserExtensionVersion(): String = object {}.javaClass
     .getResourceAsStream("/chrome-extension/manifest.json")!!.use {
@@ -48,6 +84,17 @@ internal fun syncBrowserExtension(folder: File): Int {
         val target = File(folder, name)
         if (!target.isFile || !target.readBytes().contentEquals(bundled)) {
             target.writeBytes(bundled)
+            written++
+        }
+    }
+    // The same files for Firefox, with its own manifest (written last for the same reason).
+    val firefox = File(folder, FIREFOX_EXTENSION_FOLDER).apply { mkdirs() }
+    BROWSER_EXTENSION_FILES.sortedBy { it == "manifest.json" }.forEach { name ->
+        val bundled = File(folder, name).readBytes()
+        val content = if (name == "manifest.json") firefoxManifest(bundled.decodeToString()).encodeToByteArray() else bundled
+        val target = File(firefox, name)
+        if (!target.isFile || !target.readBytes().contentEquals(content)) {
+            target.writeBytes(content)
             written++
         }
     }

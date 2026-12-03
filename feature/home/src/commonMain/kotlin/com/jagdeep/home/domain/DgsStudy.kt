@@ -42,20 +42,20 @@ internal class DgsStudyCoordinator(private val repository:DgsStudyRepository,pri
 
     suspend fun read(value:DgsReading,now:Long,elapsed:Long=now)=mutex.withLock {
         if(!value.ready) {runner.read(value,elapsed);return@withLock}
-        if(failed) {runner.persistencePause("Progress could not be saved. Stop and restart after checking local storage.");return@withLock}
-        if(!repository.available) {runner.persistencePause("Progress storage is unavailable. This course cannot start safely.");return@withLock}
+        if(failed) {runner.persistencePause("Couldn't save progress. Check storage and restart.");return@withLock}
+        if(!repository.available) {runner.persistencePause("Progress storage unavailable. Can't start.");return@withLock}
         val observed=value.accountName.trim().replace(Regex("\\s+")," ").uppercase()
         val identity=value.courseId
-        if(observed.isBlank() || identity.isBlank()) {runner.persistencePause("Cannot identify the signed-in DGS user and course. Open the course from DGS Home.");return@withLock}
+        if(observed.isBlank() || identity.isBlank()) {runner.persistencePause("Can't identify the user or course. Open it from DGS Home.");return@withLock}
         if(!loaded) username=observed.lowercase()
-        if(loaded && (account!=observed || course!=identity)) {runner.persistencePause("DGS user or course changed. Stop and start again to select the correct saved progress.");return@withLock}
+        if(loaded && (account!=observed || course!=identity)) {runner.persistencePause("DGS user or course changed. Stop and start again.");return@withLock}
         try {
             if(!loaded) {
                 account=observed;course=identity
                 val history=repository.load(username,course)
                 courseName=runner.progress.courseName ?: value.courseName.ifBlank {history.first?.courseName.orEmpty()}
-                if(courseName.isBlank()) {runner.persistencePause("Open your course from DGS Home so its name can be saved with your profile.");return@withLock}
-                if(history.sessions.any {it.displayName!=observed}) {runner.persistencePause("This username belongs to a different saved DGS profile. Stop and confirm the correct username.");return@withLock}
+                if(courseName.isBlank()) {runner.persistencePause("Open your course from DGS Home.");return@withLock}
+                if(history.sessions.any {it.displayName!=observed}) {runner.persistencePause("Username belongs to another profile. Check it and restart.");return@withLock}
                 baseline=history.first?.baselineHours ?: baseline;required=history.first?.requiredHours ?: required
                 savedTotal=history.activeMillis
                 val pages=history.sessions.sortedBy {it.updatedAt}.flatMap {it.pages}.groupBy {it.id}.map {(_,rows)-> rows.last().copy(activeMillis=rows.maxOf {it.activeMillis},read=rows.any {it.read})}
@@ -72,12 +72,12 @@ internal class DgsStudyCoordinator(private val repository:DgsStudyRepository,pri
             if(elapsed-persistedAt>=5_000 || previousPage!=value.page) save(now,"studying",elapsed)
             previousPage=value.page
         } catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled}
-        catch(_:Exception) {failed=true;runner.persistencePause("Could not save DGS progress. Check free disk space; navigation is paused.")}
+        catch(_:Exception) {failed=true;runner.persistencePause("Couldn't save progress. Check disk space.")}
     }
     suspend fun checkpoint(now:Long,status:String="studying",elapsed:Long=now)=mutex.withLock {
         if(loaded && !failed) try {if(status!="studying" || elapsed-persistedAt>=5_000) save(now,status,elapsed)}
         catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled}
-        catch(_:Exception) {failed=true;runner.persistencePause("Could not save DGS progress. Navigation is paused.")}
+        catch(_:Exception) {failed=true;runner.persistencePause("Couldn't save progress. Paused.")}
     }
     private suspend fun save(now:Long,status:String,elapsed:Long) {
         repository.save(username,DgsStudySession(id=runner.session,courseId=course,courseName=courseName,displayName=account,

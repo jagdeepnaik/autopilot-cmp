@@ -130,7 +130,7 @@ internal class OceanTGSession(val session: String, private val answerPracticeQue
             if (next == null) {
                 currentCode?.let(completedCodes::add)
                 val nextCode = courseCodes.firstOrNull { it !in completedCodes }
-                progress = if (nextCode == null) OceanProgress("Learning chapters complete. Assessments are left for you to start manually.", completed = true) else OceanProgress("Searching OLP for course code $nextCode")
+                progress = if (nextCode == null) OceanProgress("Chapters done. Start the assessments yourself.", completed = true) else OceanProgress("Searching OLP for course code $nextCode")
                 if (nextCode != null) issue(reading, "searchCourse", nextCode)
             } else progress = OceanProgress("Opening ${next.title}", next.title)
             if (next != null) issue(reading, "openChapter", next.id)

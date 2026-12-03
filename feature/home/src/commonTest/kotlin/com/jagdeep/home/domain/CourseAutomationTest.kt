@@ -87,7 +87,7 @@ class CourseAutomationTest {
         var at = 40_000L
         repeat(12) { runner.readSettled(late, at); if (runner.action != null) { runner.ack(); runner.readSettled(dashboard(first = true), at + 5_000); runner.action?.let { runner.ack() } }; at += 15_000 }
         assertFalse(runner.completed)
-        assertEquals("Waiting for the remaining SMY assessment: Spiritual Wellness.", runner.detail)
+        assertEquals("Waiting for assessment: Spiritual Wellness.", runner.detail)
     }
 
     @Test fun `SMY does not begin assessments or complete when a tenth module is still missing`() {
@@ -307,7 +307,7 @@ class CourseAutomationTest {
         val video = CourseElement("video", tag = "video", paused = true)
         runner.read(snapshot(lesson, video), 0)
         runner.acknowledge(runner.action!!.request, false, 0, problem = "notAllowed")
-        assertTrue(runner.detail.contains("blocked playback with sound"))
+        assertEquals("Chrome blocked sound. Click the course page once.", runner.detail)
         runner.read(snapshot(lesson, video), 6_000)
         assertEquals("play", runner.action?.kind)
     }
@@ -495,13 +495,14 @@ class CourseAutomationTest {
     }
 
     @Test
-    fun `given playback speed when saved and exported then it is preserved and legacy routines remain normal speed`() {
+    fun `a saved playback speed is kept in the routine file but Sagar Mein Yog always plays at one times`() {
         for (speed in listOf(1.0, 1.5, 2.0)) {
             val routine = CourseAutomationRoutine("speed", "Course", playbackSpeed = speed)
             assertEquals(routine, routine.toDraft().toRoutine("speed"))
             assertEquals(listOf(routine), RoutineFileCodec.decode(RoutineFileCodec.encode(listOf(routine)))?.routines)
             assertFalse(routine.toDraft().validate().hasAny)
-            assertEquals(speed, CourseAutomationSession("session", playbackSpeed = speed).playbackSpeed)
+            // The site plays its videos at 1× only (owner decision, 3 December 2026).
+            assertEquals(1.0, CourseAutomationSession("session", playbackSpeed = speed).playbackSpeed)
         }
         val defaultDraft = RoutineDraft(kind = RoutineKind.CourseAutomation, name = "Course")
         assertEquals(1.0, defaultDraft.playbackSpeed)

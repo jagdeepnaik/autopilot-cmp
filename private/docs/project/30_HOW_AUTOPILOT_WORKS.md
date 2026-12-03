@@ -88,7 +88,7 @@ The project uses Kotlin Multiplatform and Compose Multiplatform. Modules depend 
 | `core:network`, `core:notifications`, `core:transfer` | Inherited from the template and not used by this app |
 | `feature:home` | The Routines tab and the Running routine screen: every kind of routine, the editor, `ClickController` and `ClickRun` for click routines, `PageController` with `ScrollClickRun`, `CourseAutomationSession` and `DgsSession` for Chrome routines, answer banks and course progress |
 | `feature:activity` | The Activity tab and its history store |
-| `feature:settings` | The Settings tab |
+| `feature:settings` | The Settings tab, and on desktop the AMC sync and Help sections |
 | `feature:shared` | `AppPreferences`, `RunRecord`, `RunOutcome`, `RunHistoryStore`, the Q&A bank names and database contract (`AnswerBankFiles`) and the browser-extension status, used by several features |
 | `iosApp` | iOS entry point. The app opens there and says it's desktop-only |
 
@@ -403,7 +403,7 @@ Both course routines run in `PageController` like Scroll and click, but the exte
 `CourseAutomationSession` drives a run on sagarmeinyog.com:
 
 1. The extension sends the page as `courseChunk` events: dashboard course cards, the course's chapters and video rows with their completion state, the current lesson's video, and on an assessment page the question, its options and the counter.
-2. The session chooses the next action and publishes it in `courseAutomation`: open the next unfinished course or video, play at the routine's speed (1×, 1.5× or 2×), wait for the video's real `ended`, return to the course, and continue. Completed videos are skipped.
+2. The session chooses the next action and publishes it in `courseAutomation`: open the next unfinished course or video, play at 1× (the site plays its videos at normal speed only, so there is no speed setting; owner decision, 3 December 2026), wait for the video's real `ended`, return to the course, and continue. Completed videos are skipped.
 3. Assessments follow the routine's mode (see [Assessment modes and learning order](#assessment-modes-and-learning-order)). Answers come only from the selected answer bank, matched on the exact question and its full option set, after display-order labels are removed. There's no fuzzy matching and no AI. A missing or ambiguous answer pauses the run and plays the question alert.
 4. Progress is saved to `autopilot.db` as it happens: completed lessons, all-video module markers and real assessment results, per user profile. The next run skips finished work ([saved progress](24_SAVED_COURSE_PROGRESS.md)).
 5. The **Running routine** screen shows the current module, question, approvals and progress. Stop stays at the bottom.
@@ -429,6 +429,16 @@ your other windows. See [in front only for answering](40_CHROME_EXTENSION_ARCHIT
 **A hidden or covered tab.** Chrome slows the timers of a tab that is hidden, minimised or covered by another window, after five minutes to once a minute, which made runs look hung between videos. During a run the worker messages the course tab every second (`courseWake`), and the page script reads the page when woken; messages aren't slowed. A tab that doesn't answer has lost its script, and gets a new copy. Each message from the page script to the worker gives up after 30 seconds, so a lost reply can't stop its loop.
 
 ### AMC Q&A sync
+
+**The AMC sync section** (desktop sidebar, owner request, 3 December 2026) shows where sync stands (last sync, answers
+waiting, run logs waiting, **Sync now**) and every exchange with AMC since the app started, newest first: answers,
+each bank's copy, SMY progress, run logs, the Q&A download and signing in or out, each with its time, a short result
+and whether it worked (`AmcSyncState.history`, at most 200, kept in memory). Signing in and out stays in Settings.
+
+**Help** (desktop sidebar, above Settings) explains setting up AutoPilot Page Helper in Chrome, Edge and Firefox,
+reloading it after an update, what each routine needs from the browser, and common fixes. It shows the bundled and
+connected extension versions, opens the extension folder, and copies browser addresses such as `chrome://extensions`
+(browsers don't open their own pages from another app).
 
 **The sign-in comes first** (owner decision, 1 December 2026). AMC keeps the Q&A every app uses, so until the app is signed in it shows only the **Sign in to AMC** screen, on Mac, Windows, Linux and Android; nothing about Q&A reaches the network before. The contracts are [the Q&A sync API](../shared/01_QA_SYNC_API.md) and [sign-in and sessions](../shared/04_SIGN_IN_AND_SESSIONS.md).
 
@@ -677,7 +687,7 @@ With **Stop for videos** on, `content.js` does this on each tick (`checkVideos`)
 
 The app decides; `course-automation.js` carries out one `play` action at a time:
 
-- **Paused or not started:** press the player's own Play or Resume control if it has one, otherwise call `play()`. If `play()` is refused, or the video pauses again within 150 ms, the failure is reported with its reason, and the app retries every 5 seconds. A `notAllowed` refusal (Chrome's autoplay rule) shows "Chrome blocked playback with sound. Click once on the course page in Chrome".
+- **Paused or not started:** press the player's own Play or Resume control if it has one, otherwise call `play()`. If `play()` is refused, or the video pauses again within 150 ms, the failure is reported with its reason, and the app retries every 5 seconds. A `notAllowed` refusal (Chrome's autoplay rule) shows "Chrome blocked sound. Click the course page once."
 - **"Playing" but its time doesn't move for 20 seconds** (a stalled stream or player): the app sends `play` with `restart`, and the page pauses the video and plays it again, at most once a minute per video. If that doesn't help, the stall recovery reloads the page.
 - **A replaced player:** each tick reads the page again and gives elements new ids, so a play request for an element that's gone fails and is retried on the new one.
 - **Videos in another site's frame** are seen (state only) and `play()` is tried there.
@@ -933,8 +943,8 @@ expected to work until a real Windows 10 PC confirms it.
 | "Allow access" won't go away | The old permission belongs to an earlier build | Remove AutoPilot from the Accessibility list, add it again, reopen the app |
 | Clicks do nothing | Same as above | Same as above |
 | "Reading the page" stays | The tab wasn't refreshed after a reload, or the page can't run extensions (such as `chrome://` pages or the Chrome Web Store) | Refresh, or use another page (Sagar Mein Yog tabs reattach by themselves) |
-| A Sagar Mein Yog run reloads its tab | Nothing changed for 10 minutes during module navigation (never in an assessment) | Nothing; it continues from the page shown. If it stalls again, the five-minute alert follows: check the run log's `recovery.*` events |
-| "Chrome blocked playback with sound" | Chrome's autoplay rule for this site | Click once on the course page in Chrome |
+| A Sagar Mein Yog run reloads its tab | Nothing changed for 5 minutes during module navigation or a chapter quiz (never in an assessment) | Nothing; it continues from the page shown. If it stalls again, the five-minute alert follows: check the run log's `recovery.*` events |
+| "Chrome blocked sound" | Chrome's autoplay rule for this site | Click once on the course page in Chrome |
 | "Bring Chrome to the front" | Another app, including AutoPilot, is in front | Click Chrome and leave it there |
 | "Press play on the video in Chrome" | Chrome blocked autoplay, or the video was paused | Press play once |
 | Scrolls past a video | The player has no standard video, or its button wasn't recognised | Turn the speed down, or press play yourself |

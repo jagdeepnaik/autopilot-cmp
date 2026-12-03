@@ -30,15 +30,7 @@
     "https://sagarmeinyog.com/*"
   ],
   "background": {
-    "service_worker": "background.js",
-    "scripts": [
-      "background.js",
-      "course-automation-background.js",
-      "dgs-elearning-background.js",
-      "dgs-browser-clicks.js",
-      "oceantg-background.js",
-      "marinesamraj-background.js"
-    ]
+    "service_worker": "background.js"
   },
   "content_scripts": [
     {
@@ -97,11 +89,5 @@
       "all_frames": false,
       "run_at": "document_idle"
     }
-  ],
-  "browser_specific_settings": {
-    "gecko": {
-      "id": "page-helper@autopilot.local",
-      "strict_min_version": "128.0"
-    }
-  }
+  ]
 }

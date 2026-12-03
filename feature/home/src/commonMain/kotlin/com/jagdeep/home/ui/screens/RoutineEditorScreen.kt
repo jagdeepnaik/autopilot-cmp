@@ -146,9 +146,7 @@ fun RoutineEditorScreen(viewModel: RoutineEditorViewModel, onBack: () -> Unit) {
                         Triple(com.jagdeep.home.domain.LearningOrder.AssessmentAfterModule,"Assessment after each module","Finish a module's videos, then handle its unfinished assessment."),
                         Triple(com.jagdeep.home.domain.LearningOrder.VideosFirst,"Watch all videos first","Finish all videos, then ask for confirmation before the assessment pass."),
                     )) { order -> update { it.copy(learningOrder=order,answerAssessments=it.answerAssessments || order==com.jagdeep.home.domain.LearningOrder.VideosFirst) } }
-                    ChoiceSetting("Playback speed",draft.playbackSpeed,listOf(
-                        Triple(1.0,"1×","Normal speed · default for new routines"),Triple(1.5,"1.5×",null),Triple(2.0,"2×",null),
-                    )) { speed -> update { it.copy(playbackSpeed=speed) } }
+                    // No playback speed: the course plays its videos at 1× only (owner decision, 3 December 2026).
                     NumberField(
                         label = "Wait after every click (seconds)",
                         value = draft.waitAfterClickSeconds,

@@ -129,7 +129,7 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                         AssessmentMode.Review -> "Automatic answers; confirm final submission"
                         AssessmentMode.Automatic -> "Automatic; unknown answers pause for help"
                     })
-                    Text("Keep the course tab active and Chrome in front. Return here when an answer or approval is needed.",
+                    Text("The course tab can stay in the background. Come back here when asked.",
                         Modifier.padding(horizontal=16.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {

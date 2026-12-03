@@ -151,11 +151,13 @@ The manifest currently grants only the permissions needed by the extension:
 The extension shows AutoPilot's icon (`icon-16/32/48/128.png`, from the desktop app icon) in the browser toolbar and
 on the extensions page.
 
-**Firefox (1.17.0).** The same folder loads in Firefox 128 or later: the manifest lists the background files under
-`background.scripts` (Firefox has no extension service workers), `background.js` only calls `importScripts` where it
-exists, and `browser_specific_settings.gecko.id` is `page-helper@autopilot.local`. Firefox ignores `key` and `debugger`,
-so DGS (which needs the debugger) stays Chrome-only. Load it from `about:debugging` → This Firefox → Load Temporary
-Add-on, choosing `manifest.json` in the extension folder; Firefox removes a temporary add-on when it quits, so a
+**Firefox (1.17.0).** The app also writes a Firefox copy to `firefox/` inside the extension folder (Chrome ignores
+it), for Firefox 128 or later. It has the same files and its own manifest (`firefoxManifest`): the background files
+under `background.scripts` (Firefox has no extension service workers), the add-on id `page-helper@autopilot.local`, and
+no `key` or `debugger`, so DGS (which needs the debugger) stays Chrome-only. Chrome's manifest has none of the Firefox
+keys, because Chrome warns about `background.scripts` in Manifest V3. `background.js` only calls `importScripts` where
+it exists. Load it from `about:debugging` → This Firefox → Load Temporary Add-on, choosing `firefox/manifest.json` in
+the extension folder; Firefox removes a temporary add-on when it quits, so a
 permanent install needs the add-on signed by Mozilla. Microsoft Edge loads the folder like Chrome (`edge://extensions`,
 Developer mode, Load unpacked). Internet Explorer has no extensions and is retired, so it can't be supported.
 

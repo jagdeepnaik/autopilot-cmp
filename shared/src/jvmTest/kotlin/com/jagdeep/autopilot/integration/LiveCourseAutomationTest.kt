@@ -54,7 +54,7 @@ class LiveCourseAutomationTest {
         verifyFlow(spa = true, multiple = true, pageFocused = false)
 
     @Test
-    fun `given dashboard header menus and two videos at double speed then completed player replacement advances with Next`() =
+    fun `given dashboard header menus and two videos then they play at one times and completed player replacement advances with Next`() =
         verifyFlow(spa = true, multiple = true, directNext = true)
 
     @Test
@@ -253,14 +253,18 @@ class LiveCourseAutomationTest {
                     alerts.get() > 0
                 }
                 assertEquals(1, alerts.get())
-                assertTrue((controller.state.value.activity as com.jagdeep.home.domain.PageActivity.Automation).detail.contains("Which option is correct?"))
+                val paused = controller.state.value.activity as com.jagdeep.home.domain.PageActivity.Automation
+                // The status says what to do; the question shows on its own line (short messages, 3 December 2026).
+                assertEquals("No saved answer. Answer it in Chrome.", paused.detail)
+                assertEquals("Which option is correct?", paused.context.question)
+                assertTrue(paused.detailIsAlert)
                 assertFalse(reports.any { it.startsWith("answer-") || it == "submitted" })
                 return
             }
             if (failedResult) {
                 waitUntil("explicit failed result") {
                     (controller.state.value.activity as? com.jagdeep.home.domain.PageActivity.Automation)?.approval?.let { controller.approveAssessment(it.token) }
-                    (controller.state.value.activity as? com.jagdeep.home.domain.PageActivity.Automation)?.detail?.contains("did not pass") == true
+                    (controller.state.value.activity as? com.jagdeep.home.domain.PageActivity.Automation)?.detail == "Assessment failed. Review it; no automatic retry."
                 }
                 assertEquals(1, reports.count { it == "submitted" })
                 assertFalse("retake" in reports || "dashboard" in reports)
@@ -275,8 +279,8 @@ class LiveCourseAutomationTest {
                 history.records.value.isNotEmpty()
             }
             assertEquals(RunOutcome.Completed, history.records.value.single().outcome)
-            val expected = if (assessmentMode) listOf("open-course", "lesson", "play", "speed:2", "ended", "next", "play2", "speed2:2", "ended2", "back2", "assessment", "answer-b", "submitted", "dashboard")
-                else if (directNext) listOf("open-course", "lesson", "play", "speed:2", "ended", "next", "play2", "speed2:2", "ended2", "back2", "dashboard")
+            val expected = if (assessmentMode) listOf("open-course", "lesson", "play", "speed:1", "ended", "next", "play2", "speed2:1", "ended2", "back2", "assessment", "answer-b", "submitted", "dashboard")
+                else if (directNext) listOf("open-course", "lesson", "play", "speed:1", "ended", "next", "play2", "speed2:1", "ended2", "back2", "dashboard")
                 else if (multiple) listOf("open-course", "lesson", "play", "ended", "back", "lesson2", "play2", "ended2", "back2", "dashboard")
                 else listOf("open-course", "lesson", "play", "ended", "back", "dashboard")
             // A rate can be applied on an earlier inventory tick, before play is requested.

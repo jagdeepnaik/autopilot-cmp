@@ -72,7 +72,7 @@ class CourseAssessmentTest {
         assertEquals("assessmentStart", runner.action?.kind)
         assertEquals("start", runner.action?.element)
         assertNull(runner.approval)
-        assertFalse(runner.detail.contains("No local answer bank"))
+        assertFalse(runner.detail.contains("No saved answers for this module"))
     }
 
     @Test
@@ -90,7 +90,7 @@ class CourseAssessmentTest {
         disabled.configureAnswers(bank)
         disabled.read(page(assessment = CourseAssessment("Wellness", listOf(q), quiz = true)), 0)
         assertNull(disabled.action)
-        assertTrue(disabled.detail.contains("Quiz handling is disabled"))
+        assertTrue(disabled.detail.contains("Quizzes are off"))
 
         val enabled = CourseAutomationSession("s", answerAssessments = false, answerQuizzes = true, assessmentMode = AssessmentMode.Automatic)
         enabled.configureAnswers(bank)
@@ -144,7 +144,7 @@ class CourseAssessmentTest {
             runner.configureAnswers(bank)
             runner.read(page(assessment = CourseAssessment("Wellness", listOf(q.copy(text = "Unknown?")))) , 0)
             assertNull(runner.action)
-            if (enabled) assertNotNull(runner.attention) else assertTrue(runner.detail.contains("disabled"))
+            if (enabled) assertNotNull(runner.attention) else assertTrue(runner.detail.contains("are off"))
         }
     }
 
@@ -465,8 +465,7 @@ class CourseAssessmentTest {
         runner.read(page(CourseElement("retake", label = "Re-attempt"), assessment = CourseAssessment("Wellness", result = "failed")).copy(path = "$course/assessment/result/result1"), 0)
         assertNull(runner.action)
         assertNull(runner.approval)
-        assertTrue(runner.detail.contains("did not pass"))
-        assertTrue(runner.detail.contains("not be retried"))
+        assertEquals("Assessment failed. Review it; no automatic retry.", runner.detail)
     }
 
     @Test
@@ -487,7 +486,7 @@ class CourseAssessmentTest {
         runner.acknowledge(runner.action!!.request, true, 2000)
         runner.read(modal, 3000)
         assertNull(runner.action)
-        assertTrue(runner.detail.contains("No additional attempt"))
+        assertTrue(runner.detail.contains("No new attempt"))
     }
 
     @Test
@@ -515,7 +514,7 @@ class CourseAssessmentTest {
         runner.read(page(CourseElement("start", label = "Start Assessment"), assessment = CourseAssessment("Wellness", start = "start")), 0)
         assertNull(runner.action)
         assertNull(runner.approval)
-        assertTrue(runner.detail.contains("videos are complete"))
+        assertTrue(runner.detail.contains("locked until its videos are done"))
     }
 
     @Test
@@ -557,13 +556,14 @@ class CourseAssessmentTest {
         val unknown = CourseAssessment("Wellness", listOf(q.copy(text = "Different question")), submit = "submit")
         runner.read(page(submit, assessment = unknown), 3000)
         assertNull(runner.action)
-        assertTrue(runner.detail.contains("no exact saved answer"))
+        assertEquals("No saved answer. Answer it in Chrome.", runner.detail)
+        assertEquals("Different question", runner.attentionQuestion)
         assertNotNull(runner.attention)
         runner.read(page(submit, assessment = unknown.copy(module = "Missing")), 4000)
         assertNull(runner.action)
         runner.read(page(submit, assessment = unknown.copy(result = "failed")), 5000)
         assertNull(runner.action)
-        assertTrue(runner.detail.contains("not be retried"))
+        assertTrue(runner.detail.contains("no automatic retry"))
     }
 
     @Test
@@ -823,7 +823,7 @@ class CourseAssessmentTest {
         val off = CourseAutomationSession("s", 0, answerAssessments = true, assessmentMode = AssessmentMode.Automatic).apply { configureAnswers(bank) }
         off.read(attempt(unknownQuestion), 0)
         assertNull(off.remoteQuestion); assertNull(off.remoteModule)
-        assertTrue(off.detail.contains("no exact saved answer"))
+        assertEquals("No saved answer. Answer it in Chrome.", off.detail)
         val manual = remote(AssessmentMode.Manual)
         manual.read(attempt(unknownQuestion), 0)
         assertNull(manual.remoteQuestion)

@@ -111,13 +111,13 @@ internal class MarineSamrajSession(
 
     fun pauseForStorageFailure() {
         failed = true; pending = null
-        progress = progress.copy(detail = "Collection paused: the crawl checkpoint could not be saved. Your existing answers are preserved.")
+        progress = progress.copy(detail = "Paused: couldn't save the checkpoint. Answers are kept.")
     }
 
     fun acknowledge(request: Long, success: Boolean) {
         if (pending?.request != request) return
         if (success) { waitingForDocument = pending?.document; requestedUrl = pending?.url }
-        else { failed = true; progress = progress.copy(detail = "Chrome could not open the next public page. Stop and restart from the last saved page.") }
+        else { failed = true; progress = progress.copy(detail = "Couldn't open the next page. Stop and restart.") }
         pending = null
     }
 
@@ -128,7 +128,7 @@ internal class MarineSamrajSession(
         captureKey = null
         if (!success) {
             failed = true; pending = null
-            progress = progress.copy(detail = "Collection paused: the answer could not be saved. No further page will be opened.")
+            progress = progress.copy(detail = "Paused: couldn't save the answer.")
             return
         }
         captured += key
@@ -145,14 +145,14 @@ internal class MarineSamrajSession(
         if (openingHome) {
             if (!marineSamrajIsHome(reading.url)) {
                 pending = MarineSamrajAction(++request, reading.document, MARINESAMRAJ_HOME_URL)
-                progress = progress.copy(detail = "Opening MarineSamraj home to begin the course hierarchy.")
+                progress = progress.copy(detail = "Opening MarineSamraj home.")
                 return
             }
             openingHome = false
         }
         if (!allowed(reading.url)) return
         if (reading.error != null) { pending = null; progress = progress.copy(detail = reading.error); return }
-        if (!reading.ready) { pending = null; progress = progress.copy(detail = "Waiting for the public page and its answer to finish loading."); return }
+        if (!reading.ready) { pending = null; progress = progress.copy(detail = "Waiting for the page to load."); return }
         val page = marineSamrajCanonicalUrl(reading.url, includeBookmarks) ?: return
         // A public alias may redirect to an already known canonical page. Remember the alias
         // too, otherwise the same navigation link is queued forever on every destination.
@@ -177,13 +177,13 @@ internal class MarineSamrajSession(
         if (question.isNotBlank() && answer.isNotBlank() && key !in captured) {
             captureKey = key
             pendingCapture = MarineSamrajCapture(reading.module.ifBlank { "Public questions" }, question, answer)
-            progress = progress.copy(detail = "Saving the public answer to the routine database…", pages = visited.size)
+            progress = progress.copy(detail = "Saving the answer…", pages = visited.size)
             return
         }
         val count = captured.size
         if (visited.size - baselinePages >= maxPages) {
             pending = null
-            progress = MarineSamrajProgress("Reached the ${maxPages}-page limit. Saved public Q&A stays in the local database.", visited.size, count, true)
+            progress = MarineSamrajProgress("Reached the ${maxPages}-page limit. Answers are saved.", visited.size, count, true)
             return
         }
         // Full-question links and Next controls take precedence over unrelated subject tabs.
@@ -200,7 +200,7 @@ internal class MarineSamrajSession(
         val next = fullQuestion ?: queued.firstOrNull { marineSamrajCanonicalUrl(it, includeBookmarks) !in visited }
         if (next == null) {
             pending = null
-            progress = MarineSamrajProgress("No more permitted public links were found on the pages visited.", visited.size, count, true)
+            progress = MarineSamrajProgress("No more public pages to visit.", visited.size, count, true)
             return
         }
         progress = MarineSamrajProgress("Opening the next permitted public page", visited.size, count)

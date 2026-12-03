@@ -118,24 +118,16 @@ class HomeScreensUiTest {
     }
 
     @Test
-    fun `speed selection saves through production repository and reopens at one times`() = runDesktopComposeUiTest(1000,700) {
+    fun `the Sagar Mein Yog editor has no playback speed and an old saved speed survives saving`() = runDesktopComposeUiTest(1000,700) {
         val store = com.jagdeep.persistence.preferences.InMemoryPreferencesStore("")
         val repository = com.jagdeep.home.data.PreferencesRoutineRepository(store,scope)
         runBlocking { repository.save(CourseAutomationRoutine("speed","Speed",playbackSpeed=2.0)) }
         val vm = RoutineEditorViewModel("speed",controller(),repository,{"new"})
         setContent { AppTheme { RoutineEditorScreen(vm,onBack={}) } }
         waitUntil { !vm.state.value.isLoading }
-        onNodeWithText("Save").assertIsDisplayed()
-        onNodeWithText("1×").performScrollTo().performClick()
+        onNodeWithText("Playback speed").assertDoesNotExist()
         onNodeWithText("Save").assertIsDisplayed().performClick()
         waitUntil { vm.state.value.isSaved }
-        val reloaded = com.jagdeep.home.data.PreferencesRoutineRepository(store,scope)
-        val reopened = RoutineEditorViewModel("speed",controller(),reloaded,{"new"})
-        waitUntil { !reopened.state.value.isLoading }
-        runOnIdle { assertEquals(1.0,reopened.state.value.draft.playbackSpeed) }
-        val fresh = RoutineEditorViewModel(null,controller(),reloaded,{"new"},newKind=RoutineKind.CourseAutomation)
-        waitUntil { !fresh.state.value.isLoading }
-        runOnIdle { assertEquals(1.0,fresh.state.value.draft.playbackSpeed) }
     }
 
     @Test
@@ -248,12 +240,13 @@ class HomeScreensUiTest {
         val routine=com.jagdeep.home.domain.CourseAutomationRoutine("course","Course")
         val library=FakeRoutineRepository(RoutineLibrary(listOf(routine),"course"))
         val controller=ClickController(automation,library,MutableStateFlow(AppPreferences()),FakeRunHistory(),scope,{System.currentTimeMillis()},{"run"},page=runner)
-        page.state.value=page.state.value.copy(activity=com.jagdeep.home.domain.PageActivity.Automation(routine,"All answers reviewed",clicks=12,
+        page.state.value=page.state.value.copy(activity=com.jagdeep.home.domain.PageActivity.Automation(routine,"All answers reviewed",note="Quiz answer learned for Wellness.",clicks=12,
             approval=com.jagdeep.home.domain.CourseApprovalRequest("approval",com.jagdeep.home.domain.CourseApprovalKind.SubmitAssessment,"Wellness"),
             context=com.jagdeep.home.domain.CourseRunContext(module="Wellness",question="Which option?")))
         val viewModel=HomeViewModel(controller,library)
         setContent { AppTheme { androidx.compose.material3.Surface { com.jagdeep.home.ui.screens.RunningRoutineScreen(viewModel) {} } } }
         onNodeWithText("All answers reviewed").assertExists()
+        onNodeWithText("Quiz answer learned for Wellness.").assertExists()
         onNodeWithText("Needs your attention").assertExists()
         onNodeWithText("Current module: Wellness").assertExists()
         onNodeWithText("Setup and how it works").assertDoesNotExist()

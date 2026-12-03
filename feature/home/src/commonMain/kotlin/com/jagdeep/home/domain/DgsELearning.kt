@@ -57,7 +57,7 @@ internal data class DgsBrowserAction(val type: String, val session: String, val 
 internal data class DgsClickEvent(val type: String, val session: String, val request: String, val page: String, val action: String, val x: Int, val y: Int)
 
 data class DgsProgress(
-    val detail: String = "Sign in to DGS in one Chrome tab. Open your course and its E-BOOK manually. Assessments stay manual.",
+    val detail: String = "Sign in to DGS in Chrome and open your course's E-BOOK.",
     val page: String = "Waiting for course selection",
     val username: String = "",
     val accountName: String = "",
@@ -131,10 +131,10 @@ internal class DgsSession(val session: String, private val routine: DgsELearning
         if(event.success) {progress=progress.copy(clicks=progress.clicks+1);return}
         if(command.request!=event.request) return
         val message=when(event.problem) {
-            "permission" -> "Chrome click permission is missing. Reload the approved extension update before restarting."
-            "busy" -> "Another browser controller or Developer Tools is using this tab. Disconnect it before restarting."
-            "changed" -> "The page or focus changed before the click. Check the DGS tab and restart the routine."
-            else -> "Chrome couldn't click the page button. Check the DGS tab and restart the routine."
+            "permission" -> "Click permission missing. Reload the extension and restart."
+            "busy" -> "Another browser controller is using this tab. Close it and restart."
+            "changed" -> "The page changed before the click. Check DGS and restart."
+            else -> "Couldn't click the page button. Check DGS and restart."
         }
         nativeClickFailed(message)
     }
@@ -150,25 +150,25 @@ internal class DgsSession(val session: String, private val routine: DgsELearning
         progress=progress.copy(detail=message,needsAttention=true)
     }
 
-    fun stale() { action = "pause"; lastAt = null; previousActive = false; lastUsable=false; progress = progress.copy(detail = "Waiting for DGS page updates. Keep its tab active and Chrome in front.", needsAttention = true) }
+    fun stale() { action = "pause"; lastAt = null; previousActive = false; lastUsable=false; progress = progress.copy(detail = "Waiting for the DGS page. Keep its tab in front.", needsAttention = true) }
 
     fun read(value: DgsReading, now: Long) {
         if (value.session != session || completed) return
         if(value.courses.isNotEmpty()) {
             lastAt=null; previousActive=false; action="pause"
-            if(course!=null) { progress=progress.copy(detail="Stop this run before choosing another course and checking its credited hours.",needsAttention=true); return }
+            if(course!=null) { progress=progress.copy(detail="Stop this run before choosing another course.",needsAttention=true); return }
             selectionPage=value.page
             val choices=value.courses.take(100).filter { it.available && it.id.isNotBlank() && it.id.length<=128 && it.label.isNotBlank() && it.label.length<=240 }.distinctBy { it.id }
             val selected=selectedCourse
             if(selected!=null && selectionAt?.let { now-it<15_000 }==true && choices.any { it==selected }) { action="selectCourse"; return }
             selectedCourse=null; selectionAt=null
-            progress=progress.copy(courses=choices,detail=nativeFailure ?: if(choices.isEmpty()) "No available courses on DGS. Check your enrolment in Chrome." else if(selected!=null) "DGS did not open the course. Select its number again, or open it manually in Chrome." else "Choose an available course in the app to open its e-book.",needsAttention=true)
+            progress=progress.copy(courses=choices,detail=nativeFailure ?: if(choices.isEmpty()) "No available courses on DGS. Check your enrolment in Chrome." else if(selected!=null) "DGS didn't open the course. Select it again." else "Choose a course to open its e-book.",needsAttention=true)
             return
         }
         if(value.ready) { selectionPage=null; progress=progress.copy(courses=emptyList()) }
 
         if(value.ready && value.course.isNotBlank()) {
-            if(course!=null && course!=value.course) { stale(); progress=progress.copy(detail="The DGS account or course changed. Stop and check credited hours before starting another run."); return }
+            if(course!=null && course!=value.course) { stale(); progress=progress.copy(detail="DGS account or course changed. Stop and check credited hours."); return }
             course=value.course
         }
         val usable = value.ready && value.focused && value.problem == null && value.page.isNotBlank()
@@ -185,7 +185,7 @@ internal class DgsSession(val session: String, private val routine: DgsELearning
         action = "pause"
         if (!usable) {
             bottomAt = null
-            progress = progress.copy(detail = value.problem ?: if (!value.focused) "Bring the DGS course tab to the front." else "Sign in, select your course and open E-BOOK. Assessments are not automated.", needsAttention = true)
+            progress = progress.copy(detail = value.problem ?: if (!value.focused) "Bring the DGS course tab to the front." else "Sign in, choose your course and open E-BOOK.", needsAttention = true)
             return
         }
         if (page != value.page) {
@@ -196,21 +196,21 @@ internal class DgsSession(val session: String, private val routine: DgsELearning
         progress = progress.copy(page = value.title.ifBlank { "E-book page" }, actualSpeed = value.speed, needsAttention = false)
         nativeFailure?.let { progress=progress.copy(detail=it,needsAttention=true); return }
         if (pendingPage != null) {
-            if (pendingWaitMillis > 15_000) progress = progress.copy(detail = "The page did not change. Check Next/Previous in Chrome; navigation is paused.", needsAttention = true)
+            if (pendingWaitMillis > 15_000) progress = progress.copy(detail = "Page didn't change. Check Next in Chrome.", needsAttention = true)
             else {action=pendingAction ?: "pause"; progress = progress.copy(detail = "Waiting for the next e-book page.") }
             return
         }
         if (value.media !in setOf("none", "ended")) {
             bottomAt = null; action = "read"
-            progress = progress.copy(detail = if (value.media == "playing") "Watching video to the end. Actual speed: ${value.speed ?: "checking"}×." else "Waiting for the video. Press Play in Chrome if needed; scrolling stays paused.", needsAttention = value.media != "playing")
+            progress = progress.copy(detail = if (value.media == "playing") (value.speed?.let { "Watching the video at ${it}×." } ?: "Watching the video.") else "Waiting for the video. Press Play if needed.", needsAttention = value.media != "playing")
             return
         }
         action = "read"
-        if (!value.atBottom) { bottomAt = null; progress = progress.copy(detail = "Slowly reading and scrolling this page."); return }
+        if (!value.atBottom) { bottomAt = null; progress = progress.copy(detail = "Reading this page."); return }
         if (bottomAt == null) bottomAt = now
         // Even a short page gets real reading time; no rapid Next loop to manufacture study hours.
         if (pageActive < 30_000 || now-bottomAt!! < routine.waitAfterClickMillis) {
-            progress = progress.copy(detail = "At the bottom. Allowing reading time before continuing."); return
+            progress = progress.copy(detail = "End of page. Allowing reading time."); return
         }
         readPages += value.page
         pageRecords[value.page]=DgsPageProgress(value.page,value.title,pageRecords[value.page]?.activeMillis ?: pageActive,true,value.scroll)
@@ -219,24 +219,24 @@ internal class DgsSession(val session: String, private val routine: DgsELearning
         if (value.next == false) {
             if (progress.activeMillis >= target) {
                 completed = true; action = "pause"
-                progress = progress.copy(detail = "Last page finished and local active-time target reached. Check DGS credited hours. Assessments remain manual.")
+                progress = progress.copy(detail = "Study time reached. Check DGS credited hours.")
                 return
             }
             progress = progress.copy(reviewing = true)
             if(!value.first) {
                 action="pause"
-                progress=progress.copy(detail="More study time remains. Open the first page manually; the routine will continue.",needsAttention=true)
+                progress=progress.copy(detail="More study time needed. Open the first page.",needsAttention=true)
                 return
             }
             action="first"
         } else if(value.next==true) action="next"
         else {
             action="pause"
-            progress=progress.copy(detail="Cannot confirm Next. Check the course navigation in Chrome.",needsAttention=true)
+            progress=progress.copy(detail="Can't confirm Next. Check the page in Chrome.",needsAttention=true)
             return
         }
         pendingPage = value.page; pendingAt = now; pendingAction=action; pendingWaitMillis=0; clickRequest++
         issuedRequests.add("$session:$clickRequest:$action")
-        progress = progress.copy(detail = if (progress.reviewing) "Reviewing pages while actual study time remains." else "Opening the next reading page.")
+        progress = progress.copy(detail = if (progress.reviewing) "Reviewing pages for the remaining study time." else "Opening the next reading page.")
     }
 }

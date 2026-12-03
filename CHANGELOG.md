@@ -5,6 +5,12 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Sagar Mein Yog:** the playback speed setting is gone; the course plays its videos at 1× only.
+- **Shorter status messages** while a routine runs; extra notes show on their own line.
+- **AMC sync section** in the desktop sidebar: sync status, answers and run logs waiting, Sync now, and a list of
+  every exchange with AMC since AutoPilot started.
+- **Help** in the desktop sidebar: how to set up and update the browser extension in Chrome, Edge and Firefox, what
+  each routine needs, and fixes for common problems.
 - **Sagar Mein Yog in the background:** the course tab no longer has to stay in front. Videos, moving between lessons
   and certificates run while you work in other windows. Before a quiz or assessment is answered, a notice says the
   course comes to the front in 5 seconds, then it does. Reload AutoPilot Page Helper after updating (version 1.17.0).

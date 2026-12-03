@@ -55,6 +55,13 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
         SettingsScreen(viewModel, onBack = navigator::goBack, appVersion = appVersion, progressAlerts = progressAlerts,
             onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) })
     }
+    entry<RouteTopLevel.Sync> {
+        com.jagdeep.settings.ui.screens.AmcSyncScreen(amcSync, onBack = navigator::goBack, runLogFiles = runLogFiles)
+    }
+    entry<RouteTopLevel.Help> {
+        com.jagdeep.settings.ui.screens.HelpScreen(onBack = navigator::goBack, onShowExtensionFolder = onInstallExtension,
+            extensionStatus = extensionStatus, browserConnected = browserConnected)
+    }
     entry<RouteAmcAccounts> {
         val viewModel: AmcAccountsViewModel = viewModel(factory = viewModelFactory { initializer { AmcAccountsViewModel(amcSync.admin) } })
         AmcAccountsScreen(viewModel, onBack = navigator::goBack)

@@ -170,7 +170,7 @@ class CourseProgressTest {
         runner.process(page,4000)
         assertNull(runner.action)
         assertTrue(runner.blocksActions)
-        assertTrue(runner.detail.contains("three tries"))
+        assertTrue(runner.detail.contains("three times"))
         assertEquals(0,store.writes)
     }
 
@@ -222,7 +222,7 @@ class CourseProgressTest {
         runner.process(snapshot(),0); runner.confirm(runner.request!!.token,"Person")
         runner.process(snapshot(ProgressTable(true,page=1,pages=1,total=1,rows=listOf(row()),unfiltered=true)),1000)
         assertNull(runner.summary); assertTrue(runner.blocksActions); assertNull(runner.action)
-        assertTrue(runner.detail.contains("Could not"))
+        assertTrue(runner.detail.startsWith("Couldn't save"))
     }
 
     // Ignored: Lesson progress is captured from CourseAutomationSession, not the website progress table.

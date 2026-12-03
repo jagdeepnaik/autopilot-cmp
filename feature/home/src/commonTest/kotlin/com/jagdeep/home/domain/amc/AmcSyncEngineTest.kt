@@ -469,6 +469,23 @@ class AmcSyncEngineTest {
         assertEquals(AmcSyncOutcome.Synced, setup.engine.state.value.lastOutcome)
     }
 
+    @Test fun every_exchange_with_amc_is_listed_newest_first_for_the_sync_section() = syncTest { setup ->
+        setup.engine.start()
+        setup.engine.signIn("person@example.com", "test-password")
+        setup.api.failures += List(3) { AmcApiException.Offline() }
+        runCurrent()
+        advanceTimeBy(10_000)
+        advanceTimeBy(61_000)
+        runCurrent()
+        val history = setup.engine.state.value.history
+        val answers = history.filter { it.what == "Answers" }
+        assertEquals(listOf(true, false), answers.map { it.ok }, "The retry that worked comes first: $history")
+        assertEquals("Offline. Retrying later.", answers.last().result)
+        assertTrue(answers.first().result.endsWith("sent"), answers.first().result)
+        assertEquals("Signed in", history.last { it.what == "Account" }.result)
+        assertTrue(history.zipWithNext().all { (newer, older) -> newer.atMillis >= older.atMillis })
+    }
+
     @Test fun given_wrong_credentials_when_signing_in_then_nothing_is_stored() = syncTest { setup ->
         setup.api.loginFails = AmcApiException.Unauthorized()
         setup.engine.start()

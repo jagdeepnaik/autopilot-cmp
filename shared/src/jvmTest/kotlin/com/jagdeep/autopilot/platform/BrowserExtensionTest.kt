@@ -6,6 +6,7 @@ import java.security.MessageDigest
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BrowserExtensionTest {
@@ -124,15 +125,27 @@ class BrowserExtensionTest {
     }
 
     @Test
-    fun `the same extension folder loads in Chrome and Firefox and shows the AutoPilot icon`() {
+    fun `Chrome gets a manifest without warnings and Firefox its own copy, both with the AutoPilot icon`() {
         val manifest = kotlinx.serialization.json.Json.parseToJsonElement(bundled("manifest.json")) as kotlinx.serialization.json.JsonObject
-        val background = manifest["background"].toString()
-        assertTrue("\"service_worker\":\"background.js\"" in background, "Chrome")
-        assertTrue("\"scripts\":[\"background.js\"" in background, "Firefox loads background.js first, then the rest")
-        assertTrue("page-helper@autopilot.local" in manifest["browser_specific_settings"].toString())
+        // Chrome warns about background.scripts in Manifest V3 and about keys it doesn't know.
+        assertEquals("{\"service_worker\":\"background.js\"}", manifest["background"].toString())
+        assertNull(manifest["browser_specific_settings"])
+        val firefox = kotlinx.serialization.json.Json.parseToJsonElement(firefoxManifest(bundled("manifest.json"))) as kotlinx.serialization.json.JsonObject
+        assertEquals("{\"scripts\":[\"background.js\",\"course-automation-background.js\",\"dgs-elearning-background.js\",\"dgs-browser-clicks.js\",\"oceantg-background.js\",\"marinesamraj-background.js\"]}",
+            firefox["background"].toString(), "Firefox loads background.js first, then the rest")
+        assertTrue("page-helper@autopilot.local" in firefox["browser_specific_settings"].toString())
+        assertNull(firefox["key"])
+        assertEquals("[\"alarms\",\"notifications\",\"scripting\"]", firefox["permissions"].toString(), "Firefox has no debugger")
+        assertEquals(manifest["version"], firefox["version"])
         assertTrue("if (typeof importScripts === \"function\")" in bundled("background.js"))
         listOf("16", "32", "48", "128").forEach { size -> assertTrue("icon-$size.png" in BROWSER_EXTENSION_FILES, size) }
         assertTrue("icon-128.png" in manifest["action"].toString())
+        val folder = Files.createTempDirectory("extension").toFile()
+        try {
+            syncBrowserExtension(folder)
+            assertEquals(firefoxManifest(bundled("manifest.json")), File(folder, "firefox/manifest.json").readText())
+            assertEquals(bundled("course-automation-background.js"), File(folder, "firefox/course-automation-background.js").readText())
+        } finally { folder.deleteRecursively() }
     }
 
     @Test
@@ -157,7 +170,7 @@ class BrowserExtensionTest {
     fun `given an outdated extension folder when syncing then only changed files are rewritten`() {
         val folder = Files.createTempDirectory("extension").toFile()
         try {
-            assertEquals(BROWSER_EXTENSION_FILES.size, syncBrowserExtension(folder))
+            assertEquals(BROWSER_EXTENSION_FILES.size * 2, syncBrowserExtension(folder), "Chrome's files and the Firefox copy")
             assertEquals(0, syncBrowserExtension(folder))
             File(folder, "content.js").writeText("old")
             File(folder, "manifest.json").delete()

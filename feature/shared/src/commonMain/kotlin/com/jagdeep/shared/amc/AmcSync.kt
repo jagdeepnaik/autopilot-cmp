@@ -95,6 +95,23 @@ data class AmcAccount(val name: String, val role: String? = null, val canReviewQ
 
 enum class AmcSyncOutcome { Synced, Offline, ServerTrouble, RateLimited, SignInNeeded, StorageProblem }
 
+/**
+ * One exchange with AMC, for the desktop's AMC sync section (owner request, 3 December 2026): [what] was synced
+ * ("Answers", "SMY progress", "Run logs"…), [result] in a few words, [ok] false when it failed and is tried again
+ * later. Kept for this app session only, newest first.
+ */
+data class AmcSyncEvent(val atMillis: Long, val what: String, val result: String, val ok: Boolean = true)
+
+/** A failed sync's outcome in a few words. */
+fun AmcSyncOutcome.shortText(): String = when (this) {
+    AmcSyncOutcome.Synced -> "Done"
+    AmcSyncOutcome.Offline -> "Offline. Retrying later."
+    AmcSyncOutcome.ServerTrouble -> "AMC unavailable. Retrying later."
+    AmcSyncOutcome.RateLimited -> "Too many requests. Retrying later."
+    AmcSyncOutcome.SignInNeeded -> "Sign in needed."
+    AmcSyncOutcome.StorageProblem -> "Couldn't read the Q&A files."
+}
+
 /** Why AMC ended a session, so Settings can say what happened. */
 enum class AmcSessionEnd { Expired, MachineRevoked, AccountDisabled }
 
@@ -132,6 +149,8 @@ data class AmcSyncState(
     val addingAccount: Boolean = false,
     /** The routine Q&A databases on this computer and the first download; empty where there are none (mobile). */
     val qaDatabases: QaDatabasesState = QaDatabasesState(),
+    /** Every exchange with AMC since the app started, newest first (at most [AmcSyncEvent] 200). */
+    val history: List<AmcSyncEvent> = emptyList(),
 )
 
 /** A routine Q&A database file: not there yet, partly downloaded, or ready for course routines. */

@@ -4,6 +4,9 @@ import com.jagdeep.home.domain.Sha256
 
 import com.jagdeep.persistence.preferences.SecurePreferencesStore
 import com.jagdeep.shared.amc.AmcAccount
+import com.jagdeep.shared.amc.AmcSyncEvent
+import com.jagdeep.shared.amc.QaBanks
+import com.jagdeep.shared.amc.shortText
 import com.jagdeep.shared.amc.AmcAccountQuery
 import com.jagdeep.shared.amc.AmcAccountStatus
 import com.jagdeep.shared.amc.AmcAdmin
@@ -201,6 +204,7 @@ class AmcSyncEngine(
             return AmcSignInResult.SignedIn
         }
         log("Signed in to AMC")
+        record("Account", "Signed in")
         // AMC is the source of truth: the routine Q&A databases download at once (owner decision, 1 December 2026).
         refreshQaDatabases()
         downloadQaDatabasesIfNeeded()
@@ -361,6 +365,7 @@ class AmcSyncEngine(
         }
         mutableState.update { it.copy(account = null, syncing = false, signInExpired = false, sessionEnd = null, passwordChangeRequired = false, lastOutcome = null, lastSyncAtMillis = null, lastDownloaded = 0, lastSent = 0) }
         log("Signed out of AMC")
+        record("Account", "Signed out")
         // Best effort: the token is already gone from this computer whether or not AMC is reachable.
         if (saved != null) scope.launch { runCatching { api.logout(saved.refreshToken) } }
         // Like other apps that keep several accounts: the next kept one takes over.
@@ -429,6 +434,11 @@ class AmcSyncEngine(
 
     override fun syncNow() { syncRequests.trySend(Unit) }
 
+    /** Adds one exchange to [AmcSyncState.history] for the AMC sync section. */
+    private fun record(what: String, result: String, ok: Boolean = true) {
+        mutableState.update { it.copy(history = (listOf(AmcSyncEvent(now(), what, result, ok)) + it.history).take(HISTORY_SIZE)) }
+    }
+
     /**
      * Uploads finished run logs (after each run ends, and at start-up). Does nothing on the network
      * while signed out; the waiting count still updates. Never touches a running routine.
@@ -439,6 +449,7 @@ class AmcSyncEngine(
         if (runCatching { credentials.data.first() }.getOrNull() == null || state.value.passwordChangeRequired) { refreshRunLogCount(); return }
         runLogRetry?.cancel()
         var retry = false
+        var sentLogs = 0
         try {
             var rounds = 0
             uploads@ while (rounds++ < MAX_PAGES) {
@@ -453,6 +464,7 @@ class AmcSyncEngine(
                     catch (_: AmcApiException.Rejected) { runLogs.mark(id, RunLogMark.Rejected); continue }
                     if (status !in RunLogUploadBody.SENT) { retry = true; break@uploads }
                     runLogs.mark(id, RunLogMark.Sent)
+                    sentLogs++
                     refreshRunLogCount()
                 }
                 if (ids.size < RUN_LOG_BATCH) break
@@ -466,6 +478,8 @@ class AmcSyncEngine(
         catch (_: StorageProblem) { retry = true }
         catch (_: Exception) { retry = true }
         refreshRunLogCount()
+        if (sentLogs > 0) record("Run logs", "$sentLogs sent")
+        if (retry && state.value.account != null) record("Run logs", "Not sent. Retrying later.", ok = false)
         if (retry && state.value.account != null) {
             val wait = retryLaterMillis[runLogFailures.coerceAtMost(retryLaterMillis.lastIndex)]
             runLogFailures++
@@ -534,6 +548,8 @@ class AmcSyncEngine(
             AmcSyncOutcome.Synced -> "AMC sync: downloaded $downloaded, sent $sent"
             else -> "AMC sync stopped: $outcome"
         })
+        if (state.value.account != null) record("Answers",
+            if (outcome == AmcSyncOutcome.Synced) "$downloaded received, $sent sent" else outcome.shortText(), outcome == AmcSyncOutcome.Synced)
         if (outcome in RETRYABLE && state.value.account != null) {
             val wait = retryLaterMillis[failures.coerceAtMost(retryLaterMillis.lastIndex)]
             failures++
@@ -568,9 +584,14 @@ class AmcSyncEngine(
                 local.setCopyState(bank, COPY_SENT_KEY, fingerprint)
                 local.setCopyState(bank, COPY_SENT_AT_KEY, now().toString())
                 log("AMC copy of $bank: ${differences.size} differences sent")
+                record("Copy of ${QaBanks.label(bank)}", "${differences.size} differences sent")
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: AmcApiException.NotFound) { return }
-            catch (_: Exception) { log("AMC copy of $bank not sent; it is tried again after a later sync"); return }
+            catch (_: Exception) {
+                log("AMC copy of $bank not sent; it is tried again after a later sync")
+                record("Copy of ${QaBanks.label(bank)}", "Not sent. Retrying later.", ok = false)
+                return
+            }
         }
     }
 
@@ -605,9 +626,13 @@ class AmcSyncEngine(
                 smyProgress.markSent(batch.associate { it.profileKey to it.fingerprint })
             }
             log("AMC SMY progress: ${changed.size} ${if (changed.size == 1) "profile" else "profiles"} sent")
+            record("SMY progress", "${changed.size} ${if (changed.size == 1) "profile" else "profiles"} sent")
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: AmcApiException.NotFound) { }
-        catch (_: Exception) { log("AMC SMY progress not sent; it is tried again after a later sync") }
+        catch (_: Exception) {
+            log("AMC SMY progress not sent; it is tried again after a later sync")
+            record("SMY progress", "Not sent. Retrying later.", ok = false)
+        }
     }
 
     override fun downloadQaDatabases() {
@@ -658,6 +683,7 @@ class AmcSyncEngine(
         } catch (cancelled: CancellationException) {
             updateQa { it.copy(downloading = false, currentBank = null, cancelled = true) }
             log("Q&A databases: download stopped; it continues where it stopped next time")
+            record("Q&A download", "Stopped. Continues next time.", ok = false)
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { refreshQaDatabases() }
             throw cancelled
         } catch (_: SignInNeeded) { AmcSyncOutcome.SignInNeeded }
@@ -673,6 +699,7 @@ class AmcSyncEngine(
         updateQa { it.copy(downloading = false, currentBank = null, problem = outcome.takeIf { it != AmcSyncOutcome.Synced }) }
         val entries = state.value.qaDatabases.entriesDownloaded
         log(if (outcome == AmcSyncOutcome.Synced) "Q&A databases: download finished, $entries entries" else "Q&A databases: download stopped after $entries entries: $outcome")
+        record("Q&A download", if (outcome == AmcSyncOutcome.Synced) "$entries entries" else "Stopped after $entries entries. ${outcome.shortText()}", outcome == AmcSyncOutcome.Synced)
         refreshPendingCount()
     }
 
@@ -858,6 +885,8 @@ class AmcSyncEngine(
     private companion object {
         /** How long a burst of SMY progress saves is gathered before it is sent. */
         const val SMY_SEND_AFTER_MILLIS = 1_000L
+        /** Exchanges kept for the AMC sync section. */
+        const val HISTORY_SIZE = 200
         const val COPY_SENT_KEY = "amc_copy_fingerprint"
         const val COPY_SENT_AT_KEY = "amc_copy_sent_at"
         const val PAGE_SIZE = 500

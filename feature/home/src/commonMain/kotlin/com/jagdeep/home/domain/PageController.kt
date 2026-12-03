@@ -52,6 +52,10 @@ sealed interface PageActivity {
     data class Automation(
         override val routine: CourseAutomationRoutine,
         val detail: String,
+        /** A short secondary line under [detail]: quiz learning, a quiz answer not saved, or sound unavailable. */
+        val note: String? = null,
+        /** [detail] asks the user to act (an unknown answer, a missing module bank); shown in the error colour. */
+        val detailIsAlert: Boolean = false,
         val clicks: Long = 0,
         val approval: CourseApprovalRequest? = null,
         val manualAnswer: ManualAnswerRequest? = null,
@@ -235,7 +239,7 @@ class PageController(
         if (courseProgress == null) return
         mutableState.update { state ->
             val activity = state.activity as? PageActivity.Automation ?: return@update state
-            state.copy(activity = activity.copy(detail = "Local progress is saved automatically as videos and assessments finish."))
+            state.copy(activity = activity.copy(detail = "Progress saves as you go."))
         }
     }
     override fun loadProgressHistory(account: String) {
@@ -297,9 +301,9 @@ class PageController(
             runLog.event(RunLogSource.Answers, "answers.manualConfirmed", mapOf("questionKey" to runLogQuestionKey(request.question, request.options),
                 "moduleIndex" to moduleIndex(request.module), "save" to save, "result" to result?.let { it::class.simpleName }))
             val problem = when (result) {
-                AnswerBankSaveResult.Conflict -> "The bank already has a different answer or changed while saving. Review it before replacing anything."
-                AnswerBankSaveResult.Invalid -> "The answer bank needs review before this answer can be saved."
-                AnswerBankSaveResult.Unavailable -> "Couldn't save the answer. Check that the answer-bank file is writable, or continue without saving."
+                AnswerBankSaveResult.Conflict -> "The bank has a different answer. Review it first."
+                AnswerBankSaveResult.Invalid -> "The answer bank needs review first."
+                AnswerBankSaveResult.Unavailable -> "Couldn't save. Check the answer-bank file, or continue without saving."
                 else -> null
             }
             if (problem == null) runner.acceptManualAnswer(token, (result as? AnswerBankSaveResult.Saved)?.bank)
@@ -335,7 +339,7 @@ class PageController(
                 val current = state.activity as? PageActivity.Automation ?: return@update state
                 state.copy(activity = current.copy(savingAnswer = false,
                     answerSaveError = if (result is AnswerBankSaveResult.Saved) "Reviewed corrections saved."
-                        else "Corrections were not saved. The bank may have changed or be unavailable; review and try again."))
+                        else "Corrections not saved. Review and try again."))
             }
         }
     }
@@ -348,7 +352,7 @@ class PageController(
             if (!runner.retryAssessment(token)) return
             mutableState.update { state ->
                 val activity = state.activity as? PageActivity.Automation ?: return@update state
-                state.copy(activity = activity.copy(failure = null, detail = "Starting one approved retry using this routine's assessment mode."))
+                state.copy(activity = activity.copy(failure = null, detail = "Starting the approved retry."))
             }
         } else stop()
         automation.apps.bringToFront(BROWSER_APP_NAME)
@@ -851,11 +855,9 @@ class PageController(
                 if (runner != null && now() - lastCourseInventoryAt > 5_000 && runner.approval == null && runner.attention == null && runner.failure == null && runner.manualAnswer == null && courseProgress?.request == null) {
                     mutableState.update { state ->
                         val activity = state.activity as? PageActivity.Automation ?: return@update state
-                        val progressStep = courseProgress?.takeIf { it.isChecking }?.detail
                         val detail = if (lastCourseSnapshot == null || courseProgress?.needsProfileSelection == true) {
-                            "Looking for an open Sagar Mein Yog page in Chrome. Open the site there if it is not already open."
-                        } else if (progressStep != null) "Waiting for page updates. Keep the course tab active in Chrome. Last progress step: $progressStep"
-                        else "Waiting for page updates. Keep the course tab active in Chrome."
+                            "Looking for the Sagar Mein Yog page. Open it in Chrome."
+                        } else "Waiting for the course page."
                         state.copy(activity = activity.copy(detail = detail))
                     }
                 }
@@ -991,7 +993,7 @@ class PageController(
                 val safe=state.value.isConnected && automation.access.access()==InputAccess.Granted && automation.apps.frontmost()==BROWSER_APP_NAME && !automation.pointer.isOverOwnFocusedWindow(point)
                 val clicked = safe && automation.pointer.click(point,com.jagdeep.automation.PointerButton.Left,1)
                 runLog.event(RunLogSource.Click, "click.native", mapOf("action" to event.action, "safe" to safe, "clicked" to clicked), if (clicked) RunLogLevel.Info else RunLogLevel.Warn)
-                if(!clicked) runner.nativeClickFailed("Couldn't click DGS. Keep its Chrome window in front, check Accessibility access and select the course again, or use the page button manually.")
+                if(!clicked) runner.nativeClickFailed("Couldn't click DGS. Bring Chrome to the front and check Accessibility access.")
                 else {runner.nativeClickSucceeded(); live.log(LiveSource.Click) { "DGS native click: ${event.action}" }}
                 val activity=state.value.activity as? PageActivity.Dgs ?: return
                 mutableState.update { it.copy(activity=activity.copy(progress=runner.progress)) }; publish(); return
@@ -1248,7 +1250,7 @@ class PageController(
             courseFrontNotice = notice
             runLog.event(RunLogSource.Extension, "extension.${event.type}", mapOf("reason" to event.reason, "success" to event.success, "problem" to event.problem), level)
             live.log(LiveSource.Chrome) { notice ?: "The course tab is in front" }
-            updateDetail(notice ?: runner.detail)
+            updateDetail(notice ?: runner.detail, isAlert = notice == null && runner.attention != null && runner.remoteQuestion == null)
             publish()
             return true
         }
@@ -1281,7 +1283,7 @@ class PageController(
             if (event.success) {
                 val activity = state.value.activity as? PageActivity.Automation
                 if (activity != null) {
-                    mutableState.update { it.copy(activity = activity.copy(detail = "Found the Sagar Mein Yog page. Reading the signed-in profile…")) }
+                    mutableState.update { it.copy(activity = activity.copy(detail = "Found the page. Reading the profile…")) }
                     publish()
                 }
             }
@@ -1343,7 +1345,7 @@ class PageController(
             if (courseAutomation !== runner) return true
             if (!progressHandled) {
                 if (snapshot.assessment?.practice == true && snapshot.assessment.practiceFeedback && snapshot.assessment.practiceCorrectAnswer == null) {
-                    quizLearningProblem = "The quiz showed feedback but did not identify the correct answer. Review this question in Chrome; it was not saved."
+                    quizLearningProblem = "Quiz answer not shown, so not saved. Review it in Chrome."
                 }
                 snapshot.assessment?.takeIf { it.practice && it.practiceCorrectAnswer != null }?.let { practice ->
                     val question = practice.questions.singleOrNull()
@@ -1369,8 +1371,7 @@ class PageController(
                                 if (result is AnswerBankSaveResult.Saved) {
                                     runner.configureAnswers(result.bank)
                                     quizLearningProblem = null
-                                    val outcome = if (existing == null) "learned a new" else "corrected the saved"
-                                    quizLearningStatus = "Quiz feedback: $outcome answer for $module — ${question.text.take(120)}"
+                                    quizLearningStatus = if (existing == null) "Quiz answer learned for $module." else "Quiz answer corrected for $module."
                                     quizLearningStatusUntil = now() + 5_000
                                     if (existing == null) quizNewQuestions++ else quizUpdatedQuestions++
                                     quizSavedAnswers++
@@ -1380,7 +1381,7 @@ class PageController(
                                         if (existing == null) "New quiz answer" else "Corrected quiz answer", "")
                                     live.log(LiveSource.Routine) { "Saved practice quiz answer for $module: ${question.text.take(120)}" }
                                 } else {
-                                    quizLearningProblem = "Quiz answer could not be saved to the answer bank ($result). Check the selected bank file."
+                                    quizLearningProblem = "Couldn't save the quiz answer. Check the answer bank."
                                     live.log(LiveSource.Routine) { "Could not save practice quiz answer for $module: $result" }
                                 }
                             }
@@ -1431,13 +1432,13 @@ class PageController(
             listOf(runner.currentModule, courseProgress?.summary?.displayName, lastCourseSnapshot?.profileName, (state.value.activity as? PageActivity.Automation)?.routine?.answerBank),
             mapOf("moduleIndex" to moduleIndex(runner.currentModule), "clicks" to runner.clicks))
         val activity = state.value.activity as? PageActivity.Automation ?: return true
-        val key = runner.attention ?: runner.failure?.token
-        val detail = courseFrontNotice ?: (courseProgress?.takeIf { it.action != null || it.request != null || it.isChecking }?.detail ?: runner.detail) +
-            (quizLearningStatus?.takeIf { now() < quizLearningStatusUntil }?.let { " $it" } ?: "") +
-            (quizLearningProblem?.let { " $it" } ?: "") +
-            if (key != null && key == failedAudioAttention) " Sound unavailable; check the audio output." else ""
-        mutableState.update { it.copy(activity = activity.copy(detail = detail, clicks = runner.clicks, approval = runner.approval,
-            context = activity.context.copy(module = runner.currentModule ?: activity.context.module),
+        val progressDetail = courseProgress?.takeIf { it.action != null || it.request != null || it.isChecking }?.detail
+        val detail = courseFrontNotice ?: progressDetail ?: runner.detail
+        mutableState.update { it.copy(activity = activity.copy(detail = detail, note = courseNote(runner),
+            detailIsAlert = courseFrontNotice == null && progressDetail == null && runner.attention != null && runner.remoteQuestion == null,
+            clicks = runner.clicks, approval = runner.approval,
+            context = activity.context.copy(module = runner.currentModule ?: activity.context.module,
+                question = runner.attentionQuestion ?: activity.context.question),
             manualAnswer = runner.manualAnswer, failure = runner.failure,
             progressProfile = courseProgress?.request, progressSummary = courseProgress?.summary,
             modules = moduleStatuses(courseProgress?.summary), moduleAction = runner.moduleAction,
@@ -1507,7 +1508,7 @@ class PageController(
                 "stalledMs" to step.stalledMillis, "sinceSnapshotMs" to at - lastCourseInventoryAt, "actionKind" to runner.action?.kind,
                 "actionRequest" to runner.action?.request, "snapshotSeen" to (lastCourseSnapshot != null)) + bridgeData(), RunLogLevel.Warn)
             live.log(LiveSource.Routine) { "No progress for ${step.stalledMillis / 1000} seconds: reloading the course tab (${step.reload} of ${CourseStallRecovery.MAX_RELOADS})" }
-            updateDetail("Nothing changed for ${step.stalledMillis / 1000} seconds. Reloading the course page once, then continuing from where it is.")
+            updateDetail("No progress for ${step.stalledMillis / 60_000} min. Reloading the page.")
             publish()
         } else onRecoveryStep(step)
     }
@@ -1528,9 +1529,19 @@ class PageController(
         }
     }
 
-    private fun updateDetail(detail: String) = mutableState.update { state ->
+    private fun updateDetail(detail: String, isAlert: Boolean = false) = mutableState.update { state ->
         val activity = state.activity as? PageActivity.Automation ?: return@update state
-        state.copy(activity = activity.copy(detail = detail))
+        state.copy(activity = activity.copy(detail = detail, detailIsAlert = isAlert))
+    }
+
+    /** The secondary line under the status: quiz learning news (for 5 s), a quiz answer not saved, sound unavailable. */
+    private fun courseNote(runner: CourseAutomationSession): String? {
+        val key = runner.attention ?: runner.failure?.token
+        return listOfNotNull(
+            quizLearningStatus?.takeIf { now() < quizLearningStatusUntil },
+            quizLearningProblem,
+            SOUND_UNAVAILABLE.takeIf { key != null && key == failedAudioAttention },
+        ).joinToString(" ").ifEmpty { null }
     }
 
     private fun moduleStatuses(summary: CourseProgressSummary?): List<CourseModuleStatus> {
@@ -1604,7 +1615,7 @@ class PageController(
             failedAudioAttention = key
             mutableState.update { state ->
                 val activity = state.activity as? PageActivity.Automation ?: return@update state
-                state.copy(activity = activity.copy(detail = runner.detail + " Sound unavailable; check the audio output."))
+                state.copy(activity = activity.copy(note = courseNote(runner)))
             }
         }
         live.log(LiveSource.App) { "Assessment alert ($kind): ${runner.detail}" }
@@ -1617,6 +1628,7 @@ class PageController(
         const val MAX_LOGGED_MESSAGE = 300
         const val NOT_CONNECTED = "Open Chrome with the extension added first. The steps are in Settings."
         const val NOT_STARTED = "NotStarted"
+        const val SOUND_UNAVAILABLE = "Sound unavailable. Check the audio output."
         const val TICK_MILLIS = 1_000L
         const val STALL_MILLIS = 5 * 60_000L
         const val INBOX_CAPACITY = 20_000
