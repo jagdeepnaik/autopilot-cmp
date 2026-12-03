@@ -223,6 +223,8 @@ class PageController(
     private val liveAssessment: com.jagdeep.home.domain.amc.LiveAssessment = com.jagdeep.home.domain.amc.NoLiveAssessment,
     /** System notifications for "needs you" moments (desktop notification centre); none on phones and in tests. */
     private val attentionNotifier: AttentionNotifier = NoAttentionNotifier,
+    /** Each run's status for the phones, and their refresh requests (09_LIVE_ASSESSMENT_API.md, Runs and refresh). */
+    private val liveRuns: com.jagdeep.home.domain.amc.LiveRuns = com.jagdeep.home.domain.amc.NoLiveRuns,
 ) : PageRunner {
     private var historySelection = ""
     private var lastCourseSnapshot: CourseSnapshot? = null
@@ -232,6 +234,7 @@ class PageController(
         if (state.value.inactivityWarning != null) runLog.event(RunLogSource.Routine, "routine.stallCleared", mapOf("channel" to channel.substringBefore(':')))
         if (channel !in progressMarkers && progressMarkers.size >= 32) progressMarkers.remove(progressMarkers.keys.first())
         progressMarkers[channel] = marker
+        runMovedAt = now()
         mutableState.update { it.copy(progressRevision = it.progressRevision + 1, inactivityWarning = null) }
         stallRecovery?.let { recovery -> onRecoveryStep(recovery.progressed(now())) }
     }
@@ -403,6 +406,14 @@ class PageController(
     private var questionAlertKey: String? = null
     /** The last "needs you" moment shown as a system notification, so each is shown once. */
     private var notifiedAttention: String? = null
+    /** This SMY run's id on AMC's run list (a UUID), its last status sent, and when the page last moved. */
+    private var runClientId: String? = null
+    private var lastRunStatus: com.jagdeep.home.domain.amc.LiveRunStatus? = null
+    private var lastRunStatusAt = 0L
+    private var runMovedAt: Long? = null
+    /** A phone's refresh being carried out: its command, the reload request and when it was sent. */
+    private var pendingRefresh: Triple<String, Long, Long>? = null
+    private var lastRefreshAt: Long? = null
     private var questionAlertAt: Long? = null
     private val alertedAssessmentFailures = mutableSetOf<String>()
     private val assessmentAlertMutex = Mutex()
@@ -543,6 +554,7 @@ class PageController(
             extensionStatus.collect { status -> mutableState.update { it.copy(extension = status.copy(connectedVersion = it.extension.connectedVersion)) } }
         }
         scope.launch { liveAssessment.answers.collect(::useRemoteAnswer) }
+        scope.launch { liveRuns.refreshRequests.collect(::refreshFromPhone) }
         scope.launch {
             bridge.connected.collect { connected ->
                 live.log(LiveSource.Chrome) { if (connected) "Extension connected" else "Extension not connected" }
@@ -642,6 +654,12 @@ class PageController(
                 quizLearningStatus = null
                 quizLearningStatusUntil = 0L
                 quizLog.clear()
+                @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+                runClientId = kotlin.uuid.Uuid.random().toString()
+                lastRunStatus = null
+                runMovedAt = now()
+                pendingRefresh = null
+                lastRefreshAt = null
                 quizLogDetail = null
                 quizLogFeedback = null
                 quizLogResult = null
@@ -885,6 +903,7 @@ class PageController(
                     }
                 }
                 if (runner != null) updateAssessmentAlerts(runner)
+                if (runner != null) courseProgressMutex.withLock { reportRun(runner); expireRefresh() }
                 if (runner != null && now() - lastCourseInventoryAt > 5_000 && runner.approval == null && runner.attention == null && runner.failure == null && runner.manualAnswer == null && courseProgress?.request == null) {
                     mutableState.update { state ->
                         val activity = state.activity as? PageActivity.Automation ?: return@update state
@@ -983,6 +1002,11 @@ class PageController(
     private fun endActivity() {
         ticker?.cancel()
         ticker = null
+        pendingRefresh?.let { liveRuns.result(it.first, done = false, reason = "The run stopped") }
+        pendingRefresh = null
+        runClientId?.let(liveRuns::end)
+        runClientId = null
+        lastRunStatus = null
         dgsSession=null
         dgsStudy=null
         courseAutomation = null
@@ -1302,6 +1326,11 @@ class PageController(
             courseProgressMutex.withLock {
                 val recovery = stallRecovery ?: return true
                 if (recovery.pendingRequest != event.request) return true
+                pendingRefresh?.takeIf { it.second == event.request }?.let { refresh ->
+                    pendingRefresh = null
+                    liveRuns.result(refresh.first, event.success, if (event.success) null else "Chrome couldn't reload the page")
+                    quizEvent(if (event.success) "Refreshed the page from your phone." else "Couldn't refresh the page from your phone.", !event.success)
+                }
                 runLog.event(RunLogSource.Routine, if (event.success) "recovery.reloaded" else "recovery.reloadRefused",
                     mapOf("request" to event.request, "problem" to event.problem), if (event.success) RunLogLevel.Info else RunLogLevel.Warn)
                 live.log(LiveSource.Chrome) { if (event.success) "Reloaded the course tab" else "Couldn't reload the course tab (${event.problem})" }
@@ -1669,6 +1698,65 @@ class PageController(
         }
     }
 
+    /** Sends this run's status to the phones when it changed, or every 30 seconds (Runs and refresh). */
+    private fun reportRun(runner: CourseAutomationSession) {
+        val clientId = runClientId ?: return
+        val activity = state.value.activity as? PageActivity.Automation ?: return
+        val time = now()
+        val phase = when {
+            runner.failure != null -> "failed"
+            runner.attention != null || runner.approval != null || runner.manualAnswer != null || courseProgress?.request != null -> "needsYou"
+            state.value.inactivityWarning != null -> "stalled"
+            runner.inAssessment(time) -> "assessment"
+            runner.completed -> "finished"
+            else -> "learning"
+        }
+        val status = com.jagdeep.home.domain.amc.LiveRunStatus(clientId, "smy", phase,
+            refreshAllowed = runner.refreshRefusal(time) == null && pendingRefresh == null,
+            profileName = courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName,
+            module = runner.currentModule, detail = activity.detail, movedAt = runMovedAt)
+        if (status == lastRunStatus && time - lastRunStatusAt < RUN_STATUS_EVERY_MILLIS) return
+        lastRunStatus = status
+        lastRunStatusAt = time
+        liveRuns.report(status)
+    }
+
+    /**
+     * A phone asked to refresh the course page (owner request, 4 December 2026): only this run's tab, the way automatic
+     * recovery does it, and never while the run is in an assessment.
+     */
+    private suspend fun refreshFromPhone(request: com.jagdeep.home.domain.amc.LiveRefreshRequest) = courseProgressMutex.withLock {
+        val runner = courseAutomation
+        val recovery = stallRecovery
+        val time = now()
+        val refusal = when {
+            runner == null || recovery == null || request.clientId != runClientId -> "That run has ended"
+            pendingRefresh != null -> "Already refreshing"
+            lastRefreshAt?.let { time - it < REFRESH_SPACING_MILLIS } == true -> "Refreshed less than a minute ago"
+            !state.value.isConnected -> "The browser isn't connected"
+            else -> runner.refreshRefusal(time)
+        }
+        runLog.event(RunLogSource.Routine, "routine.phoneRefresh", mapOf("accepted" to (refusal == null), "reason" to refusal))
+        if (refusal != null) {
+            liveRuns.result(request.commandId, done = false, reason = refusal)
+            if (runner != null) quizEvent("Refresh from your phone refused: $refusal.")
+            return@withLock
+        }
+        val reload = recovery!!.requestRefresh(time)
+        pendingRefresh = Triple(request.commandId, reload, time)
+        lastRefreshAt = time
+        live.log(LiveSource.Routine) { "Refreshing the course page for your phone" }
+        publish()
+    }
+
+    /** A refresh Chrome never answered is reported as refused, so the phone isn't left waiting. */
+    private fun expireRefresh() {
+        val refresh = pendingRefresh ?: return
+        if (now() - refresh.third < REFRESH_WAIT_MILLIS) return
+        pendingRefresh = null
+        liveRuns.result(refresh.first, done = false, reason = "Chrome didn't reload the page")
+    }
+
     /** Shows each new "needs you" moment once as a system notification (owner request, 4 December 2026). */
     private fun notifyAttention(runner: CourseAutomationSession) {
         val routine = (state.value.activity as? PageActivity.Automation)?.routine
@@ -1730,6 +1818,9 @@ class PageController(
         const val MAX_SIGNATURE_LENGTH = 128
         const val MAX_LOGGED_MESSAGE = 300
         const val QUIZ_LOG_SIZE = 40
+        const val RUN_STATUS_EVERY_MILLIS = 30_000L
+        const val REFRESH_SPACING_MILLIS = 60_000L
+        const val REFRESH_WAIT_MILLIS = 25_000L
         const val NOT_CONNECTED = "Open Chrome with the extension added first. The steps are in Help."
         const val NOT_STARTED = "NotStarted"
         const val SOUND_UNAVAILABLE = "Sound unavailable. Check the audio output."

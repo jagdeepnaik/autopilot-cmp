@@ -171,8 +171,8 @@ class KtorAmcApi(
     override suspend fun request(accessToken: String, method: String, path: List<String>, query: Map<String, String>, body: String?): String {
         // Sign-in and sessions stay with the engine; only ordinary segments are sent.
         require(path.isNotEmpty() && path.first() != "auth" && path.none { it.isEmpty() || it == "." || it == ".." })
-        val verb = when (method) { "GET" -> HttpMethod.Get; "POST" -> HttpMethod.Post; "PATCH" -> HttpMethod.Patch; "PUT" -> HttpMethod.Put; else -> error("method") }
-        return call(verb, path, accessToken, body = body ?: if (verb == HttpMethod.Get) null else "{}", query = query) { it }
+        val verb = when (method) { "GET" -> HttpMethod.Get; "POST" -> HttpMethod.Post; "PATCH" -> HttpMethod.Patch; "PUT" -> HttpMethod.Put; "DELETE" -> HttpMethod.Delete; else -> error("method") }
+        return call(verb, path, accessToken, body = body ?: if (verb == HttpMethod.Get || verb == HttpMethod.Delete) null else "{}", query = query) { it }
     }
 
     /** AMC sends a heartbeat every 15 seconds; a connection silent for [STREAM_SILENCE_MILLIS] is dead. */

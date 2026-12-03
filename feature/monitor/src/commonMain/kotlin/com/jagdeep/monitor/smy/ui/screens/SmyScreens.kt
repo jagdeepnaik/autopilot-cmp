@@ -76,6 +76,8 @@ import com.jagdeep.monitor.kit.UsageBar
 import com.jagdeep.monitor.kit.UsageLevel
 import com.jagdeep.monitor.kit.formatDateTime
 import com.jagdeep.monitor.live.domain.LiveMonitor
+import com.jagdeep.monitor.live.domain.phaseText
+import com.jagdeep.monitor.live.domain.resultText
 import com.jagdeep.monitor.smy.domain.NOT_CHECKED
 import com.jagdeep.monitor.smy.domain.SMY_MODULE_COUNT
 import com.jagdeep.monitor.smy.domain.SmyListViewModel
@@ -124,13 +126,14 @@ fun SmyProgressScreen(
         })
     }
     ReloadWhenShownAgain(viewModel::refresh)
-    SmyProgressContent(viewModel, onOpenProfile)
+    SmyProgressContent(viewModel, onOpenProfile, live)
 }
 
 /** The list itself, without the top bar (tested on its own). */
 @Composable
-fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) -> Unit) {
+fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) -> Unit, live: LiveMonitor? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val liveState = live?.state?.collectAsStateWithLifecycle()?.value
     ReadableLazyColumn {
         item {
             SearchField(
@@ -186,7 +189,11 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
                     }
                 }
                 items(page.items, key = { it.id }) { profile ->
-                    ProfileCard(profile, onClick = { onOpenProfile(profile) })
+                    val run = liveState?.runOf(profile.displayName)
+                    ProfileCard(profile, onClick = { onOpenProfile(profile) }, run = run,
+                        refreshNote = run?.let { liveState.refreshProblems[it.id] ?: liveState.commands[it.id]?.resultText() },
+                        refreshing = run?.let { liveState.commands[it.id]?.status == "pending" } == true,
+                        onRefresh = { run?.let { live.refresh(it.id) } })
                 }
                 item { PageControls(page.info, viewModel::previousPage, viewModel::nextPage) }
             }
@@ -196,7 +203,14 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
 
 /** One person in the list: who, how far, the ten modules at a glance, and the figures that matter. */
 @Composable
-private fun ProfileCard(profile: SmyProfile, onClick: () -> Unit) {
+private fun ProfileCard(
+    profile: SmyProfile,
+    onClick: () -> Unit,
+    run: com.jagdeep.monitor.live.domain.LiveRun? = null,
+    refreshNote: String? = null,
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
+) {
     OutlinedCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp),
@@ -222,6 +236,7 @@ private fun ProfileCard(profile: SmyProfile, onClick: () -> Unit) {
                 StatTile("Assessments", "${profile.assessmentsPassed}/$SMY_MODULE_COUNT", Icons.AutoMirrored.Outlined.Assignment)
                 StatTile("Certificates", "${profile.certificatesSaved}/$SMY_MODULE_COUNT", Icons.Outlined.WorkspacePremium)
             }
+            if (run != null) RunRow(run, refreshNote, refreshing, onRefresh)
             val footer = listOfNotNull(
                 profile.sources.joinToString(", ") { it.label() }.ifBlank { null },
                 formatDateTime(profile.lastCheckedAt)?.let { "checked $it" },
@@ -234,6 +249,39 @@ private fun ProfileCard(profile: SmyProfile, onClick: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+/**
+ * The person's routine running now on a computer, and Refresh page (owner request, 4 December 2026): it asks that
+ * computer to reload the course tab, which it refuses during an assessment.
+ */
+@Composable
+private fun RunRow(run: com.jagdeep.monitor.live.domain.LiveRun, note: String?, refreshing: Boolean, onRefresh: () -> Unit) {
+    val alert = run.needsAttention
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "${run.phaseText()} · " +
+                        listOfNotNull(run.computer.ifBlank { null }, run.browser).joinToString(", "),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                )
+                val detail = listOf(run.module, run.detail).filter { it.isNotBlank() }.joinToString(" · ")
+                if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            androidx.compose.material3.OutlinedButton(onClick = onRefresh, enabled = run.refreshAllowed && !refreshing && run.computerConnected) {
+                Text(if (refreshing) "Refreshing…" else "Refresh page")
+            }
+        }
+        val why = when {
+            note != null -> note
+            !run.computerConnected -> "The computer isn't connected."
+            !run.refreshAllowed -> "Can't refresh during an assessment."
+            else -> null
+        }
+        if (why != null) Text(why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

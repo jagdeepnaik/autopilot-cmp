@@ -89,6 +89,19 @@ internal class CourseStallRecovery(
         return Step.Reload(lastRequest, now - lastProgress, reloads)
     }
 
+    /**
+     * A reload asked from a phone (owner request, 4 December 2026). It doesn't count towards [maxReloads]; the caller
+     * has already checked the run isn't in an assessment. The answer comes back through [acknowledged].
+     */
+    fun requestRefresh(now: Long): Long {
+        lastRequest = maxOf(now, lastRequest + 1)
+        pendingRequest = lastRequest
+        reloadAt = now
+        pageFound = false
+        exhausted = false
+        return lastRequest
+    }
+
     /** The extension's answer to a reload request. [problem] is its short code when it couldn't reload. */
     fun acknowledged(request: Long, success: Boolean, problem: String?, now: Long): Step {
         if (request == 0L || request != pendingRequest) return Step.None

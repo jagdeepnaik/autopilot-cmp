@@ -47,4 +47,10 @@ class AttentionMomentTest {
     fun `given a profile to choose then it asks for it`() {
         assertEquals("Choose the course profile", attentionMoment(CourseAutomationSession("s"), null, profileChoice = true, remoteAssist = false, noPhone = null)!!.title)
     }
+
+    @Test
+    fun `given an assessment question then a phone refresh is refused and outside one it is allowed`() {
+        assertEquals("In an assessment; not refreshed", unknownAnswer().refreshRefusal(0))
+        assertNull(CourseAutomationSession("s").refreshRefusal(0))
+    }
 }

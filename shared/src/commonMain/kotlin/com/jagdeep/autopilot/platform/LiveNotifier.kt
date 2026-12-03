@@ -8,6 +8,9 @@ internal interface LiveNotifier {
     /** Shows [question] and rings; called again to ring again. */
     fun ask(question: LiveQuestion, person: String)
     fun answered(questionId: String)
+
+    /** A run on a computer needs the person, stopped moving or failed (owner request, 4 December 2026); shown once. */
+    fun runAlert(runId: String, title: String, text: String)
     fun clearAsks()
 
     /** Whether this phone can stay connected with the app closed at all (not iPhone, which has no push service here). */

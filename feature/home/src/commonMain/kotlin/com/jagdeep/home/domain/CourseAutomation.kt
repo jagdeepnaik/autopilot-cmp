@@ -511,6 +511,25 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
      * the user, a timed wait, a module assessment in progress, or a pending action that could submit. A stalled
      * chapter quiz may be reloaded (owner decision, 2 December 2026); a module assessment never is.
      */
+    /**
+     * Why a refresh asked from a phone must wait, in words, or null when the page may be reloaded now (owner decision,
+     * 4 December 2026: never while the run is in an assessment). Ordinary waits and chapter quizzes may be refreshed.
+     */
+    internal fun refreshRefusal(now: Long): String? {
+        if (pendingCertificate != null) return "Saving a certificate; not refreshed"
+        return when (recoveryBlocker(now)) {
+            // An unrecognised page (often the very reason the run stopped) may be refreshed; assessment pages were
+            // caught above, and a certificate in progress by [pendingCertificate].
+            null, "timedWait", "notNavigation" -> null
+            "completed" -> "The run has finished; not refreshed"
+            else -> "In an assessment; not refreshed"
+        }
+    }
+
+    /** The run is in a graded assessment (or its result, retry or certificate): the phones show it as such. */
+    internal fun inAssessment(now: Long): Boolean = pendingCertificate != null ||
+        recoveryBlocker(now) in setOf("assessment", "assessmentPass", "assessmentAction", "failure")
+
     internal fun recoveryBlocker(now: Long): String? {
         val inQuiz = quizFlow && (inAssessmentFlow || currentView == CourseView.Assessment)
         return when {

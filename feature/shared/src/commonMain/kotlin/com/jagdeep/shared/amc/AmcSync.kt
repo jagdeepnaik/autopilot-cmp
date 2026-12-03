@@ -228,7 +228,7 @@ object NoAmcSync : AmcSync {
     override fun answersChanged() = Unit
 }
 
-enum class AmcMethod { Get, Post, Patch, Put }
+enum class AmcMethod { Get, Post, Patch, Put, Delete }
 
 /**
  * Any signed-in route of AutoPilot's namespace on AMC (07_AUTOPILOT_API_V1.md), [path] relative to it, for example

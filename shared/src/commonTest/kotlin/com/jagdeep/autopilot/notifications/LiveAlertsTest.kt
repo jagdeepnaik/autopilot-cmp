@@ -47,6 +47,8 @@ class LiveAlertsTest {
         override val onScreen = MutableStateFlow(true)
         override fun ask(question: LiveQuestion, person: String) { rings += "${question.id}:$person" }
         override fun answered(questionId: String) { gone += questionId }
+        val runAlerts = mutableListOf<String>()
+        override fun runAlert(runId: String, title: String, text: String) { runAlerts += "$runId:$title" }
         override fun clearAsks() { cleared++ }
         override fun setRunning(running: Boolean, text: String): Boolean { if (running && !allowed) return false; this.running = running; return true }
         override fun showStatus(text: String, assessmentRunning: Boolean) = Unit
@@ -75,6 +77,21 @@ class LiveAlertsTest {
         assertEquals(listOf("q1"), setup.notifier.gone)
         advanceTimeBy(120_000); runCurrent()
         assertEquals(3, setup.notifier.rings.size)
+    }
+
+    private fun run(phase: String) = AmcStreamEvent("run", """{"run":{"id":"r1","profileName":"Asha","computer":"Legion","module":"M","phase":"$phase","detail":"No saved answer."}}""")
+
+    @Test fun a_run_that_needs_you_stops_or_fails_is_notified_once_per_phase() = runTest {
+        val setup = Setup(this); runCurrent()
+        setup.amc.events.trySend(snapshot)
+        setup.amc.events.trySend(run("learning")); runCurrent()
+        assertEquals(emptyList(), setup.notifier.runAlerts)
+        setup.amc.events.trySend(run("needsYou")); runCurrent()
+        setup.amc.events.trySend(run("needsYou")); runCurrent()
+        assertEquals(listOf("r1:A routine needs you"), setup.notifier.runAlerts)
+        setup.amc.events.trySend(run("stalled")); runCurrent()
+        assertEquals("r1:A routine stopped moving", setup.notifier.runAlerts.last())
+        assertEquals(2, setup.notifier.runAlerts.size)
     }
 
     @Test fun monitoring_in_the_background_is_kept_and_follows_the_sign_in() = runTest {

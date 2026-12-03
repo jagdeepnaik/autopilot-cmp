@@ -117,6 +117,7 @@ internal class AppServices private constructor() {
         runLog = runLogs.log,
         liveAssessment = com.jagdeep.home.domain.amc.AmcLiveAssessment(amcSync.requests, scope, AppClock::nowMillis),
         attentionNotifier = attentionNotifier,
+        liveRuns = com.jagdeep.home.domain.amc.AmcLiveRuns(amcSync.requests, scope, AppClock::nowMillis),
     )
 
     // Runs every kind of routine, one at a time, handing Chrome routines to [page].

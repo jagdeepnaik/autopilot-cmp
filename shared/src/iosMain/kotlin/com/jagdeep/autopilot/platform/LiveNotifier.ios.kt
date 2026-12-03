@@ -54,6 +54,15 @@ private object IosLiveNotifier : LiveNotifier {
 
     override fun answered(questionId: String) = remove(listOf(LIVE_NOTICE_PREFIX + questionId))
 
+    override fun runAlert(runId: String, title: String, text: String) {
+        val content = UNMutableNotificationContent().apply {
+            setTitle(title)
+            setBody(text)
+            setSound(UNNotificationSound.defaultSound)
+        }
+        center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier("${LIVE_NOTICE_PREFIX}run-$runId", content, null), null)
+    }
+
     override fun clearAsks() {
         center.getDeliveredNotificationsWithCompletionHandler { delivered ->
             remove(delivered.identifiers().filter { it.startsWith(LIVE_NOTICE_PREFIX) })

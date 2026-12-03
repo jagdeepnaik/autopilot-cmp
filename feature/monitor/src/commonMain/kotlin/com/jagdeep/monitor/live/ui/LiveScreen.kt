@@ -49,6 +49,8 @@ import com.jagdeep.monitor.live.domain.LiveMonitorState
 import com.jagdeep.monitor.live.domain.LiveQuestion
 import com.jagdeep.monitor.live.domain.LiveSend
 import com.jagdeep.monitor.live.domain.LiveSession
+import com.jagdeep.monitor.live.domain.phaseText
+import com.jagdeep.monitor.live.domain.resultText
 import com.jagdeep.monitor.live.domain.summary
 import com.jagdeep.shared.notifications.BackgroundMonitoring
 import com.jagdeep.ui.components.LocalTopAppBarManager
@@ -60,15 +62,44 @@ fun LiveScreen(monitor: LiveMonitor, background: BackgroundMonitoring, onBack: (
     val bars = LocalTopAppBarManager.current
     SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Live assessments", onBack) }) }
     val state by monitor.state.collectAsStateWithLifecycle()
-    LiveContent(state, background, monitor::answer)
+    LiveContent(state, background, monitor::answer, monitor::refresh)
 }
 
 /** The screen itself, without the top bar (tested on its own). */
 @Composable
-fun LiveContent(state: LiveMonitorState, background: BackgroundMonitoring, onAnswer: (questionId: String, option: Int) -> Unit) {
+fun LiveContent(
+    state: LiveMonitorState,
+    background: BackgroundMonitoring,
+    onAnswer: (questionId: String, option: Int) -> Unit,
+    onRefresh: (runId: String) -> Unit = {},
+) {
     ReadableLazyColumn {
         item(key = "connection") { ConnectionCard(state, background) }
         items(state.asking, key = { "ask-${it.id}" }) { question -> AskCard(question, state.sending[question.id], onAnswer) }
+        // Every routine running on the account's computers (owner request, 4 December 2026).
+        val running = state.runs.filterNot { it.ended }
+        if (running.isNotEmpty()) item(key = "runs") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Routines running", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                running.forEach { run ->
+                    val command = state.commands[run.id]
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(listOf(run.profileName, run.computer, run.browser.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("${run.phaseText()}${run.module.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (run.needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                            (state.refreshProblems[run.id] ?: command?.resultText())?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        androidx.compose.material3.OutlinedButton(onClick = { onRefresh(run.id) },
+                            enabled = run.refreshAllowed && run.computerConnected && command?.status != "pending") { Text("Refresh page") }
+                    }
+                }
+            }
+        }
         if (state.sessions.isEmpty() && state.connected) {
             item(key = "empty") {
                 EmptyState(

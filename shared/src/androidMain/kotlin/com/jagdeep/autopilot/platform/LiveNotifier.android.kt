@@ -22,6 +22,7 @@ import com.jagdeep.monitor.live.domain.LiveQuestion
 
 private const val ASK_CHANNEL = "live_question"
 private const val STATUS_CHANNEL = "live_monitor"
+private const val RUN_CHANNEL = "live_run"
 private const val STATUS_ID = 0x4c56
 private const val EXTRA_TEXT = "text"
 
@@ -63,6 +64,25 @@ private class AndroidLiveNotifier(private val context: Context) : LiveNotifier {
     }
 
     override fun answered(questionId: String) = manager.cancel(ASK_CHANNEL, questionId.hashCode())
+
+    override fun runAlert(runId: String, title: String, text: String) {
+        if (!canPost()) return
+        manager.createNotificationChannel(NotificationChannel(RUN_CHANNEL, "Routines that need you", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "A routine on your computer needs you, stopped moving or failed an assessment."
+            enableVibration(true)
+        })
+        val notification = Notification.Builder(context, RUN_CHANNEL)
+            .setSmallIcon(AndroidPlatform.notificationIcon)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(openLive(context, runId.hashCode()))
+            .setAutoCancel(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setWhen(System.currentTimeMillis())
+            .build()
+        manager.notify(RUN_CHANNEL, runId.hashCode(), notification)
+    }
 
     override fun clearAsks() = manager.activeNotifications.filter { it.tag == ASK_CHANNEL }.forEach { manager.cancel(it.tag, it.id) }
 

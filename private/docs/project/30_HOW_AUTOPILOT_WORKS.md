@@ -418,7 +418,23 @@ Both course routines run in `PageController` like Scroll and click, but the exte
    a tray toast on Windows and `notify-send` on Linux; a stall after five minutes is notified once by `AppServices`.
    Approvals and answers to confirm ring the question sound every 30 seconds like an unknown answer. A question sent
    to the phones while no phone answers turns the status red ("No phone is answering").
-7. After a wrong practice-quiz answer the site marks the chosen option "Your Answer" + "Incorrect" and the right option
+7. **Runs on the phones, and refresh from a phone** (owner request, 4 December 2026;
+   [live API, Runs and refresh](../shared/09_LIVE_ASSESSMENT_API.md)).
+    - `PageController.reportRun` sends the run's status through `AmcLiveRuns`. That covers the phase (`learning`,
+      `assessment`, `needsYou`, `stalled`, `failed`, `finished`), the profile, module, status line, when the page last
+      moved, and whether a refresh is allowed now. It's sent on change and every 30 seconds, and the run is deleted
+      at the end.
+    - `AmcLiveRuns` keeps its own live stream open while a run is, to hear `command` events.
+    - **A refresh** (`refreshFromPhone`) is checked again on the computer. It's refused during an assessment
+      (`CourseAutomationSession.refreshRefusal`), within a minute of the last one, or while the browser is
+      disconnected.
+    - Otherwise `CourseStallRecovery.requestRefresh` asks the extension to reload the course tab, the same way
+      automatic recovery does, without using up its reloads. The extension's `smyPageReloaded` reply answers the
+      command; no reply within 25 seconds is reported as refused.
+    - **Phones:** `LiveMonitor` keeps `runs` and the latest `commands`. Each SMY user card shows its run with
+      **Refresh page**, and the Live screen lists every running routine. `LiveAlerts` notifies once per run and phase
+      for `needsYou`, `stalled` and `failed`, while the app is open.
+8. After a wrong practice-quiz answer the site marks the chosen option "Your Answer" + "Incorrect" and the right option
    with a lone "Correct" badge (live layout, 4 December 2026). The extension reads the badges as separate elements, so
    option text never includes them, and sends the right option as `practiceCorrectAnswer` (extension 1.18.1). Older
    layouts ("Correct Answer" in an option or in a panel below) are still read.

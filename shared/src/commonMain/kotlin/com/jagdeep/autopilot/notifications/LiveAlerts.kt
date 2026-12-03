@@ -61,6 +61,7 @@ internal class LiveAlerts(
                 }.distinctUntilChanged().collect(notifier::keepScreenOn)
             }
             launch { ring() }
+            launch { alertRuns() }
         }
     }
 
@@ -87,6 +88,23 @@ internal class LiveAlerts(
                     delay(RING_EVERY_MILLIS)
                 }
             }
+    }
+
+    /** Each run that comes to need the person, stops or fails is shown once per phase (owner request, 4 December 2026). */
+    private suspend fun alertRuns() {
+        val shown = mutableSetOf<String>()
+        monitor.state.map { state -> state.runs.filter { it.needsAttention } }.distinctUntilChanged().collect { runs ->
+            for (run in runs) {
+                if (!shown.add("${run.id}:${run.phase}")) continue
+                val who = listOf(run.profileName, run.browser.orEmpty(), run.computer).filter { it.isNotBlank() }.joinToString(" · ")
+                val title = when (run.phase) {
+                    "stalled" -> "A routine stopped moving"
+                    "failed" -> "Assessment not cleared"
+                    else -> "A routine needs you"
+                }
+                notifier.runAlert(run.id, title, listOf(who, run.module, run.detail).filter { it.isNotBlank() }.joinToString("\n"))
+            }
+        }
     }
 
     override fun setEnabled(enabled: Boolean) {

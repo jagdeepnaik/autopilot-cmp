@@ -5,6 +5,11 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Your phone sees every routine and can refresh a stopped page:** while a Sagar Mein Yog routine runs, the computer
+  tells AMC what it is doing. On the phone, each user card shows the routine (learning, in an assessment, needs you,
+  stopped moving, not cleared) with **Refresh page**, and the Live screen lists every routine running. Refresh reloads
+  only that routine's course tab; the computer refuses it during an assessment and says why. The phone notifies when a
+  routine needs you, stops moving or fails an assessment, while AutoPilot is open on it. Needs AMC with the runs API.
 - **Desktop notifications when a routine needs you:** an unknown answer, an answer or approval to confirm, a failed
   assessment, a profile to choose, a certificate to save, or a routine that stopped moving now shows a system
   notification (Notification Centre on the Mac, a toast on Windows) naming the course user. Clicking it on Windows

@@ -54,6 +54,31 @@ data class LiveQuestion(
     val chosenText: String? get() = chosen?.let(options::getOrNull)
 }
 
+/** A routine running on one of the account's computers (Runs and refresh; owner request, 4 December 2026). */
+@Serializable
+data class LiveRun(
+    val id: String,
+    val profileName: String = "",
+    val computer: String = "",
+    val computerConnected: Boolean = true,
+    val browser: String? = null,
+    val routine: String = "smy",
+    val module: String = "",
+    val phase: String = "learning",
+    val detail: String = "",
+    val refreshAllowed: Boolean = false,
+    val movedAt: String? = null,
+    val endedAt: String? = null,
+) {
+    val ended: Boolean get() = endedAt != null || phase == "finished"
+    /** The run needs the person, stopped moving or failed: worth a notification. */
+    val needsAttention: Boolean get() = !ended && phase in setOf("needsYou", "stalled", "failed")
+}
+
+/** A refresh asked from a phone, and what the computer did with it. */
+@Serializable
+data class LiveCommand(val id: String, val runId: String, val kind: String = "refresh", val status: String = "pending", val reason: String? = null)
+
 /** How far an answer given here got. */
 sealed interface LiveSend {
     data object Sending : LiveSend
@@ -67,7 +92,15 @@ data class LiveMonitorState(
     val sessions: List<LiveSession> = emptyList(),
     val questions: List<LiveQuestion> = emptyList(),
     val sending: Map<String, LiveSend> = emptyMap(),
+    val runs: List<LiveRun> = emptyList(),
+    /** The latest refresh command per run id. */
+    val commands: Map<String, LiveCommand> = emptyMap(),
+    /** A refresh that AMC refused before the computer heard of it, per run id. */
+    val refreshProblems: Map<String, String> = emptyMap(),
 ) {
+    /** The open run of [profileName], matched like AMC's profiles (case and spacing ignored). */
+    fun runOf(profileName: String): LiveRun? = runs.firstOrNull { !it.ended && it.profileName.trim().lowercase() == profileName.trim().lowercase() }
+
     /** Questions waiting for an answer, the oldest first. */
     val asking: List<LiveQuestion> get() = questions.filter { it.open && sessions.any { session -> session.id == it.sessionId && !session.ended } }
 }
@@ -114,10 +147,12 @@ class LiveMonitor(
                             launch { amc.requests.send(AmcMethod.Post, listOf("live", "checks", check.nonce), body = "{}") }
                         }
                         "snapshot" -> decode(Snapshot.serializer(), event.data)?.let { snapshot ->
-                            mutableState.update { it.copy(connected = true, sessions = snapshot.sessions, questions = snapshot.questions) }
+                            mutableState.update { it.copy(connected = true, sessions = snapshot.sessions, questions = snapshot.questions, runs = snapshot.runs) }
                         }
                         "session" -> decode(SessionEvent.serializer(), event.data)?.let { showSession(it.session) }
                         "ask", "question" -> decode(QuestionEvent.serializer(), event.data)?.let { showQuestion(it.question) }
+                        "run" -> decode(RunEvent.serializer(), event.data)?.let { showRun(it.run) }
+                        "command" -> decode(CommandEvent.serializer(), event.data)?.let { showCommand(it.command) }
                     }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -144,6 +179,36 @@ class LiveMonitor(
         val index = state.questions.indexOfFirst { it.id == question.id }
         val questions = if (index < 0) state.questions + question else state.questions.toMutableList().also { it[index] = question }
         state.copy(questions = questions, sending = if (question.open) state.sending else state.sending - question.id)
+    }
+
+    private fun showRun(run: LiveRun) = mutableState.update { state ->
+        state.copy(runs = listOf(run) + state.runs.filterNot { it.id == run.id })
+    }
+
+    private fun showCommand(command: LiveCommand) = mutableState.update { state ->
+        state.copy(commands = state.commands + (command.runId to command), refreshProblems = state.refreshProblems - command.runId)
+    }
+
+    /**
+     * Asks the computer to refresh [runId]'s course page (owner request, 4 December 2026). The computer refuses during an
+     * assessment; the answer arrives as a `command` event.
+     */
+    fun refresh(runId: String) {
+        if (state.value.commands[runId]?.status == "pending") return
+        mutableState.update { it.copy(refreshProblems = it.refreshProblems - runId) }
+        scope.launch {
+            when (val result = amc.requests.send(AmcMethod.Post, listOf("live", "runs", runId, "refresh"), body = "{}")) {
+                is AmcAdminResult.Done -> decode(CommandEvent.serializer(), result.value)?.let { showCommand(it.command) }
+                is AmcAdminResult.Failed -> mutableState.update {
+                    it.copy(refreshProblems = it.refreshProblems + (runId to when (result.problem) {
+                        AmcProblem.Conflict -> "Not now: the run is in an assessment or has ended."
+                        AmcProblem.RateLimited -> "Refreshed less than a minute ago."
+                        AmcProblem.Offline -> "Couldn't reach AMC. Try again."
+                        else -> "AMC didn't accept the refresh."
+                    }))
+                }
+            }
+        }
     }
 
     /** Sends [option] for [questionId]; AMC takes the first answer from any of the account's phones. */
@@ -179,7 +244,10 @@ class LiveMonitor(
         runCatching { monitorJson.decodeFromString(serializer, text) }.getOrNull()
 
     @Serializable private class Check(val nonce: String)
-    @Serializable private class Snapshot(val sessions: List<LiveSession> = emptyList(), val questions: List<LiveQuestion> = emptyList())
+    @Serializable private class Snapshot(val sessions: List<LiveSession> = emptyList(), val questions: List<LiveQuestion> = emptyList(),
+        val runs: List<LiveRun> = emptyList())
+    @Serializable private class RunEvent(val run: LiveRun)
+    @Serializable private class CommandEvent(val command: LiveCommand)
     @Serializable private class SessionEvent(val session: LiveSession)
     @Serializable private class QuestionEvent(val question: LiveQuestion)
 
@@ -205,4 +273,22 @@ fun LiveMonitorState.summary(): String {
         ).joinToString(" · ")
         else -> "${session.profileName} · ready for ${session.module}"
     }
+}
+
+/** A run's state in words for the phone: what it does, and what became of the last refresh asked here. */
+fun LiveRun.phaseText(): String = when (phase) {
+    "learning" -> "Learning"
+    "waitingForTurn" -> "Waiting for its assessment turn"
+    "assessment" -> "In an assessment"
+    "needsYou" -> "Needs you"
+    "stalled" -> "Stopped moving"
+    "failed" -> "Assessment not cleared"
+    else -> "Finished"
+}
+
+fun LiveCommand.resultText(): String = when (status) {
+    "pending" -> "Refreshing…"
+    "done" -> "Page refreshed."
+    "refused" -> reason?.let { "Not refreshed: $it." } ?: "The computer didn't refresh it."
+    else -> "The computer didn't answer. Is it on?"
 }
