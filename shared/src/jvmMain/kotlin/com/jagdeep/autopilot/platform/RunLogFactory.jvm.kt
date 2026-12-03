@@ -24,7 +24,11 @@ internal actual fun createRunLogServices(): RunLogServices {
     }, "run-log-retention").apply { isDaemon = true }.start()
     val home = System.getProperty("user.home").orEmpty()
     val user = System.getProperty("user.name").orEmpty()
-    val writer = FileRunLog(folder, appBuildIdentity, FileRunLog.osDescription(), RunLogSanitizer(listOf(home, user)))
+    val finished = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val writers = java.util.concurrent.CopyOnWriteArrayList<FileRunLog>()
+    fun newWriter() = FileRunLog(folder, appBuildIdentity, FileRunLog.osDescription(), RunLogSanitizer(listOf(home, user)),
+        alsoFinished = finished).also(writers::add)
+    val writer = newWriter()
     val files = object : RunLogFiles {
         override val isAvailable = true
         override suspend fun openFolder(): String? = withContext(Dispatchers.IO) {
@@ -33,5 +37,7 @@ internal actual fun createRunLogServices(): RunLogServices {
             else "Couldn't open the logs folder. It's the logs/runs folder inside .autopilot in your home folder."
         }
     }
-    return RunLogServices(writer, files, FileRunLogOutbox(folder) { writer.activeRunId }, writer.finished, writer::close)
+    // No log still being written is offered for upload, whichever run writes it.
+    return RunLogServices(writer, files, FileRunLogOutbox(folder) { writers.map { it.activeRunId }.toSet() }, finished,
+        { writers.forEach(FileRunLog::close) }, ::newWriter)
 }

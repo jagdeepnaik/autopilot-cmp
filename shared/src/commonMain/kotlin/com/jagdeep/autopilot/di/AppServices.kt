@@ -102,11 +102,18 @@ internal class AppServices private constructor() {
         bridge.browsers, preferences.data.map { it.browserNames },
         { names -> preferences.save(preferences.data.first().copy(browserNames = names)) }, scope,
     )
+    /** "Browser 2" for a browser id, or null. */
+    internal fun browserName(id: String?): String? = id?.let { browserDirectory.browsers.value.firstOrNull { it.id == id }?.name }
+
     /** Desktop system notifications when a routine needs the person; nothing on phones. */
     private val attentionNotifier = com.jagdeep.autopilot.platform.createAttentionNotifier()
+    /** Which browser each run has; a browser belongs to one run at most. */
+    val browserClaims = com.jagdeep.home.domain.BrowserClaims()
+    /** The first run's view of the link: unbound it is the link itself, exactly as with one browser. */
+    private val primaryBridge = com.jagdeep.home.domain.ScopedBridge(bridge, browserClaims, scope)
     val page = PageController(
         automation = automation,
-        bridge = bridge,
+        bridge = primaryBridge,
         preferences = preferences.data,
         scope = scope,
         history = runHistory,
@@ -121,10 +128,12 @@ internal class AppServices private constructor() {
         dgsElapsedMillis = {dgsTimeOrigin.elapsedNow().inWholeMilliseconds},
         extensionStatus = browserExtensionStatus,
         runLog = runLogs.log,
-        liveAssessment = com.jagdeep.home.domain.amc.AmcLiveAssessment(amcSync.requests, scope, AppClock::nowMillis),
+        liveAssessment = com.jagdeep.home.domain.amc.AmcLiveAssessment(amcSync.requests, scope, AppClock::nowMillis,
+            runKey = { primaryBridge.browser.value }),
         attentionNotifier = attentionNotifier,
         liveRuns = com.jagdeep.home.domain.amc.AmcLiveRuns(amcSync.requests, scope, AppClock::nowMillis),
         browserDirectory = browserDirectory,
+        browserLabel = { browserName(primaryBridge.browser.value) },
     )
 
     // Runs every kind of routine, one at a time, handing Chrome routines to [page].

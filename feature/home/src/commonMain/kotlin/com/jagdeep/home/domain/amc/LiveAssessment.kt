@@ -94,6 +94,8 @@ class AmcLiveAssessment(
     private val scope: CoroutineScope,
     private val now: () -> Long,
     private val newUuid: () -> String = { Uuid.random().toString() },
+    /** The browser this run is in, so AMC keeps one live assessment per browser (null: one per computer, as before). */
+    private val runKey: () -> String? = { null },
 ) : LiveAssessment {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val mutableState = MutableStateFlow(LiveAssessmentState())
@@ -127,7 +129,10 @@ class AmcLiveAssessment(
             launch { stream(started) }
             launch { checks(started) }
             launch {
-                val body = buildJsonObject { put("clientId", started.clientId); put("profileName", started.profileName); put("module", started.module) }
+                val body = buildJsonObject {
+                    put("clientId", started.clientId); put("profileName", started.profileName); put("module", started.module)
+                    runKey()?.let { put("runKey", it) }
+                }
                 started.sessionId = deliver(started, AmcMethod.Post, listOf("live", "sessions"), body.toString())
                     ?.let { decode(SessionReply.serializer(), it) }?.session?.id
                 publish(started)

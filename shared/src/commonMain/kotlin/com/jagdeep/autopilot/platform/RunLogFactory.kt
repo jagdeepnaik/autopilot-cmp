@@ -15,6 +15,8 @@ internal class RunLogServices(
     val outbox: RunLogOutbox,
     val finished: Flow<String>,
     val close: () -> Unit = {},
+    /** A writer of its own for each further run in parallel, in the same folder (owner request, 4 December 2026). */
+    val newLog: () -> com.jagdeep.shared.diagnostics.RunLog = { com.jagdeep.shared.diagnostics.NoRunLog },
 )
 
 internal expect fun createRunLogServices(): RunLogServices

@@ -227,6 +227,8 @@ class PageController(
     private val liveRuns: com.jagdeep.home.domain.amc.LiveRuns = com.jagdeep.home.domain.amc.NoLiveRuns,
     /** Names each browser profile and notes the course user it shows (extension 1.19.0+). */
     private val browserDirectory: BrowserDirectory? = null,
+    /** The name of the browser this run is bound to ("Browser 2"), or null with one unnamed browser. */
+    private val browserLabel: () -> String? = { null },
 ) : PageRunner {
     private var historySelection = ""
     private var lastCourseSnapshot: CourseSnapshot? = null
@@ -1717,7 +1719,7 @@ class PageController(
         val status = com.jagdeep.home.domain.amc.LiveRunStatus(clientId, "smy", phase,
             refreshAllowed = runner.refreshRefusal(time) == null && pendingRefresh == null,
             profileName = courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName,
-            module = runner.currentModule, detail = activity.detail, movedAt = runMovedAt)
+            browser = browserLabel(), module = runner.currentModule, detail = activity.detail, movedAt = runMovedAt)
         if (status == lastRunStatus && time - lastRunStatusAt < RUN_STATUS_EVERY_MILLIS) return
         lastRunStatus = status
         lastRunStatusAt = time
@@ -1763,7 +1765,8 @@ class PageController(
     /** Shows each new "needs you" moment once as a system notification (owner request, 4 December 2026). */
     private fun notifyAttention(runner: CourseAutomationSession) {
         val routine = (state.value.activity as? PageActivity.Automation)?.routine
-        val moment = attentionMoment(runner, courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName,
+        val who = listOfNotNull(courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName, browserLabel()).joinToString(" · ")
+        val moment = attentionMoment(runner, who.ifBlank { null },
             profileChoice = courseProgress?.request != null, remoteAssist = routine?.remoteAssist == true,
             noPhone = liveAssessment.state.value.blocked.takeIf { runner.remoteQuestion != null })
         if (moment?.key == notifiedAttention) return

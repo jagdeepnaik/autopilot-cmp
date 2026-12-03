@@ -1,0 +1,98 @@
+package com.jagdeep.home.domain
+
+import com.jagdeep.localbridge.LocalBridge
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.stateIn
+
+/**
+ * Which browser each run has (owner request, 4 December 2026): a browser belongs to at most one [ScopedBridge], so two
+ * runs never hear the same page.
+ */
+class BrowserClaims {
+    private val owners = MutableStateFlow(emptyMap<String, ScopedBridge>())
+    val claimed: StateFlow<Map<String, ScopedBridge>> = owners.asStateFlow()
+
+    internal fun claim(browser: String, owner: ScopedBridge): Boolean {
+        val current = owners.value[browser]
+        if (current != null && current !== owner) return false
+        owners.value = owners.value + (browser to owner)
+        return true
+    }
+
+    internal fun release(browser: String, owner: ScopedBridge) {
+        if (owners.value[browser] === owner) owners.value = owners.value - browser
+    }
+
+    internal fun ownedByOther(browser: String, owner: ScopedBridge) = owners.value[browser].let { it != null && it !== owner }
+}
+
+/**
+ * One run's view of the link to the browsers. Unbound it is the link itself, exactly as before: it publishes the shared
+ * state and hears every browser except those another run has. Bound to a browser it publishes only to that browser,
+ * hears only that browser's events, and is connected only while that browser checks in; the shared state then says
+ * "nothing to do", so a browser without a run stays idle.
+ */
+class ScopedBridge(
+    private val link: LocalBridge,
+    private val claims: BrowserClaims,
+    scope: CoroutineScope,
+) : LocalBridge {
+    private val bound = MutableStateFlow<String?>(null)
+
+    /** The browser this run is bound to, or null for the unnamed, single-browser way. */
+    val browser: StateFlow<String?> = bound.asStateFlow()
+
+    override val browsers: StateFlow<Set<String>> get() = link.browsers
+    override val problem: StateFlow<String?> get() = link.problem
+    override val connected: StateFlow<Boolean> = combine(bound, link.connected, link.browsers) { id, any, named ->
+        if (id == null) any else id in named
+    }.stateIn(scope, SharingStarted.Eagerly, link.connected.value)
+
+    override val incoming: Flow<String> = link.incoming.filter { raw ->
+        val from = browserOf(raw)
+        val id = bound.value
+        if (id != null) from == id else from == null || !claims.ownedByOther(from, this)
+    }
+
+    /** Binds this run to [id] (null: unbound). False when another run has that browser. */
+    fun bind(id: String?): Boolean {
+        val previous = bound.value
+        if (id == previous) return true
+        if (id != null && !claims.claim(id, this)) return false
+        if (previous != null) {
+            claims.release(previous, this)
+            link.publishTo(previous, null)
+        }
+        bound.value = id
+        if (id != null) link.publish(IDLE)
+        return true
+    }
+
+    override fun publish(stateJson: String) {
+        val id = bound.value
+        if (id == null) link.publish(stateJson) else link.publishTo(id, stateJson)
+    }
+
+    override fun publishTo(browser: String, stateJson: String?) = link.publishTo(browser, stateJson)
+
+    /** The link belongs to the app; a run only lets go of its browser. */
+    override fun close() {
+        bind(null)
+    }
+
+    internal companion object {
+        /** What a browser without a run is told: nothing to do. */
+        const val IDLE = """{"enabled":false}"""
+        private val BROWSER = Regex(""""browser"\s*:\s*"([A-Za-z0-9-]{8,64})"""")
+
+        /** The browser named in an event (extension 1.19.0+ adds it last), or null. */
+        fun browserOf(raw: String): String? = BROWSER.findAll(raw).lastOrNull()?.groupValues?.get(1)
+    }
+}

@@ -168,20 +168,25 @@ AMC side:
   The owner can rename one ("Office laptop – Ravi").
 - Tests: the bridge routes commands and events by ID; an old extension without an ID still works.
 
-## Phase 4: one run object per browser (refactor, still one run at a time)
+## Phase 4: one run per browser (still one run at a time)
 
-- Move all per-run state out of `PageController` into one run object per routine type. For Sagar Mein Yog, `SmyRun`
-  covers the session, progress, snapshot assembler, last snapshot, stall recovery, front notice, quiz log and
-  counters, live assessment, the pending certificate and its run log. DGS, OLP and MarineSamraj move their sessions
-  the same way.
-- `PageController` keeps `runs: Map<browserId, SmyRun>`, still limited to one. Commands for a run go only to its
-  browser, and events are routed by browser ID, then by session.
-- The run log allows several open runs, keyed by run ID, each in its own file.
-- After an answer is learned, every open run reloads the answer bank.
-- Done when every existing SMY, PageController and course test passes and a live single-browser run on the Mac
-  behaves as before.
-- This is the riskiest phase. It changes no behaviour, so the existing tests are the guard; new tests pin each moved
-  piece first.
+Changed during the work (4 December 2026): rather than moving the run's state out of `PageController`, **each browser's
+run gets a `PageController` of its own**. That leaves the routines' code exactly as it is, which is the safest way to
+keep today's single run working.
+
+- `ScopedBridge` is one run's view of the link.
+    - **Unbound**, it is the link itself, exactly as with one browser. It hears every browser except those another
+      run has.
+    - **Bound to a browser** (`bind`), it publishes only to that browser, hears only that browser's events, and is
+      connected only while that browser checks in. The shared state then says `{"enabled":false}`, so a browser
+      without a run stays idle.
+    - `BrowserClaims` makes sure a browser belongs to one run at most.
+- The first run's controller uses an unbound `ScopedBridge`, so nothing changes until a run is started in a chosen
+  browser (Phase 6).
+- `AmcLiveAssessment` sends the browser as `runKey`, so AMC keeps one live assessment per browser.
+- `PageController.browserLabel` names the browser in notifications and in the status the phones see.
+- Run logs: `RunLogServices.newLog` gives each further run its own writer in the same folder, and no log still being
+  written is uploaded.
 
 ## Phase 5: the assessment turn
 

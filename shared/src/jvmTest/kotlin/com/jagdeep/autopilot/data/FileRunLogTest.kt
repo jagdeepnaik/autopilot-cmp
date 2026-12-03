@@ -94,7 +94,7 @@ class FileRunLogTest {
         clock += 1_000
         log.start("Click", "B"); log.end("Completed")
         log.start("Click", "C") // still running
-        val outbox = FileRunLogOutbox(root) { log.activeRunId }
+        val outbox = FileRunLogOutbox(root) { setOf(log.activeRunId) }
         assertEquals(listOf("run-1", "run-2"), outbox.unsent(10))
         assertEquals(2, outbox.waitingCount())
         outbox.mark("run-1", RunLogMark.Sent)

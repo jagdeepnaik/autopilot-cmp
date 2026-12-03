@@ -36,6 +36,8 @@ internal class FileRunLog(
     flushMillis: Long = 500,
     /** Caps one run's file; later events are counted, not written. */
     private val maxEvents: Long = 500_000,
+    /** Also told when a run's log ends: the app's one list of logs to upload, shared by every run's writer. */
+    private val alsoFinished: MutableSharedFlow<String>? = null,
 ) : RunLog, AutoCloseable {
     private val lines = RunLogLines(sanitizer)
     private val lock = Any()
@@ -96,6 +98,7 @@ internal class FileRunLog(
     override fun end(outcome: String) {
         val id = synchronized(lock) { if (writer == null) null else endLocked(outcome) } ?: return
         mutableFinished.tryEmit(id)
+        alsoFinished?.tryEmit(id)
     }
 
     private fun endLocked(outcome: String): String? {
@@ -169,7 +172,7 @@ internal class FileRunLog(
  * sidecar next to its log (`<runId>.sent`, `.rejected` or `.unreadable`); the logs themselves stay
  * for 30 days either way.
  */
-internal class FileRunLogOutbox(private val root: File, private val activeRunId: () -> String?) : RunLogOutbox {
+internal class FileRunLogOutbox(private val root: File, private val activeRunIds: () -> Set<String?>) : RunLogOutbox {
     private fun logs(): List<File> = root.listFiles { file -> file.isDirectory }.orEmpty()
         .flatMap { folder -> folder.listFiles { file -> file.isFile && file.name.endsWith(".jsonl") }.orEmpty().toList() }
         .sortedWith(compareBy<File>({ it.parentFile.name }, { it.lastModified() }, { it.name }))
@@ -178,8 +181,8 @@ internal class FileRunLogOutbox(private val root: File, private val activeRunId:
     private fun File.marked() = MARKS.any { File(parentFile, "${runId()}.$it").exists() }
 
     private fun unsentFiles(): List<File> {
-        val active = activeRunId()
-        return logs().filter { it.runId() != active && !it.marked() && RUN_ID.matches(it.runId()) }
+        val active = activeRunIds()
+        return logs().filter { it.runId() !in active && !it.marked() && RUN_ID.matches(it.runId()) }
     }
 
     override suspend fun unsent(limit: Int): List<String> = withContext(Dispatchers.IO) { unsentFiles().take(limit).map { it.runId() } }
