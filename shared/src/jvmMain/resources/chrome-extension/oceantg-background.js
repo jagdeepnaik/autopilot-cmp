@@ -27,13 +27,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (message.type === 'oceanAction') {
       const action = current.action;
       if (action && action.request === message.request && action.document === message.document) {
-        await fetch(`${BASE}/event`, { method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({ type:'oceanAction', session:current.session, request:message.request, success:message.success===true }) });
+        await fetch(`${BASE}/event`, { method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(withBrowser({ type:'oceanAction', session:current.session, request:message.request, success:message.success===true })) });
       }
       return null;
     }
     const reading = message.reading;
     if (!reading || reading.document !== message.document) return null;
-    const encoded = JSON.stringify(reading); if (encoded.length > 16000) return null;
+    const encoded = JSON.stringify(withBrowser(reading)); if (encoded.length > 16000) return null;
     await fetch(`${BASE}/event`, { method:'POST', headers:{'Content-Type':'text/plain'}, body:encoded });
     const fresh = await oceanAuthorized(sender);
     return fresh?.session === current.session ? { session:fresh.session, action:fresh.action } : null;

@@ -39,6 +39,12 @@ internal class JvmLocalBridge(
     private var closed = false
     private var waitingPolls = 0
     private var lastSeenMillis = 0L
+    /** When each named browser last checked in, and the state published for it. */
+    private val browserSeen = mutableMapOf<String, Long>()
+    private val browserWaiting = mutableMapOf<String, Int>()
+    private val browserStates = mutableMapOf<String, String>()
+    private val mutableBrowsers = MutableStateFlow(emptySet<String>())
+    override val browsers: StateFlow<Set<String>> = mutableBrowsers.asStateFlow()
 
     private val mutableConnected = MutableStateFlow(false)
     private val mutableProblem = MutableStateFlow<String?>(null)
@@ -54,8 +60,12 @@ internal class JvmLocalBridge(
     init {
         scope.launch {
             while (isActive) {
+                val now = System.currentTimeMillis()
                 mutableConnected.value = synchronized(lock) {
-                    waitingPolls > 0 || System.currentTimeMillis() - lastSeenMillis < CONNECTED_GRACE_MILLIS
+                    waitingPolls > 0 || now - lastSeenMillis < CONNECTED_GRACE_MILLIS
+                }
+                mutableBrowsers.value = synchronized(lock) {
+                    browserSeen.filter { (id, seen) -> (browserWaiting[id] ?: 0) > 0 || now - seen < CONNECTED_GRACE_MILLIS }.keys.toSet()
                 }
                 delay(CONNECTED_CHECK_MILLIS)
             }
@@ -67,6 +77,12 @@ internal class JvmLocalBridge(
 
     override fun publish(stateJson: String) = synchronized(lock) {
         state = stateJson
+        version++
+        lock.notifyAll()
+    }
+
+    override fun publishTo(browser: String, stateJson: String?) = synchronized(lock) {
+        if (stateJson == null) browserStates.remove(browser) else browserStates[browser] = stateJson
         version++
         lock.notifyAll()
     }
@@ -96,11 +112,18 @@ internal class JvmLocalBridge(
 
     private fun handleState(exchange: HttpExchange) = exchange.use {
         if (!isAllowed(exchange) || exchange.requestMethod != "GET") return@use reject(exchange)
-        val after = exchange.requestURI.query.orEmpty()
-            .split('&').firstOrNull { it.startsWith("after=") }?.substringAfter('=')?.toLongOrNull() ?: -1L
+        val query = exchange.requestURI.query.orEmpty().split('&')
+        val after = query.firstOrNull { it.startsWith("after=") }?.substringAfter('=')?.toLongOrNull() ?: -1L
+        // A browser's id: letters, digits and dashes only (a UUID), else the client is treated as unnamed.
+        val browser = query.firstOrNull { it.startsWith("browser=") }?.substringAfter('=')?.takeIf { BROWSER_ID.matches(it) }
         val body = synchronized(lock) {
             waitingPolls++
             lastSeenMillis = System.currentTimeMillis()
+            if (browser != null) {
+                browserSeen[browser] = lastSeenMillis
+                browserWaiting[browser] = (browserWaiting[browser] ?: 0) + 1
+                if (browserSeen.size > MAX_BROWSERS) browserSeen.minByOrNull { it.value }?.key?.let { browserSeen.remove(it); browserStates.remove(it) }
+            }
             try {
                 val deadline = System.currentTimeMillis() + pollHoldMillis
                 // Not-equal, so a client still holding a version from before a restart catches up.
@@ -110,9 +133,11 @@ internal class JvmLocalBridge(
                     lock.wait(remaining)
                 }
                 lastSeenMillis = System.currentTimeMillis()
-                """{"version":$version,"state":$state}"""
+                if (browser != null) browserSeen[browser] = lastSeenMillis
+                """{"version":$version,"state":${browser?.let(browserStates::get) ?: state}}"""
             } finally {
                 waitingPolls--
+                if (browser != null) browserWaiting[browser] = (browserWaiting[browser] ?: 1) - 1
             }
         }
         respond(exchange, 200, body)
@@ -154,5 +179,7 @@ internal class JvmLocalBridge(
         const val CONNECTED_GRACE_MILLIS = 5_000L
         const val CONNECTED_CHECK_MILLIS = 1_000L
         const val MAX_EVENT_BYTES = 16 * 1024
+        const val MAX_BROWSERS = 32
+        val BROWSER_ID = Regex("^[A-Za-z0-9-]{8,64}$")
     }
 }

@@ -186,6 +186,14 @@ The script sends a `tick` every 700 ms while active and less frequently while id
 
 ### `background.js`
 
+**Each Chrome profile is its own browser (1.19.0, owner request, 4 December 2026).** On first start Page Helper makes
+a random `browserId` and keeps it in `chrome.storage.local` (the `storage` permission), so every Chrome profile has its
+own. It sends it on every poll (`GET /state?after=N&browser=…`) and adds `browser` to every event (`withBrowser`). The
+app's bridge answers a named browser with the state published for it (`LocalBridge.publishTo`), or else the shared
+state, so an older Page Helper without an id keeps working as the one browser. `LocalBridge.browsers` lists the named
+browsers polling now; `BrowserDirectory` names each "Browser N" the first time (saved in `AppPreferences.browserNames`)
+and notes the course user its page showed. Help lists them and lets the person rename one.
+
 **Every routine in the background (1.18.0, owner request, 3 December 2026).** DGS, OLP, MarineSamraj and scroll and
 click each bind the tab selected when the run starts, then follow that tab whether or not it is in front.
 `keepTabAwake(key, tabId, type)` sends the routine's wake message (`dgsWake`, `oceanWake`, `marineSamrajWake`,

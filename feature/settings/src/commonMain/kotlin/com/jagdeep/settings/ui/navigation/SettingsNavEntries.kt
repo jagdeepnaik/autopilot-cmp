@@ -47,6 +47,9 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
     progressAlerts: com.jagdeep.shared.notifications.ProgressAlerts = com.jagdeep.shared.notifications.NoProgressAlerts,
     /** Opens a link in the default browser (the one-time AMC sign-in link); false when it couldn't. */
     openBrowser: suspend (String) -> Boolean = { false },
+    /** Every browser profile with Page Helper, and renaming one (Help's Browsers list). */
+    browsers: Flow<List<com.jagdeep.shared.browser.KnownBrowser>> = kotlinx.coroutines.flow.flowOf(emptyList()),
+    onRenameBrowser: (id: String, name: String) -> Unit = { _, _ -> },
 ) {
     entry<RouteTopLevel.Settings> {
         val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
@@ -64,7 +67,7 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
     }
     entry<RouteTopLevel.Help> {
         com.jagdeep.settings.ui.screens.HelpScreen(onBack = navigator::goBack, onShowExtensionFolder = onInstallExtension,
-            extensionStatus = extensionStatus, browserConnected = browserConnected)
+            extensionStatus = extensionStatus, browserConnected = browserConnected, browsers = browsers, onRenameBrowser = onRenameBrowser)
     }
     entry<RouteAmcAccounts> {
         val viewModel: AmcAccountsViewModel = viewModel(factory = viewModelFactory { initializer { AmcAccountsViewModel(amcSync.admin) } })

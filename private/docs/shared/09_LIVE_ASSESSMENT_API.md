@@ -102,7 +102,18 @@ when one needs the person, and can ask the computer to refresh a stopped run's c
   refreshes only that run's course tab, the same way its own recovery does.
 - **Phones notify** for `needsYou`, `stalled` and `failed`, and for an `ask`, while AutoPilot is open on the phone.
   No push service is used.
-- Runs and commands are deleted with the account's live sessions after 7 days.
+- **A `PUT` replaces the run's whole state.** An optional field left out becomes null.
+    - `phase: "finished"` ends the run like `DELETE`; a later `PUT` opens it again with the same id.
+    - `refreshAllowed` is stored as false whenever `phase` is `assessment`.
+- **Commands.**
+    - A run has at most one pending command.
+    - A pending command older than 30 seconds is also expired on the next refresh or when its computer reconnects, so
+      a restart of AMC never leaves one pending.
+    - `TOO_SOON` counts from the run's last refresh command, whatever became of it.
+    - A result for a settled or expired command answers the stored command.
+- More than 10 open runs on one computer get `429 TOO_MANY_RUNS`. `runKey` is 1 to 100 characters; a command's
+  `reason` is at most 200.
+- Runs are deleted 7 days after their last change, with their commands.
 
 ## Limits
 

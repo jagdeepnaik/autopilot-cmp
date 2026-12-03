@@ -27,12 +27,12 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     if(message.type==='dgsPlainClicked') {
       // A plain in-page click worked, so no Chrome input (and no "debugging this browser" bar) was needed.
       if((sender.frameId??0)!==0 || sender.tab.id!==dgsBinding.tab || message.session!==current.session || typeof message.request!=='string') return null;
-      await fetch(`${BASE}/event`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'dgsBrowserAction',session:current.session,request:message.request,success:true,problem:null,method:'plain'})});
+      await fetch(`${BASE}/event`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(withBrowser({type:'dgsBrowserAction',session:current.session,request:message.request,success:true,problem:null,method:'plain'}))});
       return {accepted:true};
     }
     if(message.type==='dgsClick') {
       if((sender.frameId??0)!==0 || url.origin!=='https://dgsstcwlms.aduacademy.in' || sender.tab.id!==dgsBinding.tab || message.session!==current.session || !current.nativeClicks || message.request!==current.request || message.action!==current.action || message.page!==current.page || !['selectCourse','next','previous','first'].includes(message.action) || message.path!==(message.action==='selectCourse'?'/form/studenthome':'/form/ebook') || !Number.isInteger(message.x) || !Number.isInteger(message.y) || Math.abs(message.x)>100000 || Math.abs(message.y)>100000) return null;
-      await fetch(`${BASE}/event`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'dgsClick',session:current.session,request:message.request,action:message.action,page:message.page,x:message.x,y:message.y})});
+      await fetch(`${BASE}/event`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(withBrowser({type:'dgsClick',session:current.session,request:message.request,action:message.action,page:message.page,x:message.x,y:message.y}))});
       return {accepted:true};
     }
     if(message.type==='dgsMedia') {
@@ -53,7 +53,7 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       reading.media=media && Date.now()-media.at<2500 ? media.state : 'waiting';
       reading.speed=media && Date.now()-media.at<2500 ? media.speed : null;
     }
-    await fetch(`${BASE}/event`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...reading,type:'dgsReading',session:current.session,focused:true})});
+    await fetch(`${BASE}/event`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(withBrowser({...reading,type:'dgsReading',session:current.session,focused:true}))});
     const fresh=await dgsAuthorize(sender);
     return fresh?.session===current.session ? {...fresh,media:reading.media} : null;
   })().then(respond,error=>{ console.warn("[AutoPilot DGS bridge]",String(error?.message || error)); respond(null); });

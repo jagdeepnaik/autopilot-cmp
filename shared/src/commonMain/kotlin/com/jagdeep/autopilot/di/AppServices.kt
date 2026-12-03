@@ -33,6 +33,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import com.jagdeep.shared.live.LiveSource
 import com.jagdeep.shared.live.log
@@ -96,6 +97,11 @@ internal class AppServices private constructor() {
     }
 
     private val dgsTimeOrigin=kotlin.time.TimeSource.Monotonic.markNow()
+    /** Every browser profile with Page Helper, named "Browser N" until renamed (owner request, 4 December 2026). */
+    val browserDirectory = com.jagdeep.home.domain.BrowserDirectory(
+        bridge.browsers, preferences.data.map { it.browserNames },
+        { names -> preferences.save(preferences.data.first().copy(browserNames = names)) }, scope,
+    )
     /** Desktop system notifications when a routine needs the person; nothing on phones. */
     private val attentionNotifier = com.jagdeep.autopilot.platform.createAttentionNotifier()
     val page = PageController(
@@ -118,6 +124,7 @@ internal class AppServices private constructor() {
         liveAssessment = com.jagdeep.home.domain.amc.AmcLiveAssessment(amcSync.requests, scope, AppClock::nowMillis),
         attentionNotifier = attentionNotifier,
         liveRuns = com.jagdeep.home.domain.amc.AmcLiveRuns(amcSync.requests, scope, AppClock::nowMillis),
+        browserDirectory = browserDirectory,
     )
 
     // Runs every kind of routine, one at a time, handing Chrome routines to [page].

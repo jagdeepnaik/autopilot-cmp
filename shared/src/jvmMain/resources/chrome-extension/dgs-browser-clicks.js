@@ -58,7 +58,7 @@ async function dgsBrowserClick(message,sender) {
     if(pressed) {try {await chrome.debugger.sendCommand(target,'Input.dispatchMouseEvent',{type:'mouseReleased',x:-1,y:-1,button:'left',clickCount:1});} catch {}}
     if(attached) {try {await chrome.debugger.detach(target);} catch {}}
     dgsBrowserBusy=false;
-    try {await fetch(`${BASE}/event`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'dgsBrowserAction',session:message.session,request:message.request,success,problem})});} catch {}
+    try {await fetch(`${BASE}/event`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(withBrowser({type:'dgsBrowserAction',session:message.session,request:message.request,success,problem}))});} catch {}
   }
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{

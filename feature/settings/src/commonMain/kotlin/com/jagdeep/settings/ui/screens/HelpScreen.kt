@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +51,10 @@ fun HelpScreen(
     onShowExtensionFolder: suspend () -> String?,
     extensionStatus: Flow<BrowserExtensionStatus> = flowOf(BrowserExtensionStatus()),
     browserConnected: Flow<Boolean> = flowOf(false),
+    browsers: Flow<List<com.jagdeep.shared.browser.KnownBrowser>> = flowOf(emptyList()),
+    onRenameBrowser: (id: String, name: String) -> Unit = { _, _ -> },
 ) {
+    val knownBrowsers by browsers.collectAsState(emptyList())
     val topBarManager = LocalTopAppBarManager.current
     val toast = LocalToastManager.current
     val scope = rememberCoroutineScope()
@@ -81,6 +85,12 @@ fun HelpScreen(
                 },
             ).joinToString("\n"))
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { Button(onClick = showFolder) { Text("Show extension folder") } }
+
+            Title("Browsers")
+            Para("Each Chrome profile with AutoPilot Page Helper is one browser. Use a profile per course user to run " +
+                "routines side by side; only one answers an assessment at a time.")
+            if (knownBrowsers.isEmpty()) Note("None yet. A browser appears here once its Page Helper (1.19.0 or later) connects.")
+            knownBrowsers.forEach { browser -> BrowserRow(browser, onRenameBrowser) }
 
             Title("Set up in Chrome")
             Steps(
@@ -165,6 +175,27 @@ private fun Note(text: String) {
 private fun Steps(vararg steps: String) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         steps.forEachIndexed { index, step -> Text("${index + 1}. $step", style = MaterialTheme.typography.bodyMedium) }
+    }
+}
+
+/** One browser profile: its name (renamable), whether it's connected, and the course user it showed. */
+@Composable
+private fun BrowserRow(browser: com.jagdeep.shared.browser.KnownBrowser, onRename: (String, String) -> Unit) {
+    var editing by androidx.compose.runtime.saveable.rememberSaveable(browser.id) { androidx.compose.runtime.mutableStateOf(false) }
+    var name by androidx.compose.runtime.saveable.rememberSaveable(browser.id, browser.name) { androidx.compose.runtime.mutableStateOf(browser.name) }
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            if (editing) androidx.compose.material3.OutlinedTextField(name, { name = it.take(60) }, singleLine = true,
+                label = { Text("Browser name") })
+            else Text(browser.name, style = MaterialTheme.typography.bodyMedium)
+            Text(listOfNotNull(if (browser.connected) "Connected" else "Not connected", browser.smyUser?.let { "course user $it" })
+                .joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (editing) {
+            Button(onClick = { onRename(browser.id, name); editing = false }, enabled = name.isNotBlank()) { Text("Save") }
+            OutlinedButton(onClick = { name = browser.name; editing = false }) { Text("Cancel") }
+        } else OutlinedButton(onClick = { editing = true }) { Text("Rename") }
     }
 }
 

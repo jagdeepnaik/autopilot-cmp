@@ -39,7 +39,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (message.type === 'marineSamrajAction') {
       const action = current.action;
       if (action && action.request === message.request && action.document === message.document) {
-        await fetch(`${BASE}/event`, { method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({ type:'marineSamrajAction', session:current.session, request:message.request, success:message.success===true }) });
+        await fetch(`${BASE}/event`, { method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(withBrowser({ type:'marineSamrajAction', session:current.session, request:message.request, success:message.success===true })) });
       }
       return null;
     }
@@ -56,7 +56,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     for (let index = 0; index < total; index++) {
       const active = await marineSamrajAuthorized(sender);
       if (active?.session !== current.session) return null;
-      const response = await fetch(`${BASE}/event`, { method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({type:'marineSamrajChunk',session:current.session,snapshot,index,total,chunk:encoded.slice(index*1000,(index+1)*1000)}) });
+      const response = await fetch(`${BASE}/event`, { method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(withBrowser({type:'marineSamrajChunk',session:current.session,snapshot,index,total,chunk:encoded.slice(index*1000,(index+1)*1000)})) });
       if (!response.ok) return null;
     }
     const fresh = await marineSamrajAuthorized(sender);

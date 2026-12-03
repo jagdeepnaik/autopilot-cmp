@@ -5,6 +5,9 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Every Chrome profile is its own browser:** AutoPilot Page Helper 1.19.0 gives each Chrome profile its own id, so
+  AutoPilot can tell them apart. Help lists them under **Browsers** ("Browser 1", "Browser 2"…), connected or not, with
+  the course user each showed; rename one to know it at a glance. Reload Page Helper in every profile.
 - **Your phone sees every routine and can refresh a stopped page:** while a Sagar Mein Yog routine runs, the computer
   tells AMC what it is doing. On the phone, each user card shows the routine (learning, in an assessment, needs you,
   stopped moving, not cleared) with **Refresh page**, and the Live screen lists every routine running. Refresh reloads

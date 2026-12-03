@@ -17,6 +17,8 @@ internal data class CourseWireEvent(
     val problem: String? = null,
     /** Why the course tab is coming to the front: "answer" or "video" (extension 1.17.0+). */
     val reason: String? = null,
+    /** The browser profile that sent it (extension 1.19.0+); null from an older extension. */
+    val browser: String? = null,
 )
 
 /** Bounded, ordered assembly. A partial, duplicated or mixed inventory never triggers an action. */

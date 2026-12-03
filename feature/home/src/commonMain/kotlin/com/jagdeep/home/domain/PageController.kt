@@ -225,6 +225,8 @@ class PageController(
     private val attentionNotifier: AttentionNotifier = NoAttentionNotifier,
     /** Each run's status for the phones, and their refresh requests (09_LIVE_ASSESSMENT_API.md, Runs and refresh). */
     private val liveRuns: com.jagdeep.home.domain.amc.LiveRuns = com.jagdeep.home.domain.amc.NoLiveRuns,
+    /** Names each browser profile and notes the course user it shows (extension 1.19.0+). */
+    private val browserDirectory: BrowserDirectory? = null,
 ) : PageRunner {
     private var historySelection = ""
     private var lastCourseSnapshot: CourseSnapshot? = null
@@ -1364,6 +1366,7 @@ class PageController(
             if (courseProgress?.acknowledge(event.request, event.success, now()) != true) runner.acknowledge(event.request, event.success, now(), event.problem)
         } else courseChunks.accept(event)?.let { snapshot ->
             lastCourseSnapshot = snapshot
+            browserDirectory?.observeUser(event.browser, snapshot.profileName)
             lastCourseInventoryAt = now()
             if (snapshot.top) videoSampler.observe(now(), snapshot.elements.filter { it.tag == "video" && !it.decorative }.map { video ->
                 VideoSample(video.id, paused = video.paused, ended = video.ended, currentTime = video.mediaPosition, duration = video.duration,

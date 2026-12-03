@@ -190,6 +190,7 @@ fun App(
                         runLogFiles = services.runLogFiles,
                         updateCheck = services.updateCheck,
                         progressAlerts = services.progressAlerts ?: NoProgressAlerts,
+                        browserDirectory = services.browserDirectory,
                         displayWakeProblem = services.displayWakeProblem,
                         accessGate = services.automation.access,
                         appVersion = appVersionName,

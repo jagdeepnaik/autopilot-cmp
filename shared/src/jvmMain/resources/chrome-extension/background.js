@@ -12,6 +12,23 @@ if (typeof importScripts === "function") importScripts("course-automation-backgr
 
 let command = null;
 let polling = false;
+// This browser profile's own id (1.19.0, owner request, 4 December 2026): kept in the profile's extension storage, so
+// AutoPilot can run a routine in each Chrome profile and send each one its own commands.
+let browserId = null;
+const browserIdReady = (async () => {
+  try {
+    const stored = await chrome.storage.local.get('browserId');
+    if (typeof stored.browserId === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(stored.browserId)) return (browserId = stored.browserId);
+    const created = typeof crypto.randomUUID === 'function' ? crypto.randomUUID()
+      : Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    await chrome.storage.local.set({ browserId: created });
+    return (browserId = created);
+  } catch {
+    return null; // Without storage the profile still works as the single, unnamed browser.
+  }
+})();
+// Every event names the browser it came from.
+const withBrowser = (event) => (browserId ? { ...event, browser: browserId } : event);
 let lastPage = null; // what the app last heard about the page being scrolled
 let handledTextRequest = 0; // the last "click the button with this text" request carried out
 let textClickInFlight = false;
@@ -31,10 +48,12 @@ function fetchApp(path, options, timeoutMillis) {
 async function pollApp() {
   if (polling) return;
   polling = true;
+  await browserIdReady;
   let version = -1;
   for (;;) {
     try {
-      const response = await fetchApp(`/state?after=${version}`, {}, POLL_TIMEOUT_MILLIS);
+      const named = browserId ? `&browser=${encodeURIComponent(browserId)}` : '';
+      const response = await fetchApp(`/state?after=${version}${named}`, {}, POLL_TIMEOUT_MILLIS);
       if (!response.ok) throw new Error(String(response.status));
       const body = await response.json();
       version = body.version;
@@ -176,7 +195,7 @@ function scrollerFrame(tabId) {
 }
 
 function report(event) {
-  fetchApp("/event", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(event) }, EVENT_TIMEOUT_MILLIS).catch(() => {});
+  fetchApp("/event", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(withBrowser(event)) }, EVENT_TIMEOUT_MILLIS).catch(() => {});
 }
 
 function reportPage(page) {

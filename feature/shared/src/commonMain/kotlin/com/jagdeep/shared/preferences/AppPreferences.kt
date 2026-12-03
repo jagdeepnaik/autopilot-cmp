@@ -31,6 +31,8 @@ data class AppPreferences(
      * saved by earlier versions still read the same.
      */
     val qaDownload: QaDownloadChoice = QaDownloadChoice.NotAsked,
+    /** Each browser profile's name, by its Page Helper id ("Browser 1" until renamed; owner request, 4 December 2026). */
+    val browserNames: Map<String, String> = emptyMap(),
 )
 
 /** See [AppPreferences.qaDownload] (no longer read). */

@@ -72,6 +72,21 @@ class JvmLocalBridgeTest {
     }
 
     @Test
+    fun `given named browsers then each gets its own state and an unnamed one the shared state`() {
+        val first = "11111111-aaaa-bbbb-cccc-000000000001"
+        val second = "11111111-aaaa-bbbb-cccc-000000000002"
+        bridge.publish("""{"shared":true}""")
+        bridge.publishTo(first, """{"for":"first"}""")
+        assertTrue(get("/state?after=-1&browser=$first").body().endsWith(""""state":{"for":"first"}}"""))
+        assertTrue(get("/state?after=-1&browser=$second").body().endsWith(""""state":{"shared":true}}"""))
+        assertTrue(get("/state?after=-1").body().endsWith(""""state":{"shared":true}}"""), "An older extension without an id")
+        assertTrue(get("/state?after=-1&browser=bad%20id").body().endsWith(""""state":{"shared":true}}"""), "A malformed id is ignored")
+        bridge.publishTo(first, null)
+        assertTrue(get("/state?after=-1&browser=$first").body().endsWith(""""state":{"shared":true}}"""))
+        runBlocking { withTimeout(5_000) { bridge.browsers.first { it == setOf(first, second) } } }
+    }
+
+    @Test
     fun `given no change when polling then it answers after the hold with the same version`() {
         bridge.publish("1")
         assertEquals("""{"version":1,"state":1}""", get("/state?after=1").body())

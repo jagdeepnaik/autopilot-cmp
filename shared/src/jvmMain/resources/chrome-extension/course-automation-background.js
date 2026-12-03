@@ -48,7 +48,7 @@ async function courseAuthorization(sender) {
 }
 
 async function courseReport(event) {
-  const response = await fetchApp('/event', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(event) }, EVENT_TIMEOUT_MILLIS);
+  const response = await fetchApp('/event', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(withBrowser(event)) }, EVENT_TIMEOUT_MILLIS);
   if (!response.ok) throw new Error('Course report refused');
 }
 
