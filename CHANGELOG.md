@@ -5,6 +5,11 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Every browser's routine is watched for stalls:** a routine in any browser that makes no progress for five minutes
+  now shows its own warning, rings and sends a notification naming its browser, and the phones show it as stopped.
+- **Answers are shared between browsers at once:** an answer one browser's routine saves (learned from a quiz, given on
+  the phone, confirmed or reviewed by you) is used straight away by the routines in the other browsers, not only at
+  their next start. Answers kept just for the current attempt stay as they are.
 - **Starting and watching several routines:** with more than one Chrome profile connected, Start asks where to run the
   routine: in one browser, or in all the free ones at once. While a routine runs, Home offers to start the selected
   routine in another free browser. The running screen lists every run (browser, course user, what it is doing, its

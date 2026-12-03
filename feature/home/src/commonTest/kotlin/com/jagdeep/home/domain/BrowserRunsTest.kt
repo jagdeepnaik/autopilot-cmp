@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
@@ -49,8 +50,19 @@ class BrowserRunsTest {
         val turn = AssessmentTurn()
         private val history = FakeRunHistory()
         private val preferences = MutableStateFlow(AppPreferences())
+        val changes = AnswerBankChanges()
+        var loads = 0
+        var saved = 0
+        val store = object : CourseAnswerBankStore {
+            override suspend fun load(): CourseAnswerBank? { loads++; return testBank("""{"Wellness":[{"question":"Q?","options":["A","B"],"answer":"A"}]}""") }
+            override suspend fun save(module: String, answer: CourseAnswer): AnswerBankSaveResult {
+                saved++
+                return AnswerBankSaveResult.Saved(load()!!)
+            }
+        }
         private fun controller(bridge: LocalBridge, scope: CoroutineScope, id: String) =
-            PageController(desktop, bridge, preferences, scope, history, { test.currentTime }, { "run-$id" }, turn = turn, turnId = id)
+            PageController(desktop, bridge, preferences, scope, history, { test.currentTime }, { "run-$id" }, turn = turn, turnId = id,
+                answerBankStore = AnnouncingAnswerBanks(store, changes, id), answerChanges = changes)
         val primaryBridge = ScopedBridge(link, claims, test.backgroundScope)
         val primary = controller(primaryBridge, test.backgroundScope, BrowserRuns.PRIMARY)
         val runs = BrowserRuns(primary, primaryBridge, link, claims, test.backgroundScope, { bridge, browser, scope -> controller(bridge, scope, browser) },
@@ -93,5 +105,35 @@ class BrowserRunsTest {
         assertTrue(setup.link.own.isEmpty())
         assertEquals(BrowserRuns.CHOOSE_BROWSER, setup.runs.start(routine, null))
         setup.runs.stopAll()
+    }
+
+    @Test fun an_answer_saved_by_one_browser_reaches_the_other_runs_at_once() = runTest {
+        val setup = Setup(this, desktop)
+        runCurrent()
+        val smy = routine.copy(answerQuizzes = true)
+        assertNull(setup.runs.start(smy, A))
+        assertNull(setup.runs.start(smy, B))
+        runCurrent()
+        val before = setup.loads
+        // The run in A saves an answer, through its own announcing store.
+        val runInA = setup.runs.active().first { it.browser == A }
+        val bankFile = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK
+        AnnouncingAnswerBanks(setup.store, setup.changes, BrowserRuns.PRIMARY).forName(bankFile).save("Wellness", CourseAnswer("Q?", listOf("A", "B"), "A"))
+        runCurrent()
+        assertEquals(1, setup.saved)
+        assertEquals(before + 2, setup.loads, "The save's own reload, and the run in B reloading the shared bank; A saved it so it doesn't")
+        assertTrue(runInA.primary)
+        setup.runs.stopAll()
+    }
+
+    @Test fun only_a_real_save_is_announced_and_with_its_bank() = runTest {
+        val changes = AnswerBankChanges()
+        val heard = mutableListOf<AnswerBankSaved>()
+        backgroundScope.launch { changes.saved.collect { heard += it } }
+        runCurrent()
+        val refusing = object : CourseAnswerBankStore { override suspend fun load(): CourseAnswerBank? = null }
+        AnnouncingAnswerBanks(refusing, changes, "a").forName("smy.db").save("M", CourseAnswer("Q?", listOf("A", "B"), "A"))
+        runCurrent()
+        assertTrue(heard.isEmpty(), "Unavailable isn't a save")
     }
 }

@@ -453,6 +453,14 @@ Both course routines run in `PageController` like Scroll and click, but the exte
       next module, and comes back (`resumeDeferredAssessments`) once the turn is free.
         - It never counts as finished while an assessment waits.
         - With only assessments left, it queues for the turn.
+    - **Stalls in every browser.** `AppServices` runs the five-minute `RoutineInactivityMonitor` for each further
+      run too. Each one gets its own warning (`reportInactivity`), sound, notification naming the browser, and
+      `stalled` on the phones.
+    - **Shared answers.** Each run's answer store is an `AnnouncingAnswerBanks`, which announces every successful save
+      on `AnswerBankChanges`. Every other run reading that bank reloads it (`useSharedAnswers`).
+        - For SMY, `refreshSavedAnswers` keeps the answers used only in the current attempt on top of the reloaded
+          bank.
+        - OLP reloads its banks.
 9. After a wrong practice-quiz answer the site marks the chosen option "Your Answer" + "Incorrect" and the right option
    with a lone "Correct" badge (live layout, 4 December 2026). The extension reads the badges as separate elements, so
    option text never includes them, and sends the right option as `practiceCorrectAnswer` (extension 1.18.1). Older

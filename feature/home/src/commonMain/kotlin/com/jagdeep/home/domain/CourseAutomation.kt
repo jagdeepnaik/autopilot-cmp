@@ -201,6 +201,15 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     private val manualAnswerKeys = mutableSetOf<String>()
     fun configureAnswers(bank: CourseAnswerBank?) { persistedAnswerBank = bank; answerBank = bank }
 
+    /**
+     * Another browser's run saved an answer: [bank] is the saved bank again. Answers used only in this attempt
+     * ("continue without saving", a phone's unsaved answer) stay on top of it.
+     */
+    fun refreshSavedAnswers(bank: CourseAnswerBank) {
+        persistedAnswerBank = bank
+        if (!combineAnswers()) answerBank = bank
+    }
+
     /** Told of every answer lookup (hit or miss), for the run log; never changes a decision. */
     var onAnswerLookup: ((question: CourseQuestion, found: Boolean) -> Unit)? = null
 

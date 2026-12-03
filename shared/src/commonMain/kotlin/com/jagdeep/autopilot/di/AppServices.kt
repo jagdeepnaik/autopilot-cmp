@@ -111,6 +111,9 @@ internal class AppServices private constructor() {
     val browserClaims = com.jagdeep.home.domain.BrowserClaims()
     /** The first run's view of the link: unbound it is the link itself, exactly as with one browser. */
     private val primaryBridge = com.jagdeep.home.domain.ScopedBridge(bridge, browserClaims, scope)
+    /** Answers saved by one browser's run, passed to the others at once (owner request, 4 December 2026). */
+    private val answerChanges = com.jagdeep.home.domain.AnswerBankChanges()
+
     /** The assessment turn shared by every browser's run (owner decision, 4 December 2026). */
     val assessmentTurn = com.jagdeep.home.domain.AssessmentTurn()
     private val liveRuns = com.jagdeep.home.domain.amc.AmcLiveRuns(amcSync.requests, scope, AppClock::nowMillis)
@@ -130,7 +133,8 @@ internal class AppServices private constructor() {
         now = AppClock::nowMillis,
         newId = ::newId,
         live = liveLog,
-        answerBankStore = answerBanks,
+        answerBankStore = com.jagdeep.home.domain.AnnouncingAnswerBanks(answerBanks, answerChanges, turnId),
+        answerChanges = answerChanges,
         assessmentAlerts = createAssessmentAlerts(automation),
         progressRepository = courseProgress,
         certificateStore = courseCertificates,
@@ -195,7 +199,8 @@ internal class AppServices private constructor() {
                 else if (!stallNotified) {
                     // Once per stall, whatever the sound setting (owner request, 4 December 2026).
                     stallNotified = true
-                    runCatching { attentionNotifier.notify("${(browser.activity?.routine ?: (run as? RunState.Running)?.routine)?.name ?: "The routine"} stopped moving",
+                    val where = browserName(primaryBridge.browser.value)?.let { " · $it" }.orEmpty()
+                    runCatching { attentionNotifier.notify("${(browser.activity?.routine ?: (run as? RunState.Running)?.routine)?.name ?: "The routine"} stopped moving$where",
                         "No progress for five minutes. Check the browser or the current step in AutoPilot.") }
                 }
                 if (sound) {
@@ -209,6 +214,42 @@ internal class AppServices private constructor() {
                     inactivityAudioFailed -> "No routine progress for over five minutes. Alert sound unavailable; check your audio output."
                     else -> "No routine progress for over five minutes. Check Chrome or the current step. An alert repeats every five minutes while sounds are enabled."
                 })
+                kotlinx.coroutines.delay(1_000)
+            }
+        }
+        // The same five-minute watch for each further browser's run (owner request, 4 December 2026): its own warning,
+        // sound and notification, and "stopped moving" on the phones.
+        scope.launch {
+            val monitors = mutableMapOf<String, com.jagdeep.home.domain.RoutineInactivityMonitor>()
+            val notified = mutableSetOf<String>()
+            val silent = mutableSetOf<String>()
+            while (true) {
+                val others = browserRuns.others.value
+                val keys = others.mapNotNull { it.browser }.toSet()
+                monitors.keys.retainAll(keys)
+                notified.retainAll(keys)
+                silent.retainAll(keys)
+                for (other in others) {
+                    val key = other.browser ?: continue
+                    val monitor = monitors.getOrPut(key) { com.jagdeep.home.domain.RoutineInactivityMonitor() }
+                    val state = other.controller.state.value
+                    val sound = monitor.observe(state.activity != null, "${state.activity?.routine?.id}:${state.progressRevision}",
+                        dgsTimeOrigin.elapsedNow().inWholeMilliseconds, controller.preferences.value.assessmentSoundsEnabled)
+                    if (sound) {
+                        try { createAssessmentAlerts(automation).play(com.jagdeep.home.domain.AssessmentAlertKind.Stalled); silent.remove(key) }
+                        catch (_: Exception) { silent.add(key) }
+                    }
+                    if (!monitor.isStalled) { notified.remove(key); silent.remove(key) }
+                    else if (notified.add(key)) runCatching {
+                        attentionNotifier.notify("${state.activity?.routine?.name ?: "A routine"} stopped moving · ${browserName(key) ?: "another browser"}",
+                            "No progress for five minutes. Check the browser or the current step in AutoPilot.")
+                    }
+                    other.controller.reportInactivity(when {
+                        !monitor.isStalled -> null
+                        key in silent -> "No routine progress for over five minutes. Alert sound unavailable; check your audio output."
+                        else -> "No routine progress for over five minutes. Check this browser or the current step. An alert repeats every five minutes while sounds are enabled."
+                    })
+                }
                 kotlinx.coroutines.delay(1_000)
             }
         }

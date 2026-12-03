@@ -234,6 +234,8 @@ class PageController(
     private val turnId: String = "primary",
     /** Routines run in more than one browser now. */
     private val parallel: () -> Boolean = { false },
+    /** Answers saved by the runs in other browsers, so this run uses them at once (owner request, 4 December 2026). */
+    private val answerChanges: AnswerBankChanges? = null,
 ) : PageRunner {
     private var historySelection = ""
     private var lastCourseSnapshot: CourseSnapshot? = null
@@ -423,6 +425,31 @@ class PageController(
     /** A phone's refresh being carried out: its command, the reload request and when it was sent. */
     private var pendingRefresh: Triple<String, Long, Long>? = null
     private var lastRefreshAt: Long? = null
+    /** The answer bank file this run reads, to know which saves by other runs concern it. */
+    private var activeBankName: String? = null
+
+    /**
+     * Another browser's run saved an answer in [saved]'s bank: this run reloads that bank so it uses the answer now
+     * (owner request, 4 December 2026). Its own saves already reached it.
+     */
+    private suspend fun useSharedAnswers(saved: AnswerBankSaved) {
+        if (saved.by == turnId || saved.bank != activeBankName) return
+        val activity = state.value.activity ?: return
+        val banks = try {
+            when (activity) {
+                is PageActivity.Automation -> activeAnswerBankStore.load()
+                is PageActivity.Ocean -> activeAnswerBankStore.loadAll(OLP_BUNDLED_ANSWER_BANKS + activity.routine.answerBank)
+                else -> return
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { null } ?: return
+        courseProgressMutex.withLock {
+            courseAutomation?.refreshSavedAnswers(banks)
+            oceanTG?.configureAnswers(banks)
+        }
+        runLog.event(RunLogSource.Answers, "answers.shared", mapOf("questions" to banks.questionCount))
+        live.log(LiveSource.Routine) { "Using an answer another browser's routine saved" }
+    }
+
     /** Since when this run has held the assessment turn without needing it. */
     private var turnIdleSince: Long? = null
     private var questionAlertAt: Long? = null
@@ -568,6 +595,7 @@ class PageController(
         }
         scope.launch { liveAssessment.answers.collect(::useRemoteAnswer) }
         scope.launch { liveRuns.refreshRequests.collect(::refreshFromPhone) }
+        answerChanges?.let { changes -> scope.launch { changes.saved.collect { useSharedAnswers(it) } } }
         scope.launch {
             bridge.connected.collect { connected ->
                 live.log(LiveSource.Chrome) { if (connected) "Extension connected" else "Extension not connected" }
@@ -662,6 +690,7 @@ class PageController(
                 // Always the SMY bank, whatever an older saved routine named (owner decision, 2 December 2026).
                 val bankFile = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK
                 activeAnswerBankStore = answerBankStore.forName(bankFile)
+                activeBankName = bankFile
                 lastCourseInventoryAt = now()
                 quizLearningProblem = null
                 quizLearningStatus = null
@@ -706,6 +735,7 @@ class PageController(
             is OceanTGRoutine -> {
                 val bankFile = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(routine.answerBank)
                 activeAnswerBankStore = answerBankStore.forName(bankFile)
+                activeBankName = bankFile
                 val runner = OceanTGSession("${newId()}:${now()}", routine.answerPracticeQuestions, routine.courseCodes)
                 runner.onAnswerLookup = { question, found -> logLookup(question, found, null) }
                 oceanTG = runner
@@ -718,6 +748,7 @@ class PageController(
             is MarineSamrajRoutine -> {
                 val bankFile = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(routine.answerBank)
                 activeAnswerBankStore = answerBankStore.forName(bankFile)
+                activeBankName = bankFile
                 val runner = MarineSamrajSession("${newId()}:${now()}", routine.maxPages, routine.includeBookmarks, routine.continueSavedCollection)
                 if (routine.continueSavedCollection && progressRepository.available) runner.waitForRestore()
                 marineSamrajCheckpointJson = null
