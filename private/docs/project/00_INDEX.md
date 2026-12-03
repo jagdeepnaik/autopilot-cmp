@@ -31,6 +31,7 @@ AutoPilot-specific commands, machine workflows, routine behavior and recorded ev
 | 42 | [Home server SSH access restrictions](42_HOME_SERVER_SSH_ACCESS.md) |
 | 43 | [MarineSamraj public collection](43_MARINESAMRAJ_PUBLIC_COLLECTION.md) |
 | 44 | [The phone app: a monitor](44_PHONE_MONITOR.md) |
+| 45 | [Plan: notifications, phone refresh and routines in several browsers](45_PLAN_MULTI_BROWSER_ROUTINES.md) |
 
 ## Server SSH audit
 
