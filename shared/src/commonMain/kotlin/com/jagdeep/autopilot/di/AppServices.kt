@@ -96,6 +96,8 @@ internal class AppServices private constructor() {
     }
 
     private val dgsTimeOrigin=kotlin.time.TimeSource.Monotonic.markNow()
+    /** Desktop system notifications when a routine needs the person; nothing on phones. */
+    private val attentionNotifier = com.jagdeep.autopilot.platform.createAttentionNotifier()
     val page = PageController(
         automation = automation,
         bridge = bridge,
@@ -114,6 +116,7 @@ internal class AppServices private constructor() {
         extensionStatus = browserExtensionStatus,
         runLog = runLogs.log,
         liveAssessment = com.jagdeep.home.domain.amc.AmcLiveAssessment(amcSync.requests, scope, AppClock::nowMillis),
+        attentionNotifier = attentionNotifier,
     )
 
     // Runs every kind of routine, one at a time, handing Chrome routines to [page].
@@ -134,6 +137,7 @@ internal class AppServices private constructor() {
         scope.launch {
             val monitor = com.jagdeep.home.domain.RoutineInactivityMonitor()
             var inactivityAudioFailed = false
+            var stallNotified = false
             while (true) {
                 val run = controller.state.value
                 val browser = page.state.value
@@ -146,7 +150,13 @@ internal class AppServices private constructor() {
                 }
                 val sound = monitor.observe(active && !expectedWait, marker, dgsTimeOrigin.elapsedNow().inWholeMilliseconds,
                     controller.preferences.value.assessmentSoundsEnabled)
-                if (!monitor.isStalled) inactivityAudioFailed = false
+                if (!monitor.isStalled) { inactivityAudioFailed = false; stallNotified = false }
+                else if (!stallNotified) {
+                    // Once per stall, whatever the sound setting (owner request, 4 December 2026).
+                    stallNotified = true
+                    runCatching { attentionNotifier.notify("${(browser.activity?.routine ?: (run as? RunState.Running)?.routine)?.name ?: "The routine"} stopped moving",
+                        "No progress for five minutes. Check the browser or the current step in AutoPilot.") }
+                }
                 if (sound) {
                     try {
                         createAssessmentAlerts(automation).play(com.jagdeep.home.domain.AssessmentAlertKind.Stalled)

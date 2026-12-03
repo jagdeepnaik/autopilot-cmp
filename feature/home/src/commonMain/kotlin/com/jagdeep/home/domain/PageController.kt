@@ -221,6 +221,8 @@ class PageController(
     private val runLog: RunLog = NoRunLog,
     /** Shows assessments live on the account's phones and brings their answers back. */
     private val liveAssessment: com.jagdeep.home.domain.amc.LiveAssessment = com.jagdeep.home.domain.amc.NoLiveAssessment,
+    /** System notifications for "needs you" moments (desktop notification centre); none on phones and in tests. */
+    private val attentionNotifier: AttentionNotifier = NoAttentionNotifier,
 ) : PageRunner {
     private var historySelection = ""
     private var lastCourseSnapshot: CourseSnapshot? = null
@@ -399,6 +401,8 @@ class PageController(
         publish()
     }
     private var questionAlertKey: String? = null
+    /** The last "needs you" moment shown as a system notification, so each is shown once. */
+    private var notifiedAttention: String? = null
     private var questionAlertAt: Long? = null
     private val alertedAssessmentFailures = mutableSetOf<String>()
     private val assessmentAlertMutex = Mutex()
@@ -1284,7 +1288,7 @@ class PageController(
             courseFrontNotice = notice
             runLog.event(RunLogSource.Extension, "extension.${event.type}", mapOf("reason" to event.reason, "success" to event.success, "problem" to event.problem), level)
             live.log(LiveSource.Chrome) { notice ?: "The course tab is in front" }
-            updateDetail(notice ?: runner.detail, isAlert = notice == null && runner.attention != null && runner.remoteQuestion == null)
+            updateDetail(notice ?: runner.detail, isAlert = notice == null && runner.attention != null && (runner.remoteQuestion == null || phoneSilent(runner)))
             publish()
             return true
         }
@@ -1513,7 +1517,7 @@ class PageController(
         val progressDetail = courseProgress?.takeIf { it.action != null || it.request != null || it.isChecking }?.detail
         val detail = courseFrontNotice ?: progressDetail ?: runner.detail
         mutableState.update { it.copy(activity = activity.copy(detail = detail, note = courseNote(runner),
-            detailIsAlert = courseFrontNotice == null && progressDetail == null && runner.attention != null && runner.remoteQuestion == null,
+            detailIsAlert = courseFrontNotice == null && progressDetail == null && runner.attention != null && (runner.remoteQuestion == null || phoneSilent(runner)),
             clicks = runner.clicks, approval = runner.approval,
             context = activity.context.copy(module = runner.currentModule ?: activity.context.module,
                 question = runner.attentionQuestion ?: activity.context.question),
@@ -1612,10 +1616,14 @@ class PageController(
         state.copy(activity = activity.copy(detail = detail, detailIsAlert = isAlert))
     }
 
+    /** A question went to the phones but none is answering now (it dropped mid-assessment, or never connected). */
+    private fun phoneSilent(runner: CourseAutomationSession) = runner.remoteQuestion != null && liveAssessment.state.value.blocked != null
+
     /** The secondary line under the status: quiz learning news (for 5 s), a quiz answer not saved, sound unavailable. */
     private fun courseNote(runner: CourseAutomationSession): String? {
         val key = runner.attention ?: runner.failure?.token
         return listOfNotNull(
+            liveAssessment.state.value.blocked?.takeIf { phoneSilent(runner) }?.let { "No phone is answering: $it. Answer in Chrome." },
             quizLearningStatus?.takeIf { now() < quizLearningStatusUntil },
             quizLearningProblem,
             SOUND_UNAVAILABLE.takeIf { key != null && key == failedAudioAttention },
@@ -1661,7 +1669,23 @@ class PageController(
         }
     }
 
+    /** Shows each new "needs you" moment once as a system notification (owner request, 4 December 2026). */
+    private fun notifyAttention(runner: CourseAutomationSession) {
+        val routine = (state.value.activity as? PageActivity.Automation)?.routine
+        val moment = attentionMoment(runner, courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName,
+            profileChoice = courseProgress?.request != null, remoteAssist = routine?.remoteAssist == true,
+            noPhone = liveAssessment.state.value.blocked.takeIf { runner.remoteQuestion != null })
+        if (moment?.key == notifiedAttention) return
+        notifiedAttention = moment?.key
+        if (moment == null) return
+        val shown = runCatching { attentionNotifier.notify(moment.title, moment.message) }
+        runLog.event(RunLogSource.App, "app.notification", mapOf("kind" to moment.key.substringBefore(':'), "shown" to shown.isSuccess),
+            if (shown.isSuccess) RunLogLevel.Info else RunLogLevel.Warn)
+        live.log(LiveSource.App) { "Notification: ${moment.title}" }
+    }
+
     private fun emitAssessmentAlert(runner: CourseAutomationSession) {
+        notifyAttention(runner)
         if (!currentPreferences.value.assessmentSoundsEnabled) {
             questionAlertKey = null
             questionAlertAt = null
@@ -1675,7 +1699,8 @@ class PageController(
             key = failed.token
             kind = AssessmentAlertKind.Failure
         } else {
-            val question = runner.attention
+            // Approvals and answers to confirm ring too (owner request, 4 December 2026).
+            val question = runner.attention ?: runner.manualAnswer?.token ?: runner.approval?.token
             if (question == null) {
                 questionAlertKey = null
                 questionAlertAt = null

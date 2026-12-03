@@ -411,7 +411,14 @@ Both course routines run in `PageController` like Scroll and click, but the exte
    assessment steps, newest first, with the time: each question and the answer chosen, the site's verdict (correct,
    or wrong with the right answer), what was learned or corrected in the answer bank, and each assessment result.
    Problems show in the error colour.
-6. After a wrong practice-quiz answer the site marks the chosen option "Your Answer" + "Incorrect" and the right option
+6. **Notifications when the run needs you** (owner request, 4 December 2026). `attentionMoment` picks the most urgent
+   "needs you" moment, most urgent first: a failed assessment, an answer to confirm, an unknown answer (asked on the phone,
+   or no phone answering), an approval or certificate, or a profile to choose. `PageController` shows each new moment
+   once through `AttentionNotifier`. The desktop (`DesktopAttention`) uses Notification Centre (`osascript`) on macOS,
+   a tray toast on Windows and `notify-send` on Linux; a stall after five minutes is notified once by `AppServices`.
+   Approvals and answers to confirm ring the question sound every 30 seconds like an unknown answer. A question sent
+   to the phones while no phone answers turns the status red ("No phone is answering").
+7. After a wrong practice-quiz answer the site marks the chosen option "Your Answer" + "Incorrect" and the right option
    with a lone "Correct" badge (live layout, 4 December 2026). The extension reads the badges as separate elements, so
    option text never includes them, and sends the right option as `practiceCorrectAnswer` (extension 1.18.1). Older
    layouts ("Correct Answer" in an option or in a panel below) are still read.

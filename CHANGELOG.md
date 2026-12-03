@@ -5,6 +5,11 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Desktop notifications when a routine needs you:** an unknown answer, an answer or approval to confirm, a failed
+  assessment, a profile to choose, a certificate to save, or a routine that stopped moving now shows a system
+  notification (Notification Centre on the Mac, a toast on Windows) naming the course user. Clicking it on Windows
+  brings AutoPilot forward. Approvals now ring like an unknown answer. If a question went to your phone and no phone is
+  answering, the status says so in red and a notification follows.
 - **Sagar Mein Yog quizzes learn from wrong answers again:** after a wrong practice-quiz answer the course site now marks
   the right option with a plain "Correct" badge. AutoPilot reads it, saves the right answer to the answer bank and
   sends it to AMC. Reload AutoPilot Page Helper (version 1.18.1).

@@ -87,6 +87,14 @@ private fun ApplicationScope.DesktopWindow() {
         icon = painterResource("autopilot-icon.png"),
     ) {
         remember(window) { DesktopTitleBar.prepare(window) }
+        // Clicking a "needs you" notification (Windows, Linux tray) brings AutoPilot forward.
+        LaunchedEffect(window) {
+            com.jagdeep.autopilot.platform.DesktopAttention.clicks.collect {
+                if (window.state and java.awt.Frame.ICONIFIED != 0) window.state = window.state and java.awt.Frame.ICONIFIED.inv()
+                window.toFront()
+                window.requestFocus()
+            }
+        }
         // Once the window exists, ask macOS for the taller title bar; until then, and if it can't, the standard one.
         var tallTitleBar by remember { mutableStateOf(false) }
         LaunchedEffect(window) {
