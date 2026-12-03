@@ -5,6 +5,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Starting and watching several routines:** with more than one Chrome profile connected, Start asks where to run the
+  routine: in one browser, or in all the free ones at once. While a routine runs, Home offers to start the selected
+  routine in another free browser. The running screen lists every run (browser, course user, what it is doing, its
+  place for the assessment turn) with Show and Stop for each, and Stop all. With one browser nothing changes.
 - **Routines in several browsers at once:** Sagar Mein Yog, DGS, OLP and MarineSamraj can each run in their own Chrome
   profile at the same time, up to five. The mouse and keyboard routines, scroll and click included, still run alone.
   With Sagar Mein Yog, one browser at a time answers an assessment, with its tab in front, and keeps that turn until

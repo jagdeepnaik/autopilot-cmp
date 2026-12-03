@@ -1,6 +1,6 @@
 # Plan: notifications, phone refresh and routines in several browsers
 
-Status: **proposal**, not started (owner request, 4 December 2026). Each phase starts only when the owner approves it.
+Status: **built** (owner approved every phase, 4 December 2026). Phase 7, the live trial, needs the owner's browsers.
 Checkpoint before any of this work: commit `538fe2c`, local tag `before-multi-browser`.
 
 ## What the owner asked for
