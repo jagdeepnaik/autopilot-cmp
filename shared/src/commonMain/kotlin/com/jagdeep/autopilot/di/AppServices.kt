@@ -150,13 +150,14 @@ internal class AppServices private constructor() {
         parallel = { runsMade?.parallel == true },
     )
 
-    val page = pageController(primaryBridge, scope, runLogs.log, "primary")
+    val page = pageController(primaryBridge, scope, runLogs.log, com.jagdeep.home.domain.BrowserRuns.PRIMARY)
 
     private var runsMade: com.jagdeep.home.domain.BrowserRuns? = null
 
     /** Browser routines side by side, one per browser, at most five; the first uses [page]. */
     val browserRuns: com.jagdeep.home.domain.BrowserRuns = com.jagdeep.home.domain.BrowserRuns(page, primaryBridge, bridge, browserClaims, scope,
-        { link, browser, runScope -> pageController(link, runScope, runLogs.newLog(), browser) }).also { runsMade = it }
+        { link, browser, runScope -> pageController(link, runScope, runLogs.newLog(), browser) },
+        browsers = browserDirectory.browsers, turn = assessmentTurn).also { runsMade = it }
 
     // Runs every kind of routine, one at a time, handing Chrome routines to [page].
     val controller: ClickController = ClickController(

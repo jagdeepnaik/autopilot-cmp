@@ -30,6 +30,9 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     LaunchedEffect(viewModel) { viewModel.messages.collect { toast.show(it) } }
     SideEffect { topBar.value = TopAppBarState(null) { AppBarTop("Running routine", RouteRunningRoutine,onBack,{},{}) } }
     val page = state.page.activity
+    state.browserChoice?.let { choice ->
+        com.jagdeep.home.ui.components.BrowserChoiceDialog(choice, viewModel::startIn, viewModel::cancelBrowserChoice)
+    }
     if(page is PageActivity.Dgs && page.progress.courses.isNotEmpty()) {
         DgsCourseDialog(page.progress.courses,viewModel::selectDgsCourse,viewModel::stop)
     }
@@ -46,6 +49,11 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                     Text(routine?.name.orEmpty(),style=MaterialTheme.typography.titleLarge)
                     if(page is PageActivity.Automation) Text("Current module: ${page.context.module ?: "Choosing a module"}",
                         style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics { heading() })
+                }
+                if (state.runs.size > 1) {
+                    RunSection("Runs")
+                    com.jagdeep.home.ui.components.RunsList(state.runs, state.selectedRun, viewModel::selectRun, viewModel::stopRun)
+                    RunSection("Details: ${state.runs.firstOrNull { it.key == state.selectedRun }?.browser ?: state.runs.first().browser}")
                 }
                 state.page.inactivityWarning?.let { warning ->
                     Text(warning, modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
@@ -152,7 +160,7 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
             HorizontalDivider()
             Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                 Button(onClick=viewModel::stop,colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error,contentColor=MaterialTheme.colorScheme.onError)) {
-                    Icon(Icons.Default.Stop,null,Modifier.size(18.dp)); Text("Stop",Modifier.padding(start=8.dp))
+                    Icon(Icons.Default.Stop,null,Modifier.size(18.dp)); Text(if (state.runs.size > 1) "Stop all" else "Stop",Modifier.padding(start=8.dp))
                 }
                 Column(Modifier.weight(1f)) {
                     Text(if (state.floatingControls) "The floating Stop button also stops the routine" else "${state.toggleHotKey.name} also stops the routine",style=MaterialTheme.typography.bodyMedium)

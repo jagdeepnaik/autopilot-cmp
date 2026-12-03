@@ -26,7 +26,14 @@ class BrowserRuns(
     /** Makes the controller for a further run in [browser], living in [runScope]. */
     private val newRun: (bridge: ScopedBridge, browser: String, runScope: CoroutineScope) -> PageController,
     private val maxRuns: Int = MAX_RUNS,
+    /** Every browser profile with Page Helper, for choosing where a routine runs. */
+    val browsers: StateFlow<List<com.jagdeep.shared.browser.KnownBrowser>> = MutableStateFlow(emptyList()),
+    /** The assessment turn, for showing who answers and who waits. */
+    val turn: AssessmentTurn? = null,
 ) {
+    /** A run's name in the [turn]: the primary run's, or its browser's id. */
+    fun turnId(run: Run) = if (run.primary) PRIMARY else run.browser.orEmpty()
+
     /** One run: the browser it is in (null: the single, unnamed browser) and its controller. */
     data class Run(val browser: String?, val controller: PageController, val primary: Boolean)
 
@@ -65,7 +72,7 @@ class BrowserRuns(
         }
         if (!runsInParallel(routine)) return "Only one routine of this kind runs at a time."
         if (active().size >= maxRuns) return "At most $maxRuns routines run at once."
-        if (primaryBridge.browser.value == null) return CHOOSE_BROWSER
+        if (primaryBridge.browser.value == null) return UNBOUND_FIRST
         val runScope = scope + SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
         val bridge = ScopedBridge(link, claims, runScope)
         if (!bridge.bind(browser)) { runScope.cancel(); return "That browser already runs a routine." }
@@ -102,5 +109,7 @@ class BrowserRuns(
         /** Owner decision, 4 December 2026. */
         const val MAX_RUNS = 5
         const val CHOOSE_BROWSER = "A routine already runs. Choose a browser for this one."
+        const val UNBOUND_FIRST = "The running routine was started without choosing a browser. Stop it, then start each routine in its browser."
+        const val PRIMARY = "primary"
     }
 }

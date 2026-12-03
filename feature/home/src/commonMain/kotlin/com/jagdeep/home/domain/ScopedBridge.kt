@@ -4,12 +4,11 @@ import com.jagdeep.localbridge.LocalBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * Which browser each run has (owner request, 4 December 2026): a browser belongs to at most one [ScopedBridge], so two
@@ -51,9 +50,13 @@ class ScopedBridge(
 
     override val browsers: StateFlow<Set<String>> get() = link.browsers
     override val problem: StateFlow<String?> get() = link.problem
-    override val connected: StateFlow<Boolean> = combine(bound, link.connected, link.browsers) { id, any, named ->
-        if (id == null) any else id in named
-    }.stateIn(scope, SharingStarted.Eagerly, link.connected.value)
+    private fun connectedNow(id: String?) = if (id == null) link.connected.value else id in link.browsers.value
+    private val mutableConnected = MutableStateFlow(link.connected.value)
+    override val connected: StateFlow<Boolean> = mutableConnected.asStateFlow()
+
+    init {
+        scope.launch { combine(bound, link.connected, link.browsers) { id, _, _ -> connectedNow(id) }.collect { mutableConnected.value = it } }
+    }
 
     override val incoming: Flow<String> = link.incoming.filter { raw ->
         val from = browserOf(raw)
@@ -71,6 +74,8 @@ class ScopedBridge(
             link.publishTo(previous, null)
         }
         bound.value = id
+        // At once, so a run started right after binding knows whether its browser is there.
+        mutableConnected.value = connectedNow(id)
         if (id != null) link.publish(IDLE)
         return true
     }

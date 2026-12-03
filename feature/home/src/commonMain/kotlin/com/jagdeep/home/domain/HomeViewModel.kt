@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -29,9 +31,33 @@ data class HomeUiState(
     val canUseFiles: Boolean = true,
     /** True on Android: floating Start/Stop and Pick buttons replace the hot keys and the pointer. */
     val floatingControls: Boolean = false,
+    /** Every browser routine running now, one per browser (owner request, 4 December 2026). */
+    val runs: List<RunSummary> = emptyList(),
+    /** The run [page] shows; null is the first run. */
+    val selectedRun: String? = null,
+    /** Asking which browser a routine should run in. */
+    val browserChoice: BrowserChoice? = null,
+    /** The selected routine can start in another, free browser while this one runs. */
+    val canStartAnother: Boolean = false,
 ) {
     /** True while any routine runs, of any kind. */
     val isActive: Boolean get() = run != RunState.Idle || page.activity != null
+}
+
+/** One browser's run, for the Runs list: [key] selects it; [turnPlace] 0 answers now, 1 is next, null isn't waiting. */
+data class RunSummary(
+    val key: String,
+    val browser: String,
+    val routine: String,
+    val user: String?,
+    val status: String,
+    val needsYou: Boolean,
+    val turnPlace: Int?,
+)
+
+/** Where [routine] can run: each connected browser, and whether it already runs something. */
+data class BrowserChoice(val routine: Routine, val options: List<Option>) {
+    data class Option(val id: String, val name: String, val user: String?, val busy: Boolean)
 }
 
 /** Website automation uses the extension; pointer-based routines need native input permission. */
@@ -59,7 +85,7 @@ class HomeViewModel(
             }
         }
         viewModelScope.launch { controller.state.collect { run -> mutableState.update { it.copy(run = run) } } }
-        viewModelScope.launch { controller.page.state.collect { page -> mutableState.update { it.copy(page = page) } } }
+        viewModelScope.launch { followRuns() }
         viewModelScope.launch {
             // Whichever kind of routine finished most recently.
             combine(controller.lastRun, controller.page.lastRun) { click, page ->
@@ -77,7 +103,22 @@ class HomeViewModel(
     }
 
     fun start() {
-        state.value.selected?.let(controller::start)
+        val routine = state.value.selected ?: return
+        val runs = controller.browserRuns
+        if (runs != null && runs.runsInParallel(routine)) {
+            val connected = runs.browsers.value.filter { it.connected }
+            // One browser (or an older Page Helper without an id): exactly as before.
+            if (connected.size > 1 || (connected.isNotEmpty() && controller.isActive)) {
+                val options = connected.map { BrowserChoice.Option(it.id, it.name, it.smyUser, runs.busy(it.id)) }
+                if (options.all { it.busy }) {
+                    mutableMessages.trySend("Every connected browser already runs a routine.")
+                    return
+                }
+                mutableState.update { it.copy(browserChoice = BrowserChoice(routine, options)) }
+                return
+            }
+        }
+        controller.start(routine)
         // Access can be turned off in System Settings at any time.
         mutableState.update { it.copy(access = controller.access()) }
         watchAccess()
@@ -85,17 +126,93 @@ class HomeViewModel(
 
     fun stop() = controller.stop()
 
-    fun selectDgsCourse(id: String) = controller.page.selectDgsCourse(id)
+    /** Starts the routine being chosen in each of [browsers] (several: "Start in all free browsers"). */
+    fun startIn(browsers: List<String>) {
+        val choice = state.value.browserChoice ?: return
+        mutableState.update { it.copy(browserChoice = null) }
+        browsers.forEach { controller.start(choice.routine, it) }
+    }
 
-    fun refreshCourseProgress() = controller.page.refreshCourseProgress()
-    fun loadAllProgressHistory() = controller.page.loadAllProgressHistory()
-    fun approveAssessment(token: String) = controller.page.approveAssessment(token)
-    fun confirmProgressProfile(token: String, localName: String) = controller.page.confirmProgressProfile(token, localName)
-    fun confirmManualAnswer(token: String, save: Boolean) = controller.page.confirmManualAnswer(token, save)
-    fun saveReviewedAnswers(token: String, answers: Map<String, String>) = controller.page.saveReviewedAnswers(token, answers)
-    fun retryAssessment(token: String, automatic: Boolean) = controller.page.retryAssessment(token, automatic)
-    fun runCourseModule(module: String, action: CourseModuleAction) = controller.page.runCourseModule(module, action)
-    fun stopCourseModule() = controller.page.stopCourseModule()
+    fun cancelBrowserChoice() = mutableState.update { it.copy(browserChoice = null) }
+
+    /** Shows [key]'s run in the detail panel. */
+    fun selectRun(key: String?) = mutableState.update { it.copy(selectedRun = key) }
+
+    /** Stops only [key]'s run. */
+    fun stopRun(key: String) {
+        val runs = controller.browserRuns ?: return controller.stop()
+        val run = runs.active().firstOrNull { runKey(it) == key } ?: return
+        runs.stop(run.browser)
+    }
+
+    private fun runKey(run: BrowserRuns.Run) = if (run.primary) BrowserRuns.PRIMARY else run.browser.orEmpty()
+
+    /** The controller of the run shown, or the first. */
+    private val shown: PageRunner get() {
+        val key = state.value.selectedRun ?: return controller.page
+        return controller.browserRuns?.active()?.firstOrNull { runKey(it) == key }?.controller ?: controller.page
+    }
+
+    /** Keeps [HomeUiState.runs] and the shown run's page up to date as runs start, change and end. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private suspend fun followRuns() {
+        val runs = controller.browserRuns
+        if (runs == null) {
+            controller.page.state.collect { page -> mutableState.update { it.copy(page = page) } }
+            return
+        }
+        val turn = runs.turn?.state ?: kotlinx.coroutines.flow.flowOf(AssessmentTurn.State())
+        val selection = kotlinx.coroutines.flow.combine(runs.others, state) { others, ui -> others to ui.selectedRun }
+            .distinctUntilChanged()
+        selection.flatMapLatest { (others, _) ->
+            val controllers = listOf(controller.page.state) + others.map { it.controller.state }
+            kotlinx.coroutines.flow.combine(controllers + listOf(runs.browsers, turn)) { _ -> Unit }
+        }.collect { publishRuns(runs) }
+    }
+
+    private fun publishRuns(runs: BrowserRuns) {
+        val all = runs.active()
+        val names = runs.browsers.value.associateBy { it.id }
+        val summaries = all.map { run ->
+            val activity = run.controller.state.value.activity
+            val automation = activity as? PageActivity.Automation
+            RunSummary(
+                key = runKey(run),
+                browser = run.browser?.let { names[it]?.name } ?: "This browser",
+                routine = activity?.routine?.name.orEmpty(),
+                user = automation?.progressSummary?.displayName ?: run.browser?.let { names[it]?.smyUser },
+                status = when (activity) {
+                    is PageActivity.Automation -> activity.detail
+                    is PageActivity.Dgs -> activity.progress.detail
+                    is PageActivity.Ocean -> activity.progress.detail
+                    is PageActivity.MarineSamraj -> activity.progress.detail
+                    else -> ""
+                },
+                needsYou = automation?.let { it.approval != null || it.manualAnswer != null || it.failure != null || it.progressProfile != null || it.detailIsAlert } == true,
+                turnPlace = runs.turn?.place(runs.turnId(run)),
+            )
+        }.sortedByDescending { it.needsYou }
+        mutableState.update { ui ->
+            val selected = ui.selectedRun?.takeIf { key -> summaries.any { it.key == key } }
+            val another = ui.selected?.let(runs::runsInParallel) == true && ui.run == RunState.Idle && all.isNotEmpty() &&
+                all.size < BrowserRuns.MAX_RUNS && runs.browsers.value.any { it.connected && !runs.busy(it.id) }
+            val shownRun = all.firstOrNull { runKey(it) == selected } ?: all.firstOrNull()
+            ui.copy(runs = summaries, selectedRun = selected, page = (shownRun?.controller ?: controller.page).state.value,
+                canStartAnother = another)
+        }
+    }
+
+    fun selectDgsCourse(id: String) = shown.selectDgsCourse(id)
+
+    fun refreshCourseProgress() = shown.refreshCourseProgress()
+    fun loadAllProgressHistory() = shown.loadAllProgressHistory()
+    fun approveAssessment(token: String) = shown.approveAssessment(token)
+    fun confirmProgressProfile(token: String, localName: String) = shown.confirmProgressProfile(token, localName)
+    fun confirmManualAnswer(token: String, save: Boolean) = shown.confirmManualAnswer(token, save)
+    fun saveReviewedAnswers(token: String, answers: Map<String, String>) = shown.saveReviewedAnswers(token, answers)
+    fun retryAssessment(token: String, automatic: Boolean) = shown.retryAssessment(token, automatic)
+    fun runCourseModule(module: String, action: CourseModuleAction) = shown.runCourseModule(module, action)
+    fun stopCourseModule() = shown.stopCourseModule()
 
     fun select(routine: Routine) {
         viewModelScope.launch { repository.select(routine.id) }

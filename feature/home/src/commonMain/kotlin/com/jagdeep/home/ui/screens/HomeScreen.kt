@@ -91,6 +91,9 @@ fun HomeScreen(
             AppBarTop("Home", RouteTopLevel.Home, {}, {}, {}, titleIcon = appIcon)
         }
     }
+    state.browserChoice?.let { choice ->
+        com.jagdeep.home.ui.components.BrowserChoiceDialog(choice, viewModel::startIn, viewModel::cancelBrowserChoice)
+    }
     state.routinePendingDeletion?.let { routine ->
         AlertDialog(
             onDismissRequest = viewModel::cancelDeletion,
@@ -111,9 +114,15 @@ fun HomeScreen(
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f)) {
             if (state.isActive) {
                 ListItem(
-                    headlineContent = { Text("A routine is running") },
+                    headlineContent = { Text(if (state.runs.size > 1) "${state.runs.size} routines are running" else "A routine is running") },
                     supportingContent = { Text("Open the running screen for status and actions. Going back here does not stop it.") },
                     trailingContent = { FilledTonalButton(onClick = onOpenRunning) { Text("View running routine") } },
+                )
+                // Browser routines run side by side, one per browser (owner request, 4 December 2026).
+                if (state.canStartAnother) ListItem(
+                    headlineContent = { Text("Start ${state.selected?.name.orEmpty()} in another browser") },
+                    supportingContent = { Text("Another Chrome profile is connected and free.") },
+                    trailingContent = { FilledTonalButton(onClick = viewModel::start) { Text("Choose browser") } },
                 )
             } else {
             RunPanel(state, viewModel::start, viewModel::stop, viewModel::requestAccess,

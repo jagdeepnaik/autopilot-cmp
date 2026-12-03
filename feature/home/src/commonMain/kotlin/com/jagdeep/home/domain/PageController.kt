@@ -452,7 +452,9 @@ class PageController(
     private var lastCourseInventoryAt = 0L
     private val pageReading = MutableStateFlow<PageReading?>(null)
     private val currentPreferences: StateFlow<AppPreferences> = preferences.stateIn(scope, SharingStarted.Eagerly, AppPreferences())
-    private val mutableState = MutableStateFlow(PageState(isSupported = automation.access.access() != InputAccess.Unsupported, extension = extensionStatus.value))
+    private val mutableState = MutableStateFlow(PageState(isSupported = automation.access.access() != InputAccess.Unsupported, extension = extensionStatus.value,
+        // A run made for a browser that is already there can start at once (several browsers, 4 December 2026).
+        isConnected = bridge.connected.value))
     private val mutableLastRun = MutableStateFlow<RunRecord?>(null)
     private val scrollClickRun = ScrollClickRun(automation.pointer, automation.access) {
         if (!state.value.isConnected) RunOutcome.BrowserDisconnected else null
