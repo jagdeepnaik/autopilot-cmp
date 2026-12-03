@@ -211,7 +211,19 @@
     // can render its user icon as a text ligature alongside the actual signed-in name.
     const ignored = /^(?:profile|account|menu|courses?|notifications?)$/i;
     const iconText = new Set(['person', 'person_outline', 'account_circle', 'account_box', 'manage_accounts', 'face', 'user', 'avatar']);
-    const iconSelector = 'svg,[aria-hidden="true"],[role="img"],i,[data-icon],[class*="material-icons" i],[class*="material-symbols" i],[class*="lucide" i]';
+    const iconSelector = 'svg,[aria-hidden="true"],[role="img"],i,[data-icon],[class*="material-icons" i],[class*="material-symbols" i],[class*="lucide" i],[class*="avatar" i],[class*="initials" i]';
+    // The account button also shows an avatar with the name's initials ("JN Jagdeep Naik"): keep the name only.
+    const withoutInitials = (name) => {
+      const words = (name || '').split(' ').filter(Boolean);
+      const initials = (word, rest) => {
+        if (rest.length === 0 || !/^[A-Z]{1,3}$/.test(word)) return false;
+        const first = rest.map(part => part[0].toUpperCase());
+        return [first.join(''), first[0] + first[first.length - 1], first[0]].includes(word);
+      };
+      if (words.length > 1 && initials(words[0], words.slice(1))) words.shift();
+      if (words.length > 1 && initials(words[words.length - 1], words.slice(0, -1))) words.pop();
+      return words.join(' ');
+    };
     const nameText = (element) => {
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       const parts = [];
@@ -220,7 +232,7 @@
         if (node.parentElement?.closest(`input,textarea,select,script,style,${iconSelector}`)) continue;
         parts.push(node.textContent || '');
       }
-      return clean(parts.join(' ').split(/\s+/).filter(part => !iconText.has(part.toLowerCase())).join(' '), 200);
+      return withoutInitials(clean(parts.join(' ').split(/\s+/).filter(part => !iconText.has(part.toLowerCase())).join(' '), 200));
     };
     const names = [...document.querySelectorAll('button[aria-haspopup="menu"],[role="button"][aria-haspopup="menu"]')]
       .filter(visible).map(nameText).filter(name => name && !ignored.test(name));

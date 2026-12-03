@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Sagar Mein Yog profile name:** the name read from the course site no longer includes the avatar's initials
+  ("JN Jagdeep Naik" becomes "Jagdeep Naik"). Reload AutoPilot Page Helper (version 1.17.1).
 - **All AMC items in AMC sync:** the account, Q&A databases, AMC website, admin pages and run logs moved there from
   Settings.
 - **Sagar Mein Yog:** the playback speed setting is gone; the course plays its videos at 1× only.

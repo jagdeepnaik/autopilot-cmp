@@ -56,7 +56,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
      */
     fun observeProfileName(rawName: String?) {
         if (profile != null || detectedProfileName != null) return
-        val name = rawName?.trim()?.takeIf { it.isNotBlank() && it.length <= 120 }
+        val name = rawName?.let(::withoutAvatarInitials)?.takeIf { it.isNotBlank() && it.length <= 120 }
             ?.takeUnless { it.equals("profile", true) || it.equals("account", true) || it.equals("menu", true) }
             ?: return
         detectedProfileName = name
@@ -291,4 +291,21 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
         return true
         */
     }
+}
+
+/**
+ * The SMY account button shows an avatar with the name's initials next to the name ("JN Jagdeep Naik"); the profile
+ * takes the name only (owner request, 3 December 2026). An older extension still sends the initials, so the app
+ * drops them too.
+ */
+internal fun withoutAvatarInitials(raw: String): String {
+    val words = raw.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.toMutableList()
+    fun initials(word: String, rest: List<String>): Boolean {
+        if (rest.isEmpty() || !Regex("[A-Z]{1,3}").matches(word)) return false
+        val first = rest.map { it.first().uppercaseChar() }
+        return word in setOf(first.joinToString(""), "${first.first()}${first.last()}", "${first.first()}")
+    }
+    if (words.size > 1 && initials(words.first(), words.drop(1))) words.removeAt(0)
+    if (words.size > 1 && initials(words.last(), words.dropLast(1))) words.removeAt(words.lastIndex)
+    return words.joinToString(" ")
 }
