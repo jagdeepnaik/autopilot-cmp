@@ -10,13 +10,16 @@ import androidx.compose.ui.unit.dp
 import com.jagdeep.home.domain.*
 import com.jagdeep.persistence.room.learning.LearningAccount
 
+/** Sagar Mein Yog names without the avatar's letters; DGS names as they are. */
+private fun shownName(name: String, key: String) = if (key.startsWith("dgs:")) name else shownSmyName(name)
+
 @Composable
 internal fun CourseProgressPanel(request: ProgressProfileRequest?, summary: CourseProgressSummary?, confirm: (String,String)->Unit) {
     if (request != null) {
         val detected = request.detectedProfileName
         var selected by remember(request.token, request.profiles, detected) {
             mutableStateOf(request.profiles.firstOrNull { profile ->
-                detected != null && CourseAnswerBank.normalize(profile.displayName) == CourseAnswerBank.normalize(detected)
+                detected != null && sameSmyPerson(profile.displayName, detected)
             }?.key ?: if (detected == null) request.profiles.firstOrNull()?.key else null)
         }
         var name by remember(request.token, detected) { mutableStateOf(detected.orEmpty()) }
@@ -28,11 +31,11 @@ internal fun CourseProgressPanel(request: ProgressProfileRequest?, summary: Cour
                 if (request.profiles.isNotEmpty()) {
                     Box {
                         OutlinedButton(enabled = !request.loading, onClick = { profilesOpen = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(request.profiles.firstOrNull { it.key == selected }?.displayName ?: "Choose saved profile")
+                            Text(request.profiles.firstOrNull { it.key == selected }?.let { shownName(it.displayName, it.key) } ?: "Choose saved profile")
                         }
                         DropdownMenu(expanded = profilesOpen, onDismissRequest = { profilesOpen = false }) {
                             request.profiles.forEach { profile ->
-                                DropdownMenuItem(text = { Text(profile.displayName) }, onClick = { selected = profile.key; profilesOpen = false })
+                                DropdownMenuItem(text = { Text(shownName(profile.displayName, profile.key)) }, onClick = { selected = profile.key; profilesOpen = false })
                             }
                         }
                     }
@@ -43,7 +46,7 @@ internal fun CourseProgressPanel(request: ProgressProfileRequest?, summary: Cour
             }
         }, confirmButton = { TextButton(enabled = !request.loading && (selected != null || name.isNotBlank()), onClick = { confirm(request.token, selected ?: name.trim()) }) { Text("Continue") } })
     }
-    summary?.let { Text("Progress saved for ${it.displayName}: ${it.records.count { row -> row.kind == "assessment" && row.status == "passed" }} passed assessment attempts.", style = MaterialTheme.typography.bodySmall) }
+    summary?.let { Text("Progress saved for ${shownName(it.displayName, it.account)}: ${it.records.count { row -> row.kind == "assessment" && row.status == "passed" }} passed assessment attempts.", style = MaterialTheme.typography.bodySmall) }
 }
 
 @Composable
@@ -57,10 +60,10 @@ internal fun CourseProgressHistory(accounts: List<LearningAccount>, summary: Cou
             if (accounts.isNotEmpty()) TextButton(onClick = loadAll) { Text("Load all profiles") }
             allSummaries.forEach { history ->
                 HorizontalDivider()
-                Text(history.displayName, style = MaterialTheme.typography.titleMedium)
+                Text(shownName(history.displayName, history.account), style = MaterialTheme.typography.titleMedium)
                 ProgressModuleOverview(history)
             }
-            accounts.forEach { profile -> TextButton(onClick = { selected = profile.key; load(profile.key) }) { Text(if(profile.key.startsWith("dgs:")) profile.displayName else profile.displayName + " · " + profile.key.removePrefix("sagarmeinyog:")) } }
+            accounts.forEach { profile -> TextButton(onClick = { selected = profile.key; load(profile.key) }) { Text(shownName(profile.displayName, profile.key)) } }
             error?.let { Text(it) }
             summary?.takeIf { it.account == selected }?.let { history ->
                 HorizontalDivider()
@@ -68,7 +71,7 @@ internal fun CourseProgressHistory(accounts: List<LearningAccount>, summary: Cou
                 ProgressModuleOverview(history)
                 HorizontalDivider()
                 Text("Details", style = MaterialTheme.typography.titleMedium)
-                Text(history.displayName, style = MaterialTheme.typography.titleMedium)
+                Text(shownName(history.displayName, history.account), style = MaterialTheme.typography.titleMedium)
                 Text("Last progress check: ${com.jagdeep.home.ui.util.progressCheckedLabel(history.checkedAt)}")
                 history.records.groupBy { it.course }.forEach { (course, rows) ->
                     HorizontalDivider()

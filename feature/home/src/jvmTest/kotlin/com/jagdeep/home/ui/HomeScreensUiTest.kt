@@ -224,7 +224,7 @@ class HomeScreensUiTest {
         onNodeWithText("Sagar Mein Yog automation guide").assertExists()
         onNodeWithText("Got it").performClick()
         onNodeWithText("Saved progress by user").performScrollTo().performClick()
-        onNodeWithText("Example User · user").performClick()
+        onNodeWithText("Example User").performClick() // The name only (owner report, 4 December 2026)
         onNodeWithText("assessment: passed · 90.0%",substring=true).assertExists()
         runOnIdle { assertEquals("user",loaded) }
         onNodeWithText("Close").performClick()

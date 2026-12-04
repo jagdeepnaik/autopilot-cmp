@@ -10,6 +10,18 @@ class AvatarInitialsTest {
         assertEquals("Jagdeep Naik", withoutAvatarInitials("Jagdeep Naik JN"))
         assertEquals("Jagdeep Kumar Naik", withoutAvatarInitials(" JKN  Jagdeep Kumar Naik "))
         assertEquals("Jagdeep", withoutAvatarInitials("J Jagdeep"))
+        // Owner report, 4 December 2026: the first two words' letters, and the first word's first two letters.
+        assertEquals("Syed Hussain Askar", withoutAvatarInitials("SH Syed Hussain Askar"))
+        assertEquals("Syed Hussain Askar", withoutAvatarInitials("SA Syed Hussain Askar"))
+        assertEquals("Syed Hussain Askar", withoutAvatarInitials("SY Syed Hussain Askar"))
+        assertEquals("Sasikumar Boopalan", withoutAvatarInitials("SB Sasikumar Boopalan"))
+    }
+
+    @Test fun profiles_saved_with_the_avatar_letters_still_match_and_show_the_name_only() {
+        assertEquals("Syed Hussain Askar", shownSmyName("SH Syed Hussain Askar"))
+        assertEquals(true, sameSmyPerson("SH Syed Hussain Askar", "Syed Hussain Askar"))
+        assertEquals(true, sameSmyPerson("sasikumar boopalan", "SB Sasikumar Boopalan"))
+        assertEquals(false, sameSmyPerson("SH Syed Hussain Askar", "Sasikumar Boopalan"))
     }
 
     @Test fun names_without_matching_initials_stay_whole() {
@@ -17,5 +29,6 @@ class AvatarInitialsTest {
         assertEquals("AB Smith", withoutAvatarInitials("AB Smith"))
         assertEquals("JN", withoutAvatarInitials("JN"))
         assertEquals("Ravi Kumar", withoutAvatarInitials("Ravi Kumar"))
+        assertEquals("HS Syed", withoutAvatarInitials("HS Syed"), "Letters out of order")
     }
 }

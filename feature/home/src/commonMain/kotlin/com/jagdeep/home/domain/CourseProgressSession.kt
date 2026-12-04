@@ -69,6 +69,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
         if (name.isEmpty()) return false
         val existing = current.profiles.singleOrNull { it.key == name }
             ?: current.profiles.singleOrNull { it.key == "sagarmeinyog:" + CourseAnswerBank.normalize(name) }
+            ?: current.profiles.singleOrNull { sameSmyPerson(it.displayName, name) }
         if (existing == null && name.length > 120) return false
         val selected = existing ?: LearningAccount("sagarmeinyog:" + CourseAnswerBank.normalize(name), name, 0)
         try {
@@ -81,7 +82,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
             // website progress table just because this profile has not been checked.
             phase = "ready"
             request = null
-            detail = "Using progress profile ${selected.displayName}."
+            detail = "Using progress profile ${shownSmyName(selected.displayName)}."
             return true
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
         catch (_: Exception) { fatal = true; detail = "Couldn't save the profile. Check storage and restart."; return false }
@@ -89,7 +90,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
     fun requireSync() {
         if (!fatal) {
             phase = "ready"
-            detail = profile?.displayName?.let { "Saving progress for $it." }
+            detail = profile?.displayName?.let { "Saving progress for ${shownSmyName(it)}." }
                 ?: "Progress saves as you go."
         }
     }
@@ -231,7 +232,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
             detail = "Progress page layout not recognised."; return true
         }
         if (phase == "return") {
-            click(snapshot, snapshot.elements.firstOrNull { it.href == "/dashboard" }?.id, now, "Progress saved for ${account.displayName}. Returning to courses.")
+            click(snapshot, snapshot.elements.firstOrNull { it.href == "/dashboard" }?.id, now, "Progress saved for ${shownSmyName(account.displayName)}. Returning to courses.")
             phase = "leaving"
             return true
         }
@@ -273,7 +274,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
         if (table.page < table.pages) {
             if (table.next == null) { collected.clear(); fatal = true; detail = "Progress pages incomplete. Stop and restart."; return true }
             expectedPage++
-            click(snapshot,table.next,now,"Reading progress page ${table.page} of ${table.pages} for ${account.displayName}.")
+            click(snapshot,table.next,now,"Reading progress page ${table.page} of ${table.pages} for ${shownSmyName(account.displayName)}.")
             return true
         }
         if (collected.size != totalRows) { fatal = true; detail = "Progress rows changed. Stop and restart."; return true }
@@ -285,7 +286,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
             summary = CourseProgressSummary(account.key,account.displayName,now,learningRecords(repository.records(account.key)))
             profile = checked
             phase = "return"
-            detail = "Saved ${records.size} assessment and quiz attempts for ${account.displayName}."
+            detail = "Saved ${records.size} assessment and quiz attempts for ${shownSmyName(account.displayName)}."
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
         catch (_: Exception) { fatal = true; detail = "Couldn't save progress. Check storage and restart." }
         return true
@@ -300,12 +301,33 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
  */
 internal fun withoutAvatarInitials(raw: String): String {
     val words = raw.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.toMutableList()
+    // The avatar's letters (owner report, 4 December 2026: "SH Syed Hussain Askar"): 1 to 3 capitals that are the
+    // first letters of the name's words in order, starting with the first word's ("S", "SH", "SA", "SHA"), or the
+    // first word's first two letters ("SY").
     fun initials(word: String, rest: List<String>): Boolean {
         if (rest.isEmpty() || !Regex("[A-Z]{1,3}").matches(word)) return false
         val first = rest.map { it.first().uppercaseChar() }
-        return word in setOf(first.joinToString(""), "${first.first()}${first.last()}", "${first.first()}")
+        if (word.length == 2 && rest.first().length > 1 && rest.first().take(2).uppercase() == word) return true
+        if (word.first() != first.first()) return false
+        var at = 1
+        for (letter in word.drop(1)) {
+            while (at < first.size && first[at] != letter) at++
+            if (at == first.size) return false
+            at++
+        }
+        return true
     }
     if (words.size > 1 && initials(words.first(), words.drop(1))) words.removeAt(0)
     if (words.size > 1 && initials(words.last(), words.dropLast(1))) words.removeAt(words.lastIndex)
     return words.joinToString(" ")
 }
+
+/**
+ * A Sagar Mein Yog profile's name as shown: without the avatar's letters that profiles saved before 4 December 2026 can
+ * still carry ("SH Syed Hussain Askar"). The stored name stays as it is: it names the profile's certificate folder.
+ */
+fun shownSmyName(stored: String): String = withoutAvatarInitials(stored).ifBlank { stored.trim() }
+
+/** A stored profile is the person the page shows, whether or not either name has the avatar's letters. */
+internal fun sameSmyPerson(stored: String, shown: String) =
+    CourseAnswerBank.normalize(shownSmyName(stored)) == CourseAnswerBank.normalize(shownSmyName(shown))

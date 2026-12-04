@@ -236,10 +236,20 @@
     // The account button also shows an avatar with the name's initials ("JN Jagdeep Naik"): keep the name only.
     const withoutInitials = (name) => {
       const words = (name || '').split(' ').filter(Boolean);
+      // 1 to 3 capitals that are the name's first letters in order, starting with the first word's ("S", "SH", "SA",
+      // "SHA" for "Syed Hussain Askar"), or the first word's first two letters ("SY").
       const initials = (word, rest) => {
         if (rest.length === 0 || !/^[A-Z]{1,3}$/.test(word)) return false;
         const first = rest.map(part => part[0].toUpperCase());
-        return [first.join(''), first[0] + first[first.length - 1], first[0]].includes(word);
+        if (word.length === 2 && rest[0].length > 1 && rest[0].slice(0, 2).toUpperCase() === word) return true;
+        if (word[0] !== first[0]) return false;
+        let at = 1;
+        for (const letter of word.slice(1)) {
+          while (at < first.length && first[at] !== letter) at++;
+          if (at === first.length) return false;
+          at++;
+        }
+        return true;
       };
       if (words.length > 1 && initials(words[0], words.slice(1))) words.shift();
       if (words.length > 1 && initials(words[words.length - 1], words.slice(0, -1))) words.pop();

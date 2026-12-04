@@ -83,7 +83,7 @@ fun smyProfileSummary(
     val checkedAt = maxOf(account.checkedAt, records.maxOf { it.observedAt })
     return AmcSmyProfile(
         profileKey = account.key.take(300),
-        displayName = account.displayName.trim().take(200),
+        displayName = com.jagdeep.home.domain.shownSmyName(account.displayName).take(200),
         checkedAt = kotlin.time.Instant.fromEpochMilliseconds(checkedAt).toString(),
         modules = modules,
     )

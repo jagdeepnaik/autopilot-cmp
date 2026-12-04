@@ -124,7 +124,7 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                 if(page is PageActivity.ScrollClick) Detail("Round","${page.progress.round} of ${page.progress.rounds}")
                 if(page is PageActivity.Automation) page.progressSummary?.let { summary ->
                     val assessments = page.modules.filter { it.assessmentPassed }
-                    Detail("Profile",summary.displayName)
+                    Detail("Profile",com.jagdeep.home.domain.shownSmyName(summary.displayName))
                     Detail("Modules complete","${page.modules.count { it.videosComplete && it.assessmentPassed }} / ${page.modules.size}")
                     Detail("Assessments passed","${assessments.size}")
                     Detail("Answers","${assessments.sumOf { it.automaticAnswers }} automatic · ${assessments.sumOf { it.manualAnswers }} manual")

@@ -1618,7 +1618,7 @@ class PageController(
     /** Tells the phones what the assessment page shows now. */
     private fun syncLive(runner: CourseAutomationSession) {
         val (module, open) = runner.remoteModule ?: return
-        liveAssessment.begin(courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName ?: "Sagar Mein Yog", module)
+        liveAssessment.begin((courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName)?.let(::shownSmyName) ?: "Sagar Mein Yog", module)
         liveAssessment.update(module, open)
         runner.remoteAnswered.values.forEach { liveAssessment.answered(it.question, it.option, it.source) }
         val waiting = runner.remoteQuestion
@@ -1808,7 +1808,7 @@ class PageController(
         }
         val status = com.jagdeep.home.domain.amc.LiveRunStatus(clientId, "smy", phase,
             refreshAllowed = runner.refreshRefusal(time) == null && pendingRefresh == null,
-            profileName = courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName,
+            profileName = (courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName)?.let(::shownSmyName),
             browser = browserLabel(), module = runner.currentModule, detail = activity.detail, movedAt = runMovedAt)
         if (status == lastRunStatus && time - lastRunStatusAt < RUN_STATUS_EVERY_MILLIS) return
         lastRunStatus = status

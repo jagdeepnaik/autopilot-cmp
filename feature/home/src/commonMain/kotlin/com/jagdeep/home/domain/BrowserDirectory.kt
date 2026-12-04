@@ -50,6 +50,7 @@ class BrowserDirectory(
     /** The course page in [id] showed [user] (its avatar's name). */
     fun observeUser(id: String?, user: String?) {
         if (id == null || user.isNullOrBlank()) return
+        val user = shownSmyName(user)
         if (users.value[id] != user) users.value = users.value + (id to user)
     }
 

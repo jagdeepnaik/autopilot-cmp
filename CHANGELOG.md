@@ -5,6 +5,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Course user names without the avatar's letters:** the Sagar Mein Yog name was read with its avatar's two letters
+  ("SH Syed Hussain Askar"). Page Helper 1.19.2 and the app now drop them whichever letters the avatar shows. Profiles
+  already saved with the letters still match the page, and show the name only on the computer, the phones and AMC;
+  their saved certificates are found as before. Reload Page Helper in every profile.
 - **Videos start again after a refresh:** Chrome forgets your click on the course page when it reloads, and then won't
   start a video with sound, so after a refresh from the phone or a stall recovery the video stayed paused and
   AutoPilot kept trying. Page Helper 1.19.1 now plays it muted when Chrome refuses sound, which Chrome always allows,

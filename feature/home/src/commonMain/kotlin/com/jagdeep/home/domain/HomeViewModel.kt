@@ -180,7 +180,7 @@ class HomeViewModel(
                 key = runKey(run),
                 browser = run.browser?.let { names[it]?.name } ?: "This browser",
                 routine = activity?.routine?.name.orEmpty(),
-                user = automation?.progressSummary?.displayName ?: run.browser?.let { names[it]?.smyUser },
+                user = automation?.progressSummary?.displayName?.let(::shownSmyName) ?: run.browser?.let { names[it]?.smyUser },
                 status = when (activity) {
                     is PageActivity.Automation -> activity.detail
                     is PageActivity.Dgs -> activity.progress.detail
