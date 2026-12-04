@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.20.1] - 2026-12-04
+
 - **Switching accounts on the phone no longer closes the app:** switching between a reviewer and an ordinary account
   crashed it.
 - **Progress opens each routine on its own screen:** one card per routine (Sagar Mein Yog, DGS e-learning, OLP,
