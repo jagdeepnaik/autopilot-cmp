@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.21.1] - 2026-12-04
+
 - **Each browser on its own:** the running screen lists every browser you started, with the person signed in there,
   and keeps it whatever happens. Each has small Start or Stop, Start now and Update time links, and its own tab; none
   touches the others. The Start list ticks the browsers you used last time.
