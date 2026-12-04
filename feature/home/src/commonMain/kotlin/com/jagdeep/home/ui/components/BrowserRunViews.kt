@@ -130,6 +130,8 @@ fun ScheduledStarts(starts: List<DelayedStart>, onCancel: (String) -> Unit, head
 data class BrowserRow(
     val key: String,
     val name: String,
+    /** The course user signed in there (the Sagar Mein Yog profile), when known. */
+    val user: String? = null,
     val run: com.jagdeep.home.domain.RunSummary?,
     val waiting: DelayedStart?,
     val startLabel: String,
@@ -151,7 +153,8 @@ fun BrowserRows(rows: List<BrowserRow>, shown: String?, onShow: (String) -> Unit
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(row.name, style = MaterialTheme.typography.bodyLarge,
+                        // The browser and the person signed in there, as before (owner report, 5 December 2026).
+                        Text(listOfNotNull(row.name, row.user?.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.bodyLarge,
                             color = if (showing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                         val status = when {
                             row.run != null -> listOfNotNull(if (row.run.needsYou) "Needs you" else null, row.run.status.ifBlank { "Running" }).joinToString(" · ")

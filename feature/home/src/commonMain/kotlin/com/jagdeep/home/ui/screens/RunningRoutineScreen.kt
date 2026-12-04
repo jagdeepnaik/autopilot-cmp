@@ -99,7 +99,8 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                         val run = state.runs.firstOrNull { it.browserId == browser.id }
                         val waiting = state.scheduled.firstOrNull { it.browser == browser.id }
                         com.jagdeep.home.ui.components.BrowserRow(
-                            key = run?.key ?: (BROWSER_TAB + browser.id), name = browser.name, run = run, waiting = waiting,
+                            key = run?.key ?: (BROWSER_TAB + browser.id), name = browser.name, user = run?.user ?: browser.smyUser,
+                            run = run, waiting = waiting,
                             startLabel = if (browser.startDelayMinutes <= 0) "Start" else "Start in ${DelayedStarts.delayText(browser.startDelayMinutes)}",
                             onStart = { viewModel.startOne(browser.id, browser.startDelayMinutes) },
                             onStop = { if (run != null) viewModel.stopRun(run.key) else waiting?.let { viewModel.cancelScheduled(it.id) } },

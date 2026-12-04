@@ -5,6 +5,9 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Mac notices come from AutoPilot:** they show AutoPilot's name and icon (they showed as "Script Editor"), and none
+  pops up while AutoPilot is in front, for example as a routine starts.
+
 - **Phone Live cards, redesigned:** each running routine has one card with who and which routine, what it is doing now,
   the module, the open assessment, what it needs from you and Refresh page. The Sagar Mein Yog person cards no longer
   repeat it, the Progress routine screens use the same card, and Live has a clearer icon and its back arrow.
