@@ -18,6 +18,16 @@ class AnswerBankChanges {
     internal fun announce(bank: String?, by: String) {
         mutableSaved.tryEmit(AnswerBankSaved(bank, by))
     }
+
+    /** A sync downloaded answers from AMC: every run reads its bank again (owner request, 4 December 2026). */
+    fun downloadedFromAmc() {
+        mutableSaved.tryEmit(AnswerBankSaved(null, FROM_AMC))
+    }
+
+    companion object {
+        /** The [AnswerBankSaved.by] of answers that came from AMC. */
+        const val FROM_AMC = "amc"
+    }
 }
 
 /**

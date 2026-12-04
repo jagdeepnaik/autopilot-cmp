@@ -2,6 +2,8 @@ package com.jagdeep.monitor
 
 import com.jagdeep.monitor.live.domain.LiveMonitor
 import com.jagdeep.monitor.live.domain.LiveSend
+import com.jagdeep.monitor.live.domain.approvalText
+import com.jagdeep.monitor.live.domain.sourcesText
 import com.jagdeep.monitor.live.domain.summary
 import com.jagdeep.shared.amc.AmcAccount
 import com.jagdeep.shared.amc.AmcAdminResult
@@ -72,6 +74,27 @@ class LiveMonitorTest {
         val admin = Setup(this, AmcAccount("Admin", role = "admin", id = "u0"))
         admin.monitor.setOnScreen(true); runCurrent()
         assertEquals(0, admin.amc.open)
+    }
+
+    @Test fun a_runs_approval_and_answer_counts_show_and_a_decision_is_sent_once() = runTest {
+        val setup = Setup(this)
+        setup.monitor.setOnScreen(true); runCurrent()
+        val run = """{"id":"r1","profileName":"Asha","phase":"needsYou","module":"Emotional Wellness",""" +
+            """"approval":{"token":"t1","kind":"submitAssessment","module":"Emotional Wellness","text":"Submit?","choices":[{"id":"approve","label":"Submit"}]},""" +
+            """"answers":{"assessment":{"module":"Emotional Wellness","total":20,"bank":18,"phone":1,"browser":1},"learned":[{"source":"quiz","from":"Emotional Wellness quiz","count":3}]}}"""
+        setup.amc.event("snapshot", """{"sessions":[],"questions":[],"runs":[$run]}"""); runCurrent()
+        val shown = setup.state.runs.single()
+        assertEquals("Submit?", shown.approval?.text)
+        assertEquals(20, shown.answers?.assessment?.answered)
+        assertEquals("18 bank · 1 phone · 1 browser", shown.answers?.assessment?.sourcesText())
+        setup.amc.results += AmcAdminResult.Done("""{"command":{"id":"c1","runId":"r1","kind":"approve","status":"pending","token":"t1","choice":"approve"}}""")
+        setup.monitor.approve("r1", "t1", "approve"); runCurrent()
+        setup.monitor.approve("r1", "t1", "approve"); runCurrent()
+        assertEquals(listOf<Pair<String, String?>>("live/runs/r1/approve" to """{"token":"t1","choice":"approve"}"""), setup.amc.sent)
+        assertEquals("pending", setup.state.approvals["r1"]?.status)
+        assertTrue(setup.state.commands.isEmpty(), "An approval isn't a refresh")
+        setup.amc.event("command", """{"command":{"id":"c1","runId":"r1","kind":"approve","status":"refused","reason":"Already decided on the computer","token":"t1","choice":"approve"}}"""); runCurrent()
+        assertEquals("Already decided on the computer", setup.state.approvals["r1"]?.approvalText())
     }
 
     @Test fun a_check_is_answered_at_once() = runTest {

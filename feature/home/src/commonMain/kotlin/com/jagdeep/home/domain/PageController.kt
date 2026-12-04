@@ -69,6 +69,8 @@ sealed interface PageActivity {
         val modules: List<CourseModuleStatus> = emptyList(),
         val moduleAction: CourseModuleAction? = null,
         val savingAnswer: Boolean = false,
+        /** Where the run's answers came from: the open assessment's, and what it saved to the bank. */
+        val answers: com.jagdeep.home.domain.amc.LiveAnswerCounts? = null,
         val answerSaveError: String? = null,
         /** The live connection in words while assessments are monitored remotely. */
         val liveStatus: String? = null,
@@ -236,6 +238,8 @@ class PageController(
     private val parallel: () -> Boolean = { false },
     /** Answers saved by the runs in other browsers, so this run uses them at once (owner request, 4 December 2026). */
     private val answerChanges: AnswerBankChanges? = null,
+    /** Syncs the Q&A files with AMC and waits (at most about half a minute); null where there is no AMC sync. */
+    private val syncAnswers: (suspend () -> Boolean)? = null,
 ) : PageRunner {
     private var historySelection = ""
     private var lastCourseSnapshot: CourseSnapshot? = null
@@ -330,6 +334,7 @@ class PageController(
                 else -> null
             }
             if (problem == null) runner.acceptManualAnswer(token, (result as? AnswerBankSaveResult.Saved)?.bank)
+            if (result is AnswerBankSaveResult.Saved) learnedAnswer("browser", "${request.module} assessment")
             mutableState.update { state ->
                 val current = state.activity as? PageActivity.Automation ?: return@update state
                 state.copy(activity = current.copy(manualAnswer = runner.manualAnswer, savingAnswer = false, answerSaveError = problem))
@@ -357,7 +362,7 @@ class PageController(
             if (courseAutomation !== runner || runner.failure?.token != token) return@launch
             runLog.event(RunLogSource.Answers, "answers.reviewSaved", mapOf("count" to reviewed.size, "moduleIndex" to moduleIndex(failure.module),
                 "result" to result::class.simpleName, "questionKeys" to reviewed.joinToString(",") { runLogQuestionKey(it.answer.question, it.answer.options).take(16) }))
-            if (result is AnswerBankSaveResult.Saved) runner.configureAnswers(result.bank)
+            if (result is AnswerBankSaveResult.Saved) { runner.configureAnswers(result.bank); learnedAnswer("assessment", "${failure.module} assessment", reviewed.size) }
             mutableState.update { state ->
                 val current = state.activity as? PageActivity.Automation ?: return@update state
                 state.copy(activity = current.copy(savingAnswer = false,
@@ -433,21 +438,46 @@ class PageController(
      * (owner request, 4 December 2026). Its own saves already reached it.
      */
     private suspend fun useSharedAnswers(saved: AnswerBankSaved) {
-        if (saved.by == turnId || saved.bank != activeBankName) return
-        val activity = state.value.activity ?: return
+        if (saved.by == turnId) return
+        if (saved.by != AnswerBankChanges.FROM_AMC && saved.bank != activeBankName) return
+        if (reloadAnswers()) live.log(LiveSource.Routine) {
+            if (saved.by == AnswerBankChanges.FROM_AMC) "Using the answers just downloaded from AMC" else "Using an answer another browser's routine saved"
+        }
+    }
+
+    /** Reads the run's Q&A bank again and gives it to the routine; false when there is nothing to reload. */
+    private suspend fun reloadAnswers(): Boolean {
+        val activity = state.value.activity ?: return false
         val banks = try {
             when (activity) {
                 is PageActivity.Automation -> activeAnswerBankStore.load()
                 is PageActivity.Ocean -> activeAnswerBankStore.loadAll(OLP_BUNDLED_ANSWER_BANKS + activity.routine.answerBank)
-                else -> return
+                else -> return false
             }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { null } ?: return
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { null } ?: return false
         courseProgressMutex.withLock {
             courseAutomation?.refreshSavedAnswers(banks)
             oceanTG?.configureAnswers(banks)
         }
         runLog.event(RunLogSource.Answers, "answers.shared", mapOf("questions" to banks.questionCount))
-        live.log(LiveSource.Routine) { "Using an answer another browser's routine saved" }
+        return true
+    }
+
+    /**
+     * Every routine first syncs its answers with AMC, the source of truth (owner request, 4 December 2026). The run
+     * starts at once; SMY answers no assessment or quiz until the sync ends. Offline or failed: the local files are used.
+     */
+    private fun syncAnswersFirst() {
+        val sync = syncAnswers ?: return
+        val runner = courseAutomation
+        runner?.answersChecking = true
+        scope.launch {
+            val synced = try { sync() } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { false }
+            if (synced) reloadAnswers()
+            runner?.answersChecking = false
+            runLog.event(RunLogSource.Answers, "answers.syncedBeforeRun", mapOf("synced" to synced))
+            live.log(LiveSource.Routine) { if (synced) "Answers checked with AMC" else "Couldn't reach AMC; using the answers on this computer" }
+        }
     }
 
     /** Since when this run has held the assessment turn without needing it. */
@@ -595,6 +625,7 @@ class PageController(
         }
         scope.launch { liveAssessment.answers.collect(::useRemoteAnswer) }
         scope.launch { liveRuns.refreshRequests.collect(::refreshFromPhone) }
+        scope.launch { liveRuns.approvalRequests.collect(::approveFromPhone) }
         answerChanges?.let { changes -> scope.launch { changes.saved.collect { useSharedAnswers(it) } } }
         scope.launch {
             bridge.connected.collect { connected ->
@@ -683,6 +714,7 @@ class PageController(
                 val runner = DgsSession("${newId()}:${now()}",routine,nativeClicks=automation.access.access()==InputAccess.Granted)
                 dgsSession=runner; dgsStudy=DgsStudyCoordinator(dgsStudyRepository,runner,routine,now()); dgsLastReading=dgsElapsedMillis()
                 launchActivity(PageActivity.Dgs(routine,runner.progress),scrolling=false) { performDgs(routine,runner) }
+                syncAnswersFirst()
                 automation.apps.bringToFront(BROWSER_APP_NAME)
                 null
             }
@@ -708,8 +740,9 @@ class PageController(
                 quizNewQuestions = 0
                 quizUpdatedQuestions = 0
                 quizSavedAnswers = 0
+                learnedCounts.clear()
                 lastCourseSnapshot = null
-                courseAutomation = CourseAutomationSession("${newId()}:${now()}:${++courseRunSequence}", routine.waitAfterClickMillis, routine.playbackSpeed, routine.answerAssessments, routine.assessmentMode, routine.learningOrder, bankFile, routine.answerQuizzes, routine.autoDownloadCertificates, routine.remoteAssist)
+                courseAutomation = CourseAutomationSession("${newId()}:${now()}:${++courseRunSequence}", routine.waitAfterClickMillis, routine.playbackSpeed, routine.answerAssessments, routine.assessmentMode, routine.learningOrder, bankFile, routine.answerQuizzes, routine.autoDownloadCertificates, routine.remoteAssist, routine.submitsAutomatically)
                     .also { session ->
                         session.onAnswerLookup = { question, found -> logLookup(question, found, session.currentModule) }
                         session.assessmentTurnBusy = { turn?.busyFor(turnId) == true }
@@ -729,6 +762,7 @@ class PageController(
                     ),
                     scrolling = false,
                 ) { performCourseAutomation(routine) }
+                syncAnswersFirst()
                 automation.apps.bringToFront(BROWSER_APP_NAME)
                 null
             }
@@ -742,6 +776,7 @@ class PageController(
                 launchActivity(PageActivity.Ocean(routine.copy(answerBank = bankFile), runner.progress), scrolling = false) {
                     performOceanTG(routine, runner)
                 }
+                syncAnswersFirst()
                 automation.apps.bringToFront(BROWSER_APP_NAME)
                 null
             }
@@ -1503,6 +1538,7 @@ class PageController(
                                     "kind" to if (existing == null) "new" else "corrected", "result" to result::class.simpleName, "moduleIndex" to moduleIndex(module)))
                                 if (result is AnswerBankSaveResult.Saved) {
                                     runner.configureAnswers(result.bank)
+                                    learnedAnswer("quiz", "$module quiz")
                                     quizLearningProblem = null
                                     quizLearningStatus = if (existing == null) "Quiz answer learned for $module." else "Quiz answer corrected for $module."
                                     quizLearningStatusUntil = now() + 5_000
@@ -1605,15 +1641,33 @@ class PageController(
             manualAnswer = runner.manualAnswer, failure = runner.failure,
             progressProfile = courseProgress?.request, progressSummary = courseProgress?.summary,
             modules = moduleStatuses(courseProgress?.summary), moduleAction = runner.moduleAction,
-            liveStatus = liveStatus(runner), quizLog = quizLog.toList(),
+            liveStatus = liveStatus(runner), quizLog = quizLog.toList(), answers = answerCounts(runner, now()),
             savingAnswer = activity.savingAnswer && activity.manualAnswer?.token == runner.manualAnswer?.token,
             answerSaveError = activity.answerSaveError.takeIf { activity.manualAnswer?.token == runner.manualAnswer?.token })) }
+        // An answer picked in Chrome is saved at once and queued for AMC (owner request, 4 December 2026); the prompt
+        // stays only when saving fails, for example when the bank has a different answer.
+        runner.manualAnswer?.token?.takeIf { it != autoSavedManualAnswer }?.let { token ->
+            autoSavedManualAnswer = token
+            confirmManualAnswer(token, save = true)
+        }
         publish()
         return true
         }
     }
 
     private var liveAsked: String? = null
+    /** Answers this run saved to its bank, by where they came from (source, quiz or assessment): for the phones and here. */
+    private val learnedCounts = linkedMapOf<Pair<String, String>, Int>()
+    private fun learnedAnswer(source: String, from: String, count: Int = 1) {
+        val key = source to from.trim()
+        learnedCounts[key] = (learnedCounts[key] ?: 0) + count
+    }
+    /** What [learnedCounts] holds, most first. */
+    internal fun learnedSoFar(): List<com.jagdeep.home.domain.amc.LiveLearned> =
+        learnedCounts.entries.sortedByDescending { it.value }.map { (key, count) -> com.jagdeep.home.domain.amc.LiveLearned(key.first, key.second, count) }
+
+    /** The Chrome answer last saved without asking, so a failed save is tried once and then left to the person. */
+    private var autoSavedManualAnswer: String? = null
 
     /** Tells the phones what the assessment page shows now. */
     private fun syncLive(runner: CourseAutomationSession) {
@@ -1647,6 +1701,7 @@ class PageController(
         catch (_: Exception) { AnswerBankSaveResult.Unavailable }
         // Not saved (for example a conflict): still used for this assessment, as "continue without saving" does.
         val used = runner.acceptRemoteAnswer(answer.key, answer.option, (saved as? AnswerBankSaveResult.Saved)?.bank)
+        if (saved is AnswerBankSaveResult.Saved) learnedAnswer("phone", "${question.module} assessment")
         runLog.event(RunLogSource.Answers, "answers.remoteAnswered", mapOf("questionKey" to question.questionKey, "used" to used,
             "result" to saved::class.simpleName, "moduleIndex" to moduleIndex(question.module)))
         live.log(LiveSource.Routine) { if (used) "A phone answered the question" else "A phone's answer wasn't used: the question changed or was answered in Chrome" }
@@ -1809,11 +1864,78 @@ class PageController(
         val status = com.jagdeep.home.domain.amc.LiveRunStatus(clientId, "smy", phase,
             refreshAllowed = runner.refreshRefusal(time) == null && pendingRefresh == null,
             profileName = (courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName)?.let(::shownSmyName),
-            browser = browserLabel(), module = runner.currentModule, detail = activity.detail, movedAt = runMovedAt)
+            browser = browserLabel(), module = runner.currentModule, detail = activity.detail, movedAt = runMovedAt,
+            approval = liveApproval(runner), answers = answerCounts(runner, time))
         if (status == lastRunStatus && time - lastRunStatusAt < RUN_STATUS_EVERY_MILLIS) return
         lastRunStatus = status
         lastRunStatusAt = time
         liveRuns.report(status)
+    }
+
+    /** Where the run's answers came from: the open assessment's so far, and what the run saved to its bank. */
+    internal fun answerCounts(runner: CourseAutomationSession, time: Long): com.jagdeep.home.domain.amc.LiveAnswerCounts {
+        val page = lastCourseSnapshot?.assessment?.takeIf { !it.quiz && it.result == null }
+        val module = page?.module?.takeIf { it.isNotBlank() } ?: runner.currentModule
+        val open = if (runner.inAssessment(time) && module != null) runner.assessmentCount(module, page?.totalQuestions) else null
+        return com.jagdeep.home.domain.amc.LiveAnswerCounts(open, learnedSoFar())
+    }
+
+    /**
+     * The decision the run waits for, in the contract's words, so a phone can make it too (owner request, 4 December
+     * 2026). Null when nothing waits for the person.
+     */
+    private fun liveApproval(runner: CourseAutomationSession): com.jagdeep.home.domain.amc.LiveApproval? {
+        fun one(id: String, label: String) = listOf(com.jagdeep.home.domain.amc.LiveChoice(id, label))
+        courseProgress?.request?.takeIf { !it.loading }?.let { request ->
+            val choices = request.profiles.take(9).map { com.jagdeep.home.domain.amc.LiveChoice("profile:${it.key}", shownSmyName(it.displayName)) } +
+                listOfNotNull(request.detectedProfileName?.takeIf { name -> request.profiles.none { sameSmyPerson(it.displayName, name) } }
+                    ?.let { com.jagdeep.home.domain.amc.LiveChoice("new:${shownSmyName(it)}".take(100), "New: ${shownSmyName(it)}") })
+            if (choices.isEmpty()) return null
+            return com.jagdeep.home.domain.amc.LiveApproval(request.token, "chooseProfile", null, "Which saved profile is signed in?", choices)
+        }
+        runner.failure?.let { failure ->
+            val choices = if (failure.canRetry) one("retry", "Retry") + one("stop", "Stop the run") else one("stop", "Stop the run")
+            return com.jagdeep.home.domain.amc.LiveApproval(failure.token, "retryAssessment", failure.module,
+                "${failure.module} assessment not cleared. ${if (failure.canRetry) "Retry? It uses another attempt." else "No retry is offered."}", choices)
+        }
+        runner.manualAnswer?.let { answer ->
+            return com.jagdeep.home.domain.amc.LiveApproval(answer.token, "saveAnswer", answer.module,
+                "Save the answer picked in the browser? \"${answer.answer.take(200)}\"", one("save", "Save") + one("skip", "Use without saving"))
+        }
+        val approval = runner.approval ?: return null
+        val (kind, text, label) = when (approval.kind) {
+            CourseApprovalKind.StartAssessmentPass -> Triple("startAssessments", "All videos done. Begin the assessments?", "Begin")
+            CourseApprovalKind.StartAssessment -> Triple("startAssessment", "Start the ${approval.module} assessment? It may be timed and uses an attempt.", "Start")
+            CourseApprovalKind.SubmitAssessment -> Triple("submitAssessment", runner.detail.takeIf { it.contains("submission") } ?: "Submit the ${approval.module} assessment?", "Submit")
+            CourseApprovalKind.CertificateDownloaded -> Triple("certificateDownloaded", "Download the ${approval.module} certificate in the browser, then confirm.", "Downloaded")
+        }
+        return com.jagdeep.home.domain.amc.LiveApproval(approval.token, kind, approval.module.takeIf { approval.kind != CourseApprovalKind.StartAssessmentPass }, text, one("approve", label))
+    }
+
+    /**
+     * A phone decided the run's open approval: used only while that very decision is still open here, exactly as if it
+     * was made on this computer. Whichever side decides first wins.
+     */
+    private suspend fun approveFromPhone(request: com.jagdeep.home.domain.amc.LiveApprovalRequest) {
+        val runner = courseAutomation
+        val open = runner?.let { courseProgressMutex.withLock { liveApproval(it) } }
+        val refusal = when {
+            runner == null || request.clientId != runClientId -> "That run has ended"
+            open == null || open.token != request.token -> "Already decided on the computer"
+            open.choices.none { it.id == request.choice } -> "That choice isn't offered any more"
+            else -> null
+        }
+        runLog.event(RunLogSource.Routine, "approval.fromPhone", mapOf("kind" to open?.kind, "choice" to request.choice.substringBefore(':'), "accepted" to (refusal == null)))
+        if (refusal != null) { liveRuns.result(request.commandId, done = false, reason = refusal); return }
+        when (open!!.kind) {
+            "chooseProfile" -> confirmProgressProfile(request.token, request.choice.substringAfter(':'))
+            "retryAssessment" -> retryAssessment(request.token, automatic = request.choice == "retry")
+            "saveAnswer" -> confirmManualAnswer(request.token, save = request.choice == "save")
+            else -> approveAssessment(request.token)
+        }
+        liveRuns.result(request.commandId, done = true)
+        live.log(LiveSource.Routine) { "Your phone decided: ${open.choices.first { it.id == request.choice }.label}" }
+        runner?.let(::reportRun)
     }
 
     /**

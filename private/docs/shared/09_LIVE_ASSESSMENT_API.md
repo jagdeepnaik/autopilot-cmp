@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/09_LIVE_ASSESSMENT_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 4 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+Last checked: 4 December 2026 (approvals and answer counts added). Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
 While AutoPilot answers a Sagar Mein Yog assessment on a computer, the account that owns that computer can watch it live
 on its phones and answer the questions the Q&A bank doesn't have (owner decision, 2 December 2026). Off by default, a
@@ -85,7 +85,7 @@ when one needs the person, and can ask the computer to refresh a stopped run's c
 - `profileName` is encrypted at rest; `browser`, `module` and `detail` are stored as sent.
 
 `Command`: `{ "id", "runId", "kind", "status", "reason", "requestedAt", "settledAt" }`.
-- `kind` is `refresh`.
+- `kind` is `refresh` or `approve` ([Approvals](#approvals-and-answer-counts)).
 - `status` is `pending`, `done`, `refused` or `expired`.
 - `reason` is the computer's short words, or null.
 
@@ -106,7 +106,7 @@ when one needs the person, and can ask the computer to refresh a stopped run's c
     - `phase: "finished"` ends the run like `DELETE`; a later `PUT` opens it again with the same id.
     - `refreshAllowed` is stored as false whenever `phase` is `assessment`.
 - **Commands.**
-    - A run has at most one pending command.
+    - A run has at most one pending command of each kind.
     - A pending command older than 30 seconds is also expired on the next refresh or when its computer reconnects, so
       a restart of AMC never leaves one pending.
     - `TOO_SOON` counts from the run's last refresh command, whatever became of it.
@@ -114,6 +114,44 @@ when one needs the person, and can ask the computer to refresh a stopped run's c
 - More than 10 open runs on one computer get `429 TOO_MANY_RUNS`. `runKey` is 1 to 100 characters; a command's
   `reason` is at most 200.
 - Runs are deleted 7 days after their last change, with their commands.
+
+## Approvals and answer counts
+
+Added on 4 December 2026 (owner request): every approval a run waits for, from the start of a course to its end, can be
+given from a phone, and the phones and the computer show where the run's answers came from. Both are optional fields of
+`Run`; a computer that doesn't send them is unchanged.
+
+`Run` gains two fields, sent by the computer in its `PUT` and stored as sent (JSON):
+
+- `approval`: null, or what the run is waiting for the person to decide:
+  `{ "token", "kind", "module", "text", "choices": [{ "id", "label" }] }`.
+    - `token` (1 to 200 characters) names this one decision; a new decision has a new token.
+    - `kind` is `startAssessments` (begin the round of assessments after the videos), `startAssessment` (one module's
+      attempt), `submitAssessment`, `retryAssessment` (after a fail), `certificateDownloaded`, `saveAnswer` (an answer
+      picked in the browser) or `chooseProfile` (which saved profile the signed-in person is).
+    - `module` is null or at most 200 characters; `text` is the question put to the person, at most 500.
+    - `choices` are 1 to 10, in the order shown; `id` 1 to 100 characters, different from each other; `label` 1 to 100.
+- `answers`: null, or `{ "assessment", "learned" }`.
+    - `assessment` is null, or the open assessment's answers so far: `{ "module", "total", "bank", "phone",
+      "browser" }`. `total` is the number of questions (null when unknown); the others count the questions answered
+      from the Q&A bank, from a phone, and in the browser. Whole numbers 0 to 500.
+    - `learned` lists the answers this run saved to its Q&A bank, by where they came from: at most 50 of
+      `{ "source", "from", "count" }`. `source` is `quiz` (a chapter quiz's feedback), `assessment` (an assessment's
+      review after a fail), `phone` or `browser`; `from` names the quiz or assessment (1 to 200 characters); `count` is
+      1 to 5,000.
+
+`Command` gains `token` and `choice` (null for `refresh`). `kind` is now `refresh` or `approve`.
+
+| Route | Who | Body | Answer |
+| --- | --- | --- | --- |
+| `POST /live/runs/:id/approve` | a phone | `{ "token", "choice" }` | `202 { "command" }` with `kind: "approve"`. `409 RUN_ENDED`; `409 APPROVAL_CHANGED` when the run's `approval` is null, has another token, or has no choice with that `id`; `409 COMMAND_PENDING` while another `approve` for the run is pending with a different token or choice. The same pending one is answered again |
+
+- **A run has at most one pending command of each kind**, so a refresh never blocks an approval.
+- The computer checks again before acting: it refuses (`reason`, for example "Already decided on the computer") when the
+  decision is no longer open, and answers `done` once it has acted. Whichever side decides first wins; the other side's
+  prompt closes with the run's next `PUT`.
+- A `refresh` command keeps its rules (`TOO_SOON`, `REFRESH_NOT_ALLOWED`); an `approve` has neither.
+- The computer sends a `PUT` within a second of an approval opening or closing, so the phones see it at once.
 
 ## Limits
 

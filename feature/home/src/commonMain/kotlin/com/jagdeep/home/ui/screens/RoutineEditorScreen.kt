@@ -173,10 +173,15 @@ fun RoutineEditorScreen(viewModel: RoutineEditorViewModel, onBack: () -> Unit) {
                     if (draft.answerAssessments) {
                         val modes = listOf(
                             Triple(com.jagdeep.home.domain.AssessmentMode.Manual, "Manual", "Start, answer, navigate questions and submit yourself in Chrome."),
-                            Triple(com.jagdeep.home.domain.AssessmentMode.Review, "Review approvals", "Start and answer using saved matches. Ask in a popup before final submission."),
-                            Triple(com.jagdeep.home.domain.AssessmentMode.Automatic, "Automatic", "Automatically start, answer and submit unfinished assessments. Videos first still asks once before the assessment pass. Unknown questions pause; failed retries need your choice."),
+                            Triple(com.jagdeep.home.domain.AssessmentMode.Review, "Review approvals", "Asks you before each assessment starts. Answers from the bank."),
+                            Triple(com.jagdeep.home.domain.AssessmentMode.Automatic, "Automatic", "Starts each assessment by itself. Answers from the bank. Never guesses: a question not in the bank waits for you. A retry after a fail always asks."),
                         )
                         ChoiceSetting("Assessment mode",draft.assessmentMode,modes) { mode -> update { it.copy(assessmentMode=mode) } }
+                        if (draft.assessmentMode != com.jagdeep.home.domain.AssessmentMode.Manual) ListItem(
+                            headlineContent = { Text("Submit automatically") },
+                            supportingContent = { Text("Submits at the end only when every answer came from the bank. If you or your phone answered any question, it asks first.") },
+                            trailingContent = { Switch(checked = draft.autoSubmit, onCheckedChange = { enabled -> update { it.copy(autoSubmit = enabled) } }) },
+                        )
                         // Manual mode leaves the whole assessment to the person in Chrome.
                         if (draft.assessmentMode != com.jagdeep.home.domain.AssessmentMode.Manual) ListItem(
                             headlineContent = { Text("Answer and monitor remotely") },

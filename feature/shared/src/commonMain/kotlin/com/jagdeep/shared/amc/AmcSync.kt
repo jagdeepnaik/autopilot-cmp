@@ -26,6 +26,12 @@ interface AmcSync {
     fun answersChanged()
 
     /**
+     * Syncs the Q&A files with AMC and waits for it, at most about half a minute: called before every routine (owner
+     * request, 4 December 2026). False when signed out, offline or AMC failed; the routine then uses the local files.
+     */
+    suspend fun syncBeforeRun(): Boolean = false
+
+    /**
      * Chooses a new password while the account must change its temporary one. Neither password is kept;
      * the new one must have at least [MIN_PASSWORD_LENGTH] characters.
      */

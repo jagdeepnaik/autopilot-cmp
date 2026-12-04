@@ -305,6 +305,19 @@ class QuestionAnswerSyncTest {
         assertEquals(0, store.pendingUploadCount())
     }
 
+    @Test fun given_a_confirmed_disagreeing_answer_already_uploaded_when_the_same_revision_arrives_again_then_amc_wins() = runBlocking {
+        val store = store(File(root, "smy.db"), oldSchemaFile("bundle.db"))
+        store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10)), "revision", 10)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Bundled?", listOf("A", "B"), "B", previousAnswer = "A")), reviewed = true, confirmed = true)
+        val sent = store.pendingUploads(10)!!.single()
+        assertTrue(store.markUploads(mapOf(sent.clientId to "conflict"), 1_000))
+        // AMC is the source of truth: once the correction has reached its review, AMC's answer is used again.
+        assertEquals(RemoteApplyResult(updated = 1), store.applyRemote(listOf(remote("e1", "Bundled?", listOf("A", "B"), listOf("A"), 10)), "revision", 10))
+        val entry = store.entries("bank-v1")!!.single { it.question == "Bundled?" }
+        assertEquals(listOf("A"), entry.answers)
+        assertEquals("compass", entry.source)
+    }
+
     @Test fun given_a_file_with_superseded_answers_from_an_earlier_version_when_opened_then_they_are_queued_once() = runBlocking {
         val installed = File(root, "smy.db")
         val bundle = oldSchemaFile("bundle.db")

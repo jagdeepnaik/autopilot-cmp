@@ -49,7 +49,7 @@ class SyncAndHelpScreensUiTest {
         setContent { AppTheme(darkTheme = false) { AmcSyncScreen(FakeSync(AmcSyncState(available = true)), onBack = {}) } }
         onNodeWithText("Not signed in").assertExists()
         onNodeWithText("Sync now").assertIsNotEnabled()
-        onNodeWithText("Nothing yet. Answers sync at start, after each saved answer and every 15 minutes.").assertExists()
+        onNodeWithText("Nothing yet. Answers sync at start, before each routine, after each saved answer, every 2 minutes while a routine runs and every 15 minutes otherwise.").assertExists()
     }
 
     @Test fun help_explains_each_browser_and_opens_the_extension_folder() = runDesktopComposeUiTest(1000, 1400) {
@@ -62,8 +62,9 @@ class SyncAndHelpScreensUiTest {
         onNodeWithText("Show extension folder").performClick()
         waitForIdle()
         assertEquals(1, opened)
-        listOf("Set up in Chrome", "Set up in Microsoft Edge", "Set up in Firefox", "After updating AutoPilot", "Troubleshooting")
+        listOf("Start here: set up once", "Add it to Chrome", "Edge", "Firefox", "After updating AutoPilot", "How a Sagar Mein Yog run works",
+            "Routine settings", "Approvals", "Your phone", "Troubleshooting")
             .forEach { onNodeWithText(it).performScrollTo().assertExists() }
-        onNodeWithText("Before a quiz or assessment is answered, a notice says the course comes to the front in 5 seconds.").performScrollTo().assertExists()
+        onNodeWithText("notice says the course comes to the front in 5 seconds", substring = true).performScrollTo().assertExists()
     }
 }

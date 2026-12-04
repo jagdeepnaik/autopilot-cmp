@@ -149,8 +149,8 @@ class CourseAssessmentTest {
     }
 
     @Test
-    fun `videos first pauses even in automatic mode then revisits only unfinished assessments after approval`() {
-        val runner = CourseAutomationSession("s",0,answerAssessments=true,assessmentMode=AssessmentMode.Automatic,learningOrder=LearningOrder.VideosFirst)
+    fun `videos first pauses in review mode then revisits only unfinished assessments after approval`() {
+        val runner = CourseAutomationSession("s",0,answerAssessments=true,assessmentMode=AssessmentMode.Review,learningOrder=LearningOrder.VideosFirst)
         runner.configureAnswers(bank)
         runner.configureProgress(CourseProgressSummary("user","User",1,listOf(
             com.jagdeep.persistence.room.learning.LearningRecord("user","passed","Passed module","assessment","Course Assessment","passed",90.0,observedAt=1),
@@ -172,6 +172,36 @@ class CourseAssessmentTest {
         assertEquals(token,runner.approval?.token)
         runner.approveAssessment(token)
         runner.read(dashboard,7000)
+        assertEquals("pending",runner.action?.element,"A saved pass must not be revisited for assessment")
+        runner.acknowledge(runner.action!!.request,true)
+        runner.read(done,8000); runner.read(done,10000)
+        // Review mode also asks before the module's own attempt.
+        assertEquals(CourseApprovalKind.StartAssessment,runner.approval?.kind)
+        runner.approveAssessment(runner.approval!!.token)
+        runner.read(done,12000)
+        assertEquals("assessmentOpen",runner.action?.kind)
+        assertEquals("assessment",runner.action?.element)
+    }
+
+    @Test
+    fun `videos first in automatic mode begins the assessments without asking`() {
+        val runner = CourseAutomationSession("s",0,answerAssessments=true,assessmentMode=AssessmentMode.Automatic,learningOrder=LearningOrder.VideosFirst)
+        runner.configureAnswers(bank)
+        runner.configureProgress(CourseProgressSummary("user","User",1,listOf(
+            com.jagdeep.persistence.room.learning.LearningRecord("user","passed","Passed module","assessment","Course Assessment","passed",90.0,observedAt=1),
+            com.jagdeep.persistence.room.learning.LearningRecord("user","passed-videos","Passed module","module-videos","All module videos","completed",details="/dashboard/courses/passed",observedAt=1))))
+        val done = page(home,CourseElement("module",tag="a",href=course,label="Wellness"),CourseElement("done",label="Rewatch video",context="Part:1 Completed"),CourseElement("assessment",label="Assessment"))
+        runner.read(done,0); runner.read(done,2000)
+        assertEquals("home",runner.action?.element)
+        runner.acknowledge(runner.action!!.request,true)
+        val dashboard = CourseSnapshot("s","dash","/dashboard",elements=listOf(
+            CourseElement("passed",tag="a",href="/dashboard/courses/passed",courseTitle="Passed module",context="Passed module Completed Min. Pass 75% Duration 20min"),
+            CourseElement("pending",tag="a",href=course,courseTitle="Wellness",context="Wellness In Progress Min. Pass 75% Duration 20min")))
+        runner.read(dashboard,3000); runner.read(dashboard,5000)
+        // Automatic mode asks nothing before the round of assessments (owner request, 4 December 2026).
+        assertNull(runner.approval)
+        if (runner.action == null) runner.read(dashboard,7000)
+        assertNull(runner.approval)
         assertEquals("pending",runner.action?.element,"A saved pass must not be revisited for assessment")
         runner.acknowledge(runner.action!!.request,true)
         runner.read(done,8000); runner.read(done,10000)
@@ -328,6 +358,43 @@ class CourseAssessmentTest {
         assertNull(manual.attention)
         val routine = CourseAutomationRoutine(id = "r", name = "Course", answerAssessments = true, assessmentMode = AssessmentMode.Automatic)
         assertEquals(AssessmentMode.Automatic, (routine.toDraft().toRoutine("r") as CourseAutomationRoutine).assessmentMode)
+    }
+
+    @Test
+    fun `submit automatically is its own setting and only for answers all from the bank`() {
+        fun started(autoSubmit: Boolean?, mode: AssessmentMode = AssessmentMode.Automatic): CourseAutomationSession {
+            val runner = CourseAutomationSession("s", 0, answerAssessments = true, assessmentMode = mode, autoSubmit = autoSubmit)
+            runner.configureAnswers(bank)
+            val snapshot = page(CourseElement("rewatch", label = "Rewatch video", context = "Part:1 Completed"), CourseElement("assessment", label = "Assessment"))
+            runner.read(snapshot, 0)
+            runner.read(snapshot, 2000)
+            runner.approval?.let { runner.approveAssessment(it.token); runner.read(snapshot, 2000) }
+            runner.action?.let { runner.acknowledge(it.request, true, 2000) }
+            return runner
+        }
+        val selected = q.copy(options = q.options.map { it.copy(selected = it.id == "b") })
+        val fromBank = page(submit, assessment = CourseAssessment("Wellness", listOf(selected), submit = "submit", totalQuestions = 1))
+        // Off: Automatic mode still asks before submitting.
+        val off = started(autoSubmit = false)
+        off.read(fromBank, 3000)
+        assertEquals(CourseApprovalKind.SubmitAssessment, off.approval?.kind)
+        // On in Review mode: asks before starting, but submits by itself when every answer came from the bank.
+        val review = started(autoSubmit = true, mode = AssessmentMode.Review)
+        review.read(fromBank, 3000)
+        assertNull(review.approval)
+        assertEquals("assessmentSubmit", review.action?.kind)
+        // On, but one answer was picked in Chrome: it asks.
+        val unknown = q.copy(text = "New question?", options = q.options.map { it.copy(selected = it.id == "b") })
+        val mixed = started(autoSubmit = true)
+        val page = page(submit, assessment = CourseAssessment("Wellness", listOf(unknown), submit = "submit", totalQuestions = 1))
+        mixed.read(page, 3000)
+        assertTrue(mixed.acceptManualAnswer(mixed.manualAnswer!!.token))
+        mixed.read(page, 4000)
+        assertEquals(CourseApprovalKind.SubmitAssessment, mixed.approval?.kind)
+        assertTrue(mixed.detail.contains("didn't come from the bank"))
+        // A routine saved before the setting keeps what its mode did.
+        assertTrue(CourseAutomationRoutine("r", "Course", assessmentMode = AssessmentMode.Automatic).submitsAutomatically)
+        assertFalse(CourseAutomationRoutine("r", "Course", assessmentMode = AssessmentMode.Review).submitsAutomatically)
     }
 
     @Test

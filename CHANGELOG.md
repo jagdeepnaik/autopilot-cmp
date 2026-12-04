@@ -5,6 +5,23 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Answers come from AMC first:** every routine syncs its answers with AMC before it starts (at most half a minute;
+  offline, it carries on with this computer's answers), every two minutes while a routine runs, and passes new answers
+  to running routines at once. AMC's answer always replaces the local one once your correction has reached AMC.
+- **Submit automatically:** a new Sagar Mein Yog setting. It submits an assessment only when every answer came from the
+  saved answers; if you or your phone answered any question, it asks first. Routines saved before keep what they did.
+- **Automatic mode no longer asks before the assessments** after "Videos first". A retry after a fail still asks.
+- **An answer picked in the browser is saved by itself** and sent to AMC, with no Save prompt. It asks only if saving
+  fails.
+- **Approvals from your phone:** begin the assessments, start or submit one, retry, certificate downloaded, save an
+  answer and which profile is signed in can all be decided on the phone or the computer; the first decision counts.
+- **Where answers came from:** the phone and the running screen show the open assessment's answers (saved answers,
+  phone, browser) and how many answers the run learned from each quiz or assessment.
+- **New Live screen on the phone:** one card per routine with who, module, progress, what it needs and its answers.
+  The desktop running screen groups the answers and the routine's settings.
+- **Help rewritten in plain words:** first-time setup, how a run works, the routine settings, approvals and the phone.
+- **Needs AMC with phone approvals** (live API "Approvals and answer counts").
+
 ## [1.18.0] - 2026-12-04
 
 - **After updating:** reload AutoPilot Page Helper (now 1.19.2) in every Chrome profile, from chrome://extensions. Help

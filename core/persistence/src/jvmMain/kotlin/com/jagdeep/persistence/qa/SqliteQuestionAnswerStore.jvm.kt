@@ -424,10 +424,10 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
         db.prepare("UPDATE qa_questions SET compass_entry_id=?,compass_revision=? WHERE id=?").use { row ->
             row.bindText(1, entry.entryId); row.bindLong(2, entry.revision); row.bindLong(3, existing); row.step()
         }
-        // The user confirmed a different answer after this entry was applied: it stays in use until the admin
-        // changes the entry again (a newer revision).
+        // AMC is the source of truth (owner request, 4 December 2026): its answer replaces the local one. Only an answer
+        // the user confirmed after this entry and not yet uploaded stays, until it has reached AMC's review.
         val applied = amcRevision(db, entry.bankName, entry.module, entry.questionKey)
-        if (applied != null && entry.revision <= applied && hasConfirmedLearned(db, existing)) {
+        if (applied != null && entry.revision <= applied && hasUnsentConfirmed(db, existing)) {
             return result.copy(skipped = result.skipped + 1, removed = result.removed + removed)
         }
         // Bundled, learned and earlier remote answers all give way; a learned answer removed here is never uploaded.
@@ -470,8 +470,8 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
             row.bindText(1, bankName); row.bindText(2, module); row.bindText(3, questionKey); if (row.step()) row.longOrNull(0) else null
         }
 
-    private fun hasConfirmedLearned(db: SQLiteConnection, questionId: Long): Boolean =
-        db.prepare("SELECT 1 FROM qa_answers WHERE question_id=? AND source='learned' AND confirmed_at IS NOT NULL LIMIT 1").use { row -> row.bindLong(1, questionId); row.step() }
+    private fun hasUnsentConfirmed(db: SQLiteConnection, questionId: Long): Boolean =
+        db.prepare("SELECT 1 FROM qa_answers WHERE question_id=? AND source='learned' AND confirmed_at IS NOT NULL AND submit_status IS NULL LIMIT 1").use { row -> row.bindLong(1, questionId); row.step() }
 
     private fun recordAmcOwned(db: SQLiteConnection, entry: RemoteQuestionAnswer) {
         db.prepare("INSERT OR REPLACE INTO qa_authoritative(bank_name,module,question_key,entry_id,revision) VALUES (?,?,?,?,?)").use { row ->

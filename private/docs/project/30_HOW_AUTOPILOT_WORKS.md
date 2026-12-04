@@ -1062,11 +1062,25 @@ expected to work until a real Windows 10 PC confirms it.
 
 ## Assessment modes and learning order
 
-Sagar Mein Yog stores assessment mode and learning order separately. With **Videos first**, the routine waits for a single confirmation after all available videos are complete before beginning the assessment pass, including in Automatic mode. Select **Assessment after each module** to handle assessments as each module's videos finish.
+Sagar Mein Yog stores assessment mode, learning order and **Submit automatically** separately. With **Videos first**, Review approvals waits for a single confirmation after all available videos are complete before beginning the assessment pass; Automatic begins it by itself (owner request, 4 December 2026). Select **Assessment after each module** to handle assessments as each module's videos finish.
 
-- **Automatic:** starts, answers saved exact matches, and submits unfinished assessments. A saved unsubmitted status does not by itself add a start approval. Unknown answers pause for help. A failed assessment still requires an explicit retry choice.
-- **Review approvals:** saved answers are available, but starts and submissions require approval.
+- **Automatic:** starts and answers saved exact matches. A saved unsubmitted status does not by itself add a start approval. Unknown answers pause for help. A failed assessment still requires an explicit retry choice.
+- **Review approvals:** saved answers are available, but starts require approval.
 - **Manual:** approved starts work without an answer-bank match; the user supplies answers and approves submission.
+- **Submit automatically** (`CourseAutomationRoutine.autoSubmit`; owner request, 4 December 2026): Review and Automatic submit without asking only when every answer of the attempt came from the bank (`outsideBank` in `CourseAutomationSession` is empty for the module) and every answer was seen selected. An answer from a phone or picked in Chrome makes it ask. A routine saved before the setting (`autoSubmit` null) keeps what its mode did: Automatic submitted, Review asked.
+- **An answer picked in Chrome** is saved at once (`PageController.autoSavedManualAnswer`) and queued for AMC; the Save prompt stays only when saving fails.
+
+### Answers from AMC first
+
+Owner request, 4 December 2026: AMC is the source of truth for answers.
+
+- **Before every routine** `PageController.syncAnswersFirst` calls `AmcSync.syncBeforeRun` (at most 30 seconds). Sagar Mein Yog answers no quiz or assessment until it ends (`answersChecking`); offline or failed, the run carries on with the local files.
+- **While a browser routine runs** the answers sync every 2 minutes (`AppServices`), and every download is announced on `AnswerBankChanges.downloadedFromAmc`, so running routines read their bank again at once.
+- **AMC wins** (`SqliteQuestionAnswerStore.applyOne`): AMC's answer replaces the local one, except an answer confirmed here and not yet uploaded, which stays until it has reached AMC's review.
+
+### Approvals and answer counts on the phone
+
+Contract [09](../shared/09_LIVE_ASSESSMENT_API.md#approvals-and-answer-counts). `PageController.liveApproval` turns the open decision (profile choice, retry, save answer, begin assessments, start, submit, certificate) into the run's `approval`; `approveFromPhone` acts on a phone's `approve` command only while that same decision is open, through the same functions as the computer's buttons, and answers `done` or `refused`. `answerCounts` sends the open assessment's answers by source (`CourseAutomationSession.assessmentCount`) and what the run learned, by quiz or assessment (`learnedCounts`). The phone's Live screen shows one card per run with these; the desktop running screen shows them under **Answers**.
 
 ### Answer and monitor remotely
 

@@ -96,6 +96,9 @@ class AmcSyncEngine(
     override val state: StateFlow<AmcSyncState> = mutableState.asStateFlow()
 
     private val syncRequests = Channel<Unit>(Channel.CONFLATED)
+    /** Routines waiting for the next sync to finish ([syncBeforeRun]); told whether it succeeded. */
+    private val syncWaiters = mutableListOf<kotlinx.coroutines.CompletableDeferred<Boolean>>()
+    private val syncWaitersLock = Mutex()
     private val tokenMutex = Mutex()
     private var accessToken: String? = null
     private var accessExpiresAt = 0L
@@ -117,9 +120,12 @@ class AmcSyncEngine(
         started = true
         scope.launch {
             for (request in syncRequests) {
+                val waiting = syncWaitersLock.withLock { syncWaiters.toList().also { syncWaiters.clear() } }
                 val job = scope.launch { syncOnce() }
                 currentSync = job
                 job.join()
+                val synced = state.value.lastOutcome == AmcSyncOutcome.Synced && !job.isCancelled
+                waiting.forEach { it.complete(synced) }
             }
         }
         checkEveryMillis?.let { every ->
@@ -433,6 +439,16 @@ class AmcSyncEngine(
     private fun AmcCredentials.account() = AmcAccount(userName, role, canReviewQa, userId)
 
     override fun syncNow() { syncRequests.trySend(Unit) }
+
+    override suspend fun syncBeforeRun(): Boolean {
+        if (state.value.account == null || runCatching { credentials.data.first() }.getOrNull() == null) return false
+        val done = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        syncWaitersLock.withLock { syncWaiters += done }
+        syncNow()
+        val synced = kotlinx.coroutines.withTimeoutOrNull(SYNC_BEFORE_RUN_MILLIS) { done.await() } ?: false
+        syncWaitersLock.withLock { syncWaiters -= done }
+        return synced
+    }
 
     /** Adds one exchange to [AmcSyncState.history] for the AMC sync section. */
     private fun record(what: String, result: String, ok: Boolean = true) {
@@ -883,6 +899,8 @@ class AmcSyncEngine(
     private class StorageProblem : Exception()
 
     private companion object {
+        /** The longest a routine waits for its sync before starting with the local files. */
+        const val SYNC_BEFORE_RUN_MILLIS = 30_000L
         /** How long a burst of SMY progress saves is gathered before it is sent. */
         const val SMY_SEND_AFTER_MILLIS = 1_000L
         /** Exchanges kept for the AMC sync section. */

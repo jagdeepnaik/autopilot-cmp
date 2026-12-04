@@ -18,8 +18,15 @@ data class CourseAutomationRoutine(
     val autoDownloadCertificates: Boolean = false,
     /** Shows assessments live on the account's phones, which answer the questions the bank doesn't have. */
     val remoteAssist: Boolean = false,
+    /**
+     * Submits an assessment without asking, but only when every answer in that attempt came from the Q&A bank (owner
+     * request, 4 December 2026). Null in a routine saved before the setting: as its [assessmentMode] did (Automatic
+     * submitted by itself).
+     */
+    val autoSubmit: Boolean? = null,
 ) : Routine {
     override val kind: RoutineKind get() = RoutineKind.CourseAutomation
+    val submitsAutomatically: Boolean get() = autoSubmit ?: (assessmentMode == AssessmentMode.Automatic)
 }
 
 @Serializable
@@ -113,7 +120,10 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     private val answerBankName: String = com.jagdeep.shared.answers.DEFAULT_ANSWER_BANK,
     private val answerQuizzes: Boolean = true,
     private val autoDownloadCertificates: Boolean = false,
-    private val remoteAssist: Boolean = false) {
+    private val remoteAssist: Boolean = false,
+    /** Submit without asking when every answer of the attempt came from the bank; null: as [assessmentMode] says. */
+    autoSubmit: Boolean? = null) {
+    private val submitsAutomatically = autoSubmit ?: (assessmentMode == AssessmentMode.Automatic)
     var progressCheckpoint = 0; private set
     var currentModule: String? = null; private set
     private val moduleTitles = mutableMapOf<String, String>()
@@ -199,6 +209,12 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     private val manualAnswers = mutableMapOf<String, Pair<String, CourseAnswer>>()
     private val automaticAnswerKeys = mutableSetOf<String>()
     private val manualAnswerKeys = mutableSetOf<String>()
+    /** Modules whose current attempt has an answer that didn't come from the bank (a phone's, or one picked in Chrome). */
+    private val outsideBank = mutableSetOf<String>()
+    private fun answeredOutsideBank(module: String, question: String) {
+        manualAnswerKeys += "${CourseAnswerBank.normalize(module)}:${CourseAnswerBank.normalize(question)}"
+        outsideBank += CourseAnswerBank.normalize(module)
+    }
     fun configureAnswers(bank: CourseAnswerBank?) { persistedAnswerBank = bank; answerBank = bank }
 
     /**
@@ -209,6 +225,9 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         persistedAnswerBank = bank
         if (!combineAnswers()) answerBank = bank
     }
+
+    /** True while the run's first sync with AMC is under way: no assessment or quiz is answered until it ends. */
+    var answersChecking = false
 
     /** Told of every answer lookup (hit or miss), for the run log; never changes a decision. */
     var onAnswerLookup: ((question: CourseQuestion, found: Boolean) -> Unit)? = null
@@ -276,6 +295,8 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         manualAnswers["remote:$key"] = question.module to CourseAnswer(question.text, question.options, option)
         if (!combineAnswers()) return false
         remoteAnswerKeys += key
+        outsideBank += CourseAnswerBank.normalize(question.module)
+        phoneAnswerKeys += "${CourseAnswerBank.normalize(question.module)}:${CourseAnswerBank.normalize(question.text)}"
         remoteQuestion = null
         attention = null
         detail = "Answered on your phone. Selecting it."
@@ -313,7 +334,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
 
     fun acceptManualAnswer(token: String, savedBank: CourseAnswerBank? = null): Boolean {
         val request = manualAnswer?.takeIf { it.token == token } ?: return false
-        manualAnswerKeys += "${CourseAnswerBank.normalize(request.module)}:${CourseAnswerBank.normalize(request.question)}"
+        answeredOutsideBank(request.module, request.question)
         val row = CourseAnswer(request.question, request.options, request.answer)
         if (savedBank != null) persistedAnswerBank = savedBank
         manualAnswers[token] = request.module to row
@@ -321,6 +342,18 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
         manualAnswer = null
         attention = null
         return true
+    }
+
+    /** Questions a phone answered, as "module:question". */
+    private val phoneAnswerKeys = mutableSetOf<String>()
+
+    /** The open assessment's answers so far by where they came from, for the phones and this computer. */
+    internal fun assessmentCount(module: String, total: Int?): com.jagdeep.home.domain.amc.LiveAssessmentCount {
+        val prefix = "${CourseAnswerBank.normalize(module)}:"
+        val phone = phoneAnswerKeys.count { it.startsWith(prefix) }
+        return com.jagdeep.home.domain.amc.LiveAssessmentCount(module, total,
+            bank = automaticAnswerKeys.count { it.startsWith(prefix) && it !in manualAnswerKeys && it !in phoneAnswerKeys },
+            phone = phone, browser = manualAnswerKeys.count { it.startsWith(prefix) && it !in phoneAnswerKeys })
     }
 
     internal fun answerStats(module: String): AssessmentAnswerStats {
@@ -343,21 +376,27 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     private val approvedStarts = mutableSetOf<String>()
     private val explicitlyStartedAssessments = mutableSetOf<String>()
     private var approvedSubmission: String? = null
+    /** Begins the round of assessments after the videos: the dashboard is read again for unfinished ones. */
+    private fun beginAssessmentPass() {
+        waitingForAssessmentPass = false
+        assessmentPass = true
+        rewindDashboard = true
+        completedCourses.removeAll { it !in passedAssessments }
+        completedCards.clear()
+        finishedDashboardPages.clear()
+        attempted.clear()
+        blockedPath = null
+        blockedDocument = null
+        lastPath = null
+        currentModule = null
+        detail = "Finding unfinished assessments."
+    }
+
     fun approveAssessment(token: String) {
         val request = approval?.takeIf { it.token == token } ?: return
         if (request.kind == CourseApprovalKind.StartAssessmentPass) {
             if (!waitingForAssessmentPass) return
-            waitingForAssessmentPass = false
-            assessmentPass = true
-            rewindDashboard = true
-            completedCourses.removeAll { it !in passedAssessments }
-            completedCards.clear()
-            finishedDashboardPages.clear()
-            attempted.clear()
-            blockedPath = null
-            blockedDocument = null
-            lastPath = null
-            currentModule = null
+            beginAssessmentPass()
             detail = "Approved. Finding unfinished assessments."
         } else if (request.kind == CourseApprovalKind.StartAssessment) approvedStarts.add(coursePath ?: return)
         else if (request.kind == CourseApprovalKind.CertificateDownloaded) {
@@ -618,6 +657,8 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
 
     fun read(snapshot: CourseSnapshot, now: Long) {
         if (snapshot.session != session || !snapshot.ready) return
+        // Automatic mode begins the round of assessments by itself (owner request, 4 December 2026).
+        if (waitingForAssessmentPass && assessmentMode == AssessmentMode.Automatic) beginAssessmentPass()
         if (waitingForAssessmentPass) {
             approval = CourseApprovalRequest("$session:assessment-pass", CourseApprovalKind.StartAssessmentPass, "Unfinished module assessments")
             detail = "All videos done. Confirm to start the assessments."
@@ -721,13 +762,16 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             pendingAt = now
             detail = message
         }
-        fun requireApproval(kind: CourseApprovalKind, module: String, signature: String): Boolean {
+        fun requireApproval(kind: CourseApprovalKind, module: String, signature: String, allConfirmed: Boolean = true): Boolean {
             val failedRetry = kind == CourseApprovalKind.StartAssessment && CourseAnswerBank.normalize(module) in savedFailedTitles
+            val fromBankOnly = CourseAnswerBank.normalize(module) !in outsideBank
             // Automatic mode may start a normal assessment without a prompt. Review mode must
             // pause before every new module attempt; a failed retry is always explicit in every
-            // mode because it consumes another attempt.
-            if (kind == CourseApprovalKind.StartAssessment && assessmentMode == AssessmentMode.Automatic && !failedRetry) return true
-            if (assessmentMode == AssessmentMode.Automatic && !failedRetry) return true
+            // mode because it consumes another attempt. Submitting without asking is its own setting, and only when
+            // every answer of the attempt came from the bank and was seen selected (owner request, 4 December 2026).
+            if (kind == CourseApprovalKind.SubmitAssessment) {
+                if (submitsAutomatically && fromBankOnly && allConfirmed) return true
+            } else if (assessmentMode == AssessmentMode.Automatic && !failedRetry) return true
             val token = "$pageId:$kind:$signature"
             if (kind == CourseApprovalKind.StartAssessment && path in approvedStarts) return true
             if (kind == CourseApprovalKind.SubmitAssessment && approvedSubmission == token) return true
@@ -736,11 +780,14 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 if (path in videoFinishedCourses) "Videos done. Approve the $module assessment."
                 else "Approve the $module assessment. Videos may be unfinished."
             }
+                else if (!fromBankOnly) "Some answers didn't come from the bank. Review $module and approve submission."
                 else "All answers matched. Review $module and approve submission."
             return false
         }
         if (view == CourseView.Assessment) {
             if (!snapshot.top) return
+            // The run's first sync with AMC comes first, so an assessment or quiz uses the latest answers.
+            if (answersChecking) { detail = "Checking answers with AMC first."; return }
             val isQuiz = snapshot.assessment?.quiz == true
             val answerThisPage = if (isQuiz) answerQuizzes else answerAssessments
             if (isQuiz && snapshot.assessment?.result != null) {
@@ -838,6 +885,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     assessmentCourse = path
                     assessmentEpochs[path] = (assessmentEpochs[path] ?: 0) + 1
                     retryStartedAt = now
+                    outsideBank -= CourseAnswerBank.normalize(assessment.module)
                     issue(retry, "assessmentRetry", "Starting the approved retry.")
                     return
                 }
@@ -863,7 +911,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     unknownQuestion = attention!! to unknown.text
                     val selected = unknown.options.singleOrNull { it.selected && it.visible && it.enabled }
                     if (selected != null && unknown.options.map { CourseAnswerBank.optionText(it.text) }.distinct().size == unknown.options.size) {
-                        manualAnswerKeys += "${CourseAnswerBank.normalize(assessment.module)}:${CourseAnswerBank.normalize(unknown.text)}"
+                        answeredOutsideBank(assessment.module, unknown.text)
                         manualAnswer = ManualAnswerRequest("$attention:${CourseAnswerBank.optionText(selected.text)}", assessment.module, unknown.text,
                             unknown.options.map { it.text }, selected.text, persistedAnswerBank?.entry(assessment.module, unknown)?.answer)
                     }
@@ -910,6 +958,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 if (start != null) {
                     assessmentCourse = path
                     explicitlyStartedAssessments.add(path)
+                    if (!isQuiz) outsideBank -= CourseAnswerBank.normalize(module)
                     issue(start, "assessmentStart", if (isQuiz) "Starting the chapter quiz." else "Starting the module assessment.")
                 } else detail = if (isQuiz) "Waiting for the Start Quiz button." else "Waiting for the Start Assessment button."
                 return
@@ -1023,7 +1072,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 unknownQuestion = attention!! to unknown.text
                 val selected = unknown.options.singleOrNull { it.selected && it.visible && it.enabled }
                 if (selected != null && unknown.options.map { CourseAnswerBank.optionText(it.text) }.distinct().size == unknown.options.size) {
-                    manualAnswerKeys += "${CourseAnswerBank.normalize(assessment.module)}:${CourseAnswerBank.normalize(unknown.text)}"
+                    answeredOutsideBank(assessment.module, unknown.text)
                     manualAnswer = ManualAnswerRequest("$attention:${CourseAnswerBank.optionText(selected.text)}", assessment.module, unknown.text, unknown.options.map { it.text }, selected.text,
                         persistedAnswerBank?.entry(assessment.module, unknown)?.answer)
                 }
@@ -1064,7 +1113,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 detail = "Paused: not all answers are confirmed."; return
             }
             if (submit != null) {
-                if (!isQuiz && !requireApproval(CourseApprovalKind.SubmitAssessment, assessment.module, confirmed.entries.sortedBy { it.key }.joinToString() + assessment.questions.toString())) return
+                if (!isQuiz && !requireApproval(CourseApprovalKind.SubmitAssessment, assessment.module, confirmed.entries.sortedBy { it.key }.joinToString() + assessment.questions.toString(), allQuestionsConfirmed)) return
                 submittedAssessments.add(path)
                 approvedSubmission = null
                 issue(submit, "assessmentSubmit", "Submitting the assessment.")
@@ -1414,6 +1463,8 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 }
                 if (learningOrder == LearningOrder.VideosFirst && answerAssessments && !assessmentPass && videoFinishedCourses.any { it !in passedAssessments }) {
                     waitingForAssessmentPass = true
+                    // Automatic mode begins the round by itself (owner request, 4 December 2026).
+                    if (assessmentMode == AssessmentMode.Automatic) { beginAssessmentPass(); return }
                     approval = CourseApprovalRequest("$session:assessment-pass", CourseApprovalKind.StartAssessmentPass, "Unfinished module assessments")
                     detail = if (isSmyCatalogueActive) "All 10 module videos done. Confirm to start the assessments."
                         else "All videos done. Confirm to start the assessments."

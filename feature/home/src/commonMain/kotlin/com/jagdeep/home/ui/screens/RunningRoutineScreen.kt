@@ -75,6 +75,7 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                     page.context.lesson?.let { Detail("Lesson",it) }
                     (page.manualAnswer?.question ?: page.context.question)?.let { Detail("Question",it) }
                 }
+                if(page is PageActivity.Automation) page.answers?.let { AnswerSources(it) }
                 if(page is PageActivity.Automation) QuizLog(page.quizLog)
                 if(page is PageActivity.Dgs) {
                     RunSection("DGS study progress")
@@ -133,18 +134,18 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                 if(page is PageActivity.Automation && page.modules.isNotEmpty()) {
                     CourseModuleProgress(page.modules, page.moduleAction, viewModel::runCourseModule, viewModel::stopCourseModule)
                 }
-                routine?.let { Detail("Routine type",it.kind.label) }
                 if(page is PageActivity.Automation) {
-                    page.liveStatus?.let { Detail("Remote monitoring", it) }
-                    Detail("Learning order",if(page.routine.learningOrder==LearningOrder.VideosFirst) "All videos first; confirm before assessments" else "Assessment after each module")
-                    Detail("Assessment mode",if(!page.routine.answerAssessments) "Manual outside the routine" else when(page.routine.assessmentMode) {
-                        AssessmentMode.Manual -> "Fully manual in Chrome"
-                        AssessmentMode.Review -> "Automatic answers; confirm final submission"
-                        AssessmentMode.Automatic -> "Automatic; unknown answers pause for help"
+                    RunSection("Settings")
+                    page.liveStatus?.let { Detail("Phone", it) }
+                    Detail("Order",if(page.routine.learningOrder==LearningOrder.VideosFirst) "All videos first, then assessments" else "Assessment after each module")
+                    Detail("Assessments",if(!page.routine.answerAssessments) "Off: you do them" else when(page.routine.assessmentMode) {
+                        AssessmentMode.Manual -> "Manual: you do them in Chrome"
+                        AssessmentMode.Review -> "Asks before each start"
+                        AssessmentMode.Automatic -> "Starts by itself"
                     })
-                    Text("The course tab can stay in the background. Come back here when asked.",
-                        Modifier.padding(horizontal=16.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                    if(page.routine.answerAssessments && page.routine.assessmentMode != AssessmentMode.Manual)
+                        Detail("Submit",if(page.routine.submitsAutomatically) "By itself when every answer is from the bank" else "Asks you")
+                } else routine?.let { Detail("Routine type",it.kind.label) }
             } else {
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Text("Run finished",style=MaterialTheme.typography.headlineMedium)
@@ -168,6 +169,25 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                     Text("Back keeps it running.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+        }
+    }
+}
+
+/** Where this run's answers came from (owner request, 4 December 2026): the open assessment's, and what it learned. */
+@Composable
+private fun AnswerSources(answers: com.jagdeep.home.domain.amc.LiveAnswerCounts) {
+    val open = answers.assessment
+    if (open == null && answers.learned.isEmpty()) return
+    RunSection("Answers")
+    open?.let {
+        val answered = it.bank + it.phone + it.browser
+        Detail("This assessment", (it.total?.let { total -> "$answered of $total" } ?: "$answered") +
+            " · ${it.bank} bank" + (if (it.phone > 0) " · ${it.phone} phone" else "") + (if (it.browser > 0) " · ${it.browser} browser" else ""))
+    }
+    if (answers.learned.isNotEmpty()) {
+        Detail("Learned this run", answers.learned.sumOf { it.count }.toString())
+        answers.learned.forEach { one ->
+            Detail(when (one.source) { "quiz" -> "Quiz"; "assessment" -> "Assessment review"; "phone" -> "Phone"; else -> "Browser" }, "${one.count} · ${one.from}")
         }
     }
 }

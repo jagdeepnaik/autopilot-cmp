@@ -69,15 +69,40 @@ data class LiveRun(
     val refreshAllowed: Boolean = false,
     val movedAt: String? = null,
     val endedAt: String? = null,
+    /** What the run waits for the person to decide; decided here or on the computer, whichever is first. */
+    val approval: LiveRunApproval? = null,
+    /** Where the run's answers came from. */
+    val answers: LiveRunAnswers? = null,
 ) {
     val ended: Boolean get() = endedAt != null || phase == "finished"
     /** The run needs the person, stopped moving or failed: worth a notification. */
     val needsAttention: Boolean get() = !ended && phase in setOf("needsYou", "stalled", "failed")
 }
 
-/** A refresh asked from a phone, and what the computer did with it. */
 @Serializable
-data class LiveCommand(val id: String, val runId: String, val kind: String = "refresh", val status: String = "pending", val reason: String? = null)
+data class LiveRunApproval(val token: String, val kind: String = "", val module: String? = null, val text: String = "",
+    val choices: List<LiveRunChoice> = emptyList())
+
+@Serializable
+data class LiveRunChoice(val id: String, val label: String = "")
+
+@Serializable
+data class LiveRunAnswers(val assessment: LiveRunAssessment? = null, val learned: List<LiveRunLearned> = emptyList())
+
+/** The open assessment's answers so far: from the bank, a phone, or picked in the browser. */
+@Serializable
+data class LiveRunAssessment(val module: String? = null, val total: Int? = null, val bank: Int = 0, val phone: Int = 0, val browser: Int = 0) {
+    val answered: Int get() = bank + phone + browser
+}
+
+/** Answers the run saved to its bank: [source] `quiz`, `assessment`, `phone` or `browser`; [from] the quiz or assessment. */
+@Serializable
+data class LiveRunLearned(val source: String = "", val from: String = "", val count: Int = 0)
+
+/** A refresh or an approval asked from a phone, and what the computer did with it. */
+@Serializable
+data class LiveCommand(val id: String, val runId: String, val kind: String = "refresh", val status: String = "pending", val reason: String? = null,
+    val token: String? = null, val choice: String? = null)
 
 /** How far an answer given here got. */
 sealed interface LiveSend {
@@ -97,6 +122,11 @@ data class LiveMonitorState(
     val commands: Map<String, LiveCommand> = emptyMap(),
     /** A refresh that AMC refused before the computer heard of it, per run id. */
     val refreshProblems: Map<String, String> = emptyMap(),
+    /** The latest approval decided here, per run id. */
+    val approvals: Map<String, LiveCommand> = emptyMap(),
+    /** An approval AMC refused before the computer heard of it, per run id. */
+    val approvalProblems: Map<String, String> = emptyMap(),
+
 ) {
     /** The open run of [profileName], matched like AMC's profiles (case and spacing ignored). */
     fun runOf(profileName: String): LiveRun? = runs.firstOrNull { !it.ended && it.profileName.trim().lowercase() == profileName.trim().lowercase() }
@@ -186,7 +216,32 @@ class LiveMonitor(
     }
 
     private fun showCommand(command: LiveCommand) = mutableState.update { state ->
-        state.copy(commands = state.commands + (command.runId to command), refreshProblems = state.refreshProblems - command.runId)
+        if (command.kind == "approve") state.copy(approvals = state.approvals + (command.runId to command), approvalProblems = state.approvalProblems - command.runId)
+        else state.copy(commands = state.commands + (command.runId to command), refreshProblems = state.refreshProblems - command.runId)
+    }
+
+    /**
+     * Decides [runId]'s open approval with [choice] (owner request, 4 December 2026). The computer acts on it only while
+     * that decision is still open; its answer arrives as a `command` event.
+     */
+    fun approve(runId: String, token: String, choice: String) {
+        if (state.value.approvals[runId]?.let { it.status == "pending" && it.token == token } == true) return
+        mutableState.update { it.copy(approvalProblems = it.approvalProblems - runId) }
+        scope.launch {
+            val body = kotlinx.serialization.json.buildJsonObject {
+                put("token", kotlinx.serialization.json.JsonPrimitive(token)); put("choice", kotlinx.serialization.json.JsonPrimitive(choice))
+            }.toString()
+            when (val result = amc.requests.send(AmcMethod.Post, listOf("live", "runs", runId, "approve"), body = body)) {
+                is AmcAdminResult.Done -> decode(CommandEvent.serializer(), result.value)?.let { showCommand(it.command) }
+                is AmcAdminResult.Failed -> mutableState.update {
+                    it.copy(approvalProblems = it.approvalProblems + (runId to when (result.problem) {
+                        AmcProblem.Conflict -> "Already decided, or the run has ended."
+                        AmcProblem.Offline -> "Couldn't reach AMC. Try again."
+                        else -> "AMC didn't accept it."
+                    }))
+                }
+            }
+        }
     }
 
     /**
@@ -284,6 +339,26 @@ fun LiveRun.phaseText(): String = when (phase) {
     "stalled" -> "Stopped moving"
     "failed" -> "Assessment not cleared"
     else -> "Finished"
+}
+
+/** What became of an approval decided here, or null once it is done (the run's next state shows the rest). */
+fun LiveCommand.approvalText(): String? = when (status) {
+    "pending" -> "Sending to the computer…"
+    "done" -> null
+    "refused" -> reason ?: "The computer didn't take it."
+    else -> "The computer didn't answer. Is it on?"
+}
+
+/** Where answers came from, in a few words: "18 bank · 1 phone · 1 browser". */
+fun LiveRunAssessment.sourcesText(): String = listOfNotNull(
+    "$bank bank", phone.takeIf { it > 0 }?.let { "$it phone" }, browser.takeIf { it > 0 }?.let { "$it browser" },
+).joinToString(" · ")
+
+/** One learned row in words: "3 · Emotional Wellness quiz". */
+fun LiveRunLearned.text(): String = "$count · $from" + when (source) {
+    "phone" -> " (phone)"
+    "browser" -> " (browser)"
+    else -> ""
 }
 
 fun LiveCommand.resultText(): String = when (status) {

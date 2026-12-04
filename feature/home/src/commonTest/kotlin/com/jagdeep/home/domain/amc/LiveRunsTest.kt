@@ -83,6 +83,28 @@ class LiveRunsTest {
         assertTrue("\"outcome\":\"refused\"" in amc.sent.last().second && "In an assessment" in amc.sent.last().second)
     }
 
+    @Test fun an_approval_and_answer_counts_are_sent_and_a_phones_decision_is_passed_on() = runTest {
+        val amc = FakeAmc()
+        val runs = AmcLiveRuns(amc, backgroundScope, { currentTime })
+        val heard = mutableListOf<LiveApprovalRequest>()
+        val refreshes = mutableListOf<LiveRefreshRequest>()
+        backgroundScope.launch { runs.approvalRequests.collect { heard += it } }
+        backgroundScope.launch { runs.refreshRequests.collect { refreshes += it } }
+        runs.report(status.copy(phase = "needsYou",
+            approval = LiveApproval("t1", "submitAssessment", "Emotional Wellness", "Submit?", listOf(LiveChoice("approve", "Submit"))),
+            answers = LiveAnswerCounts(LiveAssessmentCount("Emotional Wellness", 20, 18, 1, 1), listOf(LiveLearned("quiz", "Emotional Wellness quiz", 3)))))
+        runCurrent()
+        val body = amc.sent.last().second
+        assertTrue("\"approval\":{\"token\":\"t1\",\"kind\":\"submitAssessment\"" in body, body)
+        assertTrue("\"choices\":[{\"id\":\"approve\",\"label\":\"Submit\"}]" in body, body)
+        assertTrue("\"assessment\":{\"module\":\"Emotional Wellness\",\"total\":20,\"bank\":18,\"phone\":1,\"browser\":1}" in body, body)
+        assertTrue("\"learned\":[{\"source\":\"quiz\",\"from\":\"Emotional Wellness quiz\",\"count\":3}]" in body, body)
+        amc.events.trySend(AmcStreamEvent("command", """{"command":{"id":"lc9","runId":"lr1","kind":"approve","status":"pending","token":"t1","choice":"approve"}}"""))
+        runCurrent()
+        assertEquals(listOf(LiveApprovalRequest("lc9", "c1", "t1", "approve")), heard)
+        assertTrue(refreshes.isEmpty())
+    }
+
     @Test fun a_refresh_from_the_phone_reloads_without_using_up_automatic_reloads() {
         val recovery = CourseStallRecovery()
         val request = recovery.requestRefresh(1_000)

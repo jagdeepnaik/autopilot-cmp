@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -40,6 +41,9 @@ import com.jagdeep.shared.live.log
 import kotlinx.coroutines.launch
 
 /** Either independent preference may hold a single desktop display wake lease. */
+/** How often answers sync with AMC while a browser routine runs. */
+private const val RUNNING_SYNC_EVERY_MILLIS = 2 * 60_000L
+
 internal fun shouldKeepDisplayAwake(routineEnabled: Boolean, appEnabled: Boolean, routineActive: Boolean, pageHelperActive: Boolean): Boolean =
     appEnabled || (routineEnabled && (routineActive || pageHelperActive))
 
@@ -135,6 +139,7 @@ internal class AppServices private constructor() {
         live = liveLog,
         answerBankStore = com.jagdeep.home.domain.AnnouncingAnswerBanks(answerBanks, answerChanges, turnId),
         answerChanges = answerChanges,
+        syncAnswers = { amcSync.syncBeforeRun() },
         assessmentAlerts = createAssessmentAlerts(automation),
         progressRepository = courseProgress,
         certificateStore = courseCertificates,
@@ -263,6 +268,22 @@ internal class AppServices private constructor() {
             preferences.data.map { it.developerMode }.distinctUntilChanged().collect { on ->
                 liveLog.recording = on
                 liveLog.log(LiveSource.App) { "Developer mode on: recording what the app does" }
+            }
+        }
+        // AMC is the source of truth for answers (owner request, 4 December 2026): while a browser routine runs, the
+        // answers sync every two minutes, and every download is passed at once to the routines already running.
+        scope.launch {
+            combine(page.state, browserRuns.others) { chrome, others -> chrome.activity != null || others.isNotEmpty() }
+                .distinctUntilChanged().collectLatest { running ->
+                    while (running) {
+                        kotlinx.coroutines.delay(RUNNING_SYNC_EVERY_MILLIS)
+                        amcSync.syncNow()
+                    }
+                }
+        }
+        scope.launch {
+            amcSync.state.map { it.lastSyncAtMillis to it.lastDownloaded }.distinctUntilChanged().collect { (at, downloaded) ->
+                if (at != null && downloaded > 0) answerChanges.downloadedFromAmc()
             }
         }
         // Launched last: every service it reads exists by now.

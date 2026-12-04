@@ -38,13 +38,34 @@ data class LiveRunStatus(
     val module: String? = null,
     val detail: String? = null,
     val movedAt: Long? = null,
+    /** What the run waits for the person to decide, which a phone may decide too ("Approvals and answer counts"). */
+    val approval: LiveApproval? = null,
+    /** Where the run's answers came from. */
+    val answers: LiveAnswerCounts? = null,
 )
+
+/** One decision a run waits for: [token] names it; [kind] is the contract's word; [choices] in the order shown. */
+data class LiveApproval(val token: String, val kind: String, val module: String?, val text: String, val choices: List<LiveChoice>)
+data class LiveChoice(val id: String, val label: String)
+
+/**
+ * The open assessment's answers so far ([assessment]), and the answers this run saved to its bank by where they came
+ * from ([learned]).
+ */
+data class LiveAnswerCounts(val assessment: LiveAssessmentCount? = null, val learned: List<LiveLearned> = emptyList())
+data class LiveAssessmentCount(val module: String?, val total: Int?, val bank: Int, val phone: Int, val browser: Int)
+/** [source] is `quiz`, `assessment`, `phone` or `browser`; [from] names the quiz or assessment. */
+data class LiveLearned(val source: String, val from: String, val count: Int)
 
 /** A phone asked to refresh the run [clientId]'s page. */
 data class LiveRefreshRequest(val commandId: String, val clientId: String)
 
+/** A phone decided the run [clientId]'s open approval [token] with [choice]. */
+data class LiveApprovalRequest(val commandId: String, val clientId: String, val token: String, val choice: String)
+
 interface LiveRuns {
     val refreshRequests: Flow<LiveRefreshRequest>
+    val approvalRequests: Flow<LiveApprovalRequest> get() = emptyFlow()
 
     /** Sends the run's status when it changed, and at least every minute while it runs. */
     fun report(status: LiveRunStatus)
@@ -74,6 +95,8 @@ class AmcLiveRuns(
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val mutableRequests = MutableSharedFlow<LiveRefreshRequest>(extraBufferCapacity = 16)
     override val refreshRequests = mutableRequests.asSharedFlow()
+    private val mutableApprovals = MutableSharedFlow<LiveApprovalRequest>(extraBufferCapacity = 16)
+    override val approvalRequests = mutableApprovals.asSharedFlow()
 
     private val lock = Mutex()
     /** The latest status per open run, the last one AMC has, when it was sent, and AMC's id for the run. */
@@ -160,6 +183,35 @@ class AmcLiveRuns(
         status.detail?.trim()?.take(500)?.takeIf { it.isNotEmpty() }?.let { put("detail", it) }
         put("refreshAllowed", status.refreshAllowed)
         status.movedAt?.let { put("movedAt", kotlin.time.Instant.fromEpochMilliseconds(it).toString()) }
+        status.approval?.let { approval ->
+            put("approval", buildJsonObject {
+                put("token", approval.token.take(200))
+                put("kind", approval.kind)
+                put("module", approval.module?.trim()?.take(200)?.let(::JsonPrimitive) ?: JsonNull)
+                put("text", approval.text.trim().take(500).ifEmpty { "Needs your decision" })
+                put("choices", kotlinx.serialization.json.buildJsonArray {
+                    approval.choices.distinctBy { it.id }.take(10).forEach { choice ->
+                        add(buildJsonObject { put("id", choice.id.take(100)); put("label", choice.label.trim().take(100).ifEmpty { choice.id.take(100) }) })
+                    }
+                })
+            })
+        }
+        status.answers?.let { answers ->
+            put("answers", buildJsonObject {
+                put("assessment", answers.assessment?.let { open ->
+                    buildJsonObject {
+                        put("module", open.module?.trim()?.take(200)?.let(::JsonPrimitive) ?: JsonNull)
+                        put("total", open.total?.coerceIn(0, 500)?.let(::JsonPrimitive) ?: JsonNull)
+                        put("bank", open.bank.coerceIn(0, 500)); put("phone", open.phone.coerceIn(0, 500)); put("browser", open.browser.coerceIn(0, 500))
+                    }
+                } ?: JsonNull)
+                put("learned", kotlinx.serialization.json.buildJsonArray {
+                    answers.learned.filter { it.count > 0 && it.from.isNotBlank() }.take(50).forEach { one ->
+                        add(buildJsonObject { put("source", one.source); put("from", one.from.trim().take(200)); put("count", one.count.coerceAtMost(5_000)) })
+                    }
+                })
+            })
+        }
     }.toString()
 
     private suspend fun stream() {
@@ -186,9 +238,10 @@ class AmcLiveRuns(
     }
 
     private suspend fun offer(command: WireCommand) {
-        if (command.status != "pending" || command.kind != "refresh") return
+        if (command.status != "pending" || command.kind !in setOf("refresh", "approve")) return
         val clientId = lock.withLock { runIds[command.runId]?.takeIf { it in latest && handled.add(command.id) } } ?: return
-        mutableRequests.emit(LiveRefreshRequest(command.id, clientId))
+        if (command.kind == "refresh") mutableRequests.emit(LiveRefreshRequest(command.id, clientId))
+        else mutableApprovals.emit(LiveApprovalRequest(command.id, clientId, command.token.orEmpty(), command.choice.orEmpty()))
     }
 
     private fun retryable(result: AmcAdminResult<String>) =
@@ -199,7 +252,8 @@ class AmcLiveRuns(
 
     @Serializable private class WireRun(val id: String, val clientId: String? = null)
     @Serializable private class RunReply(val run: WireRun)
-    @Serializable private class WireCommand(val id: String, val runId: String, val kind: String = "", val status: String = "")
+    @Serializable private class WireCommand(val id: String, val runId: String, val kind: String = "", val status: String = "",
+        val token: String? = null, val choice: String? = null)
     @Serializable private class CommandReply(val command: WireCommand)
     @Serializable private class Snapshot(val runs: List<WireRun> = emptyList(), val commands: List<WireCommand> = emptyList())
 

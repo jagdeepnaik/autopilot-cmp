@@ -110,7 +110,7 @@ fun AmcSyncScreen(
                 Text("Every exchange with AMC since AutoPilot started, newest first.",
                     Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (state.history.isEmpty()) Text("Nothing yet. Answers sync at start, after each saved answer and every 15 minutes.",
+                if (state.history.isEmpty()) Text("Nothing yet. Answers sync at start, before each routine, after each saved answer, every 2 minutes while a routine runs and every 15 minutes otherwise.",
                     Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
             }
             items(state.history, key = { "${it.atMillis}:${it.what}:${it.result}" }) { event -> SyncEventRow(event) }

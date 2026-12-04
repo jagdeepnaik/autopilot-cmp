@@ -297,6 +297,22 @@ class AmcSyncEngineTest {
         assertEquals(listOf("GET" to listOf("smy", "profiles")), setup.api.namespaceCalls)
     }
 
+    @Test fun given_a_routine_starting_when_syncing_first_then_it_waits_for_the_sync_or_goes_on_without_it() = syncTest { setup ->
+        setup.engine.start()
+        // Signed out: nothing to wait for.
+        assertFalse(setup.engine.syncBeforeRun())
+        setup.engine.signIn("person@example.com", "test-password")
+        advanceUntilIdle()
+        setup.api.pages["smy"] = mutableListOf(AmcEntriesPage(listOf(entry("e1", 5)), 5, false))
+        assertTrue(setup.engine.syncBeforeRun())
+        assertEquals(listOf("e1"), setup.store.applied.map { it.id })
+        // AMC unreachable: the routine goes on with the local files after at most half a minute.
+        repeat(20) { setup.api.failures += AmcApiException.Offline() }
+        val started = currentTime
+        assertFalse(setup.engine.syncBeforeRun())
+        assertTrue(currentTime - started <= 30_000)
+    }
+
     @Test fun given_signed_out_when_started_then_nothing_is_requested() = syncTest { setup ->
         setup.engine.start()
         advanceUntilIdle()

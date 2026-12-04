@@ -71,12 +71,25 @@ fun HelpScreen(
     }
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(bottom = 24.dp)) {
-            Title("AutoPilot Page Helper", first = true)
-            Para("Browser routines need this extension. It lets AutoPilot read the course page and click for you. " +
-                "It talks only to AutoPilot on this computer.")
+            // Rewritten in plain words on owner request, 4 December 2026: first-time setup, then how things work.
+            Title("Start here: set up once", first = true)
+            Steps(
+                "Sign in to AMC in Settings. Your answers come from AMC and go back to it.",
+                "When asked, download the Q&A databases. Routines need them.",
+                "Add AutoPilot Page Helper to your browser (steps below). Keep the browser open.",
+                "Allow notifications from your browser, so you see AutoPilot's notices.",
+                "In Settings, turn on Keep the display on while running.",
+                "On Home, make a routine and press Start.",
+            )
+            Note("Optional: install AutoPilot on your phone and sign in with the same AMC account. You can then watch runs, " +
+                "answer questions and give approvals from the phone.")
+
+            Title("AutoPilot Page Helper")
+            Para("Browser routines need this extension. It reads the course page and clicks for AutoPilot. It talks only " +
+                "to AutoPilot on this computer.")
             Para(listOf(
-                "Version in AutoPilot: ${extension.latestVersion ?: "unknown"}",
-                "Loaded in the browser: ${extension.connectedVersion ?: "not connected"}",
+                "In AutoPilot: ${extension.latestVersion ?: "unknown"}",
+                "In the browser: ${extension.connectedVersion ?: "not connected"}",
                 when {
                     extension.folderProblem != null -> extension.folderProblem
                     !connected -> "Not connected. Set it up below, then keep the browser open."
@@ -86,148 +99,108 @@ fun HelpScreen(
             ).joinToString("\n"))
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { Button(onClick = showFolder) { Text("Show extension folder") } }
 
-            Title("Browsers")
-            Para("Each Chrome profile with AutoPilot Page Helper is one browser. Use a profile per course user to run " +
-                "routines side by side; only one answers an assessment at a time. The full guide is under " +
-                "\"Several routines at once: tutorial\" below.")
-            if (knownBrowsers.isEmpty()) Note("None yet. A browser appears here once its Page Helper (1.19.0 or later) connects.")
-            knownBrowsers.forEach { browser -> BrowserRow(browser, onRenameBrowser) }
-
-            Title("Set up in Chrome")
+            Title("Add it to Chrome")
             Steps(
-                "Choose Show extension folder above.",
-                "Open chrome://extensions in Chrome.",
+                "Press Show extension folder above.",
+                "Open chrome://extensions.",
                 "Turn on Developer mode (top right).",
-                "Choose Load unpacked and select the extension folder.",
-                "Pin it: click the puzzle icon in the toolbar, then the pin next to AutoPilot Page Helper.",
+                "Press Load unpacked and pick the extension folder.",
+                "Pin it: puzzle icon in the toolbar, then the pin next to AutoPilot Page Helper.",
             )
             AddressRow("chrome://extensions", copy)
-
-            Title("Set up in Microsoft Edge")
-            Steps(
-                "Choose Show extension folder above.",
-                "Open edge://extensions in Edge.",
-                "Turn on Developer mode (left side).",
-                "Choose Load unpacked and select the extension folder.",
-            )
+            Topic("Edge", "The same steps at edge://extensions. Developer mode is on the left.")
             AddressRow("edge://extensions", copy)
-
-            Title("Set up in Firefox")
-            Steps(
-                "Choose Show extension folder above.",
-                "Open about:debugging#/runtime/this-firefox in Firefox.",
-                "Choose Load Temporary Add-on. In the extension folder, open the firefox folder and select manifest.json.",
-                "Firefox removes it when it quits. Load it again after each restart.",
-            )
+            Topic("Firefox", "Open the address below, press Load Temporary Add-on, open the firefox folder and pick manifest.json.",
+                "Firefox removes it when it quits. Load it again each time.")
             AddressRow("about:debugging#/runtime/this-firefox", copy)
-            Note("DGS e-learning needs Chrome or Edge. Internet Explorer can't run extensions.")
+            Note("DGS e-learning needs Chrome or Edge.")
 
             Title("After updating AutoPilot")
+            Para("Press reload on AutoPilot Page Helper on the extensions page, in every browser profile. Then check the " +
+                "two versions above match.")
+
+            Title("How a Sagar Mein Yog run works")
             Steps(
-                "Chrome or Edge: open the extensions page and press reload on AutoPilot Page Helper.",
-                "Firefox: open the debugging page above and press Reload.",
-                "Check the version above matches.",
+                "Before it starts, AutoPilot gets the latest answers from AMC (up to half a minute). If AMC can't be " +
+                    "reached, it uses the answers on this computer.",
+                "It watches the videos and does the chapter quizzes. A quiz shows the right answer, and AutoPilot saves it.",
+                "Assessments are answered only from saved answers. AutoPilot never guesses.",
+                "A question with no saved answer waits for you: answer it on your phone or in the browser. Your answer is " +
+                    "saved and used from then on.",
+                "Every saved answer goes to AMC within seconds. While a routine runs, answers sync every two minutes, and " +
+                    "AMC's answer always replaces the one on this computer.",
             )
+            Para("Before it answers a quiz or an assessment, a notice says the course comes to the front in 5 seconds. " +
+                "Keep the course alone in its own window. It can stay behind other windows.")
 
-            Title("Using it with each routine")
-            Topic("Sagar Mein Yog",
-                "Sign in on the course site, open the dashboard, select that tab, then start the routine.",
-                "After that the tab can stay in the background. Videos keep playing while you work.",
-                "Before a quiz or assessment is answered, a notice says the course comes to the front in 5 seconds.",
-                "Keep the course alone in its own window. Don't minimise it or switch tabs inside it.",
-                "Allow notifications from the browser so you see the notice.")
-            Topic("DGS e-learning", "Chrome or Edge only. Select the course tab, then start the routine.",
-                "After that the tab can stay in the background. Keep it open.",
-                "If a plain click doesn't move the page, Chrome may show \"started debugging this browser\" while AutoPilot clicks.")
-            Topic("OLP and MarineSamraj", "Select the routine's tab, then start it. After that it can stay in the background.")
-            Topic("Scroll and click", "Scrolling, videos and button-text steps run in the background.",
-                "A click at a picked screen spot needs the page in front: a notice says it comes to the front in 5 seconds, then it does.")
+            Title("Routine settings")
+            Topic("Assessments",
+                "Manual: you do them in the browser.",
+                "Review approvals: asks you before each assessment starts.",
+                "Automatic: starts each assessment by itself.")
+            Topic("Submit automatically",
+                "On: submits at the end only when every answer came from saved answers.",
+                "If you or your phone answered any question, it asks first. Off: it always asks.")
+            Topic("Answer and monitor remotely",
+                "Shows the assessment on your phone and asks it the questions with no saved answer. An assessment starts " +
+                    "only while your phone is connected.")
+            Topic("Videos first", "Watches every video, then does the assessments. Review approvals asks once before them.")
+            Topic("Retry after a fail", "Always asks you, in every mode, because it uses another attempt.")
 
-            // A full guide to running routines in several browsers at once (owner request, 4 December 2026).
-            Title("Several routines at once: tutorial")
-            Para("AutoPilot can run browser routines side by side, one in each Chrome profile, each signed in as a " +
-                "different course user. Up to five run at once.")
+            Title("Approvals")
+            Para("When a run needs your decision (start, submit, retry, save an answer, which profile), it shows in red on " +
+                "the computer and on your phone. Decide in either place. The first decision counts; the other closes.")
 
-            Topic("1. Set up a profile for each user (once)")
+            Title("Your phone")
             Steps(
-                "In Chrome, click the profile picture at the top right, then Add. Make one profile per course user.",
-                "In each profile, load AutoPilot Page Helper: Show extension folder above, then chrome://extensions, " +
-                    "Developer mode, Load unpacked.",
-                "In each profile, sign in to the course site as that user and leave its dashboard open.",
-                "Come back here: each profile appears under Browsers above as Browser 1, Browser 2… Rename them, for " +
-                    "example after the user, so you know which is which.",
-            )
-            Note("Use profiles of one Chrome (or Edge). Separate copies of Chrome started another way aren't supported. " +
-                "Keep each profile's course window open; it can stay behind other windows.")
-
-            Topic("2. Start routines")
-            Steps(
-                "Select a routine on Home and press Start.",
-                "With more than one browser connected, AutoPilot asks where: Start here runs it in that browser; " +
-                    "Start in all free browsers runs it in every free one at once.",
-                "To add another while routines run, go to Home and press Choose browser on \"Start … in another browser\".",
-                "With only one browser connected, Start works exactly as before, with no question.",
-            )
-
-            Topic("3. Watch and control them")
-            Steps(
-                "Running routine shows a Runs list: browser, course user, what it is doing, and its place for an assessment.",
-                "A run that needs you is in red at the top. Press Show to see its details, answers and approvals below.",
-                "Stop on a row stops only that run. Stop all or the hot key stops every run.",
-                "Each run's quiz and assessment log, module progress and alerts are its own.",
-            )
-
-            Topic("What can run together",
-                "Yes: up to five browser routines at once, one per profile, in any mix.",
-                "• Sagar Mein Yog in Browser 1 and Sagar Mein Yog in Browser 2 (different users).",
-                "• Sagar Mein Yog with DGS e-learning, OLP or MarineSamraj in other profiles.",
-                "• DGS, OLP and MarineSamraj side by side.",
-                "No: two routines in the same profile.",
-                "No: click routines (mouse and keyboard) or Scroll and click together with anything else. They run alone, " +
-                    "because they use the real mouse and screen.",
-                "Avoid: the same course user in two profiles. The course site may sign one of them out.",
-                "DGS e-learning needs Chrome or Edge profiles.")
-
-            Topic("What happens by itself",
-                "Assessments take turns: one Sagar Mein Yog browser at a time answers a graded assessment, with its tab " +
-                    "brought to the front after a 5-second notice.",
-                "That browser keeps its turn until the assessment is done and its certificates are saved; then the next " +
-                    "one in line goes, first come first served.",
-                "A browser waiting for its turn never takes focus. It carries on with other modules' videos and answers " +
-                    "chapter quizzes in the background, and waits only when assessments are all that's left.",
-                "An answer one browser saves is used at once by the others.",
-                "A run that makes no progress for five minutes rings, shows a warning and sends a notification naming " +
-                    "its browser, and its course page is reloaded by itself. If that doesn't help, it's reloaded again " +
-                    "after every further five minutes, as long as the run goes. An assessment is never reloaded.",
-                "After a reload Chrome won't start a video with sound until the page is clicked, so the video plays " +
-                    "muted instead and the run carries on. Click the page to get the sound back.",
-                "DGS, OLP and MarineSamraj leave their assessments to you, so they never wait for a turn.")
-
-            Topic("Your phone",
                 "Open AutoPilot on the phone, signed in to the same AMC account.",
-                "Each user card in SMY progress shows that user's running routine with Refresh page. The Live screen lists " +
-                    "every routine running.",
-                "Refresh page reloads only that routine's course tab. The computer refuses it during an assessment and says why.",
-                "Turn on \"Answer and monitor remotely\" in a Sagar Mein Yog routine to answer unknown assessment " +
-                    "questions from the phone.",
-                "The phone tells you when a routine needs you, stops moving or fails, while AutoPilot is open on it.")
+                "Live shows every running routine: who, which module, how far, and what it needs.",
+                "Approvals and questions show on the run's card. Tap to decide or answer.",
+                "Each run also shows where its answers came from: saved answers, the phone or the browser, and how many it " +
+                    "learned from each quiz or assessment.",
+                "Refresh page reloads that run's course tab. It is refused during an assessment.",
+            )
 
-            Topic("If something's wrong",
-                "A browser is missing from the list: reload Page Helper in that profile and check it shows 1.19.0 or later.",
-                "\"Every connected browser already runs a routine\": stop one, or open another profile.",
-                "\"The running routine was started without choosing a browser\": stop it, then start each routine from " +
-                    "the Start dialog.",
-                "A browser shows \"Waiting for the assessment turn\": another browser is answering. It goes next by itself.")
+            Title("If a run gets stuck")
+            Para("After five minutes without progress, AutoPilot rings, warns you and reloads the course page by itself. " +
+                "It tries again every five minutes. An assessment is never reloaded. After a reload the video may play " +
+                "muted; click the page to get the sound back.")
+
+            Title("Browsers")
+            Para("Each browser profile with Page Helper is one browser. Rename them, for example after the course user.")
+            if (knownBrowsers.isEmpty()) Note("None yet. A browser shows here once its Page Helper connects.")
+            knownBrowsers.forEach { browser -> BrowserRow(browser, onRenameBrowser) }
+
+            Title("Several routines at once")
+            Steps(
+                "In Chrome, add one profile per course user (profile picture, top right, Add).",
+                "In each profile: add Page Helper, sign in to the course site as that user, and open the dashboard.",
+                "On Home press Start. AutoPilot asks which browser. Start in all free browsers starts every free one.",
+                "Running routine lists every run. Show opens its details; Stop on a row stops only that run.",
+            )
+            Topic("Rules",
+                "Up to five browser routines at once, one per profile.",
+                "Only one browser answers a graded assessment at a time. The others wait their turn and carry on with " +
+                    "videos and quizzes meanwhile.",
+                "An answer one browser saves is used by the others at once.",
+                "Click routines and Scroll and click run alone: they use the real mouse.",
+                "Don't use the same course user in two profiles: the site may sign one out.")
+
+            Title("Other routines")
+            Topic("DGS e-learning", "Chrome or Edge only. Select the course tab, then start. The tab can then stay behind.")
+            Topic("OLP and MarineSamraj", "Select the routine's tab, then start. The tab can then stay behind.")
+            Topic("Scroll and click", "Runs in the background, except a click at a picked screen spot: that brings the " +
+                "page to the front after a 5-second notice.")
 
             Title("Troubleshooting")
-            Topic("Not connected", "Check AutoPilot is open, the extension is turned on, and press reload on it.")
-            Topic("Old version", "Reload the extension on the browser's extensions page.")
+            Topic("Not connected", "Check AutoPilot is open and Page Helper is on. Press reload on it.")
+            Topic("Old version", "Press reload on Page Helper on the extensions page.")
+            Topic("A browser is missing", "Reload Page Helper in that profile.")
             Topic("Waiting for the course page", "Select the course tab, then refresh the dashboard.")
             Topic("No 5-second notice", "Allow notifications for your browser in the computer's settings.")
-            Topic("Video won't start", "AutoPilot plays it muted when the browser refuses sound. If it still won't start, " +
-                "click once on the course page or press play.")
-            Topic("Video plays without sound", "The page was reloaded, so the browser refused sound. Click once on the page.")
+            Topic("Video won't start", "Click once on the course page, or press play.")
             Topic("Screen goes off during a run", "Turn on Keep the display on while running in Settings.")
+            Topic("Couldn't reach AMC", "The run carries on with this computer's answers and syncs when AMC is back.")
             Topic("Gone from Firefox", "Firefox removed it on quitting. Load it again.")
         }
     }

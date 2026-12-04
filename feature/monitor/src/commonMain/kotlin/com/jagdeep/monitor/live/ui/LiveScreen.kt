@@ -19,6 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -33,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jagdeep.monitor.kit.BadgeTone
@@ -44,7 +47,15 @@ import com.jagdeep.monitor.kit.SectionCard
 import com.jagdeep.monitor.kit.SectionHeader
 import com.jagdeep.monitor.kit.StatusBadge
 import com.jagdeep.monitor.kit.SupportingText
+import com.jagdeep.monitor.live.domain.LiveCommand
 import com.jagdeep.monitor.live.domain.LiveMonitor
+import com.jagdeep.monitor.live.domain.LiveRun
+import com.jagdeep.monitor.live.domain.LiveRunApproval
+import com.jagdeep.monitor.live.domain.LiveRunAssessment
+import com.jagdeep.monitor.live.domain.LiveRunLearned
+import com.jagdeep.monitor.live.domain.approvalText
+import com.jagdeep.monitor.live.domain.sourcesText
+import com.jagdeep.monitor.live.domain.text
 import com.jagdeep.monitor.live.domain.LiveMonitorState
 import com.jagdeep.monitor.live.domain.LiveQuestion
 import com.jagdeep.monitor.live.domain.LiveSend
@@ -56,13 +67,16 @@ import com.jagdeep.shared.notifications.BackgroundMonitoring
 import com.jagdeep.ui.components.LocalTopAppBarManager
 import com.jagdeep.ui.components.TopAppBarState
 
-/** This account's assessments, live: the questions waiting for an answer first, then everything asked so far. */
+/**
+ * This account's routines and assessments, live (redesigned on owner request, 4 December 2026): questions waiting for
+ * an answer first, then one card per running routine with what it needs, its progress and where its answers came from.
+ */
 @Composable
 fun LiveScreen(monitor: LiveMonitor, background: BackgroundMonitoring, onBack: () -> Unit) {
     val bars = LocalTopAppBarManager.current
-    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Live assessments", onBack) }) }
+    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Live", onBack) }) }
     val state by monitor.state.collectAsStateWithLifecycle()
-    LiveContent(state, background, monitor::answer, monitor::refresh)
+    LiveContent(state, background, monitor::answer, monitor::refresh, monitor::approve)
 }
 
 /** The screen itself, without the top bar (tested on its own). */
@@ -72,47 +86,124 @@ fun LiveContent(
     background: BackgroundMonitoring,
     onAnswer: (questionId: String, option: Int) -> Unit,
     onRefresh: (runId: String) -> Unit = {},
+    onApprove: (runId: String, token: String, choice: String) -> Unit = { _, _, _ -> },
 ) {
+    val running = state.runs.filterNot { it.ended }
     ReadableLazyColumn {
         item(key = "connection") { ConnectionCard(state, background) }
         items(state.asking, key = { "ask-${it.id}" }) { question -> AskCard(question, state.sending[question.id], onAnswer) }
-        // Every routine running on the account's computers (owner request, 4 December 2026).
-        val running = state.runs.filterNot { it.ended }
-        if (running.isNotEmpty()) item(key = "runs") {
-            Column(Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Routines running", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                running.forEach { run ->
-                    val command = state.commands[run.id]
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(listOf(run.profileName, run.computer, run.browser.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
-                                style = MaterialTheme.typography.bodyMedium)
-                            Text("${run.phaseText()}${run.module.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (run.needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                            (state.refreshProblems[run.id] ?: command?.resultText())?.let {
-                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        androidx.compose.material3.OutlinedButton(onClick = { onRefresh(run.id) },
-                            enabled = run.refreshAllowed && run.computerConnected && command?.status != "pending") { Text("Refresh page") }
-                    }
-                }
-            }
+        // Runs that need the person first.
+        items(running.sortedByDescending { it.approval != null || it.needsAttention }, key = { "run-${it.id}" }) { run ->
+            RunCard(run, state, onRefresh, onApprove)
         }
-        if (state.sessions.isEmpty() && state.connected) {
+        if (running.isEmpty() && state.sessions.isEmpty() && state.connected) {
             item(key = "empty") {
-                EmptyState(
-                    "No assessment is running",
-                    message = "Turn on “Answer and monitor remotely” in a Sagar Mein Yog routine on your computer. Its assessments show here.",
-                )
+                EmptyState("Nothing is running", message = "Start a routine on your computer. It shows here.")
             }
         }
         state.sessions.forEach { session ->
-            item(key = "session-${session.id}") { SessionHeader(session) }
-            // The newest first: what is happening now is at the top.
-            items(state.questions.filter { it.sessionId == session.id && !it.open }.asReversed(), key = { it.id }) { QuestionRow(it) }
+            val answered = state.questions.filter { it.sessionId == session.id && !it.open }
+            if (answered.isNotEmpty()) item(key = "history-${session.id}") { History(session, answered) }
         }
+    }
+}
+
+/** One running routine: who and where, what it does, what it needs, and where its answers came from. */
+@Composable
+private fun RunCard(
+    run: LiveRun,
+    state: LiveMonitorState,
+    onRefresh: (String) -> Unit,
+    onApprove: (String, String, String) -> Unit,
+) {
+    val refresh = state.commands[run.id]
+    SectionCard(
+        title = run.profileName.ifBlank { "Routine" },
+        icon = Icons.Outlined.School,
+        modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 6.dp),
+        subtitle = listOf(run.computer, run.browser.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+        trailing = {
+            when {
+                !run.computerConnected -> StatusBadge("Offline", BadgeTone.Attention)
+                run.approval != null || run.needsAttention -> StatusBadge(run.phaseText(), BadgeTone.Attention)
+                run.phase == "assessment" -> StatusBadge(run.phaseText(), BadgeTone.Info)
+                else -> StatusBadge(run.phaseText(), BadgeTone.Positive)
+            }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (run.module.isNotBlank()) Text(run.module, style = MaterialTheme.typography.titleSmall)
+            if (run.detail.isNotBlank()) Text(run.detail, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            run.answers?.assessment?.let { open -> AssessmentProgress(open) }
+            run.approval?.let { approval -> ApprovalBlock(run, approval, state.approvals[run.id], state.approvalProblems[run.id], onApprove) }
+            run.answers?.learned?.takeIf { it.isNotEmpty() }?.let { learned -> Learned(run.id, learned) }
+            (state.refreshProblems[run.id] ?: refresh?.resultText())?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (run.refreshAllowed && run.computerConnected) {
+                TextButton(onClick = { onRefresh(run.id) }, enabled = refresh?.status != "pending") { Text("Refresh page") }
+            }
+        }
+    }
+}
+
+/** The open assessment: how far, and where the answers came from. */
+@Composable
+private fun AssessmentProgress(open: LiveRunAssessment) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val total = open.total
+        Text(if (total != null) "${open.answered} of $total answered" else "${open.answered} answered", style = MaterialTheme.typography.bodyMedium)
+        if (total != null && total > 0) LinearProgressIndicator(progress = { (open.answered.toFloat() / total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        if (open.answered > 0) Text(open.sourcesText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A decision the run waits for, with its choices; the computer can decide it too, and the first decision wins. */
+@Composable
+private fun ApprovalBlock(
+    run: LiveRun,
+    approval: LiveRunApproval,
+    sent: LiveCommand?,
+    problem: String?,
+    onApprove: (String, String, String) -> Unit,
+) {
+    val waiting = sent?.status == "pending" && sent.token == approval.token
+    Column(
+        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(approval.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        approval.choices.forEachIndexed { index, choice ->
+            val click = { onApprove(run.id, approval.token, choice.id) }
+            if (index == 0) Button(onClick = click, enabled = !waiting && run.computerConnected, modifier = Modifier.fillMaxWidth()) { Text(choice.label) }
+            else OutlinedButton(onClick = click, enabled = !waiting && run.computerConnected, modifier = Modifier.fillMaxWidth()) { Text(choice.label) }
+        }
+        val note = problem ?: sent?.takeIf { it.token == approval.token }?.approvalText()
+        note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/** Answers this run saved to its bank, folded away: the total, then where each came from. */
+@Composable
+private fun Learned(runId: String, learned: List<LiveRunLearned>) {
+    var open by rememberSaveable(runId) { mutableStateOf(false) }
+    TextButton(onClick = { open = !open }) {
+        Text("Learned ${learned.sumOf { it.count }} answers" + if (open) "" else " ›")
+    }
+    if (open) learned.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+/** An assessment's answered questions, folded away. */
+@Composable
+private fun History(session: LiveSession, answered: List<LiveQuestion>) {
+    var open by rememberSaveable(session.id) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 4.dp)) {
+        TextButton(onClick = { open = !open }) {
+            Text("${session.module.ifBlank { "Assessment" }}: ${answered.size} answered" + if (open) "" else " ›")
+        }
+        // The newest first: what is happening now is at the top.
+        if (open) answered.asReversed().forEach { QuestionRow(it) }
     }
 }
 
@@ -122,15 +213,12 @@ private fun ConnectionCard(state: LiveMonitorState, background: BackgroundMonito
     SectionCard(
         title = if (state.connected) "Connected" else "Connecting…",
         icon = Icons.Outlined.Cast,
-        modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
         subtitle = state.summary(),
         trailing = { StatusBadge(if (state.connected) "Live" else "Offline", if (state.connected) BadgeTone.Positive else BadgeTone.Attention) },
     ) {
         if (!kept.offered) {
-            SupportingText(
-                "Keep AutoPilot open on screen during an assessment: a question can reach this phone only then. " +
-                    "The display stays on while an assessment is connected.",
-            )
+            SupportingText("Keep this app open during an assessment so questions reach you.")
             return@SectionCard
         }
         Row(
@@ -142,8 +230,7 @@ private fun ConnectionCard(state: LiveMonitorState, background: BackgroundMonito
             Switch(checked = kept.enabled, onCheckedChange = null)
         }
         SupportingText(
-            kept.problem ?: "A permanent notification shows while it is on, and a question rings until it is answered. " +
-                "Off: an assessment can start only while this app is open.",
+            kept.problem ?: "On: questions and approvals reach you with the app closed. Off: keep the app open.",
         )
         if (kept.enabled && kept.batteryRestricted) {
             SupportingText("The phone may pause AutoPilot to save battery. Allow it to run without restriction.")
@@ -185,25 +272,6 @@ private fun AskCard(question: LiveQuestion, sending: LiveSend?, onAnswer: (Strin
             Text(if (busy) "Sending…" else "Send answer")
         }
     }
-}
-
-@Composable
-private fun SessionHeader(session: LiveSession) {
-    SectionHeader(session.profileName)
-    SectionCard(
-        title = session.module,
-        icon = Icons.Outlined.School,
-        modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 6.dp),
-        subtitle = session.computer,
-        trailing = {
-            when {
-                session.ended -> StatusBadge("Finished", BadgeTone.Neutral)
-                !session.computerConnected -> StatusBadge("Computer offline", BadgeTone.Attention)
-                session.inAssessment -> StatusBadge("In assessment", BadgeTone.Info)
-                else -> StatusBadge("Ready", BadgeTone.Positive)
-            }
-        },
-    ) {}
 }
 
 @Composable
