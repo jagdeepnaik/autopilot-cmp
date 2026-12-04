@@ -104,6 +104,9 @@ data class LiveRunLearned(val source: String = "", val from: String = "", val co
 data class LiveCommand(val id: String, val runId: String, val kind: String = "refresh", val status: String = "pending", val reason: String? = null,
     val token: String? = null, val choice: String? = null)
 
+/** One line of the phone's live log: when (epoch ms), what, and whether it needs the person. */
+data class LiveLogLine(val at: Long, val text: String, val attention: Boolean = false)
+
 /** How far an answer given here got. */
 sealed interface LiveSend {
     data object Sending : LiveSend
@@ -126,7 +129,8 @@ data class LiveMonitorState(
     val approvals: Map<String, LiveCommand> = emptyMap(),
     /** An approval AMC refused before the computer heard of it, per run id. */
     val approvalProblems: Map<String, String> = emptyMap(),
-
+    /** What this connection heard, newest first, while the app is open (owner request, 4 December 2026). */
+    val log: List<LiveLogLine> = emptyList(),
 ) {
     /** The open run of [profileName], matched like AMC's profiles (case and spacing ignored). */
     fun runOf(profileName: String): LiveRun? = runs.firstOrNull { !it.ended && it.profileName.trim().lowercase() == profileName.trim().lowercase() }
@@ -142,6 +146,7 @@ data class LiveMonitorState(
 class LiveMonitor(
     private val amc: AmcSync,
     private val scope: CoroutineScope,
+    private val now: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
 ) {
     private val mutableState = MutableStateFlow(LiveMonitorState())
     val state = mutableState.asStateFlow()
@@ -159,8 +164,8 @@ class LiveMonitor(
             combine(account, onScreen, background) { id, shown, kept -> id.takeIf { shown || kept } }
                 .distinctUntilChanged()
                 .collectLatest { id ->
-                    // Another account's assessments never stay on screen.
-                    mutableState.value = LiveMonitorState(active = id != null)
+                    // Another account's assessments never stay on screen; the log carries on.
+                    mutableState.update { LiveMonitorState(active = id != null, log = it.log) }
                     if (id != null) connect()
                 }
         }
@@ -177,16 +182,28 @@ class LiveMonitor(
                             launch { amc.requests.send(AmcMethod.Post, listOf("live", "checks", check.nonce), body = "{}") }
                         }
                         "snapshot" -> decode(Snapshot.serializer(), event.data)?.let { snapshot ->
+                            val open = snapshot.runs.count { !it.ended }
                             mutableState.update { it.copy(connected = true, sessions = snapshot.sessions, questions = snapshot.questions, runs = snapshot.runs) }
+                            note("Connected. ${if (open == 0) "No routine is running." else "$open ${if (open == 1) "routine" else "routines"} running."}")
                         }
                         "session" -> decode(SessionEvent.serializer(), event.data)?.let { showSession(it.session) }
-                        "ask", "question" -> decode(QuestionEvent.serializer(), event.data)?.let { showQuestion(it.question) }
+                        "ask", "question" -> decode(QuestionEvent.serializer(), event.data)?.let {
+                            if (event.event == "ask") note("Question: ${it.question.question.take(120)}", attention = true)
+                            showQuestion(it.question)
+                        }
                         "run" -> decode(RunEvent.serializer(), event.data)?.let { showRun(it.run) }
-                        "command" -> decode(CommandEvent.serializer(), event.data)?.let { showCommand(it.command) }
+                        "command" -> decode(CommandEvent.serializer(), event.data)?.let { reply ->
+                            val command = reply.command
+                            val who = state.value.runs.firstOrNull { it.id == command.runId }?.let(::runName) ?: "A routine"
+                            if (command.status != "pending") note("$who: " + if (command.kind == "approve") (command.approvalText() ?: "Decision used") else command.resultText(),
+                                attention = command.status != "done")
+                            showCommand(command)
+                        }
                     }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { }
+            if (state.value.connected) note("Connection lost. Reconnecting…", attention = true)
             mutableState.update { it.copy(connected = false) }
             delay(wait)
             wait = (wait * 2).coerceAtMost(LONGEST_RETRY_MILLIS)
@@ -205,14 +222,35 @@ class LiveMonitor(
         )
     }
 
+    /** Adds a line to the live log, keeping the newest [LOG_LINES]. */
+    private fun note(text: String, attention: Boolean = false) = mutableState.update {
+        it.copy(log = (listOf(LiveLogLine(now(), text, attention)) + it.log).take(LOG_LINES))
+    }
+
+    private fun runName(run: LiveRun) = listOf(run.profileName, run.browser.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { run.computer }
+
+    /** A line for what changed in a run: its phase, module, step or decision. */
+    private fun logRun(before: LiveRun?, run: LiveRun) {
+        val who = runName(run)
+        when {
+            run.ended && before?.ended != true -> note("$who: finished")
+            before == null -> note("$who: ${run.phaseText()}${run.module.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()}")
+            run.approval != null && run.approval.token != before.approval?.token -> note("$who: ${run.approval.text}", attention = true)
+            run.phase != before.phase -> note("$who: ${run.phaseText()}${run.detail.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()}", run.needsAttention)
+            run.module != before.module && run.module.isNotBlank() -> note("$who: ${run.module}")
+            run.detail != before.detail && run.detail.isNotBlank() -> note("$who: ${run.detail}")
+        }
+    }
+
     private fun showQuestion(question: LiveQuestion) = mutableState.update { state ->
         val index = state.questions.indexOfFirst { it.id == question.id }
         val questions = if (index < 0) state.questions + question else state.questions.toMutableList().also { it[index] = question }
         state.copy(questions = questions, sending = if (question.open) state.sending else state.sending - question.id)
     }
 
-    private fun showRun(run: LiveRun) = mutableState.update { state ->
-        state.copy(runs = listOf(run) + state.runs.filterNot { it.id == run.id })
+    private fun showRun(run: LiveRun) {
+        logRun(state.value.runs.firstOrNull { it.id == run.id }, run)
+        mutableState.update { state -> state.copy(runs = listOf(run) + state.runs.filterNot { it.id == run.id }) }
     }
 
     private fun showCommand(command: LiveCommand) = mutableState.update { state ->
@@ -311,6 +349,7 @@ class LiveMonitor(
         const val LONGEST_RETRY_MILLIS = 15_000L
         const val RETRY_SEND_MILLIS = 2_000L
         const val SEND_ATTEMPTS = 8
+        const val LOG_LINES = 300
     }
 }
 

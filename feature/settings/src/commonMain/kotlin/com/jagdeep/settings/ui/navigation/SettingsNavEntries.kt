@@ -24,6 +24,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object RouteAmcAccounts : RouteFlow
 
+/** Settings opened from the phone's Account screen, where Settings isn't a tab (owner request, 4 December 2026). */
+@Serializable
+data object RouteSettingsPage : RouteFlow
+
 /** The admin's AMC machines page (approve or revoke computers), opened from Settings. Owned by this feature. */
 @Serializable
 data object RouteAmcMachines : RouteFlow
@@ -52,6 +56,13 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
     onRenameBrowser: (id: String, name: String) -> Unit = { _, _ -> },
 ) {
     entry<RouteTopLevel.Settings> {
+        val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
+            initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, routineTransfer, displayWakeProblem, answerBanks, extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser) }
+        })
+        SettingsScreen(viewModel, onBack = navigator::goBack, appVersion = appVersion, progressAlerts = progressAlerts,
+            onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) })
+    }
+    entry<RouteSettingsPage> {
         val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
             initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, routineTransfer, displayWakeProblem, answerBanks, extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser) }
         })

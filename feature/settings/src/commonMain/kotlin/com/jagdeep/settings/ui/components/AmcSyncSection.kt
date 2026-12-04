@@ -103,7 +103,7 @@ internal fun AmcSyncSection(
             }
             Row(Modifier.padding(bottom = 8.dp)) {
                 Button(onClick = submit, enabled = !signingIn && email.isNotBlank() && password.isNotEmpty()) {
-                    Text(when { signingIn -> "Signing in…"; machinePending -> "Try again"; else -> "Sign in" })
+                    Text(when { signingIn -> "Signing in…"; machinePending -> "Waiting for approval…"; else -> "Sign in" })
                 }
             }
         }

@@ -107,6 +107,9 @@ class SettingsViewModel(
             finally { mutableState.update { it.copy(transferringRoutines = false) } }
         }
     }
+    /** A sign-in waiting for the admin's approval, trying again by itself. */
+    private var amcWaiting: kotlinx.coroutines.Job? = null
+
     /** The password is passed straight to the sign-in request; it is never kept in state. */
     fun signInToAmc(email: String, password: String) {
         if (state.value.amcSigningIn) return
@@ -114,11 +117,13 @@ class SettingsViewModel(
             mutableState.update { it.copy(amcSignInProblem = "Enter your AMC email and password.") }
             return
         }
+        amcWaiting?.cancel()
         mutableState.update { it.copy(amcSigningIn = true, amcSignInProblem = null) }
-        viewModelScope.launch {
-            val result = try { amcSync.signIn(email, password) }
-            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { com.jagdeep.shared.amc.AmcSignInResult.ServerTrouble }
+        amcWaiting = viewModelScope.launch {
+            val result = signInWhenApproved(amcSync, email, password) {
+                mutableState.update { it.copy(amcSigningIn = false, amcMachinePending = true,
+                    amcSignInProblem = amcSignInProblem(com.jagdeep.shared.amc.AmcSignInResult.MachinePending)) }
+            }
             mutableState.update { it.copy(amcSigningIn = false, amcSignInProblem = amcSignInProblem(result),
                 amcMachinePending = result == com.jagdeep.shared.amc.AmcSignInResult.MachinePending, amcPasswordProblem = null) }
             if (result == com.jagdeep.shared.amc.AmcSignInResult.SignedIn) mutableMessages.send(
@@ -274,7 +279,7 @@ internal fun amcSignInProblem(result: com.jagdeep.shared.amc.AmcSignInResult): S
     com.jagdeep.shared.amc.AmcSignInResult.ServerTrouble -> "AMC isn't responding properly right now. Try again later."
     com.jagdeep.shared.amc.AmcSignInResult.SecureStorageUnavailable -> "AutoPilot couldn't save your session securely, so you weren't signed in. Check that your system keychain is unlocked."
     com.jagdeep.shared.amc.AmcSignInResult.Unavailable -> "AMC sync isn't available on this device."
-    com.jagdeep.shared.amc.AmcSignInResult.MachinePending -> "This computer is waiting for the admin's approval. Ask the admin to approve it, then choose Try again."
+    com.jagdeep.shared.amc.AmcSignInResult.MachinePending -> "Waiting for the admin's approval. Keep this screen open: AutoPilot signs in by itself once approved."
     com.jagdeep.shared.amc.AmcSignInResult.MachineRevoked -> "The admin removed this computer from your account. Ask the admin to approve it again."
     com.jagdeep.shared.amc.AmcSignInResult.AccountDisabled -> "This AMC account is disabled. Ask the admin to enable it."
     com.jagdeep.shared.amc.AmcSignInResult.ComputerNotIdentified -> "AutoPilot couldn't identify this computer, so AMC can't approve it. Restart AutoPilot and try again."

@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.SwitchAccount
 import androidx.compose.material3.Icon
@@ -51,9 +52,19 @@ import androidx.compose.foundation.layout.Row
  * phone (Android). [onBack] is set when the screen was opened from another one.
  */
 @Composable
-fun AccountScreen(amc: AmcSync, routinesHere: Boolean = false, onBack: (() -> Unit)? = null, alerts: ProgressAlerts = NoProgressAlerts) {
+fun AccountScreen(amc: AmcSync, routinesHere: Boolean = false, onBack: (() -> Unit)? = null, alerts: ProgressAlerts = NoProgressAlerts,
+    /** Settings, in the top bar (owner request, 4 December 2026: Settings isn't a tab on Android any more). */
+    onOpenSettings: (() -> Unit)? = null) {
     val bars = LocalTopAppBarManager.current
-    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Account", onBack) }) }
+    SideEffect {
+        bars.value = TopAppBarState(content = {
+            MonitorTopBar("Account", onBack) {
+                if (onOpenSettings != null) androidx.compose.material3.IconButton(onClick = onOpenSettings) {
+                    androidx.compose.material3.Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+                }
+            }
+        })
+    }
     val state by amc.state.collectAsState()
     val account = state.account
     val others = state.otherAccounts.filter { it.id != null }

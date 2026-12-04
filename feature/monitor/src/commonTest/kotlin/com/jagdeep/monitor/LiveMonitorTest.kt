@@ -97,6 +97,22 @@ class LiveMonitorTest {
         assertEquals("Already decided on the computer", setup.state.approvals["r1"]?.approvalText())
     }
 
+    @Test fun the_activity_log_shows_what_the_connection_hears_newest_first() = runTest {
+        val setup = Setup(this)
+        setup.monitor.setOnScreen(true); runCurrent()
+        setup.amc.event("snapshot", """{"sessions":[],"questions":[],"runs":[]}"""); runCurrent()
+        setup.amc.event("run", """{"run":{"id":"r1","profileName":"Asha","browser":"Browser 2","phase":"learning","module":"Emotional Wellness"}}"""); runCurrent()
+        setup.amc.event("run", """{"run":{"id":"r1","profileName":"Asha","browser":"Browser 2","phase":"learning","module":"Emotional Wellness","detail":"Watching Part 3."}}"""); runCurrent()
+        setup.amc.event("run", """{"run":{"id":"r1","profileName":"Asha","browser":"Browser 2","phase":"needsYou","module":"Emotional Wellness","detail":"Approve?"}}"""); runCurrent()
+        assertEquals(listOf(
+            "Asha · Browser 2: Needs you · Approve?",
+            "Asha · Browser 2: Watching Part 3.",
+            "Asha · Browser 2: Learning · Emotional Wellness",
+            "Connected. No routine is running.",
+        ), setup.state.log.map { it.text })
+        assertTrue(setup.state.log.first().attention)
+    }
+
     @Test fun a_check_is_answered_at_once() = runTest {
         val setup = Setup(this)
         setup.monitor.setOnScreen(true); runCurrent()

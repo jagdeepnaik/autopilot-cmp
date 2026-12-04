@@ -64,6 +64,7 @@ fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Comp
         linkedMapOf<NavKey, MainNavigationItem>().apply {
             put(RouteMonitor.Progress, MainNavigationItem("Progress", Icons.Outlined.School))
             if (canReview) put(RouteMonitor.Review, MainNavigationItem("Review", Icons.Outlined.FactCheck))
+            put(RouteMonitor.Activity, MainNavigationItem("Activity", Icons.Default.History))
             put(RouteMonitor.Account, MainNavigationItem("Account", Icons.Outlined.AccountCircle))
         }
     }
@@ -86,16 +87,18 @@ fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Comp
     }
 }
 
-/** Android's tabs: Routines and Activity, then the monitor's (Review for reviewers), then Settings. */
-fun androidTopLevelRoutes(canReview: Boolean): List<NavKey> =
-    listOf(RouteTopLevel.Home, RouteTopLevel.Activity) + monitorTopLevelRoutes(canReview, accountTab = false) + RouteTopLevel.Settings
+/**
+ * Android's tabs (owner request, 4 December 2026): Home (the routines), Progress, Review for reviewers, Activity (the
+ * live log), and Account last, whose top bar opens Settings.
+ */
+fun androidTopLevelRoutes(canReview: Boolean): List<NavKey> = listOf(RouteTopLevel.Home) + monitorTopLevelRoutes(canReview)
 
 fun androidNavigationItems(canReview: Boolean): Map<NavKey, MainNavigationItem> = linkedMapOf<NavKey, MainNavigationItem>().apply {
-    put(RouteTopLevel.Home, MainNavigationItem("Routines", Icons.Default.AdsClick))
-    put(RouteTopLevel.Activity, MainNavigationItem("Activity", Icons.Default.History))
+    put(RouteTopLevel.Home, MainNavigationItem("Home", Icons.Default.AdsClick))
     put(RouteMonitor.Progress, MainNavigationItem("Progress", Icons.Outlined.School))
     if (canReview) put(RouteMonitor.Review, MainNavigationItem("Review", Icons.Outlined.FactCheck))
-    put(RouteTopLevel.Settings, MainNavigationItem("Settings", Icons.Default.Settings))
+    put(RouteMonitor.Activity, MainNavigationItem("Activity", Icons.Default.History))
+    put(RouteMonitor.Account, MainNavigationItem("Account", Icons.Outlined.AccountCircle))
 }
 
 /**

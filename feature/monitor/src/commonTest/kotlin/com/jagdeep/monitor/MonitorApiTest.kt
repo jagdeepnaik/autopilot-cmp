@@ -83,7 +83,7 @@ class MonitorApiTest {
 
     @Test
     fun givenTheReviewerPermissionWhenListingTabsThenReviewShowsOnlyForReviewers() {
-        assertEquals(listOf(RouteMonitor.Progress, RouteMonitor.Review, RouteMonitor.Account), monitorTopLevelRoutes(true))
-        assertEquals(listOf(RouteMonitor.Progress, RouteMonitor.Account), monitorTopLevelRoutes(false))
+        assertEquals(listOf(RouteMonitor.Progress, RouteMonitor.Review, RouteMonitor.Activity, RouteMonitor.Account), monitorTopLevelRoutes(true))
+        assertEquals(listOf(RouteMonitor.Progress, RouteMonitor.Activity, RouteMonitor.Account), monitorTopLevelRoutes(false))
     }
 }

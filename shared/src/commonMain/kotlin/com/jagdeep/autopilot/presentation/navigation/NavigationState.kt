@@ -34,6 +34,7 @@ private val savedStateConfiguration = SavedStateConfiguration {
             subclass(RouteRunningRoutine::class, RouteRunningRoutine.serializer())
             subclass(RouteAmcAccounts::class, RouteAmcAccounts.serializer())
             subclass(RouteAmcMachines::class, RouteAmcMachines.serializer())
+            subclass(com.jagdeep.settings.ui.navigation.RouteSettingsPage::class, com.jagdeep.settings.ui.navigation.RouteSettingsPage.serializer())
         }
     }
 }

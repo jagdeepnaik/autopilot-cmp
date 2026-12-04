@@ -104,7 +104,7 @@ fun App(
     val topAppBar by topAppBarManager.collectAsState()
     val navigationItems = remember {
         linkedMapOf<NavKey, MainNavigationItem>(
-            RouteTopLevel.Home to MainNavigationItem("Routines", Icons.Default.AdsClick),
+            RouteTopLevel.Home to MainNavigationItem("Home", Icons.Default.AdsClick),
             RouteTopLevel.Activity to MainNavigationItem("Activity", Icons.Default.History),
             // AMC sync and Help (owner request, 3 December 2026).
             RouteTopLevel.Sync to MainNavigationItem("AMC sync", Icons.Default.Sync),
@@ -199,7 +199,8 @@ fun App(
                         appIcon = { if (isDesktopPlatform()) Icon(Icons.Default.Home, "Home", Modifier.size(20.dp)) else AppLogo() },
                         modifier = hostModifier,
                         extraEntries = {
-                            if (androidPhone) monitorEntryProvider(navigator, services.amcSync, account?.id.orEmpty(), routinesHere = true, live = services.liveMonitor, background = services.liveAlerts ?: NoBackgroundMonitoring)
+                            if (androidPhone) monitorEntryProvider(navigator, services.amcSync, account?.id.orEmpty(), routinesHere = true, live = services.liveMonitor, background = services.liveAlerts ?: NoBackgroundMonitoring,
+                                onOpenSettings = { navigator.navigate(com.jagdeep.settings.ui.navigation.RouteSettingsPage) })
                         },
                     )
                 }
@@ -213,6 +214,10 @@ fun App(
                         val canReview = account?.canReviewQa == true
                         val tabs = androidTopLevelRoutes(canReview)
                         ResetOnAccountSwitch(navigationState, navigator, account?.id.orEmpty(), canReview)
+                        // Settings and the old Activity aren't tabs any more: a saved place there goes Home.
+                        LaunchedEffect(tabs, navigationState.topLevelRoute) {
+                            if (navigationState.topLevelRoute !in tabs) navigator.navigate(RouteTopLevel.Home)
+                        }
                         // A tap on a question's notification opens the live assessments, over SMY progress.
                         if (services.liveMonitor != null) OpenLiveWhenAsked(navigationState, navigator)
                         AdaptiveNavigationScaffold(

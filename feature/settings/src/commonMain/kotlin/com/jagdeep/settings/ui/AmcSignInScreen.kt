@@ -140,7 +140,7 @@ private fun SignInForm(
         onDone = { submit() })
     Problem(problem)
     Button(onClick = submit, enabled = canSubmit, modifier = Modifier.fillMaxWidth()) {
-        Text(when { signingIn -> "Signing in…"; machinePending -> "Try again"; else -> "Sign in" })
+        Text(when { signingIn -> "Signing in…"; machinePending -> "Waiting for approval…"; else -> "Sign in" })
     }
     Text(
         "Only your email, password and an anonymous ID for this device are sent. The password isn't kept. Accounts are created by the admin.",

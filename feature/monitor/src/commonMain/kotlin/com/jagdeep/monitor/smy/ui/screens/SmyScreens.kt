@@ -1,5 +1,13 @@
 package com.jagdeep.monitor.smy.ui.screens
 
+import androidx.compose.foundation.clickable
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.runtime.mutableStateOf
+
+import androidx.compose.runtime.saveable.rememberSaveable
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -106,7 +114,7 @@ fun SmyProgressScreen(
     val bars = LocalTopAppBarManager.current
     SideEffect {
         bars.value = TopAppBarState(content = {
-            MonitorTopBar("SMY progress", onBack) {
+            MonitorTopBar("Progress", onBack) {
                 IconButton(onClick = viewModel::refresh) {
                     Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
                 }
@@ -134,8 +142,23 @@ fun SmyProgressScreen(
 fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) -> Unit, live: LiveMonitor? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val liveState = live?.state?.collectAsStateWithLifecycle()?.value
+    // One card per routine (owner request, 4 December 2026): Sagar Mein Yog with its profiles, then each other routine
+    // running now. More routines will come.
+    var smyOpen by rememberSaveable { mutableStateOf(true) }
+    val running = liveState?.runs.orEmpty().filterNot { it.ended }
     ReadableLazyColumn {
-        item {
+        item(key = "routine-smy") {
+            RoutineHeader(
+                "Sagar Mein Yog",
+                listOfNotNull(
+                    (state.profiles as? Loadable.Loaded)?.value?.profiles?.info?.total?.let { "$it ${if (it == 1L) "profile" else "profiles"}" },
+                    running.count { it.routine == "smy" }.takeIf { it > 0 }?.let { "$it running" },
+                ).joinToString(" · "),
+                open = smyOpen,
+                onToggle = { smyOpen = !smyOpen },
+            )
+        }
+        if (smyOpen) item {
             SearchField(
                 query = state.query,
                 onQueryChange = viewModel::onQueryChange,
@@ -143,7 +166,7 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
                 modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 12.dp),
             )
         }
-        item {
+        if (smyOpen) item {
             FlowRow(
                 Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -161,7 +184,7 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
             }
         }
         // An AutoPilot user sees only their own computers' profiles.
-        if (!state.everyone) {
+        if (smyOpen && !state.everyone) {
             item {
                 SupportingText(
                     "Profiles your computers sent, with each person's progress from every computer.",
@@ -169,7 +192,7 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
                 )
             }
         }
-        when (val profiles = state.profiles) {
+        if (smyOpen) when (val profiles = state.profiles) {
             Loadable.Loading -> item { LoadingState() }
 
             is Loadable.Failed -> item { ErrorState(profiles.message, viewModel::refresh) }
@@ -197,6 +220,46 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
                 }
                 item { PageControls(page.info, viewModel::previousPage, viewModel::nextPage) }
             }
+        }
+        // Every other routine running now, in its own card.
+        OTHER_ROUTINES.forEach { (routine, title) ->
+            val runs = running.filter { it.routine == routine }
+            if (runs.isNotEmpty()) item(key = "routine-$routine") {
+                RoutineHeader(title, "${runs.size} running", open = true, onToggle = null)
+                Column(Modifier.padding(horizontal = ContentSidePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    runs.forEach { run ->
+                        OutlinedCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(run.profileName.ifBlank { run.computer }, style = MaterialTheme.typography.titleSmall)
+                                RunRow(run, liveState?.refreshProblems?.get(run.id) ?: liveState?.commands?.get(run.id)?.resultText(),
+                                    liveState?.commands?.get(run.id)?.status == "pending", onRefresh = { live?.refresh(run.id) })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The routines besides Sagar Mein Yog, as the live API names them, and their titles. */
+private val OTHER_ROUTINES = listOf("dgs" to "DGS e-learning", "olp" to "OLP", "marinesamraj" to "MarineSamraj")
+
+/** A routine's card header: its name, a short count, and (when it folds) a tap to open or close it. */
+@Composable
+private fun RoutineHeader(title: String, subtitle: String, open: Boolean, onToggle: (() -> Unit)?) {
+    androidx.compose.material3.Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 8.dp)
+            .then(if (onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier),
+        shape = MaterialTheme.shapes.large,
+        tonalElevation = 2.dp,
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (onToggle != null) Text(if (open) "Hide" else "Show", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

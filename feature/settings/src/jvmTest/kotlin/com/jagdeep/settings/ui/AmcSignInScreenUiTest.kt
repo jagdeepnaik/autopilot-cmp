@@ -74,9 +74,9 @@ class AmcSignInScreenUiTest {
         onNodeWithText("Password").performTextInput("right-password")
         onNodeWithText("Sign in").performClick()
         waitForIdle()
-        onNodeWithText("This computer is waiting for the admin's approval. Ask the admin to approve it, then choose Try again.").assertExists()
-        // The password stays (on screen only) so Try again can resend it.
-        onNodeWithText("Try again").performClick()
+        onNodeWithText("Waiting for the admin's approval. Keep this screen open: AutoPilot signs in by itself once approved.").assertExists()
+        // The password stays (on screen only) so it can be sent again.
+        onNodeWithText("Waiting for approval…").performClick()
         waitForIdle()
         assertEquals(listOf("asha@example.com" to "right-password", "asha@example.com" to "right-password"), sync.attempts.drop(1))
     }

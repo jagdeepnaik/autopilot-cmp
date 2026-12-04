@@ -74,7 +74,8 @@ fun HelpScreen(
             // Rewritten in plain words on owner request, 4 December 2026: first-time setup, then how things work.
             Title("Start here: set up once", first = true)
             Steps(
-                "Sign in to AMC in Settings. Your answers come from AMC and go back to it.",
+                "Sign in to AMC. Your answers come from AMC and go back to it. A new computer or phone waits for the " +
+                    "admin's approval; keep the sign-in screen open and AutoPilot signs in by itself once approved.",
                 "When asked, download the Q&A databases. Routines need them.",
                 "Add AutoPilot Page Helper to your browser (steps below). Keep the browser open.",
                 "Allow notifications from your browser, so you see AutoPilot's notices.",
@@ -154,7 +155,10 @@ fun HelpScreen(
             Title("Your phone")
             Steps(
                 "Open AutoPilot on the phone, signed in to the same AMC account.",
-                "Live shows every running routine: who, which module, how far, and what it needs.",
+                "Tabs: Home (routines on the phone), Progress (one card per routine), Activity (what your routines do, " +
+                    "live, while the app is open) and Account (Settings is in its top bar).",
+                "Live (the screen icon on Progress or Activity) shows every running routine: who, which module, how " +
+                    "far, and what it needs.",
                 "Approvals and questions show on the run's card. Tap to decide or answer.",
                 "Each run also shows where its answers came from: saved answers, the phone or the browser, and how many it " +
                     "learned from each quiz or assessment.",

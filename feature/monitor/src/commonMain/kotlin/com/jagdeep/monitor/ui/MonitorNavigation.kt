@@ -8,6 +8,7 @@ import androidx.navigation3.runtime.NavKey
 import com.jagdeep.monitor.data.QaApi
 import com.jagdeep.monitor.data.SmyApi
 import com.jagdeep.monitor.live.domain.LiveMonitor
+import com.jagdeep.monitor.live.ui.LiveLogScreen
 import com.jagdeep.monitor.live.ui.LiveScreen
 import com.jagdeep.monitor.qa.data.AmcQaRepository
 import com.jagdeep.monitor.qa.domain.CopiesViewModel
@@ -43,6 +44,9 @@ interface RouteMonitor : NavKey {
 
     @Serializable data object Account : RouteMonitor, RouteTopLevel
 
+    /** What the live connection hears, while the app is open (owner request, 4 December 2026). */
+    @Serializable data object Activity : RouteMonitor, RouteTopLevel
+
     @Serializable data class SmyProfile(val id: String, val name: String) : RouteMonitor
 
     @Serializable data class QaEntry(val id: String) : RouteMonitor
@@ -54,18 +58,20 @@ interface RouteMonitor : NavKey {
     @Serializable data object Accounts : RouteMonitor
 }
 
-/** The tabs, in order; Review only for the admin or a reviewer; Account unless it opens from SMY progress. */
-fun monitorTopLevelRoutes(canReview: Boolean, accountTab: Boolean = true): List<NavKey> =
-    listOfNotNull(RouteMonitor.Progress, RouteMonitor.Review.takeIf { canReview }, RouteMonitor.Account.takeIf { accountTab })
+/** The tabs, in order (owner request, 4 December 2026): Progress, Review for the admin or a reviewer, Activity, Account last. */
+fun monitorTopLevelRoutes(canReview: Boolean): List<NavKey> =
+    listOfNotNull(RouteMonitor.Progress, RouteMonitor.Review.takeIf { canReview }, RouteMonitor.Activity, RouteMonitor.Account)
 
 /** Every tab, whether shown or not, so each keeps its back stack when the reviewer permission changes. */
-val MONITOR_ROUTES: Set<NavKey> = setOf(RouteMonitor.Progress, RouteMonitor.Review, RouteMonitor.Account)
+val MONITOR_ROUTES: Set<NavKey> = setOf(RouteMonitor.Progress, RouteMonitor.Review, RouteMonitor.Activity, RouteMonitor.Account)
 
 /**
  * [account] is the signed-in account's id: every view model is keyed by it, so switching accounts never shows the
  * previous account's data. [routinesHere]: Android, where Routines are tabs and Account opens from SMY progress.
  */
-fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: AmcSync, account: String = "", routinesHere: Boolean = false, alerts: ProgressAlerts = NoProgressAlerts, live: LiveMonitor? = null, background: BackgroundMonitoring = NoBackgroundMonitoring) {
+fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: AmcSync, account: String = "", routinesHere: Boolean = false, alerts: ProgressAlerts = NoProgressAlerts, live: LiveMonitor? = null, background: BackgroundMonitoring = NoBackgroundMonitoring,
+    /** Opens the app's settings from the Account screen's top bar (Android, where routines run). */
+    onOpenSettings: (() -> Unit)? = null) {
     val smy = AmcSmyRepository(SmyApi(amc.requests))
     val qa = AmcQaRepository(QaApi(amc.requests))
     entry<RouteMonitor.Progress> {
@@ -77,10 +83,13 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: A
             onOpenProfile = { navigator.navigate(RouteMonitor.SmyProfile(it.id, it.displayName)) },
             onOpenLive = if (live != null) ({ navigator.navigate(RouteMonitor.Live) }) else null,
             live = live,
-            onOpenAccount = if (routinesHere) ({ navigator.navigate(RouteMonitor.Accounts) }) else null,
         )
     }
     if (live != null) entry<RouteMonitor.Live> { LiveScreen(live, background, onBack = navigator::goBack) }
+    entry<RouteMonitor.Activity> {
+        if (live != null) LiveLogScreen(live, onOpenLive = { navigator.navigate(RouteMonitor.Live) })
+        else com.jagdeep.monitor.kit.EmptyState("Not available", message = "Live activity isn't offered on this device.")
+    }
     entry<RouteMonitor.SmyProfile> { route ->
         val profile: SmyProfileViewModel = viewModel(key = "$account-smy-${route.id}", factory = viewModelFactory { initializer { SmyProfileViewModel(route.id, smy) } })
         SmyProfileScreen(profile, route.name, onBack = navigator::goBack)
@@ -99,7 +108,7 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: A
         val entry: EntryViewModel = viewModel(key = "$account-entry-${route.id}", factory = viewModelFactory { initializer { EntryViewModel(route.id, qa) } })
         EntryScreen(entry, onBack = navigator::goBack, onOpenEntry = { navigator.navigate(RouteMonitor.QaEntry(it)) })
     }
-    entry<RouteMonitor.Account> { AccountScreen(amc, routinesHere, onBack = navigator::goBack, alerts = alerts) }
+    entry<RouteMonitor.Account> { AccountScreen(amc, routinesHere, onBack = navigator::goBack, alerts = alerts, onOpenSettings = onOpenSettings) }
     entry<RouteMonitor.Accounts> { AccountScreen(amc, routinesHere, onBack = navigator::goBack) }
 }
 
@@ -111,4 +120,5 @@ fun PolymorphicModuleBuilder<NavKey>.monitorSavedStateSerializer() {
     subclass(RouteMonitor.QaEntry::class, RouteMonitor.QaEntry.serializer())
     subclass(RouteMonitor.Live::class, RouteMonitor.Live.serializer())
     subclass(RouteMonitor.Accounts::class, RouteMonitor.Accounts.serializer())
+    subclass(RouteMonitor.Activity::class, RouteMonitor.Activity.serializer())
 }

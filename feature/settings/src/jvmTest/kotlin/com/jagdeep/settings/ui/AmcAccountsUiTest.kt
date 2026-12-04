@@ -103,8 +103,8 @@ class AmcAccountsUiTest {
         onNodeWithText("Password").performTextInput("test-password")
         onNodeWithText("Sign in").performClick()
         waitForIdle()
-        onNodeWithText("This computer is waiting for the admin's approval. Ask the admin to approve it, then choose Try again.").assertExists()
-        onNodeWithText("Try again").assertIsEnabled()
+        onNodeWithText("Waiting for the admin's approval. Keep this screen open: AutoPilot signs in by itself once approved.").assertExists()
+        onNodeWithText("Waiting for approval…").assertIsEnabled()
     }
 
     @Test fun given_a_temporary_password_then_the_change_form_needs_twelve_characters() = runDesktopComposeUiTest(1000, 2400) {

@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -111,16 +112,16 @@ class AmcAccountsSettingsTest {
     private fun settings(sync: AmcSync, openBrowser: suspend (String) -> Boolean = { true }) =
         SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, amcSync = sync, openBrowser = openBrowser)
 
-    @Test fun given_a_computer_waiting_for_approval_when_signing_in_then_settings_says_so_and_offers_try_again() = test {
+    @Test fun given_a_computer_waiting_for_approval_when_the_admin_approves_then_it_signs_in_by_itself() = test {
         val sync = FakeSync().apply { signInResult = AmcSignInResult.MachinePending }
         val vm = settings(sync)
         vm.signInToAmc("person@example.com", "test-password")
-        advanceUntilIdle()
+        advanceTimeBy(1)
         assertTrue(vm.state.value.amcMachinePending)
-        assertTrue(vm.state.value.amcSignInProblem!!.startsWith("This computer is waiting for the admin's approval."))
+        assertTrue(vm.state.value.amcSignInProblem!!.startsWith("Waiting for the admin's approval."))
+        // The admin approves: the next try, 10 seconds later, gets in with no tap.
         sync.signInResult = AmcSignInResult.SignedIn
-        vm.signInToAmc("person@example.com", "test-password")
-        advanceUntilIdle()
+        advanceTimeBy(APPROVAL_RETRY_MILLIS + 1)
         assertFalse(vm.state.value.amcMachinePending)
         assertNull(vm.state.value.amcSignInProblem)
     }

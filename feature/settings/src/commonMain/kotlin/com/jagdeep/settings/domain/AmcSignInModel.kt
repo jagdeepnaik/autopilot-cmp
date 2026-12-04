@@ -6,6 +6,8 @@ import com.jagdeep.shared.amc.AmcSync
 import com.jagdeep.shared.amc.AmcSyncState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +52,7 @@ data class AmcSignInUiState(
 class AmcSignInModel(private val sync: AmcSync, private val scope: CoroutineScope) {
     private val mutableState = MutableStateFlow(AmcSignInUiState())
     val state: StateFlow<AmcSignInUiState> = mutableState.asStateFlow()
+    private var waiting: Job? = null
 
     fun signIn(email: String, password: String) {
         if (state.value.signingIn) return
@@ -57,11 +60,12 @@ class AmcSignInModel(private val sync: AmcSync, private val scope: CoroutineScop
             mutableState.update { it.copy(signInProblem = "Enter your AMC email and password.") }
             return
         }
+        waiting?.cancel()
         mutableState.update { it.copy(signingIn = true, signInProblem = null) }
-        scope.launch {
-            val result = try { sync.signIn(email, password) }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { AmcSignInResult.ServerTrouble }
+        waiting = scope.launch {
+            val result = signInWhenApproved(sync, email, password) {
+                mutableState.update { it.copy(signingIn = false, machinePending = true, signInProblem = amcSignInProblem(AmcSignInResult.MachinePending)) }
+            }
             mutableState.update {
                 it.copy(signingIn = false, signInProblem = amcSignInProblem(result),
                     machinePending = result == AmcSignInResult.MachinePending, passwordProblem = null,
@@ -110,5 +114,29 @@ class AmcSignInModel(private val sync: AmcSync, private val scope: CoroutineScop
             try { sync.signOut() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
             mutableState.update { AmcSignInUiState() }
         }
+    }
+}
+
+/** How often a computer waiting for the admin's approval tries again, and for how long. */
+internal const val APPROVAL_RETRY_MILLIS = 10_000L
+internal const val APPROVAL_WAIT_MILLIS = 60 * 60_000L
+
+/**
+ * Signs in, and while this computer waits for the admin's approval keeps trying every [APPROVAL_RETRY_MILLIS] (owner
+ * request, 4 December 2026), so it gets in by itself once approved, for up to an hour. AMC doesn't count these tries
+ * against its sign-in limit. [onPending] is told each time it is still waiting. The password stays only in this call.
+ */
+internal suspend fun signInWhenApproved(sync: AmcSync, email: String, password: String, onPending: () -> Unit): AmcSignInResult {
+    var waited = 0L
+    while (true) {
+        val result = try { sync.signIn(email, password) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { AmcSignInResult.ServerTrouble }
+        // A dropped connection while waiting doesn't end the wait.
+        val keepWaiting = result == AmcSignInResult.MachinePending || (waited > 0 && result in setOf(AmcSignInResult.Offline, AmcSignInResult.ServerTrouble))
+        if (!keepWaiting || waited >= APPROVAL_WAIT_MILLIS) return result
+        onPending()
+        delay(APPROVAL_RETRY_MILLIS)
+        waited += APPROVAL_RETRY_MILLIS
     }
 }

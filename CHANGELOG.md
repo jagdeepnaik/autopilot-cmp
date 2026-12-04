@@ -5,6 +5,15 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Signs in by itself after approval:** a new computer or phone waiting for the admin's approval keeps trying in the
+  background and gets in as soon as the admin approves. No more Try again.
+- **New phone tabs:** Home (was Routines), Progress, Review for reviewers, Activity and Account last. Settings is in the
+  Account screen's top bar.
+- **Activity shows what your routines do, live:** while the app is open and connected, each step, question, decision
+  and refresh appears as it happens.
+- **Progress groups by routine:** Sagar Mein Yog has its own card with its profiles, and each other routine running now
+  has its own card.
+
 ## [1.19.0] - 2026-12-04
 
 - **Answers come from AMC first:** every routine syncs its answers with AMC before it starts (at most half a minute;
