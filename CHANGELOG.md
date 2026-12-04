@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-04
+
 - **Start each browser at its own time:** with several browsers, tick each one and type when it starts (now, 45,
   1:30 and so on). AutoPilot remembers the time for each browser and starts it once. A run started later confirms
   the signed-in Sagar Mein Yog profile by itself when it is a saved profile.
