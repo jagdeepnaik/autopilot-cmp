@@ -77,6 +77,10 @@ fun TopLevelPager(
         state = pagerState,
         modifier = modifier,
         userScrollEnabled = atRoot,
+        // Each page is keyed by its route, not its place: when a tab comes or goes (Review, as accounts switch) a
+        // route moves to another index, and keyed by index it was composed twice for a frame, which crashed the app
+        // ("Key Account was used multiple times", owner report, 4 December 2026). A string, so Android can save it.
+        key = { index -> routes.getOrNull(index)?.let { route -> route::class.qualifiedName ?: route.toString() } ?: "page-$index" },
     ) { index ->
         val route = routes[index]
         CompositionLocalProvider(

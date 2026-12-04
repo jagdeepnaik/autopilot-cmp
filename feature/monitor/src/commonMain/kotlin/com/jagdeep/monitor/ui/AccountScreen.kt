@@ -1,5 +1,17 @@
 package com.jagdeep.monitor.ui
 
+import androidx.compose.ui.text.style.TextOverflow
+
+import androidx.compose.material3.HorizontalDivider
+
+import androidx.compose.material3.FilledTonalButton
+
+import androidx.compose.foundation.layout.heightIn
+
+import androidx.compose.foundation.layout.size
+
+import androidx.compose.foundation.layout.Box
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,26 +83,32 @@ fun AccountScreen(amc: AmcSync, routinesHere: Boolean = false, onBack: (() -> Un
     val scope = rememberCoroutineScope()
     val notifications by alerts.state.collectAsState()
     var confirm by remember { mutableStateOf(false) }
+    /** The account being switched to, while that is under way. */
+    var switching by remember { mutableStateOf<String?>(null) }
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = ContentSidePadding, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        SectionCard(title = "Signed in to AMC", icon = Icons.Outlined.AccountCircle) {
-            Text(account?.name ?: "Signed out", style = MaterialTheme.typography.titleMedium)
-            if (account != null) Text(account.roleLabel, style = MaterialTheme.typography.bodyMedium)
-        }
-        if (state.holdsSeveral) {
-            SectionCard(title = "Accounts on this phone", icon = Icons.Outlined.SwitchAccount) {
-                if (others.isEmpty()) {
-                    SupportingText("Add another AutoPilot account to switch between them without signing in again.")
-                } else {
-                    others.forEach { other ->
-                        TextButton(onClick = { scope.launch { amc.switchAccount(other.id!!) } }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Switch to ${other.name} · ${other.roleLabel}", Modifier.fillMaxWidth())
-                        }
-                    }
+        SectionCard(title = if (state.holdsSeveral) "Accounts on this phone" else "Signed in to AMC",
+            icon = if (state.holdsSeveral) Icons.Outlined.SwitchAccount else Icons.Outlined.AccountCircle) {
+            // One row per account (owner request, 4 December 2026): who, their role, and Switch for the others.
+            AccountRow(account?.name ?: "Signed out", account?.roleLabel.orEmpty()) {
+                if (account != null) Text("Signed in", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            others.forEach { other ->
+                HorizontalDivider()
+                AccountRow(other.name, other.roleLabel) {
+                    FilledTonalButton(
+                        onClick = {
+                            switching = other.id
+                            scope.launch { try { amc.switchAccount(other.id!!) } finally { switching = null } }
+                        },
+                        enabled = switching == null,
+                    ) { Text(if (switching == other.id) "Switching…" else "Switch") }
                 }
-                OutlinedButton(onClick = { scope.launch { amc.addAccount() } }) {
+            }
+            if (state.holdsSeveral) {
+                OutlinedButton(onClick = { scope.launch { amc.addAccount() } }, modifier = Modifier.padding(top = 4.dp)) {
                     Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
                     Text("Add account")
                 }
@@ -101,13 +119,13 @@ fun AccountScreen(amc: AmcSync, routinesHere: Boolean = false, onBack: (() -> Un
             SupportingText(
                 listOf(
                     if (account?.canReviewQa == true) {
-                        "SMY progress shows every profile from every AutoPilot account and computer. Review has the " +
+                        "Progress shows every profile from every AutoPilot account and computer. Review has the " +
                             "answers waiting, the Q&A database and the copies to compare."
                     } else {
-                        "SMY progress shows the profiles your own computers sent, with each person's progress from " +
+                        "Progress shows the profiles your own computers sent, with each person's progress from " +
                             "every computer."
                     },
-                    if (routinesHere) "Routines run on this phone too." else "Routines run on your Mac or Windows computer, not on this phone.",
+                    if (routinesHere) "Routines also run on this phone, from Home." else "Routines run on your Mac or Windows computer, not on this phone.",
                 ).joinToString(" "),
             )
         }
@@ -139,5 +157,24 @@ fun AccountScreen(amc: AmcSync, routinesHere: Boolean = false, onBack: (() -> Un
             onConfirm = { confirm = false; scope.launch { amc.signOut() } },
             onDismiss = { confirm = false },
         )
+    }
+}
+
+/** One account: a round initial, the name and role, and [trailing] (Signed in, or Switch). */
+@Composable
+private fun AccountRow(name: String, role: String, trailing: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primaryContainer,
+            modifier = Modifier.size(40.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(name.trim().firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (role.isNotBlank()) Text(role, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        trailing()
     }
 }

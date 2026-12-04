@@ -21,6 +21,8 @@ import com.jagdeep.monitor.smy.data.AmcSmyRepository
 import com.jagdeep.monitor.smy.domain.SmyListViewModel
 import com.jagdeep.monitor.smy.domain.SmyProfileViewModel
 import com.jagdeep.monitor.smy.ui.screens.SmyProfileScreen
+import com.jagdeep.monitor.smy.ui.screens.ProgressScreen
+import com.jagdeep.monitor.smy.ui.screens.RoutineRunsScreen
 import com.jagdeep.monitor.smy.ui.screens.SmyProgressScreen
 import com.jagdeep.shared.amc.AmcSync
 import com.jagdeep.shared.notifications.BackgroundMonitoring
@@ -43,6 +45,12 @@ interface RouteMonitor : NavKey {
     @Serializable data object Review : RouteMonitor, RouteTopLevel
 
     @Serializable data object Account : RouteMonitor, RouteTopLevel
+
+    /** Sagar Mein Yog's profiles, opened from its card on Progress (owner request, 4 December 2026). */
+    @Serializable data object SmyRoutine : RouteMonitor
+
+    /** Another routine's runs, opened from its card on Progress. */
+    @Serializable data class RoutineRuns(val routine: String, val title: String) : RouteMonitor
 
     /** What the live connection hears, while the app is open (owner request, 4 December 2026). */
     @Serializable data object Activity : RouteMonitor, RouteTopLevel
@@ -76,15 +84,28 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: A
     val qa = AmcQaRepository(QaApi(amc.requests))
     entry<RouteMonitor.Progress> {
         val list: SmyListViewModel = viewModel(key = "$account-smy", factory = viewModelFactory { initializer { SmyListViewModel(smy) } })
+        ProgressScreen(
+            list,
+            // Every tab but the first has a back arrow to it: on Android Home comes first, elsewhere this tab.
+            onBack = if (routinesHere) navigator::goBack else null,
+            onOpenRoutine = { routine, title ->
+                navigator.navigate(if (routine == "smy") RouteMonitor.SmyRoutine else RouteMonitor.RoutineRuns(routine, title))
+            },
+            onOpenLive = if (live != null) ({ navigator.navigate(RouteMonitor.Live) }) else null,
+            live = live,
+        )
+    }
+    entry<RouteMonitor.SmyRoutine> {
+        val list: SmyListViewModel = viewModel(key = "$account-smy", factory = viewModelFactory { initializer { SmyListViewModel(smy) } })
         SmyProgressScreen(
             list,
-            // Every tab but the first has a back arrow to it: on Android Routines comes first, elsewhere this tab.
-            onBack = if (routinesHere) navigator::goBack else null,
+            onBack = navigator::goBack,
             onOpenProfile = { navigator.navigate(RouteMonitor.SmyProfile(it.id, it.displayName)) },
             onOpenLive = if (live != null) ({ navigator.navigate(RouteMonitor.Live) }) else null,
             live = live,
         )
     }
+    entry<RouteMonitor.RoutineRuns> { route -> RoutineRunsScreen(route.title, route.routine, live, onBack = navigator::goBack) }
     if (live != null) entry<RouteMonitor.Live> { LiveScreen(live, background, onBack = navigator::goBack) }
     entry<RouteMonitor.Activity> {
         if (live != null) LiveLogScreen(live, onOpenLive = { navigator.navigate(RouteMonitor.Live) })
@@ -121,4 +142,6 @@ fun PolymorphicModuleBuilder<NavKey>.monitorSavedStateSerializer() {
     subclass(RouteMonitor.Live::class, RouteMonitor.Live.serializer())
     subclass(RouteMonitor.Accounts::class, RouteMonitor.Accounts.serializer())
     subclass(RouteMonitor.Activity::class, RouteMonitor.Activity.serializer())
+    subclass(RouteMonitor.SmyRoutine::class, RouteMonitor.SmyRoutine.serializer())
+    subclass(RouteMonitor.RoutineRuns::class, RouteMonitor.RoutineRuns.serializer())
 }

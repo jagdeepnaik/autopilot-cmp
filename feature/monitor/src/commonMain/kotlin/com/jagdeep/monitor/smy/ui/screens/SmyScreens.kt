@@ -114,7 +114,7 @@ fun SmyProgressScreen(
     val bars = LocalTopAppBarManager.current
     SideEffect {
         bars.value = TopAppBarState(content = {
-            MonitorTopBar("Progress", onBack) {
+            MonitorTopBar("Sagar Mein Yog", onBack) {
                 IconButton(onClick = viewModel::refresh) {
                     Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
                 }
@@ -142,23 +142,8 @@ fun SmyProgressScreen(
 fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) -> Unit, live: LiveMonitor? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val liveState = live?.state?.collectAsStateWithLifecycle()?.value
-    // One card per routine (owner request, 4 December 2026): Sagar Mein Yog with its profiles, then each other routine
-    // running now. More routines will come.
-    var smyOpen by rememberSaveable { mutableStateOf(true) }
-    val running = liveState?.runs.orEmpty().filterNot { it.ended }
     ReadableLazyColumn {
-        item(key = "routine-smy") {
-            RoutineHeader(
-                "Sagar Mein Yog",
-                listOfNotNull(
-                    (state.profiles as? Loadable.Loaded)?.value?.profiles?.info?.total?.let { "$it ${if (it == 1L) "profile" else "profiles"}" },
-                    running.count { it.routine == "smy" }.takeIf { it > 0 }?.let { "$it running" },
-                ).joinToString(" · "),
-                open = smyOpen,
-                onToggle = { smyOpen = !smyOpen },
-            )
-        }
-        if (smyOpen) item {
+        item {
             SearchField(
                 query = state.query,
                 onQueryChange = viewModel::onQueryChange,
@@ -166,7 +151,7 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
                 modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 12.dp),
             )
         }
-        if (smyOpen) item {
+        item {
             FlowRow(
                 Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -184,7 +169,7 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
             }
         }
         // An AutoPilot user sees only their own computers' profiles.
-        if (smyOpen && !state.everyone) {
+        if (!state.everyone) {
             item {
                 SupportingText(
                     "Profiles your computers sent, with each person's progress from every computer.",
@@ -192,7 +177,7 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
                 )
             }
         }
-        if (smyOpen) when (val profiles = state.profiles) {
+        when (val profiles = state.profiles) {
             Loadable.Loading -> item { LoadingState() }
 
             is Loadable.Failed -> item { ErrorState(profiles.message, viewModel::refresh) }
@@ -221,45 +206,94 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
                 item { PageControls(page.info, viewModel::previousPage, viewModel::nextPage) }
             }
         }
-        // Every other routine running now, in its own card.
-        OTHER_ROUTINES.forEach { (routine, title) ->
-            val runs = running.filter { it.routine == routine }
-            if (runs.isNotEmpty()) item(key = "routine-$routine") {
-                RoutineHeader(title, "${runs.size} running", open = true, onToggle = null)
-                Column(Modifier.padding(horizontal = ContentSidePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    runs.forEach { run ->
-                        OutlinedCard(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(run.profileName.ifBlank { run.computer }, style = MaterialTheme.typography.titleSmall)
-                                RunRow(run, liveState?.refreshProblems?.get(run.id) ?: liveState?.commands?.get(run.id)?.resultText(),
-                                    liveState?.commands?.get(run.id)?.status == "pending", onRefresh = { live?.refresh(run.id) })
-                            }
+    }
+}
+
+/** Every routine Progress shows, in order, as the live API names them, and their titles (more will come). */
+val PROGRESS_ROUTINES = listOf("smy" to "Sagar Mein Yog", "dgs" to "DGS e-learning", "olp" to "OLP", "marinesamraj" to "MarineSamraj")
+
+/**
+ * Progress (owner request, 4 December 2026): one card per routine; a tap opens that routine's own screen. Sagar Mein Yog
+ * shows its profiles; the others show what runs now.
+ */
+@Composable
+fun ProgressScreen(
+    viewModel: SmyListViewModel,
+    onBack: (() -> Unit)?,
+    onOpenRoutine: (routine: String, title: String) -> Unit,
+    onOpenLive: (() -> Unit)? = null,
+    live: LiveMonitor? = null,
+) {
+    val liveState = live?.state?.collectAsStateWithLifecycle()?.value
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val bars = LocalTopAppBarManager.current
+    SideEffect {
+        bars.value = TopAppBarState(content = {
+            MonitorTopBar("Progress", onBack) {
+                IconButton(onClick = viewModel::refresh) { Icon(Icons.Outlined.Refresh, contentDescription = "Refresh") }
+                if (onOpenLive != null) {
+                    IconButton(onClick = onOpenLive) {
+                        BadgedBox(badge = { if (liveState?.runs?.any { !it.ended } == true) Badge() }) {
+                            Icon(Icons.Outlined.Cast, contentDescription = "Live")
                         }
                     }
                 }
             }
+        })
+    }
+    ReloadWhenShownAgain(viewModel::refresh)
+    val running = liveState?.runs.orEmpty().filterNot { it.ended }
+    ReadableLazyColumn {
+        items(PROGRESS_ROUTINES, key = { it.first }) { (routine, title) ->
+            val runs = running.filter { it.routine == routine }
+            val lines = listOfNotNull(
+                if (routine == "smy") state.counts.takeIf { it.all > 0 }?.let { counts ->
+                    "${counts.all} ${if (counts.all == 1L) "profile" else "profiles"} · ${counts.finished} finished · ${counts.inProgress} in progress"
+                } else null,
+                when {
+                    runs.isEmpty() -> "Nothing running"
+                    else -> "${runs.size} running" + runs.count { it.needsAttention || it.approval != null }.takeIf { it > 0 }?.let { " · $it need you" }.orEmpty()
+                },
+            )
+            RoutineCard(title, lines, attention = runs.any { it.needsAttention || it.approval != null }) { onOpenRoutine(routine, title) }
         }
     }
 }
 
-/** The routines besides Sagar Mein Yog, as the live API names them, and their titles. */
-private val OTHER_ROUTINES = listOf("dgs" to "DGS e-learning", "olp" to "OLP", "marinesamraj" to "MarineSamraj")
-
-/** A routine's card header: its name, a short count, and (when it folds) a tap to open or close it. */
+/** A routine's card on Progress: its name and a line or two; a tap opens its screen. */
 @Composable
-private fun RoutineHeader(title: String, subtitle: String, open: Boolean, onToggle: (() -> Unit)?) {
-    androidx.compose.material3.Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 8.dp)
-            .then(if (onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier),
-        shape = MaterialTheme.shapes.large,
-        tonalElevation = 2.dp,
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+private fun RoutineCard(title: String, lines: List<String>, attention: Boolean, onClick: () -> Unit) {
+    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                lines.forEachIndexed { index, line ->
+                    Text(line, style = MaterialTheme.typography.bodySmall,
+                        color = if (attention && index == lines.lastIndex) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            if (onToggle != null) Text(if (open) "Hide" else "Show", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** A routine without saved progress on AMC: what runs now on the account's computers, each with Refresh page. */
+@Composable
+fun RoutineRunsScreen(title: String, routine: String, live: LiveMonitor?, onBack: () -> Unit) {
+    val bars = LocalTopAppBarManager.current
+    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar(title, onBack) }) }
+    val liveState = live?.state?.collectAsStateWithLifecycle()?.value
+    val runs = liveState?.runs.orEmpty().filter { !it.ended && it.routine == routine }
+    ReadableLazyColumn {
+        if (runs.isEmpty()) item { EmptyState("Nothing running", message = "Runs of this routine show here while they go.") }
+        items(runs, key = { it.id }) { run ->
+            OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(run.profileName.ifBlank { run.computer }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    RunRow(run, liveState?.refreshProblems?.get(run.id) ?: liveState?.commands?.get(run.id)?.resultText(),
+                        liveState?.commands?.get(run.id)?.status == "pending", onRefresh = { live?.refresh(run.id) })
+                }
+            }
         }
     }
 }

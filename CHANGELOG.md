@@ -5,6 +5,12 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Switching accounts on the phone no longer closes the app:** switching between a reviewer and an ordinary account
+  crashed it.
+- **Progress opens each routine on its own screen:** one card per routine (Sagar Mein Yog, DGS e-learning, OLP,
+  MarineSamraj) with a short summary; tap it for its profiles or what runs now.
+- **Clearer account switching:** each account is a row with its name, role and a Switch button.
+
 ## [1.20.0] - 2026-12-04
 
 - **Signs in by itself after approval:** a new computer or phone waiting for the admin's approval keeps trying in the
