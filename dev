@@ -1346,7 +1346,15 @@ fi
 # Release notes: the CHANGELOG's "## [x.y.z]" section, else commit subjects since the previous tag.
 local notes_file="$stage/.notes.txt" previous_tag
 if [ -f "$ROOT/CHANGELOG.md" ] && grep -q "^## \[$version\]" "$ROOT/CHANGELOG.md"; then
-    awk -v v="## [$version]" 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on && /^[-*] / { sub(/^[-*] +/, ""); print }' "$ROOT/CHANGELOG.md" | head -20 >"$notes_file"
+    # One note per bullet: its wrapped lines joined, without Markdown's ** and ` markers.
+    awk -v v="## [$version]" '
+        function flush() { if (note != "") { gsub(/\*\*|`/, "", note); print note; note = "" } }
+        index($0, v) == 1 { on = 1; next }
+        on && /^## / { exit }
+        on && /^[-*] / { flush(); note = $0; sub(/^[-*] +/, "", note); next }
+        on && note != "" && /^  +[^ ]/ { line = $0; sub(/^ +/, "", line); note = note " " line; next }
+        on { flush() }
+        END { flush() }' "$ROOT/CHANGELOG.md" | head -20 >"$notes_file"
 else
     previous_tag="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)"
     { git log --no-merges --format=%s ${previous_tag:+"$previous_tag"..}HEAD | grep -v '^Release [0-9]' | head -20; } >"$notes_file" || true

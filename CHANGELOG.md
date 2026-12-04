@@ -5,104 +5,97 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
-- **Course user names without the avatar's letters:** the Sagar Mein Yog name was read with its avatar's two letters
-  ("SH Syed Hussain Askar"). Page Helper 1.19.2 and the app now drop them whichever letters the avatar shows. Profiles
-  already saved with the letters still match the page, and show the name only on the computer, the phones and AMC;
-  their saved certificates are found as before. Reload Page Helper in every profile.
+- **After updating:** reload AutoPilot Page Helper (now 1.19.2) in every Chrome profile, from chrome://extensions. Help
+  in the desktop app shows the version each browser has loaded.
+- **AMC:** AutoPilot now works with AMC at `https://amc.naikio.in` instead of Cosmos. Everyone signs in again once, and
+  the first sync downloads the approved answers again; answers you confirmed and have not sent yet are kept and sent.
+- **Routines in several browsers at once:** Sagar Mein Yog, DGS, OLP and MarineSamraj can each run in their own Chrome
+  profile at the same time, up to five; the mouse and keyboard routines still run alone. With Sagar Mein Yog, one
+  browser at a time answers an assessment, with its tab in front, until its certificates are saved; the others queue,
+  first come first served, and carry on with videos and chapter quizzes meanwhile.
+- **Starting and watching several routines:** with more than one Chrome profile connected, Start asks where to run the
+  routine: in one browser, or in all the free ones at once. While a routine runs, Home offers to start the selected
+  routine in another free browser. The running screen lists every run (browser, course user, what it is doing, its place
+  for the assessment turn) with Show and Stop for each, and Stop all. With one browser nothing changes.
+- **Every Chrome profile is its own browser:** AutoPilot Page Helper 1.19.0 gives each Chrome profile its own id, so
+  AutoPilot can tell them apart. Help lists them under **Browsers** ("Browser 1", "Browser 2"…), connected or not, with
+  the course user each showed; rename one to know it at a glance. Reload Page Helper in every profile.
+- **Help has a tutorial for several routines at once:** setting up a Chrome profile for each user, starting and watching
+  routines, what can and can't run together, what happens by itself, the phone, and what to do if something's wrong.
+- **Your phone sees every routine and can refresh a stopped page:** each user card in SMY progress shows that user's
+  running routine (learning, in an assessment, needs you, stopped moving) with **Refresh page**, and the Live screen
+  lists every routine. Refresh reloads only that course tab, never during an assessment. The phone notifies when a
+  routine needs you, stops moving or fails, while AutoPilot is open on it.
+- **Assessments answered from your phone:** a new Sagar Mein Yog option, "Answer and monitor remotely". When the bank
+  has no answer, the question and its options go to your phone and your answer is selected on the computer. On Android,
+  SMY progress → Live assessments shows every question as it happens and rings until a waiting one is answered; iPhone
+  has the same screen while AutoPilot is open on it.
+- **Desktop notifications when a routine needs you:** an unknown answer, an answer or approval to confirm, a failed
+  assessment, a profile to choose, a certificate to save, or a routine that stopped moving shows a system notification
+  naming the course user (on Windows, clicking it brings AutoPilot forward). Approvals now ring too. If no phone is
+  answering a question sent to it, the status says so in red.
+- **Phone notifications (Android and iPhone):** AutoPilot tells you when someone passes an assessment, a certificate is
+  saved, or all ten modules are finished. Turn it on or off in Settings (Android) or Account (iPhone).
 - **Videos start again after a refresh:** Chrome forgets your click on the course page when it reloads, and then won't
-  start a video with sound, so after a refresh from the phone or a stall recovery the video stayed paused and
-  AutoPilot kept trying. Page Helper 1.19.1 now plays it muted when Chrome refuses sound, which Chrome always allows,
-  and the routine carries on. Reload Page Helper in every profile.
+  start a video with sound, so after a refresh from the phone or a stall recovery the video stayed paused and AutoPilot
+  kept trying. Page Helper 1.19.1 now plays it muted when Chrome refuses sound, which Chrome always allows, and the
+  routine carries on. Reload Page Helper in every profile.
 - **Stall recovery keeps trying:** a stopped Sagar Mein Yog page is no longer reloaded at most five times a run. Each
-  stall gets a reload, and if one doesn't help, the next follows after another five minutes without progress. The
-  stall alert still rings to tell you. Assessments are still never reloaded.
-- **The display stays on for every browser's routine:** with **Keep the display on while running**, a routine
-  still running in another browser now keeps the display on after the first browser's routine ends.
-- **Quizzes and assessments box keeps its size:** on the running screen it's a fixed-height box that scrolls inside,
-  newest at the top, instead of growing and pushing the rest of the screen down.
-- **Help has a tutorial for several routines at once:** setting up a Chrome profile for each user, starting and
-  watching routines, what can and can't run together, what happens by itself, the phone, and what to do if something's
-  wrong.
+  stall gets a reload, and if one doesn't help, the next follows after another five minutes without progress. The stall
+  alert still rings to tell you. Assessments are still never reloaded.
 - **Every browser's routine is watched for stalls:** a routine in any browser that makes no progress for five minutes
   now shows its own warning, rings and sends a notification naming its browser, and the phones show it as stopped.
 - **Answers are shared between browsers at once:** an answer one browser's routine saves (learned from a quiz, given on
   the phone, confirmed or reviewed by you) is used straight away by the routines in the other browsers, not only at
   their next start. Answers kept just for the current attempt stay as they are.
-- **Starting and watching several routines:** with more than one Chrome profile connected, Start asks where to run the
-  routine: in one browser, or in all the free ones at once. While a routine runs, Home offers to start the selected
-  routine in another free browser. The running screen lists every run (browser, course user, what it is doing, its
-  place for the assessment turn) with Show and Stop for each, and Stop all. With one browser nothing changes.
-- **Routines in several browsers at once:** Sagar Mein Yog, DGS, OLP and MarineSamraj can each run in their own Chrome
-  profile at the same time, up to five. The mouse and keyboard routines, scroll and click included, still run alone.
-  With Sagar Mein Yog, one browser at a time answers an assessment, with its tab in front, and keeps that turn until
-  its certificates are saved; the others queue, first come first served. A browser waiting for the turn carries on with
-  its other modules' videos and chapter quizzes (answered in the background), and waits only when assessments are all
-  that's left. Reload Page Helper (1.19.0).
-- **Every Chrome profile is its own browser:** AutoPilot Page Helper 1.19.0 gives each Chrome profile its own id, so
-  AutoPilot can tell them apart. Help lists them under **Browsers** ("Browser 1", "Browser 2"…), connected or not, with
-  the course user each showed; rename one to know it at a glance. Reload Page Helper in every profile.
-- **Your phone sees every routine and can refresh a stopped page:** while a Sagar Mein Yog routine runs, the computer
-  tells AMC what it is doing. On the phone, each user card shows the routine (learning, in an assessment, needs you,
-  stopped moving, not cleared) with **Refresh page**, and the Live screen lists every routine running. Refresh reloads
-  only that routine's course tab; the computer refuses it during an assessment and says why. The phone notifies when a
-  routine needs you, stops moving or fails an assessment, while AutoPilot is open on it. Needs AMC with the runs API.
-- **Desktop notifications when a routine needs you:** an unknown answer, an answer or approval to confirm, a failed
-  assessment, a profile to choose, a certificate to save, or a routine that stopped moving now shows a system
-  notification (Notification Centre on the Mac, a toast on Windows) naming the course user. Clicking it on Windows
-  brings AutoPilot forward. Approvals now ring like an unknown answer. If a question went to your phone and no phone is
-  answering, the status says so in red and a notification follows.
-- **Sagar Mein Yog quizzes learn from wrong answers again:** after a wrong practice-quiz answer the course site now marks
-  the right option with a plain "Correct" badge. AutoPilot reads it, saves the right answer to the answer bank and
+- **Sagar Mein Yog quizzes learn from wrong answers again:** after a wrong practice-quiz answer the course site now
+  marks the right option with a plain "Correct" badge. AutoPilot reads it, saves the right answer to the answer bank and
   sends it to AMC. Reload AutoPilot Page Helper (version 1.18.1).
 - **Quizzes and assessments section** on the running routine screen: each question, the answer chosen, the site's
   verdict (correct, or wrong with the right answer), what was learned and each assessment result, live as they happen.
-- **Every browser routine runs in the background:** DGS e-learning, OLP, MarineSamraj and scroll and click keep going
-  in their own tab while you work elsewhere, like Sagar Mein Yog. Start each with its tab selected. Scroll and click
-  brings the page to the front, after a 5-second notice, only for a click at a picked screen spot.
-- **DGS without the "debugging this browser" bar:** DGS first tries a plain click on course links and Next. Only if
-  that moves nothing does it use Chrome input, which shows that bar. Reload AutoPilot Page Helper (version 1.18.0).
-- **Sagar Mein Yog profile name:** the name read from the course site no longer includes the avatar's initials
-  ("JN Jagdeep Naik" becomes "Jagdeep Naik"). Reload AutoPilot Page Helper (version 1.17.1).
-- **All AMC items in AMC sync:** the account, Q&A databases, AMC website, admin pages and run logs moved there from
-  Settings.
-- **Sagar Mein Yog:** the playback speed setting is gone; the course plays its videos at 1× only.
-- **Shorter status messages** while a routine runs; extra notes show on their own line.
-- **AMC sync section** in the desktop sidebar: sync status, answers and run logs waiting, Sync now, and a list of
-  every exchange with AMC since AutoPilot started.
-- **Help** in the desktop sidebar: how to set up and update the browser extension in Chrome, Edge and Firefox, what
-  each routine needs, and fixes for common problems.
+  It's a fixed-height box that scrolls inside, newest at the top.
+- **Course user names without the avatar's letters:** the Sagar Mein Yog name was read with its avatar's two letters
+  ("SH Syed Hussain Askar"). Page Helper 1.19.2 and the app now drop them whichever letters the avatar shows. Profiles
+  already saved with the letters still match the page, and show the name only on the computer, the phones and AMC; their
+  saved certificates are found as before. Reload Page Helper in every profile.
 - **Sagar Mein Yog in the background:** the course tab no longer has to stay in front. Videos, moving between lessons
   and certificates run while you work in other windows. Before a quiz or assessment is answered, a notice says the
   course comes to the front in 5 seconds, then it does. Reload AutoPilot Page Helper after updating (version 1.17.0).
-- **Firefox:** AutoPilot Page Helper also loads in Firefox (Sagar Mein Yog and the other routines except DGS). Microsoft
-  Edge works like Chrome.
-- **AutoPilot icon** on the browser extension, so it is easy to find in the toolbar.
-- **AMC:** AutoPilot now works with AMC at `https://amc.naikio.in` instead of Cosmos. Everyone signs in again once, and
-  the first sync downloads the approved answers again; answers you confirmed and have not sent yet are kept and sent.
-- **Phone notifications (Android and iPhone):** AutoPilot tells you when someone passes an assessment, a certificate is
-  saved, or all ten modules are finished. Turn it on or off in Settings (Android) or Account (iPhone).
-- **Assessments answered from your phone:** a new Sagar Mein Yog option, "Answer and monitor remotely".
-  When the bank has no answer, the question and its options go to your phone and your answer is selected here. An
-  assessment starts only while your phone is connected. On Android, SMY progress → Live assessments shows every
-  question as it happens, rings until a waiting one is answered, and can stay connected with the app closed. iPhone
-  has the same screen, connected only while AutoPilot is open on it.
+- **Every browser routine runs in the background:** DGS e-learning, OLP, MarineSamraj and scroll and click keep going in
+  their own tab while you work elsewhere, like Sagar Mein Yog. Start each with its tab selected. Scroll and click brings
+  the page to the front, after a 5-second notice, only for a click at a picked screen spot.
+- **The display stays on for every browser's routine:** with **Keep the display on while running**, a routine still
+  running in another browser now keeps the display on after the first browser's routine ends.
 - **The tenth module:** after the ninth, the site shows the dashboard's first page again; AutoPilot now turns the pages
-  again instead of waiting for Spiritual Wellness (videos) or ending as complete without it (assessments). It never
-  says the assessments are finished while one isn't.
-- **Video totals:** each module shows its videos of all its videos (16; Physical Wellness 24, Social Wellness 20), and
-  a person their videos of all 172, on the phone and on the desktop.
-- **SMY videos** never use Chrome's debugger any more, so "started debugging this browser" no longer appears on the
-  course. If Chrome refuses to play with sound, AutoPilot asks you to click once on the page, as before. Reload the
-  extension in Chrome (1.16.1).
+  again instead of waiting for Spiritual Wellness (videos) or ending as complete without it (assessments). It never says
+  the assessments are finished while one isn't.
 - **Certificates:** each PDF is copied to the profile's folder and checked (a whole PDF, and not another module's);
   Chrome's own file stays in Downloads. While Chrome is still writing or checking it AutoPilot waits, a download that
   never arrives is asked for again up to three times, and only then are you asked.
+- **DGS without the "debugging this browser" bar:** DGS first tries a plain click on course links and Next. Only if that
+  moves nothing does it use Chrome input, which shows that bar. Reload AutoPilot Page Helper (version 1.18.0).
+- **SMY videos** never use Chrome's debugger any more, so "started debugging this browser" no longer appears on the
+  course. If Chrome refuses to play with sound, AutoPilot asks you to click once on the page, as before. Reload the
+  extension in Chrome (1.16.1).
+- **Firefox:** AutoPilot Page Helper also loads in Firefox (Sagar Mein Yog and the other routines except DGS). Microsoft
+  Edge works like Chrome.
+- **AMC sync section** in the desktop sidebar: sync status, answers and run logs waiting, Sync now, and a list of every
+  exchange with AMC since AutoPilot started.
+- **Help** in the desktop sidebar: how to set up and update the browser extension in Chrome, Edge and Firefox, what each
+  routine needs, and fixes for common problems.
+- **All AMC items in AMC sync:** the account, Q&A databases, AMC website, admin pages and run logs moved there from
+  Settings.
+- **Video totals:** each module shows its videos of all its videos (16; Physical Wellness 24, Social Wellness 20), and a
+  person their videos of all 172, on the phone and on the desktop.
 - **New answers** that AMC adds by itself are recognised, and reviewers see them on the phone as "Added automatically".
 - **Failed attempts** are recorded under their module ("Economic Wellness", not "Economic Wellness NOT").
+- **Sagar Mein Yog:** the playback speed setting is gone; the course plays its videos at 1× only.
+- **Shorter status messages** while a routine runs; extra notes show on their own line.
+- **AutoPilot icon** on the browser extension, so it is easy to find in the toolbar.
 - **Phone:** the filters of SMY progress are compact menus.
 - **Desktop:** the routine picker, Start and Stop are no longer in the top bar; use the Routines page or the hot key.
-- **Phone:** SMY progress is redesigned (a card per person, and their figures, computers and module steps), every tab but
-  the first has a back arrow, and a tapped tab lights up at once.
+- **Phone:** SMY progress is redesigned (a card per person, and their figures, computers and module steps), every tab
+  but the first has a back arrow, and a tapped tab lights up at once.
 
 ## [1.17.0] - 2026-12-01
 

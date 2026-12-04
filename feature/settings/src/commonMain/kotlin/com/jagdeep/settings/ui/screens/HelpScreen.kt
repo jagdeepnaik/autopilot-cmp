@@ -173,7 +173,7 @@ fun HelpScreen(
             Steps(
                 "Running routine shows a Runs list: browser, course user, what it is doing, and its place for an assessment.",
                 "A run that needs you is in red at the top. Press Show to see its details, answers and approvals below.",
-                "Stop on a row stops only that run. Stop all, the hot key or the floating Stop button stop every run.",
+                "Stop on a row stops only that run. Stop all or the hot key stops every run.",
                 "Each run's quiz and assessment log, module progress and alerts are its own.",
             )
 
@@ -196,8 +196,11 @@ fun HelpScreen(
                 "A browser waiting for its turn never takes focus. It carries on with other modules' videos and answers " +
                     "chapter quizzes in the background, and waits only when assessments are all that's left.",
                 "An answer one browser saves is used at once by the others.",
-                "A stalled run is reloaded once by itself. After five minutes without progress it rings, shows a warning " +
-                    "and sends a notification naming its browser.",
+                "A run that makes no progress for five minutes rings, shows a warning and sends a notification naming " +
+                    "its browser, and its course page is reloaded by itself. If that doesn't help, it's reloaded again " +
+                    "after every further five minutes, as long as the run goes. An assessment is never reloaded.",
+                "After a reload Chrome won't start a video with sound until the page is clicked, so the video plays " +
+                    "muted instead and the run carries on. Click the page to get the sound back.",
                 "DGS, OLP and MarineSamraj leave their assessments to you, so they never wait for a turn.")
 
             Topic("Your phone",
@@ -221,7 +224,10 @@ fun HelpScreen(
             Topic("Old version", "Reload the extension on the browser's extensions page.")
             Topic("Waiting for the course page", "Select the course tab, then refresh the dashboard.")
             Topic("No 5-second notice", "Allow notifications for your browser in the computer's settings.")
-            Topic("Video won't start", "Click once on the course page so the browser allows sound.")
+            Topic("Video won't start", "AutoPilot plays it muted when the browser refuses sound. If it still won't start, " +
+                "click once on the course page or press play.")
+            Topic("Video plays without sound", "The page was reloaded, so the browser refused sound. Click once on the page.")
+            Topic("Screen goes off during a run", "Turn on Keep the display on while running in Settings.")
             Topic("Gone from Firefox", "Firefox removed it on quitting. Load it again.")
         }
     }
