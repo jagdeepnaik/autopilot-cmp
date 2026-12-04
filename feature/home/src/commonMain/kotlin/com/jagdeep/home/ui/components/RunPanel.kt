@@ -149,8 +149,8 @@ internal fun RunPanel(
         if (activity is PageActivity.Automation && activity.failure != null) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("An automatic retry starts one new attempt and may consume an attempt. The retry uses this routine’s assessment mode.", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = activity.failure.canRetry && !activity.savingAnswer, onClick = { onRetryAssessment(activity.failure.token, true) }) { Text("Start automatic retry") }
-                OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !activity.savingAnswer, onClick = { onRetryAssessment(activity.failure.token, false) }) { Text("Retry manually") }
+                TextButton(enabled = activity.failure.canRetry && !activity.savingAnswer, onClick = { onRetryAssessment(activity.failure.token, true) }) { Text("Start automatic retry") }
+                TextButton(enabled = !activity.savingAnswer, onClick = { onRetryAssessment(activity.failure.token, false) }) { Text("Retry manually") }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -190,7 +190,8 @@ internal fun RunPanel(
                     com.jagdeep.home.domain.CourseApprovalKind.SubmitAssessment,
                     com.jagdeep.home.domain.CourseApprovalKind.CertificateDownloaded,
                 )) {
-                Button(onClick = { onApproveAssessment(activity.approval.token) }) {
+                // A small text action, like every action on the running screen but Stop (owner request, 5 December 2026).
+                TextButton(onClick = { onApproveAssessment(activity.approval.token) }) {
                     Text(when(activity.approval.kind) {
                         com.jagdeep.home.domain.CourseApprovalKind.StartAssessment -> "Allow assessment attempt"
                         com.jagdeep.home.domain.CourseApprovalKind.StartAssessmentPass -> "Begin assessment pass"

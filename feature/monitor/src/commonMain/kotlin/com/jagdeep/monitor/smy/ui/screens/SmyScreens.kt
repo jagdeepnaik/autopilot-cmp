@@ -292,7 +292,7 @@ fun RoutineRunsScreen(title: String, routine: String, live: LiveMonitor?, onBack
         if (runs.isEmpty()) item { EmptyState("Nothing running", message = "Runs of this routine show here while they go.") }
         // By computer, then one tab per browser when there are several (owner request, 5 December 2026).
         items(runs.byComputer(), key = { "computer-${it.computer}" }) { group ->
-            com.jagdeep.monitor.live.ui.ComputerRuns(group) { run ->
+            com.jagdeep.monitor.live.ui.ComputerRuns(group) { run, _ ->
                 OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(run.profileName.ifBlank { run.computer }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -366,14 +366,13 @@ private fun RunRow(run: com.jagdeep.monitor.live.domain.LiveRun, note: String?, 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    "${run.phaseText()} · " +
-                        listOfNotNull(run.computer.ifBlank { null }, run.browser).joinToString(", "),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                )
-                val detail = listOf(run.module, run.detail).filter { it.isNotBlank() }.joinToString(" · ")
-                if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // What the run is doing, in its own words; the phase word only where it says more (owner request,
+                // 5 December 2026: "Learning" showed even while a video played). Computer and browser are above.
+                val status = run.detail.ifBlank { run.phaseText() }
+                Text(if (run.phase == "learning") status else "${run.phaseText()} · $status".removeSuffix(" · ${run.phaseText()}"),
+                    style = MaterialTheme.typography.labelLarge, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                if (run.module.isNotBlank()) Text(run.module, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             androidx.compose.material3.OutlinedButton(onClick = onRefresh, enabled = run.refreshAllowed && !refreshing && run.computerConnected) {
                 Text(if (refreshing) "Refreshing…" else "Refresh page")

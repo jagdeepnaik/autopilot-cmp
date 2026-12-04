@@ -27,13 +27,15 @@ class BrowserDirectory(
     private val saveDelays: suspend (Map<String, Int>) -> Unit = {},
     /** The browser profile's own name for a Page Helper id ("Your Chrome"), where the computer can tell. */
     private val profileName: suspend (String) -> String? = { null },
+    private val picked: Flow<Set<String>> = kotlinx.coroutines.flow.flowOf(emptySet()),
+    private val savePicked: suspend (Set<String>) -> Unit = {},
 ) {
     private val users = MutableStateFlow(emptyMap<String, String>())
     private val versions = MutableStateFlow(emptyMap<String, String>())
     private val lock = Mutex()
 
-    val browsers: StateFlow<List<KnownBrowser>> = combine(connected, names, users, delays, versions) { online, saved, seen, delay, version ->
-        saved.map { (id, name) -> KnownBrowser(id, name, id in online, seen[id], delay[id] ?: 0, version[id]) }
+    val browsers: StateFlow<List<KnownBrowser>> = combine(combine(connected, names, users, ::Triple), delays, versions, picked) { (online, saved, seen), delay, version, ticked ->
+        saved.map { (id, name) -> KnownBrowser(id, name, id in online, seen[id], delay[id] ?: 0, version[id], id in ticked) }
             .sortedWith(compareByDescending<KnownBrowser> { it.connected }.thenBy { it.name.lowercase() })
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -67,6 +69,11 @@ class BrowserDirectory(
     /** Remembers [minutes] as the start delay for [id], offered again next time. */
     fun rememberDelay(id: String, minutes: Int) {
         scope.launch { lock.withLock { val saved = delays.first(); if (saved[id] != minutes) saveDelays(saved + (id to minutes)) } }
+    }
+
+    /** Remembers which browsers were ticked when a routine was last started in several. */
+    fun rememberPicked(ids: Set<String>) {
+        scope.launch { if (picked.first() != ids) savePicked(ids) }
     }
 
     /** The Page Helper in [id] reported [version]. */

@@ -38,7 +38,7 @@ import com.jagdeep.ui.util.countdownText
  * [runCard].
  */
 @Composable
-fun ComputerRuns(group: ComputerRunGroup, runCard: @Composable (LiveRun) -> Unit) {
+fun ComputerRuns(group: ComputerRunGroup, runCard: @Composable (run: LiveRun, browser: String?) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp),
@@ -59,14 +59,16 @@ fun ComputerRuns(group: ComputerRunGroup, runCard: @Composable (LiveRun) -> Unit
             }
         }
         group.browsers.getOrNull(index)?.runs?.forEach { run ->
-            if (run.waiting) WaitingRunCard(run) else runCard(run)
+            // The browser's name only when no tab shows it.
+            val browser = run.browser.takeUnless { group.showTabs }
+            if (run.waiting) WaitingRunCard(run, browser) else runCard(run, browser)
         }
     }
 }
 
 /** A start set for later: "Waiting to start", a countdown to its time ticking every second, and when it starts. */
 @Composable
-fun WaitingRunCard(run: LiveRun, modifier: Modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 6.dp)) {
+fun WaitingRunCard(run: LiveRun, browser: String? = null, modifier: Modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 6.dp)) {
     val now by produceState(kotlin.time.Clock.System.now().toEpochMilliseconds(), run.startsAt) {
         while (true) { value = kotlin.time.Clock.System.now().toEpochMilliseconds(); kotlinx.coroutines.delay(1_000) }
     }
@@ -74,11 +76,10 @@ fun WaitingRunCard(run: LiveRun, modifier: Modifier = Modifier.padding(horizonta
         title = routineTitle(run.routine),
         icon = Icons.Outlined.Schedule,
         modifier = modifier,
-        subtitle = listOf(run.computer, run.browser.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
-        trailing = { StatusBadge("Waiting", BadgeTone.Neutral) },
+        subtitle = browser?.takeIf { it.isNotBlank() },
+        trailing = { StatusBadge("Waiting to start", BadgeTone.Neutral) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Waiting to start", style = MaterialTheme.typography.bodyLarge)
             run.startsAtMillis?.let { at ->
                 Text(countdownText(at - now), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
             }

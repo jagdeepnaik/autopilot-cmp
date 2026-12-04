@@ -5,6 +5,13 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Each browser on its own:** the running screen has a tab for each browser you ticked at Start, and it stays
+  whatever happens. Each has Start (with its saved time) or Stop, Start now while it waits, and Update time; none
+  touches the others or leaves the screen. The Start list ticks the browsers you used last time.
+- **Phone Live is clearer:** it no longer shows Offline by mistake (a run without a profile stopped it reading AMC),
+  cards drop repeated names, and an ordinary running routine shows what it is doing ("Watching the video.") instead
+  of "Learning". Live replaces Activity in the bottom bar, with Live and Activity as tabs side by side inside it.
+
 ## [1.21.0] - 2026-12-04
 
 - **Start each browser at its own time:** with several browsers, tick each one and type when it starts (now, 45,

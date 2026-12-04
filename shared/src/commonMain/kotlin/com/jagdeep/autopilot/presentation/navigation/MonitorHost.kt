@@ -18,6 +18,7 @@ import com.jagdeep.ui.navigation.RouteTopLevel
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -64,7 +65,7 @@ fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Comp
         linkedMapOf<NavKey, MainNavigationItem>().apply {
             put(RouteMonitor.Progress, MainNavigationItem("Progress", Icons.Outlined.School))
             if (canReview) put(RouteMonitor.Review, MainNavigationItem("Review", Icons.Outlined.FactCheck))
-            put(RouteMonitor.Activity, MainNavigationItem("Activity", Icons.Default.History))
+            put(RouteMonitor.Activity, MainNavigationItem("Live", Icons.Outlined.Sensors))
             put(RouteMonitor.Account, MainNavigationItem("Account", Icons.Outlined.AccountCircle))
         }
     }
@@ -97,7 +98,7 @@ fun androidNavigationItems(canReview: Boolean): Map<NavKey, MainNavigationItem> 
     put(RouteTopLevel.Home, MainNavigationItem("Home", Icons.Default.AdsClick))
     put(RouteMonitor.Progress, MainNavigationItem("Progress", Icons.Outlined.School))
     if (canReview) put(RouteMonitor.Review, MainNavigationItem("Review", Icons.Outlined.FactCheck))
-    put(RouteMonitor.Activity, MainNavigationItem("Activity", Icons.Default.History))
+    put(RouteMonitor.Activity, MainNavigationItem("Live", Icons.Outlined.Sensors))
     put(RouteMonitor.Account, MainNavigationItem("Account", Icons.Outlined.AccountCircle))
 }
 

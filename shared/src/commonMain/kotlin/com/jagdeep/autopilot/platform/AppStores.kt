@@ -38,8 +38,10 @@ private val QA_DOWNLOAD = stringPreferencesKey("qa_download_choice")
 // 4 December 2026, so the browser list stayed empty and Start never asked which browser).
 private val BROWSER_NAMES = stringPreferencesKey("browser_names")
 private val BROWSER_START_DELAYS = stringPreferencesKey("browser_start_delays")
+private val BROWSER_START_PICKED = stringPreferencesKey("browser_start_picked")
 private val mapJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 private val namesSerializer = kotlinx.serialization.builtins.MapSerializer(String.serializer(), String.serializer())
+private val pickedSerializer = kotlinx.serialization.builtins.SetSerializer(String.serializer())
 private val delaysSerializer = kotlinx.serialization.builtins.MapSerializer(String.serializer(), Int.serializer())
 private fun <T> decodeOr(text: String?, serializer: kotlinx.serialization.KSerializer<T>, default: T): T =
     text?.let { runCatching { mapJson.decodeFromString(serializer, it) }.getOrNull() } ?: default
@@ -64,6 +66,7 @@ internal fun readAppPreferences(stored: Preferences): AppPreferences {
         qaDownload = enumOrDefault(stored[QA_DOWNLOAD], defaults.qaDownload),
         browserNames = decodeOr(stored[BROWSER_NAMES], namesSerializer, defaults.browserNames),
         browserStartDelays = decodeOr(stored[BROWSER_START_DELAYS], delaysSerializer, defaults.browserStartDelays),
+        browserStartPicked = decodeOr(stored[BROWSER_START_PICKED], pickedSerializer, defaults.browserStartPicked),
     )
 }
 
@@ -83,6 +86,7 @@ internal fun writeAppPreferences(value: AppPreferences, stored: MutablePreferenc
     stored[QA_DOWNLOAD] = value.qaDownload.name
     stored[BROWSER_NAMES] = mapJson.encodeToString(namesSerializer, value.browserNames)
     stored[BROWSER_START_DELAYS] = mapJson.encodeToString(delaysSerializer, value.browserStartDelays)
+    stored[BROWSER_START_PICKED] = mapJson.encodeToString(pickedSerializer, value.browserStartPicked)
 }
 
 private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =

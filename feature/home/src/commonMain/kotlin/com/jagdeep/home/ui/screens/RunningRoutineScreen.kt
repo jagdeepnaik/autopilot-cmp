@@ -47,19 +47,57 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             // One tab per browser, running or waiting to start, named after it; none with a single browser (owner
             // request, 5 December 2026). The Runs overview above the tabs lists them all.
-            val tabs = state.runs.map { it.key to it.browser } + state.scheduled.map { WAITING + it.id to it.browserName }
+            // One tab per browser ticked at Start, plus any browser running or waiting; each stays whatever its state,
+            // with its own Start or Stop and Update time (owner request, 5 December 2026). Others get no tab.
+            val tabBrowsers = state.knownBrowsers.filter { browser -> browser.pickedLastTime ||
+                state.runs.any { it.browserId == browser.id } || state.scheduled.any { it.browser == browser.id } }
+            val tabs = state.runs.filter { it.browserId == null }.map { it.key to it.browser } + tabBrowsers.map { browser ->
+                (state.runs.firstOrNull { it.browserId == browser.id }?.key ?: (BROWSER_TAB + browser.id)) to browser.name
+            }
             val selectedKey = state.selectedRun?.takeIf { key -> tabs.any { it.first == key } } ?: tabs.firstOrNull()?.first
-            val waitingShown = state.scheduled.firstOrNull { WAITING + it.id == selectedKey }
-            if (state.isActive || state.scheduled.isNotEmpty()) {
-                if (tabs.size > 1) {
+            val runShown = state.runs.firstOrNull { it.key == selectedKey } ?: state.runs.takeIf { tabs.size <= 1 }?.firstOrNull()
+            val browserShown = tabBrowsers.firstOrNull { b -> selectedKey == BROWSER_TAB + b.id || runShown?.browserId == b.id }
+            val waitingShown = browserShown?.let { b -> state.scheduled.firstOrNull { it.browser == b.id } }
+                ?: state.scheduled.firstOrNull { WAITING + it.id == selectedKey }
+            // Update time: saves the browser's start time, and moves a start waiting there.
+            var timing by remember { mutableStateOf<com.jagdeep.shared.browser.KnownBrowser?>(null) }
+            timing?.let { browser ->
+                com.jagdeep.home.ui.components.StartTimeDialog(title = "Start time for ${browser.name}", initialMinutes = browser.startDelayMinutes,
+                    confirm = "Save", onStart = { chosen -> timing = null; viewModel.setStartTime(browser.id, chosen) }, onCancel = { timing = null })
+            }
+            // One browser or several, a browser used here stays listed with its buttons after it stops or is cancelled.
+            if (state.isActive || state.scheduled.isNotEmpty() || tabBrowsers.isNotEmpty()) {
+                if (tabBrowsers.isNotEmpty()) {
+                    // Every ticked browser stays listed, whatever it is doing, with its own buttons (owner request,
+                    // 5 December 2026: a cancelled start used to vanish from this list).
                     RunSection("Runs")
-                    if (state.runs.isNotEmpty()) com.jagdeep.home.ui.components.RunsList(state.runs, selectedKey, viewModel::selectRun, viewModel::stopRun)
-                    com.jagdeep.home.ui.components.ScheduledStarts(state.scheduled, viewModel::cancelScheduled, heading = false)
-                    com.jagdeep.home.ui.components.BrowserTabs(tabs, selectedKey, viewModel::selectRun)
+                    com.jagdeep.home.ui.components.BrowserRows(tabBrowsers.map { browser ->
+                        val run = state.runs.firstOrNull { it.browserId == browser.id }
+                        val waiting = state.scheduled.firstOrNull { it.browser == browser.id }
+                        com.jagdeep.home.ui.components.BrowserRow(
+                            key = run?.key ?: (BROWSER_TAB + browser.id), name = browser.name, run = run, waiting = waiting,
+                            startLabel = if (browser.startDelayMinutes <= 0) "Start" else "Start in ${DelayedStarts.delayText(browser.startDelayMinutes)}",
+                            onStart = { viewModel.startOne(browser.id, browser.startDelayMinutes) },
+                            onStop = { if (run != null) viewModel.stopRun(run.key) else waiting?.let { viewModel.cancelScheduled(it.id) } },
+                            onStartNow = waiting?.let { w -> { viewModel.reschedule(w.id, 0) } },
+                            onUpdateTime = { timing = browser },
+                        )
+                    }, selectedKey, viewModel::selectRun)
+                    if (tabs.size > 1) com.jagdeep.home.ui.components.BrowserTabs(tabs, selectedKey, viewModel::selectRun)
                 }
-                if (waitingShown != null) {
-                    com.jagdeep.home.ui.components.WaitingStartPanel(waitingShown, viewModel::cancelScheduled)
-                } else if (state.isActive) {
+                if (browserShown != null && tabs.size > 1) com.jagdeep.home.ui.components.BrowserControls(
+                    name = browserShown.name,
+                    status = when { runShown != null -> "Running"; waitingShown != null -> "Waiting to start"; else -> "Not running" },
+                    startLabel = if (browserShown.startDelayMinutes <= 0) "Start" else "Start in ${DelayedStarts.delayText(browserShown.startDelayMinutes)}",
+                    running = runShown != null || waitingShown != null,
+                    onStart = { viewModel.startOne(browserShown.id, browserShown.startDelayMinutes) },
+                    onStartNow = waitingShown?.let { w -> { viewModel.reschedule(w.id, 0) } },
+                    onStop = { if (runShown != null) viewModel.stopRun(runShown.key) else waitingShown?.let { viewModel.cancelScheduled(it.id) } },
+                    onUpdateTime = { timing = browserShown },
+                )
+                if (waitingShown != null && runShown == null) {
+                    com.jagdeep.home.ui.components.WaitingStartPanel(waitingShown)
+                } else if (state.isActive && (runShown != null || tabs.size <= 1)) {
                 Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text(routine?.name.orEmpty(),style=MaterialTheme.typography.titleLarge)
                     if(page is PageActivity.Automation) Text("Current module: ${page.context.module ?: "Choosing a module"}",
@@ -164,7 +202,7 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                         Text(record.outcome.label)
                         Text("${record.clicks} clicks")
                     } ?: Text("No routine is running.")
-                    Button(onClick=onBack) { Text("Back to routines") }
+                    TextButton(onClick=onBack) { Text("Back to Home") }
                 }
             }
         }

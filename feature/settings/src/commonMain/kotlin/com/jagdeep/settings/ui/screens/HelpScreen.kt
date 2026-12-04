@@ -155,10 +155,10 @@ fun HelpScreen(
             Title("Your phone")
             Steps(
                 "Open AutoPilot on the phone, signed in to the same AMC account.",
-                "Tabs: Home (routines on the phone), Progress (one card per routine), Activity (what your routines do, " +
-                    "live, while the app is open) and Account (Settings is in its top bar).",
-                "Live (the screen icon on Progress or Activity) shows every running routine: who, which module, how " +
-                    "far, and what it needs.",
+                "Tabs: Home (routines on the phone), Progress (one card per routine), Live and Account (Settings is in " +
+                    "its top bar).",
+                "Live has two tabs. Live shows every running routine by computer and browser: what it is doing, which " +
+                    "module and what it needs. Activity lists what your routines did, newest first.",
                 "Approvals and questions show on the run's card. Tap to decide or answer.",
                 "Each run also shows where its answers came from: saved answers, the phone or the browser, and how many it " +
                     "learned from each quiz or assessment.",

@@ -292,7 +292,7 @@ class HomeScreensUiTest {
         waitUntil(timeoutMillis = 5_000) { viewModel.state.value.lastRun != null }
         onNodeWithText("Run finished").assertExists()
         onNodeWithText("Stopped by you").assertExists()
-        onNodeWithText("Back to routines").performClick()
+        onNodeWithText("Back to Home").performClick()
         runOnIdle { assertTrue(back) }
     }
 

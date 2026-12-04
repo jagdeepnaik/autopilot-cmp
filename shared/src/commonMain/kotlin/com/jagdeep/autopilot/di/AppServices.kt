@@ -108,6 +108,8 @@ internal class AppServices private constructor() {
         preferences.data.map { it.browserStartDelays },
         { delays -> preferences.save(preferences.data.first().copy(browserStartDelays = delays)) },
         { id -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.jagdeep.autopilot.platform.browserProfileName(id) } },
+        preferences.data.map { it.browserStartPicked },
+        { ids -> preferences.save(preferences.data.first().copy(browserStartPicked = ids)) },
     )
     /** "Browser 2" for a browser id, or null. */
     internal fun browserName(id: String?): String? = id?.let { browserDirectory.browsers.value.firstOrNull { it.id == id }?.name }
@@ -176,7 +178,7 @@ internal class AppServices private constructor() {
     /** Browser routines side by side, one per browser, at most five; the first uses [page]. */
     val browserRuns: com.jagdeep.home.domain.BrowserRuns = com.jagdeep.home.domain.BrowserRuns(page, primaryBridge, bridge, browserClaims, scope,
         { link, browser, runScope -> pageController(link, runScope, runLogs.newLog(), browser) },
-        browsers = browserDirectory.browsers, turn = assessmentTurn, rememberDelay = browserDirectory::rememberDelay).also { runsMade = it }
+        browsers = browserDirectory.browsers, turn = assessmentTurn, rememberDelay = browserDirectory::rememberDelay, rememberPicked = browserDirectory::rememberPicked).also { runsMade = it }
 
     // Runs every kind of routine, one at a time, handing Chrome routines to [page].
     val controller: ClickController = ClickController(

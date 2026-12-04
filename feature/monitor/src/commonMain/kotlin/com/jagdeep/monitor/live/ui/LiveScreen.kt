@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -72,6 +73,32 @@ import com.jagdeep.ui.components.TopAppBarState
  * This account's routines and assessments, live (redesigned on owner request, 4 December 2026): questions waiting for
  * an answer first, then one card per running routine with what it needs, its progress and where its answers came from.
  */
+/**
+ * The Live tab (owner request, 5 December 2026: Live replaces Activity in the bottom bar): Material tabs side by side,
+ * Live (routines and questions) and Activity (what the live connection hears), with the connection badge in the top
+ * bar.
+ */
+@Composable
+fun LiveHubScreen(monitor: LiveMonitor, background: BackgroundMonitoring) {
+    val bars = LocalTopAppBarManager.current
+    val state by monitor.state.collectAsStateWithLifecycle()
+    val connected = state.connected
+    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Live", null) {
+        StatusBadge(if (connected) "Live" else "Offline", if (connected) BadgeTone.Positive else BadgeTone.Attention,
+            Modifier.padding(end = 12.dp))
+    } }) }
+    var tab by rememberSaveable { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        androidx.compose.material3.PrimaryTabRow(selectedTabIndex = tab) {
+            listOf("Live", "Activity").forEachIndexed { index, title ->
+                androidx.compose.material3.Tab(selected = tab == index, onClick = { tab = index }, text = { Text(title) })
+            }
+        }
+        if (tab == 0) LiveContent(state, background, monitor::answer, monitor::refresh, monitor::approve)
+        else LiveLogContent(state)
+    }
+}
+
 @Composable
 fun LiveScreen(monitor: LiveMonitor, background: BackgroundMonitoring, onBack: () -> Unit) {
     val bars = LocalTopAppBarManager.current
@@ -102,7 +129,7 @@ fun LiveContent(
         // By computer, then one tab per browser; computers and browsers that need the person first (owner request,
         // 5 December 2026).
         items(running.byComputer(), key = { "computer-${it.computer}" }) { group ->
-            ComputerRuns(group) { run -> RunCard(run, state, onRefresh, onApprove) }
+            ComputerRuns(group) { run, browser -> RunCard(run, state, onRefresh, onApprove, browser) }
         }
         if (running.isEmpty() && state.sessions.isEmpty() && state.connected) {
             item(key = "empty") {
@@ -118,31 +145,35 @@ fun LiveContent(
 
 /** One running routine: who and where, what it does, what it needs, and where its answers came from. */
 @Composable
-private fun RunCard(
+internal fun RunCard(
     run: LiveRun,
     state: LiveMonitorState,
     onRefresh: (String) -> Unit,
     onApprove: (String, String, String) -> Unit,
+    /** The browser's name, when no tab above shows it; the computer is always in the group's heading. */
+    browser: String? = null,
 ) {
     val refresh = state.commands[run.id]
     SectionCard(
         title = run.profileName.ifBlank { "Routine" },
         icon = Icons.Outlined.School,
         modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 6.dp),
-        subtitle = listOf(run.computer, run.browser.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+        subtitle = browser?.takeIf { it.isNotBlank() },
+        // A badge only when the state matters (owner request, 5 December 2026): an ordinary running routine has none;
+        // its own status line below says exactly what it is doing.
         trailing = {
             when {
                 !run.computerConnected -> StatusBadge("Offline", BadgeTone.Attention)
-                run.approval != null || run.needsAttention -> StatusBadge(run.phaseText(), BadgeTone.Attention)
-                run.phase == "assessment" -> StatusBadge(run.phaseText(), BadgeTone.Info)
-                else -> StatusBadge(run.phaseText(), BadgeTone.Positive)
+                run.approval != null -> StatusBadge("Needs you", BadgeTone.Attention)
+                run.needsAttention -> StatusBadge(run.phaseText(), BadgeTone.Attention)
+                run.phase == "assessment" || run.phase == "waitingForTurn" -> StatusBadge(run.phaseText(), BadgeTone.Info)
+                else -> Unit
             }
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (run.module.isNotBlank()) Text(run.module, style = MaterialTheme.typography.titleSmall)
-            if (run.detail.isNotBlank()) Text(run.detail, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (run.detail.isNotBlank()) Text(run.detail, style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (run.module.isNotBlank()) Text(run.module, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             run.answers?.assessment?.let { open -> AssessmentProgress(open) }
             run.approval?.let { approval -> ApprovalBlock(run, approval, state.approvals[run.id], state.approvalProblems[run.id], onApprove) }
             run.answers?.learned?.takeIf { it.isNotEmpty() }?.let { learned -> Learned(run.id, learned) }

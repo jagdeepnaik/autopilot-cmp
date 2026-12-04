@@ -153,3 +153,23 @@ class DelayParsingTest {
         assertEquals("1 h 30 min", DelayedStarts.delayText(90))
     }
 }
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class RescheduleTest {
+    @Test fun aWaitingStartCanMoveOrStartNowKeepingItsId() = kotlinx.coroutines.test.runTest {
+        val started = mutableListOf<String>()
+        val starts = DelayedStarts(backgroundScope, { testScheduler.currentTime }, { "s1" }, ready = { true },
+            start = { _, browser, _ -> started += browser; null }, tell = {})
+        val item = starts.schedule(CourseAutomationRoutine("r", "Course"), "b1", "Test-1", 60 * 60_000L)
+        val moved = starts.reschedule(item.id, 10 * 60_000L)!!
+        assertEquals(item.id, moved.id); assertEquals(item.clientId, moved.clientId)
+        assertEquals(10 * 60_000L, moved.at)
+        advanceTimeBy(10 * 60_000L + 1); runCurrent()
+        assertEquals(listOf("b1"), started, "Started at the new time, once")
+        advanceTimeBy(2 * 60 * 60_000L); runCurrent()
+        assertEquals(listOf("b1"), started, "The old time doesn't start it again")
+        val later = starts.schedule(CourseAutomationRoutine("r", "Course"), "b2", "Test-2", 60 * 60_000L)
+        starts.reschedule(later.id, 0); runCurrent()
+        assertEquals(listOf("b1", "b2"), started, "Start now")
+    }
+}

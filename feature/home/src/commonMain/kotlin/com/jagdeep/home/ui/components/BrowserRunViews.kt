@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -39,8 +40,10 @@ import com.jagdeep.home.domain.RunSummary
 fun BrowserChoiceDialog(choice: BrowserChoice, onStart: (Map<String, Int>) -> Unit, onCancel: () -> Unit) {
     val free = choice.options.filter { !it.busy && it.startsAt == null }
     // Ticked browsers and the delay typed for each, starting from the one chosen last time for that browser.
+    // Ticked as last time, each with its last time (owner request, 5 December 2026); a single free browser is ticked.
     val picked = remember(choice) { mutableStateMapOf<String, String>().apply {
-        free.singleOrNull()?.let { put(it.id, typed(it.delayMinutes)) }
+        val again = free.filter { it.pickedLastTime }.ifEmpty { listOfNotNull(free.singleOrNull()) }
+        again.forEach { put(it.id, typed(it.delayMinutes)) }
     } }
     val delays = picked.mapValues { (_, text) -> DelayedStarts.parseDelay(text) }
     AlertDialog(
@@ -123,6 +126,53 @@ fun ScheduledStarts(starts: List<DelayedStart>, onCancel: (String) -> Unit, head
     }
 }
 
+/** One browser's row in Runs: running, waiting or not running, and its own buttons. */
+data class BrowserRow(
+    val key: String,
+    val name: String,
+    val run: com.jagdeep.home.domain.RunSummary?,
+    val waiting: DelayedStart?,
+    val startLabel: String,
+    val onStart: () -> Unit,
+    val onStop: () -> Unit,
+    val onStartNow: (() -> Unit)?,
+    val onUpdateTime: () -> Unit,
+)
+
+/**
+ * Every browser ticked at Start, always listed (owner request, 5 December 2026): what it is doing, Show for its tab,
+ * Start or Stop, Start now while it waits, and Update time.
+ */
+@Composable
+fun BrowserRows(rows: List<BrowserRow>, shown: String?, onShow: (String) -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        rows.forEach { row ->
+            val showing = shown == row.key
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(row.name, style = MaterialTheme.typography.bodyLarge,
+                            color = if (showing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        val status = when {
+                            row.run != null -> listOfNotNull(if (row.run.needsYou) "Needs you" else null, row.run.status.ifBlank { "Running" }).joinToString(" · ")
+                            row.waiting != null -> "Waiting to start · starts in ${countdown(row.waiting.at)} (at ${clockTime(row.waiting.at)})"
+                            else -> "Not running"
+                        }
+                        Text(status, style = MaterialTheme.typography.bodySmall, maxLines = 2,
+                            color = if (row.run?.needsYou == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    // Text buttons on the right of the same line (the tabs switch between browsers), to keep the list short (owner request, 5 December 2026).
+                    if (row.run != null || row.waiting != null) {
+                        row.onStartNow?.let { start -> TextButton(onClick = start) { Text("Start now") } }
+                        TextButton(onClick = row.onStop) { Text("Stop", color = MaterialTheme.colorScheme.error) }
+                    } else TextButton(onClick = row.onStart) { Text(row.startLabel) }
+                    TextButton(onClick = row.onUpdateTime) { Text("Update time") }
+                }
+            }
+        }
+    }
+}
+
 /** One tab per browser, each named after it (owner request, 5 December 2026). */
 @Composable
 fun BrowserTabs(tabs: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) {
@@ -134,17 +184,54 @@ fun BrowserTabs(tabs: List<Pair<String, String>>, selected: String?, onSelect: (
     }
 }
 
-/** A browser's start that waits for its time: a reverse countdown, when, and Cancel. */
+/** A browser's start that waits for its time: a reverse countdown and when. */
 @Composable
-fun WaitingStartPanel(start: DelayedStart, onCancel: (String) -> Unit) {
+fun WaitingStartPanel(start: DelayedStart) {
     Column(Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(start.routine.name, style = MaterialTheme.typography.titleLarge)
         Text("Waiting to start in ${start.browserName}", style = MaterialTheme.typography.bodyLarge)
         Text(countdown(start.at), style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
         Text("Starts at ${clockTime(start.at)}. Keep AutoPilot and that browser open, and the computer awake.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = { onCancel(start.id) }) { Text("Cancel this start") }
     }
+}
+
+/**
+ * One browser's own buttons on the running screen (owner request, 5 December 2026): Start (with its saved time) or
+ * Stop, Start now while it waits, and a separate Update time. The tab stays whatever its state.
+ */
+@Composable
+fun BrowserControls(name: String, status: String, startLabel: String, running: Boolean, onStart: () -> Unit,
+    onStartNow: (() -> Unit)?, onStop: () -> Unit, onUpdateTime: () -> Unit) {
+    // One line: the browser and its state on the left, its small text actions on the right.
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("$name · $status", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        // Small text actions; the running screen keeps one big button, the common Stop (owner request, 5 December 2026).
+        if (running) {
+            onStartNow?.let { TextButton(onClick = it) { Text("Start now") } }
+            TextButton(onClick = onStop) { Text("Stop", color = MaterialTheme.colorScheme.error) }
+        } else TextButton(onClick = onStart) { Text(startLabel) }
+        TextButton(onClick = onUpdateTime) { Text("Update time") }
+    }
+}
+
+/** When one browser starts: empty or 0 for now, minutes (45) or hours:minutes (1:30); the last time is filled in. */
+@Composable
+fun StartTimeDialog(title: String, initialMinutes: Int, onStart: (Int) -> Unit, onCancel: () -> Unit, confirm: String = "Start") {
+    var text by remember { androidx.compose.runtime.mutableStateOf(typed(initialMinutes)) }
+    val minutes = DelayedStarts.parseDelay(text)
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(value = text, onValueChange = { text = it.take(8) }, label = { Text("Start after") }, singleLine = true,
+                isError = minutes == null,
+                supportingText = { Text(if (minutes == null) "Type minutes (45) or hours:minutes (1:30), up to a day."
+                    else "Starts ${DelayedStarts.delayText(minutes)}") })
+        },
+        confirmButton = { TextButton(onClick = { minutes?.let(onStart) }, enabled = minutes != null) { Text(confirm) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
 }
 
 /** Time left until [at] as "1:05:09" or "29:58", ticking every second. */

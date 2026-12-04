@@ -41,15 +41,10 @@ import kotlinx.datetime.toLocalDateTime
  * is open and connected: routines starting and finishing, their steps, questions, decisions and refreshes.
  */
 @Composable
-fun LiveLogScreen(monitor: LiveMonitor, onOpenLive: () -> Unit) {
+fun LiveLogScreen(monitor: LiveMonitor) {
     val bars = LocalTopAppBarManager.current
-    SideEffect {
-        bars.value = TopAppBarState(content = {
-            MonitorTopBar("Activity", null) {
-                IconButton(onClick = onOpenLive) { Icon(Icons.Outlined.Cast, contentDescription = "Live") }
-            }
-        })
-    }
+    // No Live button here (owner request, 5 December 2026): Live opens from Progress.
+    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Activity", null) }) }
     val state by monitor.state.collectAsStateWithLifecycle()
     LiveLogContent(state)
 }

@@ -38,6 +38,7 @@ class AppWiringTest {
             // Saved since 4 December 2026: without them the browser list was always empty.
             browserNames = mapOf("aaaaaaaa-1" to "Kedar - Chrome", "bbbbbbbb-2" to "Browser 2"),
             browserStartDelays = mapOf("aaaaaaaa-1" to 45, "bbbbbbbb-2" to 90),
+            browserStartPicked = setOf("aaaaaaaa-1"),
         )
         val stored = mutablePreferencesOf()
         writeAppPreferences(preferences, stored)

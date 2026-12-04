@@ -56,32 +56,53 @@ class DelayedStarts(
     fun schedule(routine: Routine, browser: String, browserName: String, delayMillis: Long): DelayedStart {
         val item = DelayedStart(newId(), routine, browser, browserName, now() + delayMillis, newClientId())
         mutablePending.update { list -> (list + item).sortedBy { it.at } }
-        // Reported once; AmcLiveRuns repeats it every minute and after a lost connection, until it starts or ends.
-        liveRoutine(routine)?.let { kind ->
-            liveRuns.report(LiveRunStatus(item.clientId, kind, WAITING_PHASE, refreshAllowed = false, browser = browserName,
+        report(item)
+        jobs[item.id] = launchStart(item, delayMillis)
+        return item
+    }
+
+    /**
+     * Moves a waiting start to [delayMillis] from now (0: start now), keeping its id and its run on the phones (owner
+     * request, 5 December 2026: change the time from the running screen). Null when it is no longer waiting.
+     */
+    fun reschedule(id: String, delayMillis: Long): DelayedStart? {
+        val old = mutablePending.value.firstOrNull { it.id == id } ?: return null
+        jobs.remove(id)?.cancel()
+        val item = old.copy(at = now() + delayMillis)
+        mutablePending.update { list -> (list - old + item).sortedBy { it.at } }
+        report(item)
+        jobs[item.id] = launchStart(item, delayMillis)
+        return item
+    }
+
+    /** Reported once; AmcLiveRuns repeats it every minute and after a lost connection, until it starts or ends. */
+    private fun report(item: DelayedStart) {
+        liveRoutine(item.routine)?.let { kind ->
+            liveRuns.report(LiveRunStatus(item.clientId, kind, WAITING_PHASE, refreshAllowed = false, browser = item.browserName,
                 startsAt = item.at))
         }
-        jobs[item.id] = scope.launch {
-            delay(delayMillis)
-            var waited = 0L
-            while (!ready(browser)) {
-                if (waited >= WAIT_MILLIS) {
-                    finish(item)
-                    endLive(item)
-                    tell("${routine.name} didn't start in ${browserName}: that browser wasn't connected and free for ${WAIT_MILLIS / 60_000} minutes.")
-                    return@launch
-                }
-                delay(CHECK_MILLIS)
-                waited += CHECK_MILLIS
+    }
+
+    private fun launchStart(item: DelayedStart, delayMillis: Long) = scope.launch {
+        val routine = item.routine; val browser = item.browser; val browserName = item.browserName
+        delay(delayMillis)
+        var waited = 0L
+        while (!ready(browser)) {
+            if (waited >= WAIT_MILLIS) {
+                finish(item)
+                endLive(item)
+                tell("${routine.name} didn't start in ${browserName}: that browser wasn't connected and free for ${WAIT_MILLIS / 60_000} minutes.")
+                return@launch
             }
-            finish(item)
-            val refusal = start(routine, browser, item.clientId)
-            // An SMY run moves the same run on (PageController takes the handed id); other routines don't report
-            // runs to AMC, and a start that didn't happen ends, so the phones don't keep a stale waiting card.
-            if (refusal != null || !continuesLiveRun(routine)) endLive(item)
-            tell(if (refusal == null) "Started ${routine.name} in $browserName." else "${routine.name} didn't start in $browserName: $refusal")
+            delay(CHECK_MILLIS)
+            waited += CHECK_MILLIS
         }
-        return item
+        finish(item)
+        val refusal = start(routine, browser, item.clientId)
+        // An SMY run moves the same run on (PageController takes the handed id); other routines don't report
+        // runs to AMC, and a start that didn't happen ends, so the phones don't keep a stale waiting card.
+        if (refusal != null || !continuesLiveRun(routine)) endLive(item)
+        tell(if (refusal == null) "Started ${routine.name} in $browserName." else "${routine.name} didn't start in $browserName: $refusal")
     }
 
     fun cancel(id: String) {

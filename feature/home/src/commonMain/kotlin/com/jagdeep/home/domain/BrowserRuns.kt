@@ -32,6 +32,8 @@ class BrowserRuns(
     val turn: AssessmentTurn? = null,
     /** Remembers the start delay chosen for a browser, in minutes. */
     val rememberDelay: (browser: String, minutes: Int) -> Unit = { _, _ -> },
+    /** Remembers which browsers were ticked in the Start dialog. */
+    val rememberPicked: (Set<String>) -> Unit = {},
 ) {
     /** A run's name in the [turn]: the primary run's, or its browser's id. */
     fun turnId(run: Run) = if (run.primary) PRIMARY else run.browser.orEmpty()

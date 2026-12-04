@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/09_LIVE_ASSESSMENT_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 5 December 2026 (starts set for later added). Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+Last checked: 5 December 2026 (starts set for later; silent runs end). Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
 While AutoPilot answers a Sagar Mein Yog assessment on a computer, the account that owns that computer can watch it live
 on its phones and answer the questions the Q&A bank doesn't have (owner decision, 2 December 2026). Off by default, a
@@ -114,6 +114,9 @@ when one needs the person, and can ask the computer to refresh a stopped run's c
     - A result for a settled or expired command answers the stored command.
 - More than 10 open runs on one computer get `429 TOO_MANY_RUNS`. `runKey` is 1 to 100 characters; a command's
   `reason` is at most 200.
+- **A run its computer stops reporting ends.** A run (waiting ones too) not sent for 5 minutes is ended as if its
+  computer had sent `DELETE` (`phase: "finished"`, its pending commands expire, phones get the `run` event); the
+  computer's next `PUT` opens it again. This covers an app closed or a computer that lost its connection mid-run.
 - Runs are deleted 7 days after their last change, with their commands.
 
 ## Approvals and answer counts

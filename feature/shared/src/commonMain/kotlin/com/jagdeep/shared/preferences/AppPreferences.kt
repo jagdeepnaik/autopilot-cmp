@@ -35,6 +35,8 @@ data class AppPreferences(
     val browserNames: Map<String, String> = emptyMap(),
     /** The delay last chosen for starting a routine in each browser profile, in minutes (owner request, 4 December 2026). */
     val browserStartDelays: Map<String, Int> = emptyMap(),
+    /** The browsers ticked the last time a routine was started in several (owner request, 5 December 2026). */
+    val browserStartPicked: Set<String> = emptySet(),
 )
 
 /** See [AppPreferences.qaDownload] (no longer read). */

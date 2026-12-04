@@ -6,4 +6,6 @@ package com.jagdeep.shared.browser
  */
 data class KnownBrowser(val id: String, val name: String, val connected: Boolean, val smyUser: String? = null, val startDelayMinutes: Int = 0,
     /** The Page Helper version this browser last reported, while the app has been open. */
-    val extensionVersion: String? = null)
+    val extensionVersion: String? = null,
+    /** Ticked the last time a routine was started in several browsers. */
+    val pickedLastTime: Boolean = false)

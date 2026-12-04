@@ -9,6 +9,7 @@ import com.jagdeep.monitor.data.QaApi
 import com.jagdeep.monitor.data.SmyApi
 import com.jagdeep.monitor.live.domain.LiveMonitor
 import com.jagdeep.monitor.live.ui.LiveLogScreen
+import com.jagdeep.monitor.live.ui.LiveHubScreen
 import com.jagdeep.monitor.live.ui.LiveScreen
 import com.jagdeep.monitor.qa.data.AmcQaRepository
 import com.jagdeep.monitor.qa.domain.CopiesViewModel
@@ -66,7 +67,7 @@ interface RouteMonitor : NavKey {
     @Serializable data object Accounts : RouteMonitor
 }
 
-/** The tabs, in order (owner request, 4 December 2026): Progress, Review for the admin or a reviewer, Activity, Account last. */
+/** The tabs, in order (owner requests, 4 and 5 December 2026): Progress, Review for the admin or a reviewer, Live (with Activity inside), Account last. */
 fun monitorTopLevelRoutes(canReview: Boolean): List<NavKey> =
     listOfNotNull(RouteMonitor.Progress, RouteMonitor.Review.takeIf { canReview }, RouteMonitor.Activity, RouteMonitor.Account)
 
@@ -91,7 +92,8 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: A
             onOpenRoutine = { routine, title ->
                 navigator.navigate(if (routine == "smy") RouteMonitor.SmyRoutine else RouteMonitor.RoutineRuns(routine, title))
             },
-            onOpenLive = if (live != null) ({ navigator.navigate(RouteMonitor.Live) }) else null,
+            // Live is a bottom tab now (owner request, 5 December 2026), so no Live button here.
+            onOpenLive = null,
             live = live,
         )
     }
@@ -101,14 +103,16 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: A
             list,
             onBack = navigator::goBack,
             onOpenProfile = { navigator.navigate(RouteMonitor.SmyProfile(it.id, it.displayName)) },
-            onOpenLive = if (live != null) ({ navigator.navigate(RouteMonitor.Live) }) else null,
+            // Live is a bottom tab now (owner request, 5 December 2026), so no Live button here.
+            onOpenLive = null,
             live = live,
         )
     }
     entry<RouteMonitor.RoutineRuns> { route -> RoutineRunsScreen(route.title, route.routine, live, onBack = navigator::goBack) }
     if (live != null) entry<RouteMonitor.Live> { LiveScreen(live, background, onBack = navigator::goBack) }
+    // The bottom tab still named Activity in the code (saved places keep working) is the Live tab: Live and Activity.
     entry<RouteMonitor.Activity> {
-        if (live != null) LiveLogScreen(live, onOpenLive = { navigator.navigate(RouteMonitor.Live) })
+        if (live != null) LiveHubScreen(live, background)
         else com.jagdeep.monitor.kit.EmptyState("Not available", message = "Live activity isn't offered on this device.")
     }
     entry<RouteMonitor.SmyProfile> { route ->

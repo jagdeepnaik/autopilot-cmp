@@ -17,7 +17,9 @@ import kotlinx.serialization.json.put
 // The phone's monitor talks to AutoPilot's own namespace only (07_AUTOPILOT_API_V1.md), through the signed-in engine,
 // which holds the tokens. Paths here are relative to /api/apps/autopilot/v1.
 
-internal val monitorJson = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
+// A null where the phone has a default (AMC sends `"profileName": null` for a start set for later) reads as that
+// default; without it the whole snapshot failed to read and the phone stayed Offline (owner report, 5 December 2026).
+internal val monitorJson = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true; coerceInputValues = true }
 
 /** AMC's problem, in the monitor's words. The server's own text never reaches the phone. */
 internal fun AmcProblem.toAppError(): AppError = when (this) {
