@@ -20,7 +20,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 - **New Live screen on the phone:** one card per routine with who, module, progress, what it needs and its answers.
   The desktop running screen groups the answers and the routine's settings.
 - **Help rewritten in plain words:** first-time setup, how a run works, the routine settings, approvals and the phone.
-- **Needs AMC with phone approvals** (live API "Approvals and answer counts").
+- **Update the phone app too:** phone approvals and the new Live screen need this version on both the computer and the
+  phone.
 
 ## [1.18.0] - 2026-12-04
 
