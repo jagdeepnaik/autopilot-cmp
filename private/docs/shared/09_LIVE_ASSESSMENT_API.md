@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/09_LIVE_ASSESSMENT_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 4 December 2026 (approvals and answer counts added). Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+Last checked: 5 December 2026 (starts set for later added). Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
 While AutoPilot answers a Sagar Mein Yog assessment on a computer, the account that owns that computer can watch it live
 on its phones and answer the questions the Q&A bank doesn't have (owner decision, 2 December 2026). Off by default, a
@@ -77,9 +77,10 @@ Added on 4 December 2026 (owner request): the phones see every routine running o
 when one needs the person, and can ask the computer to refresh a stopped run's course page.
 
 `Run`: `{ "id", "clientId", "profileName", "computer", "computerConnected", "browser", "routine", "module", "phase",
-"detail", "refreshAllowed", "movedAt", "startedAt", "updatedAt", "endedAt" }`.
+"detail", "refreshAllowed", "movedAt", "startsAt", "startedAt", "updatedAt", "endedAt" }`.
 - `routine` is `smy`, `dgs`, `olp` or `marinesamraj`.
-- `phase` is `learning`, `waitingForTurn`, `assessment`, `needsYou`, `stalled`, `failed` or `finished`.
+- `phase` is `waiting` ([Starts set for later](#starts-set-for-later)), `learning`, `waitingForTurn`, `assessment`,
+  `needsYou`, `stalled`, `failed` or `finished`.
 - `refreshAllowed` is false while the run is in an assessment.
 - `movedAt` is when the run last made progress.
 - `profileName` is encrypted at rest; `browser`, `module` and `detail` are stored as sent.
@@ -91,7 +92,7 @@ when one needs the person, and can ask the computer to refresh a stopped run's c
 
 | Route | Who | Body | Answer |
 | --- | --- | --- | --- |
-| `PUT /live/runs/:clientId` | the computer | `{ "profileName"?, "browser"?, "routine", "module"?, "phase", "detail"?, "refreshAllowed", "movedAt"? }` | `200 { "run" }`. Creates or updates this computer's run with that `clientId` (a UUID); a run that had ended opens again. Sent on every change and at least every 60 seconds while it runs |
+| `PUT /live/runs/:clientId` | the computer | `{ "profileName"?, "browser"?, "routine", "module"?, "phase", "detail"?, "refreshAllowed", "movedAt"?, "startsAt"? }` | `200 { "run" }`. Creates or updates this computer's run with that `clientId` (a UUID); a run that had ended opens again. Sent on every change and at least every 60 seconds while it runs |
 | `DELETE /live/runs/:clientId` | the computer | | `200 { "run" }` with `phase: "finished"`; its pending commands expire. Asking again answers the same |
 | `POST /live/runs/:id/refresh` | a phone | `{}` | `202 { "command" }`. `409 RUN_ENDED`; `409 REFRESH_NOT_ALLOWED` while `refreshAllowed` is false; `429 TOO_SOON` within 60 seconds of the run's last refresh command. A pending command for the run is answered again instead of a new one |
 | `POST /live/commands/:id/result` | the computer the run belongs to | `{ "outcome": "done" \| "refused", "reason"? }` | `200 { "command" }`; the first result stands. `404` for another computer's command |
@@ -152,6 +153,26 @@ given from a phone, and the phones and the computer show where the run's answers
   prompt closes with the run's next `PUT`.
 - A `refresh` command keeps its rules (`TOO_SOON`, `REFRESH_NOT_ALLOWED`); an `approve` has neither.
 - The computer sends a `PUT` within a second of an approval opening or closing, so the phones see it at once.
+
+## Starts set for later
+
+Added on 5 December 2026 (owner request): a computer can be told to start a routine in one of its browsers later (now,
+in 45 minutes, at 1:30 and so on, once). The phones and the website show each start waiting for its time, with a
+countdown, beside the runs going now.
+
+- The computer reports a waiting start as a run with `phase: "waiting"` and `startsAt` (an ISO 8601 time, at most 24
+  hours ahead), through the same `PUT /live/runs/:clientId`, with its own `clientId`. `browser` names the browser it
+  will start in. `refreshAllowed` is stored as false.
+- `startsAt` is required when `phase` is `waiting` (`400 STARTS_AT_REQUIRED`; more than a minute in the past or more
+  than 24 hours ahead: `400 STARTS_AT_OUT_OF_RANGE`) and ignored otherwise (stored as null). Any other phase with
+  `startsAt` is accepted and the field dropped, so a run moves on with one `PUT`.
+- When the start is cancelled, the computer sends `DELETE` for that `clientId` (the run ends as `finished`).
+- When its time comes, the computer moves that same run on: the next `PUT` has the run's real phase (`learning` and so
+  on) and the run carries on as any other. A start that couldn't happen ends with `DELETE`.
+- A waiting run is not counted as one of a computer's 10 open runs. Its pending commands work as for any run;
+  `POST /live/runs/:id/refresh` answers `409 REFRESH_NOT_ALLOWED`.
+- Phones and the website show a computer's runs grouped by `computer`, with one tab per `browser` when there is more
+  than one, and a countdown to `startsAt` for a waiting run.
 
 ## Limits
 

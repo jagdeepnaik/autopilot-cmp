@@ -73,10 +73,23 @@ data class LiveRun(
     val approval: LiveRunApproval? = null,
     /** Where the run's answers came from. */
     val answers: LiveRunAnswers? = null,
+    /** When a start set for later begins (phase `waiting`, "Starts set for later"); null from an older AMC. */
+    val startsAt: String? = null,
+    /** When the run started, for keeping cards in a fixed order. */
+    val startedAt: String? = null,
 ) {
     val ended: Boolean get() = endedAt != null || phase == "finished"
-    /** The run needs the person, stopped moving or failed: worth a notification. */
+    /** The run needs the person, stopped moving or failed: worth a notification. A waiting start never is. */
     val needsAttention: Boolean get() = !ended && phase in setOf("needsYou", "stalled", "failed")
+    /** A start set for later, waiting for its time on the computer. */
+    val waiting: Boolean get() = !ended && phase == WAITING
+    /** [startsAt] in epoch milliseconds, or null when absent or unreadable. */
+    val startsAtMillis: Long? get() = startsAt?.let { runCatching { kotlin.time.Instant.parse(it).toEpochMilliseconds() }.getOrNull() }
+
+    companion object {
+        /** The phase of a start set for later. */
+        const val WAITING = "waiting"
+    }
 }
 
 @Serializable
@@ -182,7 +195,7 @@ class LiveMonitor(
                             launch { amc.requests.send(AmcMethod.Post, listOf("live", "checks", check.nonce), body = "{}") }
                         }
                         "snapshot" -> decode(Snapshot.serializer(), event.data)?.let { snapshot ->
-                            val open = snapshot.runs.count { !it.ended }
+                            val open = snapshot.runs.count { !it.ended && !it.waiting }
                             mutableState.update { it.copy(connected = true, sessions = snapshot.sessions, questions = snapshot.questions, runs = snapshot.runs) }
                             note("Connected. ${if (open == 0) "No routine is running." else "$open ${if (open == 1) "routine" else "routines"} running."}")
                         }
@@ -250,7 +263,12 @@ class LiveMonitor(
 
     private fun showRun(run: LiveRun) {
         logRun(state.value.runs.firstOrNull { it.id == run.id }, run)
-        mutableState.update { state -> state.copy(runs = listOf(run) + state.runs.filterNot { it.id == run.id }) }
+        // An updated run keeps its place; a new one is added at the end. Moving the updated one to the top made the cards
+        // swap places all the time (owner report, 5 December 2026).
+        mutableState.update { state ->
+            val index = state.runs.indexOfFirst { it.id == run.id }
+            state.copy(runs = if (index < 0) state.runs + run else state.runs.toMutableList().also { it[index] = run })
+        }
     }
 
     private fun showCommand(command: LiveCommand) = mutableState.update { state ->
@@ -371,6 +389,7 @@ fun LiveMonitorState.summary(): String {
 
 /** A run's state in words for the phone: what it does, and what became of the last refresh asked here. */
 fun LiveRun.phaseText(): String = when (phase) {
+    LiveRun.WAITING -> "Waiting to start"
     "learning" -> "Learning"
     "waitingForTurn" -> "Waiting for its assessment turn"
     "assessment" -> "In an assessment"

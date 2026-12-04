@@ -96,4 +96,18 @@ class ScopedBridgeTest {
         link.incoming.emit(event(B)); runCurrent()
         assertNull(run.browser.value, "Stopped: no longer binding")
     }
+
+    @Test fun an_unbound_run_never_takes_an_out_of_date_browser() = runTest {
+        val link = Link()
+        val run = ScopedBridge(link, BrowserClaims(), backgroundScope, usable = { it != B })
+        val heard = mutableListOf<String>()
+        backgroundScope.launch { run.incoming.collect { heard += it } }
+        runCurrent()
+        run.bindToFirstPage()
+        link.incoming.emit(event(B)); runCurrent()
+        assertNull(run.browser.value)
+        assertTrue(heard.isEmpty(), "The old browser's page doesn't drive the run")
+        link.incoming.emit(event(A)); runCurrent()
+        assertEquals(A, run.browser.value)
+    }
 }

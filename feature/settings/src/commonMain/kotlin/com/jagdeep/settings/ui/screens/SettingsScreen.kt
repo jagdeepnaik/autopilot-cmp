@@ -80,6 +80,8 @@ fun SettingsScreen(
     onOpenMachines: () -> Unit = {},
     /** Phone notifications for SMY progress; not available on desktop. */
     progressAlerts: ProgressAlerts = NoProgressAlerts,
+    /** Phone: live questions and approvals with the app closed (moved here from Live, owner request, 5 December 2026). */
+    backgroundMonitoring: com.jagdeep.shared.notifications.BackgroundMonitoring = com.jagdeep.shared.notifications.NoBackgroundMonitoring,
 ) {
     val state by viewModel.state.collectAsState()
     val topBarManager = LocalTopAppBarManager.current
@@ -126,9 +128,20 @@ fun SettingsScreen(
                     enabled = preferences.assessmentSoundsEnabled && !state.testingSound) { Text(if (state.testingSound) "Playing…" else "Test sound") } })
 
             val notifications by progressAlerts.state.collectAsState()
+            val kept by backgroundMonitoring.state.collectAsState()
+            val keepOffered = !desktop && kept.offered && backgroundMonitoring !== com.jagdeep.shared.notifications.NoBackgroundMonitoring
+            if (notifications.available || keepOffered) Group("Notifications")
             if (notifications.available) {
-                Group("Notifications")
                 SwitchRow("Progress notifications", notifications.explanation(), notifications.enabled, progressAlerts::setEnabled)
+            }
+            if (keepOffered) {
+                SwitchRow("Keep monitoring with the app closed",
+                    kept.problem ?: "On: questions and approvals reach you with the app closed. Off: keep the app open.",
+                    kept.enabled, backgroundMonitoring::setEnabled)
+                if (kept.enabled && kept.batteryRestricted) ListItem(colors = transparent(),
+                    headlineContent = { Text("Battery") },
+                    supportingContent = { Text("The phone may pause AutoPilot to save battery. Allow it to run without restriction.") },
+                    trailingContent = { TextButton(onClick = backgroundMonitoring::openBatterySettings) { Text("Battery settings") } })
             }
 
             // A phone has no pointer and no keyboard shortcuts, so these sections are desktop only.

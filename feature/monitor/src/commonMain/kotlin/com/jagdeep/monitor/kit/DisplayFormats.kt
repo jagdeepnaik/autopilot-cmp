@@ -33,6 +33,18 @@ fun formatDateTime(iso: String?, zone: TimeZone = TimeZone.currentSystemDefault(
     return "${local.day} ${MONTHS[local.month.ordinal]} ${local.year}, ${if (hour == 0) 12 else hour}:$minute $half"
 }
 
+/**
+ * A server timestamp as a time of day in [zone]: `2:05 pm`, or `tomorrow, 2:05 pm` when it falls on the day after
+ * [nowMillis]'s (a start set for later is at most a day ahead). Null when the text is not a timestamp.
+ */
+fun formatClockTime(iso: String?, nowMillis: Long, zone: TimeZone = TimeZone.currentSystemDefault()): String? {
+    val local = iso?.trim()?.let { runCatching { Instant.parse(it) }.getOrNull() }?.toLocalDateTime(zone) ?: return null
+    val hour = local.hour % 12
+    val time = "${if (hour == 0) 12 else hour}:${local.minute.toString().padStart(2, '0')} ${if (local.hour < 12) "am" else "pm"}"
+    val today = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(zone).date
+    return if (local.date > today) "tomorrow, $time" else time
+}
+
 /** `2530000` ms ➜ `42 min 10 s`; `3_700_000` ➜ `1 h 1 min`; under a second ➜ `0 s`. Null for no value. */
 fun formatDurationMillis(millis: Long?): String? {
     if (millis == null || millis < 0) return null

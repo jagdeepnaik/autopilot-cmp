@@ -48,6 +48,7 @@ fun AppNavHost(
     runLogFiles: com.jagdeep.shared.diagnostics.RunLogFiles = com.jagdeep.shared.diagnostics.NoRunLogFiles,
     updateCheck: com.jagdeep.shared.update.UpdateCheck = com.jagdeep.shared.update.NoUpdateCheck,
     progressAlerts: com.jagdeep.shared.notifications.ProgressAlerts = com.jagdeep.shared.notifications.NoProgressAlerts,
+    backgroundMonitoring: com.jagdeep.shared.notifications.BackgroundMonitoring = com.jagdeep.shared.notifications.NoBackgroundMonitoring,
     /** Every browser profile with Page Helper, for Help's Browsers list. */
     browserDirectory: com.jagdeep.home.domain.BrowserDirectory? = null,
     /** More destinations beside the routines' own (Android adds the phone monitor's). */
@@ -61,7 +62,7 @@ fun AppNavHost(
     val stacks = navigationState.rememberDecoratedStacks(entryProvider {
         homeEntryProvider(navigator, controller, routineRepository, newId, appIcon, answerBanks = answerBanks)
         activityEntryProvider(navigator, runHistory, now, liveLog, developerMode = preferencesStore.data.map { it.developerMode })
-        settingsEntryProvider(navigator, preferencesStore, accessGate, appVersion, browserConnected, onInstallExtension = ::installBrowserExtension, displayWakeProblem = displayWakeProblem, extensionStatus = extensionStatus, onTestSound = onTestSound, amcSync = amcSync, runLogFiles = runLogFiles, updateCheck = updateCheck, progressAlerts = progressAlerts, openBrowser = { url -> com.jagdeep.autopilot.platform.openInBrowser(url) },
+        settingsEntryProvider(navigator, preferencesStore, accessGate, appVersion, browserConnected, onInstallExtension = ::installBrowserExtension, displayWakeProblem = displayWakeProblem, extensionStatus = extensionStatus, onTestSound = onTestSound, amcSync = amcSync, runLogFiles = runLogFiles, updateCheck = updateCheck, progressAlerts = progressAlerts, backgroundMonitoring = backgroundMonitoring, openBrowser = { url -> com.jagdeep.autopilot.platform.openInBrowser(url) },
             browsers = browserDirectory?.browsers ?: kotlinx.coroutines.flow.flowOf(emptyList()),
             onRenameBrowser = { id, name -> browserDirectory?.rename(id, name) })
         extraEntries()

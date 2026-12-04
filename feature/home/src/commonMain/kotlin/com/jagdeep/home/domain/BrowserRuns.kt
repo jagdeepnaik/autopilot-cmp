@@ -59,10 +59,14 @@ class BrowserRuns(
 
     /**
      * Starts [routine] in [browser] (null: the single-browser way). Returns why it can't, or null when it started.
-     * The primary controller is used whenever it is free; otherwise a further run is made.
+     * The primary controller is used whenever it is free; otherwise a further run is made. [runClientId] is the AMC
+     * run id of the start set for later this begins, which an SMY run keeps (PageController.handOverRunClientId).
      */
-    fun start(routine: Routine, browser: String?, unattended: Boolean = false): String? {
-        primary.takeUnless { it.isActive }?.confirmSignedInProfile = unattended
+    fun start(routine: Routine, browser: String?, unattended: Boolean = false, runClientId: String? = null): String? {
+        primary.takeUnless { it.isActive }?.let { free ->
+            free.confirmSignedInProfile = unattended
+            free.handOverRunClientId = runClientId
+        }
         if (browser == null) {
             if (primary.isActive || extras.value.isNotEmpty()) return CHOOSE_BROWSER
             primaryBridge.bind(null)
@@ -83,6 +87,7 @@ class BrowserRuns(
         if (!bridge.bind(browser)) { runScope.cancel(); return "That browser already runs a routine." }
         val controller = newRun(bridge, browser, runScope)
         controller.confirmSignedInProfile = unattended
+        controller.handOverRunClientId = runClientId
         val refusal = controller.start(routine)
         if (refusal != null) {
             bridge.close()

@@ -54,6 +54,7 @@ import com.jagdeep.monitor.live.domain.LiveRunApproval
 import com.jagdeep.monitor.live.domain.LiveRunAssessment
 import com.jagdeep.monitor.live.domain.LiveRunLearned
 import com.jagdeep.monitor.live.domain.approvalText
+import com.jagdeep.monitor.live.domain.byComputer
 import com.jagdeep.monitor.live.domain.sourcesText
 import com.jagdeep.monitor.live.domain.text
 import com.jagdeep.monitor.live.domain.LiveMonitorState
@@ -74,8 +75,13 @@ import com.jagdeep.ui.components.TopAppBarState
 @Composable
 fun LiveScreen(monitor: LiveMonitor, background: BackgroundMonitoring, onBack: () -> Unit) {
     val bars = LocalTopAppBarManager.current
-    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Live", onBack) }) }
     val state by monitor.state.collectAsStateWithLifecycle()
+    // The connection is a badge in the top bar, not a card (owner request, 5 December 2026).
+    val connected = state.connected
+    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Live", onBack) {
+        StatusBadge(if (connected) "Live" else "Offline", if (connected) BadgeTone.Positive else BadgeTone.Attention,
+            Modifier.padding(end = 12.dp))
+    } }) }
     LiveContent(state, background, monitor::answer, monitor::refresh, monitor::approve)
 }
 
@@ -89,12 +95,14 @@ fun LiveContent(
     onApprove: (runId: String, token: String, choice: String) -> Unit = { _, _, _ -> },
 ) {
     val running = state.runs.filterNot { it.ended }
+    val kept by background.state.collectAsStateWithLifecycle()
     ReadableLazyColumn {
-        item(key = "connection") { ConnectionCard(state, background) }
+        ConnectionNotice(state, kept)?.let { notice -> item(key = "connection") { notice() } }
         items(state.asking, key = { "ask-${it.id}" }) { question -> AskCard(question, state.sending[question.id], onAnswer) }
-        // Runs that need the person first.
-        items(running.sortedByDescending { it.approval != null || it.needsAttention }, key = { "run-${it.id}" }) { run ->
-            RunCard(run, state, onRefresh, onApprove)
+        // By computer, then one tab per browser; computers and browsers that need the person first (owner request,
+        // 5 December 2026).
+        items(running.byComputer(), key = { "computer-${it.computer}" }) { group ->
+            ComputerRuns(group) { run -> RunCard(run, state, onRefresh, onApprove) }
         }
         if (running.isEmpty() && state.sessions.isEmpty() && state.connected) {
             item(key = "empty") {
@@ -207,35 +215,21 @@ private fun History(session: LiveSession, answered: List<LiveQuestion>) {
     }
 }
 
-@Composable
-private fun ConnectionCard(state: LiveMonitorState, background: BackgroundMonitoring) {
-    val kept by background.state.collectAsStateWithLifecycle()
-    SectionCard(
-        title = if (state.connected) "Connected" else "Connecting…",
-        icon = Icons.Outlined.Cast,
-        modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        subtitle = state.summary(),
-        trailing = { StatusBadge(if (state.connected) "Live" else "Offline", if (state.connected) BadgeTone.Positive else BadgeTone.Attention) },
-    ) {
-        if (!kept.offered) {
-            SupportingText("Keep this app open during an assessment so questions reach you.")
-            return@SectionCard
-        }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = kept.enabled, role = Role.Switch, onValueChange = background::setEnabled),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Keep monitoring with the app closed", Modifier.weight(1f))
-            Switch(checked = kept.enabled, onCheckedChange = null)
-        }
-        SupportingText(
-            kept.problem ?: "On: questions and approvals reach you with the app closed. Off: keep the app open.",
-        )
-        if (kept.enabled && kept.batteryRestricted) {
-            SupportingText("The phone may pause AutoPilot to save battery. Allow it to run without restriction.")
-            OutlinedButton(onClick = background::openBatterySettings) { Text("Battery settings") }
-        }
+/**
+ * One line, only when something is wrong (owner request, 5 December 2026): offline, or questions and approvals waiting
+ * while monitoring with the app closed is off. The switch itself is in Settings → Notifications.
+ */
+private fun ConnectionNotice(state: LiveMonitorState, kept: com.jagdeep.shared.notifications.BackgroundMonitoringState): (@Composable () -> Unit)? {
+    val waiting = state.asking.isNotEmpty() || state.runs.any { !it.ended && it.approval != null }
+    val keptOff = kept.offered && !kept.enabled
+    val text = when {
+        !state.connected -> "Offline. Questions and approvals reach this phone once it reconnects."
+        waiting && keptOff -> "Keep this app open until you answer. To get them with the app closed, turn it on in Settings → Notifications."
+        else -> return null
+    }
+    return {
+        Text(text, Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

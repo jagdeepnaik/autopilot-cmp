@@ -45,18 +45,26 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     Column(Modifier.widthIn(max=900.dp).fillMaxWidth().fillMaxHeight()) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            if (state.isActive) {
+            // One tab per browser, running or waiting to start, named after it; none with a single browser (owner
+            // request, 5 December 2026). The Runs overview above the tabs lists them all.
+            val tabs = state.runs.map { it.key to it.browser } + state.scheduled.map { WAITING + it.id to it.browserName }
+            val selectedKey = state.selectedRun?.takeIf { key -> tabs.any { it.first == key } } ?: tabs.firstOrNull()?.first
+            val waitingShown = state.scheduled.firstOrNull { WAITING + it.id == selectedKey }
+            if (state.isActive || state.scheduled.isNotEmpty()) {
+                if (tabs.size > 1) {
+                    RunSection("Runs")
+                    if (state.runs.isNotEmpty()) com.jagdeep.home.ui.components.RunsList(state.runs, selectedKey, viewModel::selectRun, viewModel::stopRun)
+                    com.jagdeep.home.ui.components.ScheduledStarts(state.scheduled, viewModel::cancelScheduled, heading = false)
+                    com.jagdeep.home.ui.components.BrowserTabs(tabs, selectedKey, viewModel::selectRun)
+                }
+                if (waitingShown != null) {
+                    com.jagdeep.home.ui.components.WaitingStartPanel(waitingShown, viewModel::cancelScheduled)
+                } else if (state.isActive) {
                 Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text(routine?.name.orEmpty(),style=MaterialTheme.typography.titleLarge)
                     if(page is PageActivity.Automation) Text("Current module: ${page.context.module ?: "Choosing a module"}",
                         style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics { heading() })
                 }
-                if (state.runs.size > 1) {
-                    RunSection("Runs")
-                    com.jagdeep.home.ui.components.RunsList(state.runs, state.selectedRun, viewModel::selectRun, viewModel::stopRun)
-                    RunSection("Details: ${state.runs.firstOrNull { it.key == state.selectedRun }?.browser ?: state.runs.first().browser}")
-                }
-                com.jagdeep.home.ui.components.ScheduledStarts(state.scheduled, viewModel::cancelScheduled)
                 state.page.inactivityWarning?.let { warning ->
                     Text(warning, modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
                 }
@@ -147,6 +155,7 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                     if(page.routine.answerAssessments && page.routine.assessmentMode != AssessmentMode.Manual)
                         Detail("Submit",if(page.routine.submitsAutomatically) "By itself when every answer is from the bank" else "Asks you")
                 } else routine?.let { Detail("Routine type",it.kind.label) }
+                }
             } else {
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Text("Run finished",style=MaterialTheme.typography.headlineMedium)

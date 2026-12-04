@@ -5,6 +5,22 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Phone requests reach the right browser:** with several browsers running, a refresh or approval from the phone is
+  answered only by the run it is for; the others no longer reply "That run has ended". The phone's run cards keep a
+  fixed order instead of jumping as they update.
+- **Starts set for later show on the phone:** each one appears on the Live screen and under Progress with "Waiting
+  to start", a countdown and its start time, and turns into the running card when it starts. Runs are grouped by
+  computer, with a tab per browser when a computer runs in more than one.
+- **More room on the phone's Live screen:** the connection is a small Live or Offline badge in the top bar, a one-line
+  notice appears only when something is wrong, and "Keep monitoring with the app closed" is in Settings → Notifications.
+- **The running screen shows every browser:** after Start (even for later) it opens; each start waiting for its time
+  shows a countdown in Runs; with more than one browser, a tab per browser, named after it, holds that browser's
+  details or its countdown with Cancel.
+- **Clear when a routine starts:** pressing Start (or a timer starting one) opens the running screen. A start that
+  can't happen leaves a red "Didn't start" notice with the reason on Home, and a start set for later says when.
+- **Says which profile needs Page Helper reloaded:** "Reload AutoPilot Page Helper in Test-1 (1.19.2)" instead of a
+  general reload message. Only a browser the routine uses matters: an out-of-date profile that isn't used is left
+  alone.
 - **Settings is shorter:** the Routine files section (importing and exporting routines) is gone, as it wasn't used,
   and so is the Q&A database folder row (open it from a routine's options).
   The extension setup steps and the privacy note are up to date.
@@ -14,8 +30,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
   minutes, 1:30 and so on). AutoPilot remembers the time for each browser, starts it once, and lists it under
   Starting later with Cancel. A run that starts later confirms the signed-in Sagar Mein Yog profile by itself when it
   is a saved profile.
-- **Each run names its browser in the records:** the browser's AutoPilot name (rename it in Help to match the Chrome
-  profile) is in every run log.
+- **Browsers are named after their profiles:** AutoPilot names each browser after its Chrome or Edge profile ("Your
+  Chrome", "Test-1") instead of "Browser 2"; a name you chose in Help stays. The name is in every run log.
+- **Browsers are remembered:** their names and start times are saved; before, the list was lost, so Start never asked
+  which browser.
 - **Two Chrome profiles no longer fight over one run:** a routine started without choosing a browser now uses the
   first browser whose course page answers, and the other profile waits until you start a run there. Before, both
   pages drove the same run and neither moved on.

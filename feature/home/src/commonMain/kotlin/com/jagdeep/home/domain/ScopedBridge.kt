@@ -42,6 +42,8 @@ class ScopedBridge(
     private val link: LocalBridge,
     private val claims: BrowserClaims,
     scope: CoroutineScope,
+    /** Whether an unbound run may take [browser]'s page: false while its Page Helper is out of date. */
+    private val usable: (browser: String) -> Boolean = { true },
 ) : LocalBridge {
     private val bound = MutableStateFlow<String?>(null)
 
@@ -65,6 +67,8 @@ class ScopedBridge(
 
     override val incoming: Flow<String> = link.incoming.filter { raw ->
         val from = browserOf(raw)
+        // An out-of-date browser is left alone while waiting for a page: it matters only if it is used.
+        if (bound.value == null && bindOnFirstPage && from != null && !isVersionOnly(raw) && !usable(from)) return@filter false
         if (bound.value == null && bindOnFirstPage && from != null && !isVersionOnly(raw) && !claims.ownedByOther(from, this)) {
             bindOnFirstPage = false
             if (bind(from)) lastState?.let { link.publishTo(from, it) }

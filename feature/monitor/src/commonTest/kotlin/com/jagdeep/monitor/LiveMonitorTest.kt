@@ -3,6 +3,7 @@ package com.jagdeep.monitor
 import com.jagdeep.monitor.live.domain.LiveMonitor
 import com.jagdeep.monitor.live.domain.LiveSend
 import com.jagdeep.monitor.live.domain.approvalText
+import com.jagdeep.monitor.live.domain.phaseText
 import com.jagdeep.monitor.live.domain.sourcesText
 import com.jagdeep.monitor.live.domain.summary
 import com.jagdeep.shared.amc.AmcAccount
@@ -95,6 +96,36 @@ class LiveMonitorTest {
         assertTrue(setup.state.commands.isEmpty(), "An approval isn't a refresh")
         setup.amc.event("command", """{"command":{"id":"c1","runId":"r1","kind":"approve","status":"refused","reason":"Already decided on the computer","token":"t1","choice":"approve"}}"""); runCurrent()
         assertEquals("Already decided on the computer", setup.state.approvals["r1"]?.approvalText())
+    }
+
+    @Test fun a_start_set_for_later_shows_as_waiting_with_its_time_and_never_alerts() = runTest {
+        val setup = Setup(this)
+        setup.monitor.setOnScreen(true); runCurrent()
+        val waiting = """{"id":"r2","clientId":"c2","computer":"Desk","browser":"Browser 2","routine":"smy","phase":"waiting",""" +
+            """"refreshAllowed":false,"startsAt":"2026-12-05T10:30:00.000Z"}"""
+        setup.amc.event("snapshot", """{"sessions":[],"questions":[],"runs":[$waiting]}"""); runCurrent()
+        val run = setup.state.runs.single()
+        assertTrue(run.waiting)
+        assertFalse(run.needsAttention, "A waiting start is never worth a notification")
+        assertEquals(kotlin.time.Instant.parse("2026-12-05T10:30:00Z").toEpochMilliseconds(), run.startsAtMillis)
+        assertEquals("Waiting to start", run.phaseText())
+        assertEquals("Connected. No routine is running.", setup.state.log.first().text)
+        // The same run moves on when its time comes.
+        setup.amc.event("run", """{"run":{"id":"r2","computer":"Desk","browser":"Browser 2","routine":"smy","phase":"learning","profileName":"Asha","startsAt":null}}"""); runCurrent()
+        val moved = setup.state.runs.single()
+        assertFalse(moved.waiting)
+        assertEquals(null, moved.startsAtMillis)
+        assertFalse(setup.state.log.any { it.attention })
+    }
+
+    @Test fun a_run_from_an_older_amc_without_a_start_time_still_shows() = runTest {
+        val setup = Setup(this)
+        setup.monitor.setOnScreen(true); runCurrent()
+        setup.amc.event("snapshot", """{"sessions":[],"questions":[],"runs":[{"id":"r1","profileName":"Asha","phase":"learning","module":"Emotional Wellness"}]}"""); runCurrent()
+        val run = setup.state.runs.single()
+        assertEquals(null, run.startsAt)
+        assertFalse(run.waiting)
+        assertEquals("Learning", run.phaseText())
     }
 
     @Test fun the_activity_log_shows_what_the_connection_hears_newest_first() = runTest {

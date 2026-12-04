@@ -9,9 +9,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -23,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.jagdeep.home.domain.BrowserChoice
 import com.jagdeep.home.domain.DelayedStart
 import com.jagdeep.home.domain.DelayedStarts
+import com.jagdeep.ui.util.countdownText
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import com.jagdeep.home.domain.RunSummary
@@ -101,20 +104,56 @@ fun clockTime(at: Long): String {
     return "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
 }
 
-/** Routines waiting to start later, each with its browser, its time and Cancel. */
+/** Routines waiting to start later, each with its browser, a countdown and Cancel. */
 @Composable
-fun ScheduledStarts(starts: List<DelayedStart>, onCancel: (String) -> Unit) {
+fun ScheduledStarts(starts: List<DelayedStart>, onCancel: (String) -> Unit, heading: Boolean = true) {
     if (starts.isEmpty()) return
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Starting later", style = MaterialTheme.typography.titleSmall)
+        if (heading) Text("Starting later", style = MaterialTheme.typography.titleSmall)
         starts.forEach { start ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${start.routine.name} in ${start.browserName} at ${clockTime(start.at)}", Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium)
+                Column(Modifier.weight(1f)) {
+                    Text("${start.browserName} · ${start.routine.name}", style = MaterialTheme.typography.bodyLarge)
+                    Text("Waiting to start · starts in ${countdown(start.at)} (at ${clockTime(start.at)})",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 TextButton(onClick = { onCancel(start.id) }) { Text("Cancel") }
             }
         }
     }
+}
+
+/** One tab per browser, each named after it (owner request, 5 December 2026). */
+@Composable
+fun BrowserTabs(tabs: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) {
+    val index = tabs.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    androidx.compose.material3.PrimaryScrollableTabRow(selectedTabIndex = index, edgePadding = 16.dp) {
+        tabs.forEachIndexed { i, (key, name) ->
+            androidx.compose.material3.Tab(selected = i == index, onClick = { onSelect(key) }, text = { Text(name) })
+        }
+    }
+}
+
+/** A browser's start that waits for its time: a reverse countdown, when, and Cancel. */
+@Composable
+fun WaitingStartPanel(start: DelayedStart, onCancel: (String) -> Unit) {
+    Column(Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(start.routine.name, style = MaterialTheme.typography.titleLarge)
+        Text("Waiting to start in ${start.browserName}", style = MaterialTheme.typography.bodyLarge)
+        Text(countdown(start.at), style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
+        Text("Starts at ${clockTime(start.at)}. Keep AutoPilot and that browser open, and the computer awake.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = { onCancel(start.id) }) { Text("Cancel this start") }
+    }
+}
+
+/** Time left until [at] as "1:05:09" or "29:58", ticking every second. */
+@Composable
+fun countdown(at: Long): String {
+    val now by androidx.compose.runtime.produceState(kotlin.time.Clock.System.now().toEpochMilliseconds(), at) {
+        while (true) { value = kotlin.time.Clock.System.now().toEpochMilliseconds(); kotlinx.coroutines.delay(1_000) }
+    }
+    return countdownText(at - now)
 }
 
 /**

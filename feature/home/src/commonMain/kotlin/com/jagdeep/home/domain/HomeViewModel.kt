@@ -39,6 +39,8 @@ data class HomeUiState(
     val canStartAnother: Boolean = false,
     /** Routines waiting to start later in a chosen browser. */
     val scheduled: List<DelayedStart> = emptyList(),
+    /** Why the last start didn't happen, kept on Home until the next start (a pop-up alone was easy to miss). */
+    val startProblem: String? = null,
 ) {
     /** True while any routine runs, of any kind. */
     val isActive: Boolean get() = run != RunState.Idle || page.activity != null
@@ -65,6 +67,9 @@ data class BrowserChoice(val routine: Routine, val options: List<Option>) {
 /** Website automation uses the extension; pointer-based routines need native input permission. */
 fun Routine.needsInputAccess(): Boolean = this !is CourseAutomationRoutine && this !is DgsELearningRoutine && this !is OceanTGRoutine && this !is MarineSamrajRoutine
 
+/** [HomeUiState.selectedRun] for a start waiting for its time: this prefix and the start's id. */
+const val WAITING = "waiting:"
+
 class HomeViewModel(
     private val controller: ClickController,
     private val repository: RoutineRepository,
@@ -76,8 +81,28 @@ class HomeViewModel(
 
     /** Short results of an export or import, for a toast. */
     val messages: Flow<String> = mutableMessages.receiveAsFlow()
+    // Dropped when nobody listens, so going back to Home later never re-opens the running screen.
+    private val mutableOpenRunning = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /**
+     * Asks Home to open the running screen (owner request, 5 December 2026): after Start in the browser dialog, even
+     * for a start set for later, and whenever a routine starts by the hot key or a timer.
+     */
+    val openRunning: Flow<Unit> = mutableOpenRunning
+    private var openedForThisStart = false
 
     init {
+        viewModelScope.launch {
+            var wasActive = state.value.isActive
+            state.collect { ui ->
+                if (ui.isActive && !wasActive) {
+                    if (openedForThisStart) openedForThisStart = false else mutableOpenRunning.tryEmit(Unit)
+                }
+                wasActive = ui.isActive
+            }
+        }
+        // A start refused anywhere (Start, the hot key, a timer) stays on Home until the next start.
+        viewModelScope.launch { controller.startRefusals.collect { why -> mutableState.update { it.copy(startProblem = why) } } }
         controller.delayedStarts?.let { starts ->
             viewModelScope.launch { starts.pending.collect { list -> mutableState.update { it.copy(scheduled = list) } } }
         }
@@ -106,7 +131,10 @@ class HomeViewModel(
         watchAccess()
     }
 
+    fun dismissStartProblem() = mutableState.update { it.copy(startProblem = null) }
+
     fun start() {
+        mutableState.update { it.copy(startProblem = null) }
         val routine = state.value.selected ?: return
         val runs = controller.browserRuns
         if (runs != null && runs.runsInParallel(routine)) {
@@ -140,12 +168,19 @@ class HomeViewModel(
      */
     fun startIn(starts: Map<String, Int>) {
         val choice = state.value.browserChoice ?: return
-        mutableState.update { it.copy(browserChoice = null) }
+        mutableState.update { it.copy(browserChoice = null, startProblem = null) }
+        openedForThisStart = starts.values.any { it <= 0 } && !state.value.isActive
+        mutableOpenRunning.tryEmit(Unit)
         starts.forEach { (browser, minutes) ->
             controller.browserRuns?.rememberDelay?.invoke(browser, minutes)
             val later = controller.delayedStarts
             if (minutes <= 0 || later == null) controller.start(choice.routine, browser)
-            else later.schedule(choice.routine, browser, choice.options.firstOrNull { it.id == browser }?.name ?: "this browser", minutes * 60_000L)
+            else {
+                val name = choice.options.firstOrNull { it.id == browser }?.name ?: "this browser"
+                val item = later.schedule(choice.routine, browser, name, minutes * 60_000L)
+                mutableMessages.trySend("${choice.routine.name} starts in $name in ${DelayedStarts.delayText(minutes)}.")
+                item
+            }
         }
     }
 
@@ -153,6 +188,9 @@ class HomeViewModel(
     fun cancelScheduled(id: String) { controller.delayedStarts?.cancel(id) }
 
     fun cancelBrowserChoice() = mutableState.update { it.copy(browserChoice = null) }
+
+    /** The tab for a start waiting for its time, in [HomeUiState.selectedRun]. */
+    fun waitingKey(id: String) = "$WAITING$id"
 
     /** Shows [key]'s run in the detail panel. */
     fun selectRun(key: String?) = mutableState.update { it.copy(selectedRun = key) }
@@ -212,7 +250,8 @@ class HomeViewModel(
             )
         }.sortedByDescending { it.needsYou }
         mutableState.update { ui ->
-            val selected = ui.selectedRun?.takeIf { key -> summaries.any { it.key == key } }
+            val selected = ui.selectedRun?.takeIf { key -> summaries.any { it.key == key } ||
+                (key.startsWith(WAITING) && ui.scheduled.any { WAITING + it.id == key }) }
             val another = ui.selected?.let(runs::runsInParallel) == true && ui.run == RunState.Idle && all.isNotEmpty() &&
                 all.size < BrowserRuns.MAX_RUNS && runs.browsers.value.any { it.connected && !runs.busy(it.id) }
             val shownRun = all.firstOrNull { runKey(it) == selected } ?: all.firstOrNull()

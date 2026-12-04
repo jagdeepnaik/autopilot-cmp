@@ -25,12 +25,15 @@ class BrowserDirectory(
     private val scope: CoroutineScope,
     private val delays: Flow<Map<String, Int>> = kotlinx.coroutines.flow.flowOf(emptyMap()),
     private val saveDelays: suspend (Map<String, Int>) -> Unit = {},
+    /** The browser profile's own name for a Page Helper id ("Your Chrome"), where the computer can tell. */
+    private val profileName: suspend (String) -> String? = { null },
 ) {
     private val users = MutableStateFlow(emptyMap<String, String>())
+    private val versions = MutableStateFlow(emptyMap<String, String>())
     private val lock = Mutex()
 
-    val browsers: StateFlow<List<KnownBrowser>> = combine(connected, names, users, delays) { online, saved, seen, delay ->
-        saved.map { (id, name) -> KnownBrowser(id, name, id in online, seen[id], delay[id] ?: 0) }
+    val browsers: StateFlow<List<KnownBrowser>> = combine(connected, names, users, delays, versions) { online, saved, seen, delay, version ->
+        saved.map { (id, name) -> KnownBrowser(id, name, id in online, seen[id], delay[id] ?: 0, version[id]) }
             .sortedWith(compareByDescending<KnownBrowser> { it.connected }.thenBy { it.name.lowercase() })
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -38,10 +41,22 @@ class BrowserDirectory(
         scope.launch { connected.collect { online -> online.forEach { name(it) } } }
     }
 
-    /** The name of [id], giving it the next free "Browser N" the first time. */
+    /**
+     * The name of [id]: its browser profile's own name when the computer can tell (owner request, 4 December 2026),
+     * otherwise the next free "Browser N". A name the person chose is never changed; a "Browser N" given earlier
+     * becomes the profile's name once it is known.
+     */
     suspend fun name(id: String): String = lock.withLock {
         val saved = names.first()
-        saved[id] ?: generateSequence(1) { it + 1 }.map { "Browser $it" }.first { it !in saved.values }.also { saveNames(saved + (id to it)) }
+        val current = saved[id]
+        if (current != null && !AUTO_NAME.matches(current)) return current
+        val others = (saved - id).values
+        val profile = profileName(id)?.trim()?.take(MAX_NAME)?.takeIf { it.isNotEmpty() }?.let { base ->
+            generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base $it" }.first { it !in others }
+        }
+        val chosen = profile ?: current ?: generateSequence(1) { it + 1 }.map { "Browser $it" }.first { it !in saved.values }
+        if (chosen != current) saveNames(saved + (id to chosen))
+        chosen
     }
 
     fun rename(id: String, name: String) {
@@ -54,6 +69,12 @@ class BrowserDirectory(
         scope.launch { lock.withLock { val saved = delays.first(); if (saved[id] != minutes) saveDelays(saved + (id to minutes)) } }
     }
 
+    /** The Page Helper in [id] reported [version]. */
+    fun observeVersion(id: String?, version: String?) {
+        if (id == null || version == null || versions.value[id] == version) return
+        versions.value = versions.value + (id to version)
+    }
+
     /** The course page in [id] showed [user] (its avatar's name). */
     fun observeUser(id: String?, user: String?) {
         if (id == null || user.isNullOrBlank()) return
@@ -63,5 +84,6 @@ class BrowserDirectory(
 
     internal companion object {
         const val MAX_NAME = 60
+        private val AUTO_NAME = Regex("Browser \\d+")
     }
 }

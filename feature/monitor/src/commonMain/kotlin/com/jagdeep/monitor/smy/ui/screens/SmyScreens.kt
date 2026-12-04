@@ -84,6 +84,7 @@ import com.jagdeep.monitor.kit.UsageBar
 import com.jagdeep.monitor.kit.UsageLevel
 import com.jagdeep.monitor.kit.formatDateTime
 import com.jagdeep.monitor.live.domain.LiveMonitor
+import com.jagdeep.monitor.live.domain.byComputer
 import com.jagdeep.monitor.live.domain.phaseText
 import com.jagdeep.monitor.live.domain.resultText
 import com.jagdeep.monitor.smy.domain.NOT_CHECKED
@@ -245,14 +246,17 @@ fun ProgressScreen(
     val running = liveState?.runs.orEmpty().filterNot { it.ended }
     ReadableLazyColumn {
         items(PROGRESS_ROUTINES, key = { it.first }) { (routine, title) ->
-            val runs = running.filter { it.routine == routine }
+            val runs = running.filter { it.routine == routine && !it.waiting }
+            val waiting = running.count { it.routine == routine && it.waiting }
             val lines = listOfNotNull(
                 if (routine == "smy") state.counts.takeIf { it.all > 0 }?.let { counts ->
                     "${counts.all} ${if (counts.all == 1L) "profile" else "profiles"} · ${counts.finished} finished · ${counts.inProgress} in progress"
                 } else null,
                 when {
-                    runs.isEmpty() -> "Nothing running"
-                    else -> "${runs.size} running" + runs.count { it.needsAttention || it.approval != null }.takeIf { it > 0 }?.let { " · $it need you" }.orEmpty()
+                    runs.isEmpty() && waiting == 0 -> "Nothing running"
+                    runs.isEmpty() -> "$waiting waiting to start"
+                    else -> "${runs.size} running" + runs.count { it.needsAttention || it.approval != null }.takeIf { it > 0 }?.let { " · $it need you" }.orEmpty() +
+                        (if (waiting > 0) " · $waiting waiting to start" else "")
                 },
             )
             RoutineCard(title, lines, attention = runs.any { it.needsAttention || it.approval != null }) { onOpenRoutine(routine, title) }
@@ -286,12 +290,15 @@ fun RoutineRunsScreen(title: String, routine: String, live: LiveMonitor?, onBack
     val runs = liveState?.runs.orEmpty().filter { !it.ended && it.routine == routine }
     ReadableLazyColumn {
         if (runs.isEmpty()) item { EmptyState("Nothing running", message = "Runs of this routine show here while they go.") }
-        items(runs, key = { it.id }) { run ->
-            OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(run.profileName.ifBlank { run.computer }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    RunRow(run, liveState?.refreshProblems?.get(run.id) ?: liveState?.commands?.get(run.id)?.resultText(),
-                        liveState?.commands?.get(run.id)?.status == "pending", onRefresh = { live?.refresh(run.id) })
+        // By computer, then one tab per browser when there are several (owner request, 5 December 2026).
+        items(runs.byComputer(), key = { "computer-${it.computer}" }) { group ->
+            com.jagdeep.monitor.live.ui.ComputerRuns(group) { run ->
+                OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(run.profileName.ifBlank { run.computer }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        RunRow(run, liveState?.refreshProblems?.get(run.id) ?: liveState?.commands?.get(run.id)?.resultText(),
+                            liveState?.commands?.get(run.id)?.status == "pending", onRefresh = { live?.refresh(run.id) })
+                    }
                 }
             }
         }

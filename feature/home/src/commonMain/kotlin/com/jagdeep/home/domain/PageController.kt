@@ -170,6 +170,8 @@ internal data class HelperCommand(
 @Serializable
 internal data class HelperEvent(
     val version: String? = null,
+    /** The browser that sent it (Page Helper 1.19.0+). */
+    val browser: String? = null,
     val progress: String? = null,
     val type: String,
     val label: String? = null,
@@ -231,6 +233,8 @@ class PageController(
     private val browserDirectory: BrowserDirectory? = null,
     /** The name of the browser this run is bound to ("Browser 2"), or null with one unnamed browser. */
     private val browserLabel: () -> String? = { null },
+    /** The browser this run is bound to, or null for the single-browser way. */
+    private val browserId: () -> String? = { null },
     /** The assessment turn shared by every browser's run, and this run's name in it; null with one browser. */
     private val turn: AssessmentTurn? = null,
     private val turnId: String = "primary",
@@ -606,7 +610,7 @@ class PageController(
         refusal == state.value.problem -> "bridgeProblem"
         refusal == NOT_CONNECTED -> "extensionNotConnected"
         refusal == com.jagdeep.shared.answers.QA_DATABASES_NEEDED -> "qaDatabaseMissing"
-        refusal == state.value.extension.warning -> "extensionNeedsReload"
+        refusal == state.value.extension.warning || refusal.startsWith(RELOAD_PAGE_HELPER) -> "extensionNeedsReload"
         refusal.startsWith("Allow Accessibility") -> "accessibilityPermissionNeeded"
         else -> "notAChromeRoutine"
     }
@@ -705,11 +709,20 @@ class PageController(
     private var dgsSession: DgsSession? = null
     private var dgsLastReading = 0L
 
+    /**
+     * The AMC run id of a start set for later that this start begins ("Starts set for later"), set just before
+     * [start] and used by that start only. An SMY run reports under it, so the phones see the waiting run move on
+     * instead of a new one; other routines don't report runs, and DelayedStarts ends the waiting run for them.
+     */
+    var handOverRunClientId: String? = null
+
     override fun start(routine: Routine): String? {
+        val handedClientId = handOverRunClientId
+        handOverRunClientId = null
         if (isActive) return null
         progressMarkers.clear()
         observeProgress("run", newId())
-        val refusal = startOrRefuse(routine)
+        val refusal = startOrRefuse(routine, handedClientId)
         live.log(LiveSource.Routine) {
             if (refusal == null) "Started ${routine.name} (${routine.kind.label})" else "Didn't start ${routine.name}: $refusal"
         }
@@ -722,12 +735,32 @@ class PageController(
         return refusal
     }
 
-    private fun startOrRefuse(routine: Routine): String? {
+    /**
+     * Why Page Helper must be reloaded first, naming the browser profile that runs an older version (owner requests,
+     * 5 December 2026). Only a browser the run uses matters: a run bound to a browser checks that one; an unbound run
+     * starts while any connected browser is up to date, and takes its page only from such a browser
+     * ([ScopedBridge.bindToFirstPage]); it is refused only when every connected browser is out of date.
+     */
+    private fun extensionRefusal(): String? {
+        val extension = state.value.extension
+        extension.folderProblem?.let { return it }
+        val latest = extension.latestVersion ?: return null
+        val reported = browserDirectory?.browsers?.value.orEmpty().filter { it.connected && it.extensionVersion != null }
+        val bound = browserId()
+        val relevant = if (bound != null) reported.filter { it.id == bound } else reported
+        if (relevant.isEmpty()) return extension.warning
+        val old = relevant.filter { it.extensionVersion != latest }
+        if (old.size < relevant.size) return null
+        val where = old.joinToString(", ") { "${it.name} (${it.extensionVersion})" }
+        return "$RELOAD_PAGE_HELPER $where: open chrome://extensions in that profile, press reload, then refresh the course tab. This app needs $latest."
+    }
+
+    private fun startOrRefuse(routine: Routine, handedClientId: String? = null): String? {
         // No Q&A file ships with the app: a course routine waits until its bank's database is downloaded from AMC.
         courseAnswerBank(routine)?.let { bank -> if (!answerBankStore.databaseReady(bank)) return com.jagdeep.shared.answers.QA_DATABASES_NEEDED }
         state.value.problem?.let { return it }
         if (!state.value.isConnected) return NOT_CONNECTED
-        state.value.extension.warning?.let { return it }
+        extensionRefusal()?.let { return it }
         return when (routine) {
             is DgsELearningRoutine -> {
                 val runner = DgsSession("${newId()}:${now()}",routine,nativeClicks=automation.access.access()==InputAccess.Granted)
@@ -748,7 +781,7 @@ class PageController(
                 quizLearningStatusUntil = 0L
                 quizLog.clear()
                 @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
-                runClientId = kotlin.uuid.Uuid.random().toString()
+                runClientId = handedClientId ?: kotlin.uuid.Uuid.random().toString()
                 lastRunStatus = null
                 runMovedAt = now()
                 pendingRefresh = null
@@ -1203,6 +1236,7 @@ class PageController(
                 val version = event.version?.takeIf { Regex("[0-9]{1,5}(?:\\.[0-9]{1,5}){0,3}").matches(it) }
                 if (version != state.value.extension.connectedVersion) runLog.event(RunLogSource.Extension, "extension.version",
                     mapOf("extensionVersion" to version, "bundledVersion" to state.value.extension.latestVersion))
+                browserDirectory?.observeVersion(event.browser, version)
                 mutableState.update { it.copy(extension = it.extension.copy(connectedVersion = version)) }
             }
             "found" -> {
@@ -1939,6 +1973,9 @@ class PageController(
      * was made on this computer. Whichever side decides first wins.
      */
     private suspend fun approveFromPhone(request: com.jagdeep.home.domain.amc.LiveApprovalRequest) {
+        // Every browser's run hears every request: only the run it is for answers (owner request, 5 December 2026;
+        // the others used to answer "That run has ended" first).
+        if (request.clientId != runClientId) return
         val runner = courseAutomation
         val open = runner?.let { courseProgressMutex.withLock { liveApproval(it) } }
         val refusal = when {
@@ -1964,7 +2001,12 @@ class PageController(
      * A phone asked to refresh the course page (owner request, 4 December 2026): only this run's tab, the way automatic
      * recovery does it, and never while the run is in an assessment.
      */
-    private suspend fun refreshFromPhone(request: com.jagdeep.home.domain.amc.LiveRefreshRequest) = courseProgressMutex.withLock {
+    private suspend fun refreshFromPhone(request: com.jagdeep.home.domain.amc.LiveRefreshRequest) {
+        if (request.clientId != runClientId) return // Another browser's run: it answers.
+        refreshOwnRun(request)
+    }
+
+    private suspend fun refreshOwnRun(request: com.jagdeep.home.domain.amc.LiveRefreshRequest) = courseProgressMutex.withLock {
         val runner = courseAutomation
         val recovery = stallRecovery
         val time = now()
@@ -2063,6 +2105,7 @@ class PageController(
         const val TURN_RELEASE_MILLIS = 15_000L
         const val REFRESH_SPACING_MILLIS = 60_000L
         const val REFRESH_WAIT_MILLIS = 25_000L
+        const val RELOAD_PAGE_HELPER = "Reload AutoPilot Page Helper in"
         const val NOT_CONNECTED = "Open Chrome with the extension added first. The steps are in Help."
         const val NOT_STARTED = "NotStarted"
         const val SOUND_UNAVAILABLE = "Sound unavailable. Check the audio output."

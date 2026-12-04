@@ -82,6 +82,68 @@ class PageControllerTest {
         controller.stop();runCurrent()
     }
 
+    private class SharedLiveRuns : com.jagdeep.home.domain.amc.LiveRuns {
+        val reported = mutableListOf<com.jagdeep.home.domain.amc.LiveRunStatus>()
+        val results = mutableListOf<Pair<String, String?>>()
+        val refreshes = kotlinx.coroutines.flow.MutableSharedFlow<com.jagdeep.home.domain.amc.LiveRefreshRequest>(extraBufferCapacity = 4)
+        val approvals = kotlinx.coroutines.flow.MutableSharedFlow<com.jagdeep.home.domain.amc.LiveApprovalRequest>(extraBufferCapacity = 4)
+        override val refreshRequests: kotlinx.coroutines.flow.Flow<com.jagdeep.home.domain.amc.LiveRefreshRequest> = refreshes
+        override val approvalRequests: kotlinx.coroutines.flow.Flow<com.jagdeep.home.domain.amc.LiveApprovalRequest> = approvals
+        override fun report(status: com.jagdeep.home.domain.amc.LiveRunStatus) { reported += status }
+        override fun end(clientId: String) = Unit
+        override fun result(commandId: String, done: Boolean, reason: String?) { results += commandId to reason }
+    }
+
+    /** Phone requests reach every run's controller; only the run they're for answers (owner request, 5 December 2026). */
+    @Test fun `only the run a phone request is for answers it`() = runTest {
+        val live = SharedLiveRuns()
+        fun controller(id: String) = PageController(FakeDesktop(), FakeBridge(), kotlinx.coroutines.flow.MutableStateFlow(com.jagdeep.shared.preferences.AppPreferences()),
+            backgroundScope, FakeRunHistory(), { currentTime }, { "run-$id" }, liveRuns = live)
+        val first = controller("a"); val second = controller("b")
+        runCurrent()
+        assertEquals(null, first.start(CourseAutomationRoutine("r", "Course", waitAfterClickMillis = 0)))
+        assertEquals(null, second.start(CourseAutomationRoutine("r", "Course", waitAfterClickMillis = 0)))
+        runCurrent()
+        val ids = live.reported.map { it.clientId }.distinct()
+        assertEquals(2, ids.size, "Each run reports its own id")
+        live.refreshes.emit(com.jagdeep.home.domain.amc.LiveRefreshRequest("c1", ids[1]))
+        live.approvals.emit(com.jagdeep.home.domain.amc.LiveApprovalRequest("c2", ids[1], "token", "choice"))
+        runCurrent()
+        assertEquals(1, live.results.count { it.first == "c2" }, "The approval is answered once, by its own run")
+        assertTrue(live.results.count { it.first == "c1" } <= 1, "The refresh is answered at most once (its own run accepted it and waits for Chrome)")
+        assertTrue(live.results.none { it.second == "That run has ended" }, "${live.results}")
+        first.stop(); second.stop(); runCurrent()
+    }
+
+    @Test fun `an old Page Helper is named by its browser profile`() = runTest {
+        val bridge = FakeBridge()
+        val a = "aaaaaaaa-0000-0000-0000-000000000001"; val b = "bbbbbbbb-0000-0000-0000-000000000002"
+        val names = MutableStateFlow(mapOf(a to "Your Chrome", b to "Test-1"))
+        val directory = BrowserDirectory(MutableStateFlow(setOf(a, b)), names, { names.value = it }, backgroundScope)
+        val status = MutableStateFlow(com.jagdeep.shared.browser.BrowserExtensionStatus(latestVersion = "1.19.3"))
+        var bound: String? = null
+        val controller = PageController(FakeDesktop(), bridge, MutableStateFlow(AppPreferences()), backgroundScope,
+            FakeRunHistory(), { currentTime }, { "named-version" }, extensionStatus = status, browserDirectory = directory, browserId = { bound })
+        runCurrent()
+        bridge.messages.emit("""{"type":"extensionVersion","version":"1.19.3","browser":"$a"}"""); runCurrent()
+        bridge.messages.emit("""{"type":"extensionVersion","version":"1.19.2","browser":"$b"}"""); runCurrent()
+        val routine = CourseAutomationRoutine("r", "Course")
+        bound = b
+        val refusal = controller.start(routine)!!
+        assertTrue(refusal.startsWith("Reload AutoPilot Page Helper in Test-1 (1.19.2)"), refusal)
+        assertFalse("Your Chrome" in refusal)
+        bound = a
+        assertNull(controller.start(routine), "A run in the up-to-date profile starts; the old one doesn't matter")
+        controller.stop(); runCurrent()
+        bound = null
+        assertNull(controller.start(routine), "Unbound: one up-to-date browser is enough")
+        controller.stop(); runCurrent()
+        bridge.messages.emit("""{"type":"extensionVersion","version":"1.19.2","browser":"$a"}"""); runCurrent()
+        val both = controller.start(routine)!!
+        assertTrue(both.startsWith("Reload AutoPilot Page Helper in") && "Your Chrome (1.19.2)" in both && "Test-1 (1.19.2)" in both,
+            "Every browser is out of date: refused, naming them: $both")
+    }
+
     @Test fun `browser routines require the bundled extension version and report folder failures`() = runTest {
         val bridge = FakeBridge()
         val status = MutableStateFlow(com.jagdeep.shared.browser.BrowserExtensionStatus(latestVersion = "1.14.1"))

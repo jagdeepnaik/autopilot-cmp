@@ -72,12 +72,23 @@ class ClickController(
     private val runLog: RunLog = NoRunLog,
     /** Browser routines in several browsers at once (desktop); null keeps one routine at a time. */
     val browserRuns: BrowserRuns? = null,
+    /** Shows starts set for later on the account's phones (09_LIVE_ASSESSMENT_API.md, "Starts set for later"). */
+    liveRuns: com.jagdeep.home.domain.amc.LiveRuns = com.jagdeep.home.domain.amc.NoLiveRuns,
 ) {
     private val run = ClickRun(automation.pointer, automation.apps, automation.access, now, random, runLog)
     private val currentPreferences: StateFlow<AppPreferences> = preferences.stateIn(scope, SharingStarted.Eagerly, AppPreferences())
     private val mutableState = MutableStateFlow<RunState>(RunState.Idle)
     private val mutableLastRun = MutableStateFlow<RunRecord?>(null)
     private val mutableMessages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val mutableStartRefusals = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    /** Why a start didn't happen, for Home to keep on screen. */
+    val startRefusals: Flow<String> = mutableStartRefusals.asSharedFlow()
+
+    private fun refused(why: String) {
+        mutableMessages.tryEmit(why)
+        mutableStartRefusals.tryEmit(why)
+    }
     private val mutableCaptures = MutableSharedFlow<ScreenPoint>(extraBufferCapacity = 8)
     private var job: Job? = null
 
@@ -99,13 +110,14 @@ class ClickController(
     val delayedStarts: DelayedStarts? = browserRuns?.let { runs ->
         DelayedStarts(scope, now, newId,
             ready = { browser -> runs.browsers.value.any { it.id == browser && it.connected } && !runs.busy(browser) },
-            start = { routine, browser -> startUnattended(runs, routine, browser) },
-            tell = { mutableMessages.tryEmit(it) })
+            start = { routine, browser, runClientId -> startUnattended(runs, routine, browser, runClientId) },
+            tell = { message -> if (message.startsWith("Started ")) mutableMessages.tryEmit(message) else refused(message) },
+            liveRuns = liveRuns)
     }
 
-    private fun startUnattended(runs: BrowserRuns, routine: Routine, browser: String): String? {
+    private fun startUnattended(runs: BrowserRuns, routine: Routine, browser: String, runClientId: String): String? {
         if (state.value != RunState.Idle) return "a mouse routine is running."
-        val refusal = runs.start(routine, browser, unattended = true) ?: return null
+        val refusal = runs.start(routine, browser, unattended = true, runClientId = runClientId) ?: return null
         if (refusal == com.jagdeep.shared.answers.QA_DATABASES_NEEDED) mutableQaDatabasesNeeded.tryEmit(Unit)
         return refusal
     }
@@ -175,14 +187,14 @@ class ClickController(
         val runs = browserRuns
         if (runs != null && runs.runsInParallel(routine) && state.value == RunState.Idle) {
             runs.start(routine, browser)?.let { refusal ->
-                if (refusal == com.jagdeep.shared.answers.QA_DATABASES_NEEDED) mutableQaDatabasesNeeded.tryEmit(Unit) else mutableMessages.tryEmit(refusal)
+                if (refusal == com.jagdeep.shared.answers.QA_DATABASES_NEEDED) mutableQaDatabasesNeeded.tryEmit(Unit) else refused(refusal)
             }
             return
         }
         if (isActive) return
         if (routine !is ClickRoutine) {
             page.start(routine)?.let { refusal ->
-                if (refusal == com.jagdeep.shared.answers.QA_DATABASES_NEEDED) mutableQaDatabasesNeeded.tryEmit(Unit) else mutableMessages.tryEmit(refusal)
+                if (refusal == com.jagdeep.shared.answers.QA_DATABASES_NEEDED) mutableQaDatabasesNeeded.tryEmit(Unit) else refused(refusal)
             }
             return
         }

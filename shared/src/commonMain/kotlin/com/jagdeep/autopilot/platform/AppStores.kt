@@ -9,6 +9,7 @@ import com.jagdeep.persistence.preferences.PreferencesStore
 import com.jagdeep.shared.preferences.AppPreferences
 import com.jagdeep.shared.preferences.ColorPalette
 import com.jagdeep.shared.preferences.ThemeMode
+import kotlinx.serialization.builtins.serializer
 
 /** Theme, palette, hot keys and safety switches (non-sensitive). One instance per process. */
 expect fun createAppPreferencesStore(): PreferencesStore<AppPreferences>
@@ -33,6 +34,15 @@ private val KEEP_DISPLAY_ON_WHILE_APP_OPEN = booleanPreferencesKey("keep_display
 private val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
 private val ASSESSMENT_SOUNDS = booleanPreferencesKey("assessment_sounds_enabled")
 private val QA_DOWNLOAD = stringPreferencesKey("qa_download_choice")
+// Each browser profile's name and last start delay, by its Page Helper id, as JSON (they were never saved before
+// 4 December 2026, so the browser list stayed empty and Start never asked which browser).
+private val BROWSER_NAMES = stringPreferencesKey("browser_names")
+private val BROWSER_START_DELAYS = stringPreferencesKey("browser_start_delays")
+private val mapJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+private val namesSerializer = kotlinx.serialization.builtins.MapSerializer(String.serializer(), String.serializer())
+private val delaysSerializer = kotlinx.serialization.builtins.MapSerializer(String.serializer(), Int.serializer())
+private fun <T> decodeOr(text: String?, serializer: kotlinx.serialization.KSerializer<T>, default: T): T =
+    text?.let { runCatching { mapJson.decodeFromString(serializer, it) }.getOrNull() } ?: default
 internal val DOCUMENT_KEY = stringPreferencesKey("document")
 
 /** Absent or unknown values fall back to the model's defaults. */
@@ -52,6 +62,8 @@ internal fun readAppPreferences(stored: Preferences): AppPreferences {
         developerMode = stored[DEVELOPER_MODE] ?: defaults.developerMode,
         assessmentSoundsEnabled = stored[ASSESSMENT_SOUNDS] ?: defaults.assessmentSoundsEnabled,
         qaDownload = enumOrDefault(stored[QA_DOWNLOAD], defaults.qaDownload),
+        browserNames = decodeOr(stored[BROWSER_NAMES], namesSerializer, defaults.browserNames),
+        browserStartDelays = decodeOr(stored[BROWSER_START_DELAYS], delaysSerializer, defaults.browserStartDelays),
     )
 }
 
@@ -69,6 +81,8 @@ internal fun writeAppPreferences(value: AppPreferences, stored: MutablePreferenc
     stored[DEVELOPER_MODE] = value.developerMode
     stored[ASSESSMENT_SOUNDS] = value.assessmentSoundsEnabled
     stored[QA_DOWNLOAD] = value.qaDownload.name
+    stored[BROWSER_NAMES] = mapJson.encodeToString(namesSerializer, value.browserNames)
+    stored[BROWSER_START_DELAYS] = mapJson.encodeToString(delaysSerializer, value.browserStartDelays)
 }
 
 private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =

@@ -38,4 +38,16 @@ class BrowserDirectoryTest {
         assertEquals(mapOf("a1" to 45, "b2" to 90), delays.value)
         assertEquals(mapOf("Browser 1" to 45, "Browser 2" to 90), directory.browsers.value.associate { it.name to it.startDelayMinutes })
     }
+
+    @Test fun a_browser_takes_its_profiles_name_but_a_chosen_name_stays() = runTest {
+        val online = MutableStateFlow(setOf("a1"))
+        val names = MutableStateFlow(mapOf("a1" to "Browser 1", "c3" to "Office"))
+        val profiles = mapOf("a1" to "Your Chrome", "b2" to "Your Chrome", "c3" to "Test-1")
+        BrowserDirectory(online, names, { names.value = it }, backgroundScope, profileName = { profiles[it] })
+        runCurrent()
+        assertEquals("Your Chrome", names.value["a1"], "A Browser N becomes the profile's name")
+        online.value = setOf("a1", "b2", "c3"); runCurrent()
+        assertEquals("Your Chrome 2", names.value["b2"], "Two profiles with one name stay apart")
+        assertEquals("Office", names.value["c3"], "A name the person chose is kept")
+    }
 }

@@ -73,6 +73,8 @@ fun HomeScreen(
     val state by viewModel.state.collectAsState()
     val toast = LocalToastManager.current
     LaunchedEffect(viewModel) { viewModel.messages.collect { toast.show(it) } }
+    // Start (even for later), the hot key or a timer opens the running screen (owner request, 5 December 2026).
+    LaunchedEffect(viewModel) { viewModel.openRunning.collect { onOpenRunning() } }
     // Only which dialog is open: nothing typed or sensitive, so it can be ordinary UI state.
     var choosingKind by remember { mutableStateOf(false) }
     if (choosingKind) {
@@ -112,6 +114,13 @@ fun HomeScreen(
     // Start-aligned under the title with a readable width, like Activity and Settings.
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f)) {
+            state.startProblem?.let { problem ->
+                ListItem(
+                    headlineContent = { Text("Didn't start", color = MaterialTheme.colorScheme.error) },
+                    supportingContent = { Text(problem) },
+                    trailingContent = { TextButton(onClick = viewModel::dismissStartProblem) { Text("Dismiss") } },
+                )
+            }
             if (state.isActive) {
                 ListItem(
                     headlineContent = { Text(if (state.runs.size > 1) "${state.runs.size} routines are running" else "A routine is running") },

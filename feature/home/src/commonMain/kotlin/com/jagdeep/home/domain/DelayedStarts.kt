@@ -1,5 +1,9 @@
 package com.jagdeep.home.domain
 
+import com.jagdeep.home.domain.amc.LiveRunStatus
+import com.jagdeep.home.domain.amc.LiveRuns
+import com.jagdeep.home.domain.amc.NoLiveRuns
+import com.jagdeep.home.domain.amc.WAITING_PHASE
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -9,8 +13,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A routine waiting to start in one browser at [at] (epoch milliseconds). */
-data class DelayedStart(val id: String, val routine: Routine, val browser: String, val browserName: String, val at: Long)
+@OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+private fun randomRunClientId(): String = kotlin.uuid.Uuid.random().toString()
+
+/**
+ * A routine waiting to start in one browser at [at] (epoch milliseconds). [clientId] is its run's UUID on AMC while it
+ * waits ("Starts set for later"); an SMY run that starts from it keeps the same id.
+ */
+data class DelayedStart(val id: String, val routine: Routine, val browser: String, val browserName: String, val at: Long,
+    val clientId: String = id)
 
 /**
  * Starts a browser routine after a delay, once (owner request, 4 December 2026: with several browsers, each can start
@@ -23,9 +34,15 @@ class DelayedStarts(
     private val newId: () -> String,
     /** Whether [browser] is connected and runs nothing now. */
     private val ready: (browser: String) -> Boolean,
-    /** Starts the routine in the browser, unattended; returns why it couldn't, or null. */
-    private val start: (routine: Routine, browser: String) -> String?,
+    /**
+     * Starts the routine in the browser, unattended, handing it the waiting run's [runClientId]; returns why it
+     * couldn't, or null.
+     */
+    private val start: (routine: Routine, browser: String, runClientId: String) -> String?,
     private val tell: (String) -> Unit,
+    /** Shows each waiting start on the account's phones (09_LIVE_ASSESSMENT_API.md, "Starts set for later"). */
+    private val liveRuns: LiveRuns = NoLiveRuns,
+    private val newClientId: () -> String = ::randomRunClientId,
 ) {
     private val mutablePending = MutableStateFlow(emptyList<DelayedStart>())
     private val jobs = mutableMapOf<String, Job>()
@@ -37,14 +54,20 @@ class DelayedStarts(
     fun waiting(browser: String) = mutablePending.value.any { it.browser == browser }
 
     fun schedule(routine: Routine, browser: String, browserName: String, delayMillis: Long): DelayedStart {
-        val item = DelayedStart(newId(), routine, browser, browserName, now() + delayMillis)
+        val item = DelayedStart(newId(), routine, browser, browserName, now() + delayMillis, newClientId())
         mutablePending.update { list -> (list + item).sortedBy { it.at } }
+        // Reported once; AmcLiveRuns repeats it every minute and after a lost connection, until it starts or ends.
+        liveRoutine(routine)?.let { kind ->
+            liveRuns.report(LiveRunStatus(item.clientId, kind, WAITING_PHASE, refreshAllowed = false, browser = browserName,
+                startsAt = item.at))
+        }
         jobs[item.id] = scope.launch {
             delay(delayMillis)
             var waited = 0L
             while (!ready(browser)) {
                 if (waited >= WAIT_MILLIS) {
                     finish(item)
+                    endLive(item)
                     tell("${routine.name} didn't start in ${browserName}: that browser wasn't connected and free for ${WAIT_MILLIS / 60_000} minutes.")
                     return@launch
                 }
@@ -52,7 +75,10 @@ class DelayedStarts(
                 waited += CHECK_MILLIS
             }
             finish(item)
-            val refusal = start(routine, browser)
+            val refusal = start(routine, browser, item.clientId)
+            // An SMY run moves the same run on (PageController takes the handed id); other routines don't report
+            // runs to AMC, and a start that didn't happen ends, so the phones don't keep a stale waiting card.
+            if (refusal != null || !continuesLiveRun(routine)) endLive(item)
             tell(if (refusal == null) "Started ${routine.name} in $browserName." else "${routine.name} didn't start in $browserName: $refusal")
         }
         return item
@@ -60,7 +86,13 @@ class DelayedStarts(
 
     fun cancel(id: String) {
         jobs.remove(id)?.cancel()
+        val item = mutablePending.value.firstOrNull { it.id == id }
         mutablePending.update { list -> list.filterNot { it.id == id } }
+        item?.let(::endLive)
+    }
+
+    private fun endLive(item: DelayedStart) {
+        if (liveRoutine(item.routine) != null) liveRuns.end(item.clientId)
     }
 
     private fun finish(item: DelayedStart) {
@@ -69,6 +101,18 @@ class DelayedStarts(
     }
 
     companion object {
+        /** The contract's `routine` for a run of [routine]; null for routines that never run in a browser tab. */
+        fun liveRoutine(routine: Routine): String? = when (routine) {
+            is CourseAutomationRoutine -> "smy"
+            is DgsELearningRoutine -> "dgs"
+            is OceanTGRoutine -> "olp"
+            is MarineSamrajRoutine -> "marinesamraj"
+            is ScrollClickRoutine, is ClickRoutine -> null
+        }
+
+        /** Only SMY runs report to AMC while they run, so only they carry a waiting run on. */
+        fun continuesLiveRun(routine: Routine) = routine is CourseAutomationRoutine
+
         /** At most a day ahead. */
         const val MAX_MINUTES = 24 * 60
 

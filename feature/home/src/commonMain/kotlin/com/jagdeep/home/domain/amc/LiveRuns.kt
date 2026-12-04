@@ -42,6 +42,8 @@ data class LiveRunStatus(
     val approval: LiveApproval? = null,
     /** Where the run's answers came from. */
     val answers: LiveAnswerCounts? = null,
+    /** When a waiting start begins (phase `waiting`, "Starts set for later"); epoch milliseconds. */
+    val startsAt: Long? = null,
 )
 
 /** One decision a run waits for: [token] names it; [kind] is the contract's word; [choices] in the order shown. */
@@ -56,6 +58,9 @@ data class LiveAnswerCounts(val assessment: LiveAssessmentCount? = null, val lea
 data class LiveAssessmentCount(val module: String?, val total: Int?, val bank: Int, val phone: Int, val browser: Int)
 /** [source] is `quiz`, `assessment`, `phone` or `browser`; [from] names the quiz or assessment. */
 data class LiveLearned(val source: String, val from: String, val count: Int)
+
+/** The phase of a start set for later (09_LIVE_ASSESSMENT_API.md, "Starts set for later"). */
+const val WAITING_PHASE = "waiting"
 
 /** A phone asked to refresh the run [clientId]'s page. */
 data class LiveRefreshRequest(val commandId: String, val clientId: String)
@@ -183,6 +188,7 @@ class AmcLiveRuns(
         status.detail?.trim()?.take(500)?.takeIf { it.isNotEmpty() }?.let { put("detail", it) }
         put("refreshAllowed", status.refreshAllowed)
         status.movedAt?.let { put("movedAt", kotlin.time.Instant.fromEpochMilliseconds(it).toString()) }
+        if (status.phase == WAITING_PHASE) status.startsAt?.let { put("startsAt", kotlin.time.Instant.fromEpochMilliseconds(it).toString()) }
         status.approval?.let { approval ->
             put("approval", buildJsonObject {
                 put("token", approval.token.take(200))
@@ -257,10 +263,10 @@ class AmcLiveRuns(
     @Serializable private class CommandReply(val command: WireCommand)
     @Serializable private class Snapshot(val runs: List<WireRun> = emptyList(), val commands: List<WireCommand> = emptyList())
 
-    internal companion object {
-        const val HEARTBEAT_MILLIS = 60_000L
-        const val RETRY_MILLIS = 2_000L
-        const val LONGEST_RETRY_MILLIS = 15_000L
-        const val END_WAIT_MILLIS = 10_000L
+    companion object {
+        internal const val HEARTBEAT_MILLIS = 60_000L
+        internal const val RETRY_MILLIS = 2_000L
+        internal const val LONGEST_RETRY_MILLIS = 15_000L
+        internal const val END_WAIT_MILLIS = 10_000L
     }
 }

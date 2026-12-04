@@ -171,9 +171,9 @@ fun HelpScreen(
                 "muted; click the page to get the sound back.")
 
             Title("Browsers")
-            Para("Each browser profile with Page Helper is one browser. Chrome doesn't tell AutoPilot the profile's name, " +
-                "so rename each one here to match it, for example \"Kedar - Chrome\". The name shows on every run, on " +
-                "your phone and in the run records.")
+            Para("Each browser profile with Page Helper is one browser. AutoPilot names it after its Chrome or Edge " +
+                "profile, for example \"Your Chrome\". Rename it here if you like. The name shows on every run, on your " +
+                "phone and in the run records.")
             if (knownBrowsers.isEmpty()) Note("None yet. A browser shows here once its Page Helper connects.")
             knownBrowsers.forEach { browser -> BrowserRow(browser, onRenameBrowser) }
 

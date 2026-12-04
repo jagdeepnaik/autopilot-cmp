@@ -107,6 +107,7 @@ internal class AppServices private constructor() {
         { names -> preferences.save(preferences.data.first().copy(browserNames = names)) }, scope,
         preferences.data.map { it.browserStartDelays },
         { delays -> preferences.save(preferences.data.first().copy(browserStartDelays = delays)) },
+        { id -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.jagdeep.autopilot.platform.browserProfileName(id) } },
     )
     /** "Browser 2" for a browser id, or null. */
     internal fun browserName(id: String?): String? = id?.let { browserDirectory.browsers.value.firstOrNull { it.id == id }?.name }
@@ -116,7 +117,13 @@ internal class AppServices private constructor() {
     /** Which browser each run has; a browser belongs to one run at most. */
     val browserClaims = com.jagdeep.home.domain.BrowserClaims()
     /** The first run's view of the link: unbound it is the link itself, exactly as with one browser. */
-    private val primaryBridge = com.jagdeep.home.domain.ScopedBridge(bridge, browserClaims, scope)
+    private val primaryBridge = com.jagdeep.home.domain.ScopedBridge(bridge, browserClaims, scope, ::pageHelperCurrent)
+
+    /** Whether [browser]'s Page Helper is this app's version, or hasn't reported one yet. */
+    private fun pageHelperCurrent(browser: String): Boolean {
+        val reported = browserDirectory.browsers.value.firstOrNull { it.id == browser }?.extensionVersion ?: return true
+        return reported == browserExtensionStatus.value.latestVersion
+    }
     /** Answers saved by one browser's run, passed to the others at once (owner request, 4 December 2026). */
     private val answerChanges = com.jagdeep.home.domain.AnswerBankChanges()
 
@@ -155,6 +162,7 @@ internal class AppServices private constructor() {
         liveRuns = liveRuns,
         browserDirectory = browserDirectory,
         browserLabel = { browserName(link.browser.value) },
+        browserId = { link.browser.value },
         turn = assessmentTurn,
         turnId = turnId,
         // A controller publishes while it is being made, before [browserRuns] exists.
@@ -183,6 +191,7 @@ internal class AppServices private constructor() {
         live = liveLog,
         runLog = runLogs.log,
         browserRuns = browserRuns,
+        liveRuns = liveRuns,
     )
 
     init {

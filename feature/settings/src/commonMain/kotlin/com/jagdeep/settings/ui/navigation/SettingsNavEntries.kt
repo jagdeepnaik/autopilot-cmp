@@ -47,6 +47,8 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
     updateCheck: com.jagdeep.shared.update.UpdateCheck = com.jagdeep.shared.update.NoUpdateCheck,
     /** Phone notifications for SMY progress; not available on desktop. */
     progressAlerts: com.jagdeep.shared.notifications.ProgressAlerts = com.jagdeep.shared.notifications.NoProgressAlerts,
+    /** Phone: keeping live questions and approvals coming with the app closed. */
+    backgroundMonitoring: com.jagdeep.shared.notifications.BackgroundMonitoring = com.jagdeep.shared.notifications.NoBackgroundMonitoring,
     /** Opens a link in the default browser (the one-time AMC sign-in link); false when it couldn't. */
     openBrowser: suspend (String) -> Boolean = { false },
     /** Every browser profile with Page Helper, and renaming one (Help's Browsers list). */
@@ -57,14 +59,14 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
         val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
             initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, displayWakeProblem, extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser) }
         })
-        SettingsScreen(viewModel, onBack = navigator::goBack, appVersion = appVersion, progressAlerts = progressAlerts,
+        SettingsScreen(viewModel, onBack = navigator::goBack, appVersion = appVersion, progressAlerts = progressAlerts, backgroundMonitoring = backgroundMonitoring,
             onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) })
     }
     entry<RouteSettingsPage> {
         val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
             initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, displayWakeProblem, extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser) }
         })
-        SettingsScreen(viewModel, onBack = navigator::goBack, appVersion = appVersion, progressAlerts = progressAlerts,
+        SettingsScreen(viewModel, onBack = navigator::goBack, appVersion = appVersion, progressAlerts = progressAlerts, backgroundMonitoring = backgroundMonitoring,
             onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) })
     }
     entry<RouteTopLevel.Sync> {

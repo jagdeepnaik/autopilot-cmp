@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -53,6 +54,7 @@ class BrowserRunsTest {
         val changes = AnswerBankChanges()
         var loads = 0
         var saved = 0
+        val live = RecordingLiveRuns()
         val store = object : CourseAnswerBankStore {
             override suspend fun load(): CourseAnswerBank? { loads++; return testBank("""{"Wellness":[{"question":"Q?","options":["A","B"],"answer":"A"}]}""") }
             override suspend fun save(module: String, answer: CourseAnswer): AnswerBankSaveResult {
@@ -61,7 +63,7 @@ class BrowserRunsTest {
             }
         }
         private fun controller(bridge: LocalBridge, scope: CoroutineScope, id: String) =
-            PageController(desktop, bridge, preferences, scope, history, { test.currentTime }, { "run-$id" }, turn = turn, turnId = id,
+            PageController(desktop, bridge, preferences, scope, history, { test.currentTime }, { "run-$id" }, turn = turn, turnId = id, liveRuns = live,
                 answerBankStore = AnnouncingAnswerBanks(store, changes, id), answerChanges = changes)
         val primaryBridge = ScopedBridge(link, claims, test.backgroundScope)
         val primary = controller(primaryBridge, test.backgroundScope, BrowserRuns.PRIMARY)
@@ -94,6 +96,26 @@ class BrowserRunsTest {
         setup.runs.stopAll()
         runCurrent()
         assertTrue(setup.runs.active().isEmpty())
+    }
+
+    @Test fun a_start_set_for_later_hands_its_run_id_to_the_smy_run_it_begins() = runTest {
+        val setup = Setup(this, desktop)
+        runCurrent()
+        assertNull(setup.runs.start(routine, A, unattended = true, runClientId = "waiting-a"))
+        assertNull(setup.runs.start(routine, B, unattended = true, runClientId = "waiting-b"))
+        assertNull(setup.runs.start(routine, C))
+        advanceTimeBy(5_000); runCurrent()
+        val reported = setup.live.reported.map { it.clientId }.toSet()
+        assertTrue("waiting-a" in reported && "waiting-b" in reported, "Both runs carry on their waiting run: $reported")
+        assertEquals(3, reported.size, "A start made now gets a fresh id")
+        assertTrue(setup.live.reported.none { it.phase == com.jagdeep.home.domain.amc.WAITING_PHASE })
+        setup.runs.stop(A)
+        runCurrent()
+        assertTrue("waiting-a" in setup.live.ended)
+        // The handed id is used by that one start only.
+        assertNull(setup.runs.start(routine, A))
+        advanceTimeBy(5_000); runCurrent()
+        assertEquals(4, setup.live.reported.map { it.clientId }.toSet().size)
     }
 
     @Test fun with_one_unnamed_browser_it_runs_exactly_as_before() = runTest {
@@ -136,4 +158,14 @@ class BrowserRunsTest {
         runCurrent()
         assertTrue(heard.isEmpty(), "Unavailable isn't a save")
     }
+}
+
+/** Records what runs report to AMC, for the tests of starts set for later. */
+class RecordingLiveRuns : com.jagdeep.home.domain.amc.LiveRuns {
+    val reported = mutableListOf<com.jagdeep.home.domain.amc.LiveRunStatus>()
+    val ended = mutableListOf<String>()
+    override val refreshRequests: kotlinx.coroutines.flow.Flow<com.jagdeep.home.domain.amc.LiveRefreshRequest> = kotlinx.coroutines.flow.emptyFlow()
+    override fun report(status: com.jagdeep.home.domain.amc.LiveRunStatus) { reported += status }
+    override fun end(clientId: String) { ended += clientId }
+    override fun result(commandId: String, done: Boolean, reason: String?) = Unit
 }

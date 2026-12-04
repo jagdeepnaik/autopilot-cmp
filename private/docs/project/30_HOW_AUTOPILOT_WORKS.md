@@ -432,8 +432,21 @@ Both course routines run in `PageController` like Scroll and click, but the exte
       automatic recovery does, without counting as one of its reloads. The extension's `smyPageReloaded` reply answers the
       command; no reply within 25 seconds is reported as refused.
     - **Phones:** `LiveMonitor` keeps `runs` and the latest `commands`. Each SMY user card shows its run with
-      **Refresh page**, and the Live screen lists every running routine. `LiveAlerts` notifies once per run and phase
-      for `needsYou`, `stalled` and `failed`, while the app is open.
+      **Refresh page**. The Live screen and each routine's screen under Progress group the runs by computer
+      (`byComputer`); a computer with runs in more than one browser gets one tab per browser, named after it. `LiveAlerts`
+      notifies once per run and phase for `needsYou`, `stalled` and `failed`, while the app is open.
+    - **Starts set for later** (owner request, 5 December 2026;
+      [live API, Starts set for later](../shared/09_LIVE_ASSESSMENT_API.md#starts-set-for-later)). `DelayedStarts`
+      reports each waiting start as its own run: a new UUID (`DelayedStart.clientId`), `phase: "waiting"`, `startsAt`,
+      the browser's name, no profile. `AmcLiveRuns` repeats it every minute like any run. Cancelling it, or a start
+      that is skipped or refused, sends `DELETE`.
+        - **The same run moves on.** `BrowserRuns.start(…, runClientId)` sets `PageController.handOverRunClientId`
+          for that one start, and an SMY run reports under it instead of a new UUID, so the phones see the waiting
+          card become the running one. DGS, OLP and MarineSamraj runs don't report to AMC while they run, so their
+          waiting run is deleted when they start.
+        - **On the phone** a waiting run shows "Waiting to start", a countdown to `startsAt` ticking every second
+          (`countdownText` in `core:ui`, shared with the desktop) and the start time. It never notifies. An AMC
+          without `startsAt` still parses.
 8. **Several browsers at once** (owner decisions, 4 December 2026; design in
    [45_PLAN_MULTI_BROWSER_ROUTINES.md](45_PLAN_MULTI_BROWSER_ROUTINES.md)).
     - **Starting.** `BrowserRuns` starts browser routines (SMY, DGS, OLP, MarineSamraj) one per browser, at most
@@ -450,8 +463,12 @@ Both course routines run in `PageController` like Scroll and click, but the exte
         - A delayed run sets `PageController.confirmSignedInProfile`: the signed-in Sagar Mein Yog person is confirmed
           without asking when exactly one saved profile matches (`approval.profileAutoConfirmed`).
         - Home and the running screen list them under **Starting later**, with Cancel.
-    - **Browser names in the records.** Chrome doesn't give an extension the profile's name, so each browser keeps its
-      AutoPilot name (renamed in Help). `routine.started` logs it as `browser`; live runs already send it.
+    - **Browser names.** Chrome doesn't give an extension its profile's name, so the desktop app finds it:
+      `browserProfileName` looks for the browser id in each Chrome and Edge profile's Page Helper storage
+      (`<profile>/Local Extension Settings/<extension id>/`, read only) and takes that profile's name from `Local State`.
+      `BrowserDirectory` uses it for a new browser and for one still called "Browser N"; a name chosen in Help stays.
+      Names and start delays are saved in `AppPreferences` (`browser_names`, `browser_start_delays`; not saved before
+      4 December 2026, which left the browser list empty). `routine.started` logs the name as `browser`.
     - **The mouse routines** stay exclusive in `ClickController`.
     - **The assessment turn.** `AssessmentTurn` has one holder and a first-come queue.
         - `PageController.turnAllows` holds back graded assessment and certificate steps (`TURN_KINDS`) until the run

@@ -64,6 +64,26 @@ class LiveRunsTest {
         assertEquals(1, amc.streams)
     }
 
+    @Test fun a_waiting_start_is_sent_with_its_time_and_the_same_run_moves_on_without_it() = runTest {
+        val amc = FakeAmc()
+        val runs = AmcLiveRuns(amc, backgroundScope, { currentTime })
+        val startsAt = 1_765_000_000_000L
+        runs.report(LiveRunStatus("w1", "smy", WAITING_PHASE, refreshAllowed = false, browser = "Browser 2", startsAt = startsAt))
+        runCurrent()
+        val waiting = amc.sent.single()
+        assertEquals("Put live/runs/w1", waiting.first)
+        val expected = kotlin.time.Instant.fromEpochMilliseconds(startsAt).toString()
+        assertTrue("\"phase\":\"waiting\"" in waiting.second && "\"startsAt\":\"$expected\"" in waiting.second, waiting.second)
+        assertTrue("\"browser\":\"Browser 2\"" in waiting.second && "profileName" !in waiting.second, waiting.second)
+        advanceTimeBy(AmcLiveRuns.HEARTBEAT_MILLIS + 1)
+        runCurrent()
+        assertEquals(2, amc.sent.size, "A waiting run is repeated every minute too")
+        runs.report(LiveRunStatus("w1", "smy", "learning", refreshAllowed = true, startsAt = startsAt))
+        runCurrent()
+        assertEquals("Put live/runs/w1", amc.sent.last().first)
+        assertTrue("startsAt" !in amc.sent.last().second, "Only a waiting run carries its start time")
+    }
+
     @Test fun a_pending_refresh_for_this_computers_run_is_passed_on_once_and_answered() = runTest {
         val amc = FakeAmc()
         val runs = AmcLiveRuns(amc, backgroundScope, { currentTime })
