@@ -23,12 +23,14 @@ class BrowserDirectory(
     private val names: Flow<Map<String, String>>,
     private val saveNames: suspend (Map<String, String>) -> Unit,
     private val scope: CoroutineScope,
+    private val delays: Flow<Map<String, Int>> = kotlinx.coroutines.flow.flowOf(emptyMap()),
+    private val saveDelays: suspend (Map<String, Int>) -> Unit = {},
 ) {
     private val users = MutableStateFlow(emptyMap<String, String>())
     private val lock = Mutex()
 
-    val browsers: StateFlow<List<KnownBrowser>> = combine(connected, names, users) { online, saved, seen ->
-        saved.map { (id, name) -> KnownBrowser(id, name, id in online, seen[id]) }
+    val browsers: StateFlow<List<KnownBrowser>> = combine(connected, names, users, delays) { online, saved, seen, delay ->
+        saved.map { (id, name) -> KnownBrowser(id, name, id in online, seen[id], delay[id] ?: 0) }
             .sortedWith(compareByDescending<KnownBrowser> { it.connected }.thenBy { it.name.lowercase() })
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -45,6 +47,11 @@ class BrowserDirectory(
     fun rename(id: String, name: String) {
         val clean = name.trim().take(MAX_NAME).ifEmpty { return }
         scope.launch { lock.withLock { val saved = names.first(); if (id in saved) saveNames(saved + (id to clean)) } }
+    }
+
+    /** Remembers [minutes] as the start delay for [id], offered again next time. */
+    fun rememberDelay(id: String, minutes: Int) {
+        scope.launch { lock.withLock { val saved = delays.first(); if (saved[id] != minutes) saveDelays(saved + (id to minutes)) } }
     }
 
     /** The course page in [id] showed [user] (its avatar's name). */

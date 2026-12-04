@@ -6,6 +6,7 @@ import java.security.MessageDigest
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -149,12 +150,15 @@ class BrowserExtensionTest {
         assertTrue("if (typeof importScripts === \"function\")" in bundled("background.js"))
         listOf("16", "32", "48", "128").forEach { size -> assertTrue("icon-$size.png" in BROWSER_EXTENSION_FILES, size) }
         assertTrue("icon-128.png" in manifest["action"].toString())
-        val folder = Files.createTempDirectory("extension").toFile()
+        val root = Files.createTempDirectory("extensions").toFile()
+        val folder = File(root, "chrome")
         try {
+            File(folder, "firefox").mkdirs(); File(folder, "firefox/manifest.json").writeText("{}")
             syncBrowserExtension(folder)
-            assertEquals(firefoxManifest(bundled("manifest.json")), File(folder, "firefox/manifest.json").readText())
-            assertEquals(bundled("course-automation-background.js"), File(folder, "firefox/course-automation-background.js").readText())
-        } finally { folder.deleteRecursively() }
+            assertEquals(firefoxManifest(bundled("manifest.json")), File(root, "firefox/manifest.json").readText(), "Beside the Chrome folder")
+            assertEquals(bundled("course-automation-background.js"), File(root, "firefox/course-automation-background.js").readText())
+            assertFalse(File(folder, "firefox").exists(), "The old copy inside the Chrome folder is gone")
+        } finally { root.deleteRecursively() }
     }
 
     @Test
@@ -177,7 +181,8 @@ class BrowserExtensionTest {
 
     @Test
     fun `given an outdated extension folder when syncing then only changed files are rewritten`() {
-        val folder = Files.createTempDirectory("extension").toFile()
+        val root = Files.createTempDirectory("extensions").toFile()
+        val folder = File(root, "chrome")
         try {
             assertEquals(BROWSER_EXTENSION_FILES.size * 2, syncBrowserExtension(folder), "Chrome's files and the Firefox copy")
             assertEquals(0, syncBrowserExtension(folder))
@@ -186,7 +191,7 @@ class BrowserExtensionTest {
             assertEquals(2, syncBrowserExtension(folder))
             assertEquals(bundled("content.js"), File(folder, "content.js").readText())
         } finally {
-            folder.deleteRecursively()
+            root.deleteRecursively()
         }
     }
 

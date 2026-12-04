@@ -33,6 +33,8 @@ data class AppPreferences(
     val qaDownload: QaDownloadChoice = QaDownloadChoice.NotAsked,
     /** Each browser profile's name, by its Page Helper id ("Browser 1" until renamed; owner request, 4 December 2026). */
     val browserNames: Map<String, String> = emptyMap(),
+    /** The delay last chosen for starting a routine in each browser profile, in minutes (owner request, 4 December 2026). */
+    val browserStartDelays: Map<String, Int> = emptyMap(),
 )
 
 /** See [AppPreferences.qaDownload] (no longer read). */

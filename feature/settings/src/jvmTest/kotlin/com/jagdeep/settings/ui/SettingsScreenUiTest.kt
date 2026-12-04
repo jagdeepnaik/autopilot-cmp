@@ -43,28 +43,6 @@ class SettingsScreenUiTest {
     }
 
     @Test
-    fun `given routine files in settings then choose exports and open import without Home actions`() = runDesktopComposeUiTest(1000,1200) {
-        var exports=emptySet<String>()
-        var imports=0
-        val transfer=object : com.jagdeep.shared.routines.RoutineTransfer {
-            override val isAvailable=true
-            override val routines=kotlinx.coroutines.flow.flowOf(listOf(com.jagdeep.shared.routines.TransferRoutine("one","First routine"),com.jagdeep.shared.routines.TransferRoutine("two","Second routine")))
-            override suspend fun importRoutines(): String? { imports++; return null }
-            override suspend fun exportRoutines(ids:Set<String>):String? { exports=ids; return null }
-        }
-        val vm=SettingsViewModel(InMemoryPreferencesStore(AppPreferences()),gate,routineTransfer=transfer)
-        setContent { AppTheme { SettingsScreen(vm,onBack={},appVersion="1.0.0") } }
-        onNodeWithText("Export routines").performScrollTo().performClick()
-        onNodeWithText("Select routines to export").assertExists()
-        onNodeWithText("Second routine").performClick()
-        onNodeWithText("Export selected").performClick()
-        waitUntil { exports.isNotEmpty() }
-        assertEquals(setOf("one"),exports)
-        onNodeWithText("Import routines").performScrollTo().performClick()
-        waitUntil { imports==1 }
-    }
-
-    @Test
     fun `setup and advanced details open only on request`() = runDesktopComposeUiTest(1000, 1400) {
         val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate)
         setContent { AppTheme { SettingsScreen(vm, onBack = {}, appVersion = "1.0.0") } }

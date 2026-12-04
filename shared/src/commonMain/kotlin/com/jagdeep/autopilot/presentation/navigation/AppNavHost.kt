@@ -15,7 +15,6 @@ import com.jagdeep.persistence.preferences.PreferencesStore
 import com.jagdeep.settings.ui.navigation.settingsEntryProvider
 import com.jagdeep.shared.history.RunHistoryStore
 import com.jagdeep.shared.live.LiveLog
-import com.jagdeep.home.domain.RoutineFiles
 import kotlinx.coroutines.flow.map
 import com.jagdeep.shared.preferences.AppPreferences
 import com.jagdeep.ui.navigation.NavigationState
@@ -35,7 +34,6 @@ fun AppNavHost(
     browserConnected: Flow<Boolean>,
     runHistory: RunHistoryStore,
     liveLog: LiveLog,
-    routineFiles: RoutineFiles,
     accessGate: InputAccessGate,
     appVersion: String,
     now: () -> Long,
@@ -60,13 +58,10 @@ fun AppNavHost(
             run != com.jagdeep.home.domain.RunState.Idle || page.activity != null
         }, navigator)
     }
-    val routineTransfer = androidx.compose.runtime.remember(routineRepository, routineFiles, controller) {
-        com.jagdeep.home.domain.RoutineFileTransfer(routineRepository, routineFiles, newId) { controller.isActive }
-    }
     val stacks = navigationState.rememberDecoratedStacks(entryProvider {
-        homeEntryProvider(navigator, controller, routineRepository, newId, appIcon, routineFiles, answerBanks)
+        homeEntryProvider(navigator, controller, routineRepository, newId, appIcon, answerBanks = answerBanks)
         activityEntryProvider(navigator, runHistory, now, liveLog, developerMode = preferencesStore.data.map { it.developerMode })
-        settingsEntryProvider(navigator, preferencesStore, accessGate, appVersion, browserConnected, onInstallExtension = ::installBrowserExtension, routineTransfer = routineTransfer, displayWakeProblem = displayWakeProblem, answerBanks = answerBanks, extensionStatus = extensionStatus, onTestSound = onTestSound, amcSync = amcSync, runLogFiles = runLogFiles, updateCheck = updateCheck, progressAlerts = progressAlerts, openBrowser = { url -> com.jagdeep.autopilot.platform.openInBrowser(url) },
+        settingsEntryProvider(navigator, preferencesStore, accessGate, appVersion, browserConnected, onInstallExtension = ::installBrowserExtension, displayWakeProblem = displayWakeProblem, extensionStatus = extensionStatus, onTestSound = onTestSound, amcSync = amcSync, runLogFiles = runLogFiles, updateCheck = updateCheck, progressAlerts = progressAlerts, openBrowser = { url -> com.jagdeep.autopilot.platform.openInBrowser(url) },
             browsers = browserDirectory?.browsers ?: kotlinx.coroutines.flow.flowOf(emptyList()),
             onRenameBrowser = { id, name -> browserDirectory?.rename(id, name) })
         extraEntries()

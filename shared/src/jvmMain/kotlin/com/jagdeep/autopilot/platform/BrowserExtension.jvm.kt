@@ -25,8 +25,14 @@ internal val BROWSER_EXTENSION_FILES = listOf("manifest.json", "background.js", 
 /** The worker's files: Chrome's service worker loads the rest with importScripts, Firefox lists them all. */
 internal val BROWSER_EXTENSION_BACKGROUND = listOf("background.js", "course-automation-background.js", "dgs-elearning-background.js", "dgs-browser-clicks.js", "oceantg-background.js", "marinesamraj-background.js")
 
-/** The Firefox copy sits in this folder inside the Chrome one; Chrome ignores it. */
+/**
+ * The Firefox copy's folder, next to the Chrome one in `extensions/` (owner request, 4 December 2026; until then it sat
+ * inside the Chrome folder).
+ */
 internal const val FIREFOX_EXTENSION_FOLDER = "firefox"
+
+/** The Firefox copy for the Chrome copy in [chrome]: `extensions/firefox` beside `extensions/chrome`. */
+internal fun firefoxExtensionFolder(chrome: File): File = File(chrome.absoluteFile.parentFile, FIREFOX_EXTENSION_FOLDER)
 
 /**
  * Firefox's manifest from Chrome's (1.17.0): Firefox has no extension service workers, so it gets
@@ -88,7 +94,10 @@ internal fun syncBrowserExtension(folder: File): Int {
         }
     }
     // The same files for Firefox, with its own manifest (written last for the same reason).
-    val firefox = File(folder, FIREFOX_EXTENSION_FOLDER).apply { mkdirs() }
+    val firefox = firefoxExtensionFolder(folder).apply { mkdirs() }
+    // The copy older versions wrote inside the Chrome folder: only AutoPilot's own files, so it is removed.
+    File(folder, FIREFOX_EXTENSION_FOLDER).takeIf { old -> old.isDirectory && old.listFiles().orEmpty().all { it.isFile && it.name in BROWSER_EXTENSION_FILES } }
+        ?.deleteRecursively()
     BROWSER_EXTENSION_FILES.sortedBy { it == "manifest.json" }.forEach { name ->
         val bundled = File(folder, name).readBytes()
         val content = if (name == "manifest.json") firefoxManifest(bundled.decodeToString()).encodeToByteArray() else bundled
@@ -124,6 +133,7 @@ actual suspend fun installBrowserExtension(): String? = withContext(Dispatchers.
         Log.w("Extension copy failed: ${e.message}", "BrowserExtension")
         return@withContext "Couldn't create the extension folder. Check there's free disk space, then try again."
     }
-    val shown = runCatching { Desktop.getDesktop().open(folder) }.isSuccess
-    if (shown) null else "The extension is in ${folder.absolutePath}."
+    // The extensions folder, with chrome (Chrome and Edge) and firefox side by side.
+    val shown = runCatching { Desktop.getDesktop().open(folder.absoluteFile.parentFile) }.isSuccess
+    if (shown) null else "The extension is in ${folder.absoluteFile.parentFile.absolutePath}."
 }

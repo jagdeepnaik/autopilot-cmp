@@ -132,6 +132,7 @@ fun HomeScreen(
                 onRetryAssessment = viewModel::retryAssessment,
                 onSaveReviewedAnswers = viewModel::saveReviewedAnswers)
             }
+            com.jagdeep.home.ui.components.ScheduledStarts(state.scheduled, viewModel::cancelScheduled)
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             if (state.routines.isEmpty()) {
                 EmptyRoutines(onNewRoutine = { choosingKind = true })

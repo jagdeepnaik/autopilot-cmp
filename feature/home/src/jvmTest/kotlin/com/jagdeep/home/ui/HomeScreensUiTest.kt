@@ -331,11 +331,7 @@ class HomeScreensUiTest {
         val mixed = FakeRoutineRepository(
             RoutineLibrary(listOf(atPointer, ScrollClickRoutine("s", "Next pages", ClickPoint(640, 880)), CourseAutomationRoutine("h", "Course")), "s"),
         )
-        val files = object : com.jagdeep.home.domain.RoutineFiles {
-            override suspend fun save(suggestedName: String, contents: String): String? = null
-            override suspend fun open(): String? = null
-        }
-        val viewModel = HomeViewModel(controller(), mixed, files)
+        val viewModel = HomeViewModel(controller(), mixed)
         setContent { AppTheme(darkTheme = false) { HomeScreen(viewModel, appIcon = {}, onNewRoutine = {}, onEditRoutine = {}) } }
         onNodeWithText("Import").assertDoesNotExist()
         onNodeWithText("Export all").assertDoesNotExist()

@@ -1,4 +1,7 @@
 package com.jagdeep.shared.browser
 
-/** A browser profile with AutoPilot Page Helper: its id, its name, whether it's checking in, and the course user seen. */
-data class KnownBrowser(val id: String, val name: String, val connected: Boolean, val smyUser: String? = null)
+/**
+ * A browser profile with AutoPilot Page Helper: its id, its name, whether it's checking in, the course user seen, and the
+ * start delay last chosen for it, in minutes.
+ */
+data class KnownBrowser(val id: String, val name: String, val connected: Boolean, val smyUser: String? = null, val startDelayMinutes: Int = 0)

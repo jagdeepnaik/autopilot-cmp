@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -18,37 +21,100 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jagdeep.home.domain.BrowserChoice
+import com.jagdeep.home.domain.DelayedStart
+import com.jagdeep.home.domain.DelayedStarts
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import com.jagdeep.home.domain.RunSummary
 
 /**
- * Where a browser routine should run (owner request, 4 December 2026): each connected browser, one at a time or all the
- * free ones at once. A browser that already runs a routine is shown but can't be chosen.
+ * Where and when a browser routine should run (owner requests, 4 December 2026): tick each browser and choose when it
+ * starts in it: now, in 30 minutes or in an hour, once. A browser that already runs a routine, or already has a start
+ * waiting, is shown but can't be chosen.
  */
 @Composable
-fun BrowserChoiceDialog(choice: BrowserChoice, onStart: (List<String>) -> Unit, onCancel: () -> Unit) {
-    val free = choice.options.filterNot { it.busy }
+fun BrowserChoiceDialog(choice: BrowserChoice, onStart: (Map<String, Int>) -> Unit, onCancel: () -> Unit) {
+    val free = choice.options.filter { !it.busy && it.startsAt == null }
+    // Ticked browsers and the delay typed for each, starting from the one chosen last time for that browser.
+    val picked = remember(choice) { mutableStateMapOf<String, String>().apply {
+        free.singleOrNull()?.let { put(it.id, typed(it.delayMinutes)) }
+    } }
+    val delays = picked.mapValues { (_, text) -> DelayedStarts.parseDelay(text) }
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text("Start ${choice.routine.name} in") },
+        title = { Text("Start ${choice.routine.name}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Tick each browser. Type when it starts: empty or 0 for now, minutes (45) or hours and minutes (1:30).",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 choice.options.forEach { option ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(option.name, style = MaterialTheme.typography.bodyLarge)
-                            Text(listOfNotNull(option.user, if (option.busy) "already running a routine" else null).joinToString(" · ").ifEmpty { "Free" },
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val canPick = !option.busy && option.startsAt == null
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = option.id in picked, enabled = canPick,
+                                onCheckedChange = { on -> if (on) picked[option.id] = typed(option.delayMinutes) else picked.remove(option.id) })
+                            Column(Modifier.weight(1f)) {
+                                Text(option.name, style = MaterialTheme.typography.bodyLarge)
+                                val note = when {
+                                    option.busy -> "already running a routine"
+                                    option.startsAt != null -> "starts at ${clockTime(option.startsAt)}"
+                                    else -> null
+                                }
+                                Text(listOfNotNull(option.user, note).joinToString(" · ").ifEmpty { "Free" },
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
-                        OutlinedButton(onClick = { onStart(listOf(option.id)) }, enabled = !option.busy) { Text("Start here") }
+                        picked[option.id]?.let { text ->
+                            val minutes = delays[option.id]
+                            OutlinedTextField(
+                                value = text, onValueChange = { picked[option.id] = it.take(8) },
+                                label = { Text("Start after") }, singleLine = true, isError = minutes == null,
+                                supportingText = { Text(if (minutes == null) "Type minutes (45) or hours:minutes (1:30), up to a day."
+                                    else "Starts ${DelayedStarts.delayText(minutes)}") },
+                                modifier = Modifier.padding(start = 48.dp).fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }
         },
         confirmButton = {
-            if (free.size > 1) TextButton(onClick = { onStart(free.map { it.id }) }) { Text("Start in all ${free.size} free browsers") }
+            val ready = picked.isNotEmpty() && delays.values.none { it == null }
+            TextButton(onClick = { onStart(delays.mapValues { it.value ?: 0 }) }, enabled = ready) {
+                Text(if (picked.size > 1) "Start in ${picked.size} browsers" else "Start")
+            }
         },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
     )
+}
+
+/** A remembered delay as it is typed: empty for now. */
+private fun typed(minutes: Int) = when {
+    minutes <= 0 -> ""
+    minutes % 60 == 0 || minutes < 60 -> if (minutes < 60) "$minutes" else "${minutes / 60}:00"
+    else -> "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}"
+}
+
+/** "14:05" in this computer's time zone. */
+fun clockTime(at: Long): String {
+    val time = kotlin.time.Instant.fromEpochMilliseconds(at).toLocalDateTime(TimeZone.currentSystemDefault()).time
+    return "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
+}
+
+/** Routines waiting to start later, each with its browser, its time and Cancel. */
+@Composable
+fun ScheduledStarts(starts: List<DelayedStart>, onCancel: (String) -> Unit) {
+    if (starts.isEmpty()) return
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Starting later", style = MaterialTheme.typography.titleSmall)
+        starts.forEach { start ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${start.routine.name} in ${start.browserName} at ${clockTime(start.at)}", Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { onCancel(start.id) }) { Text("Cancel") }
+            }
+        }
+    }
 }
 
 /**

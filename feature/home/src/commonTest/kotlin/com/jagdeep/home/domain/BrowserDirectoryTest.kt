@@ -27,4 +27,15 @@ class BrowserDirectoryTest {
         online.value = setOf("c3"); runCurrent()
         assertEquals("Browser 1", names.value["c3"], "A name freed by renaming is used again; Browser 2 is taken")
     }
+
+    @Test fun each_browser_remembers_its_own_start_delay() = runTest {
+        val names = MutableStateFlow(emptyMap<String, String>())
+        val delays = MutableStateFlow(emptyMap<String, Int>())
+        val directory = BrowserDirectory(MutableStateFlow(setOf("a1", "b2")), names, { names.value = it }, backgroundScope,
+            delays, { delays.value = it })
+        runCurrent()
+        directory.rememberDelay("a1", 45); directory.rememberDelay("b2", 90); runCurrent()
+        assertEquals(mapOf("a1" to 45, "b2" to 90), delays.value)
+        assertEquals(mapOf("Browser 1" to 45, "Browser 2" to 90), directory.browsers.value.associate { it.name to it.startDelayMinutes })
+    }
 }

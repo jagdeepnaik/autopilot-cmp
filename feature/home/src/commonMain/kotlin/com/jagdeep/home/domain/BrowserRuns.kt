@@ -30,6 +30,8 @@ class BrowserRuns(
     val browsers: StateFlow<List<com.jagdeep.shared.browser.KnownBrowser>> = MutableStateFlow(emptyList()),
     /** The assessment turn, for showing who answers and who waits. */
     val turn: AssessmentTurn? = null,
+    /** Remembers the start delay chosen for a browser, in minutes. */
+    val rememberDelay: (browser: String, minutes: Int) -> Unit = { _, _ -> },
 ) {
     /** A run's name in the [turn]: the primary run's, or its browser's id. */
     fun turnId(run: Run) = if (run.primary) PRIMARY else run.browser.orEmpty()
@@ -59,7 +61,8 @@ class BrowserRuns(
      * Starts [routine] in [browser] (null: the single-browser way). Returns why it can't, or null when it started.
      * The primary controller is used whenever it is free; otherwise a further run is made.
      */
-    fun start(routine: Routine, browser: String?): String? {
+    fun start(routine: Routine, browser: String?, unattended: Boolean = false): String? {
+        primary.takeUnless { it.isActive }?.confirmSignedInProfile = unattended
         if (browser == null) {
             if (primary.isActive || extras.value.isNotEmpty()) return CHOOSE_BROWSER
             primaryBridge.bind(null)
@@ -79,6 +82,7 @@ class BrowserRuns(
         val bridge = ScopedBridge(link, claims, runScope)
         if (!bridge.bind(browser)) { runScope.cancel(); return "That browser already runs a routine." }
         val controller = newRun(bridge, browser, runScope)
+        controller.confirmSignedInProfile = unattended
         val refusal = controller.start(routine)
         if (refusal != null) {
             bridge.close()

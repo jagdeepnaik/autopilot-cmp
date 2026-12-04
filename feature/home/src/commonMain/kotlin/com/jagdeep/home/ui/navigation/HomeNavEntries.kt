@@ -12,8 +12,6 @@ import androidx.navigation3.runtime.NavKey
 import com.jagdeep.home.domain.ClickController
 import com.jagdeep.home.domain.HomeViewModel
 import com.jagdeep.home.domain.RoutineEditorViewModel
-import com.jagdeep.home.domain.NoRoutineFiles
-import com.jagdeep.home.domain.RoutineFiles
 import com.jagdeep.home.domain.RoutineKind
 import com.jagdeep.home.domain.RoutineRepository
 import com.jagdeep.home.ui.screens.HomeScreen
@@ -36,12 +34,11 @@ fun EntryProviderScope<NavKey>.homeEntryProvider(
     repository: RoutineRepository,
     newRoutineId: () -> String,
     appIcon: @Composable () -> Unit,
-    routineFiles: RoutineFiles = NoRoutineFiles,
     answerBanks: com.jagdeep.shared.answers.AnswerBankFiles = com.jagdeep.shared.answers.NoAnswerBankFiles,
 ) {
     entry<RouteTopLevel.Home> {
         val viewModel: HomeViewModel = viewModel(factory = viewModelFactory {
-            initializer { HomeViewModel(controller, repository, routineFiles, newRoutineId) }
+            initializer { HomeViewModel(controller, repository, newRoutineId) }
         })
         HomeScreen(
             viewModel,
@@ -53,7 +50,7 @@ fun EntryProviderScope<NavKey>.homeEntryProvider(
     }
     entry<RouteRunningRoutine> {
         val viewModel: HomeViewModel = viewModel(factory = viewModelFactory {
-            initializer { HomeViewModel(controller, repository, routineFiles, newRoutineId) }
+            initializer { HomeViewModel(controller, repository, newRoutineId) }
         })
         com.jagdeep.home.ui.screens.RunningRoutineScreen(viewModel, onBack = navigator::goBack)
     }

@@ -327,7 +327,7 @@ This stops **web pages** from driving the app. It doesn't stop **another program
 
 ## 8. The Chrome extension
 
-The files are in `shared/src/jvmMain/resources/chrome-extension/` and ship inside the app (version **1.19.0**, "AutoPilot Page Helper"). At every start the app writes them to `~/.autopilot/extensions/chrome/`, rewriting only changed files, and Chrome loads them from there as an unpacked extension. After an update, press reload on the extension in `chrome://extensions`; Settings shows the bundled and running versions.
+The files are in `shared/src/jvmMain/resources/chrome-extension/` and ship inside the app (version **1.19.0**, "AutoPilot Page Helper"). At every start the app writes them to `~/.autopilot/extensions/chrome/`, rewriting only changed files, and Chrome loads them from there as an unpacked extension. The Firefox copy (its own manifest) goes to `~/.autopilot/extensions/firefox/`, beside it; until 4 December 2026 it sat inside the Chrome folder, and that old copy is removed. **Show extension folder** opens `extensions/`. After an update, press reload on the extension in `chrome://extensions`; Settings shows the bundled and running versions.
 
 **Permissions:** `alarms`; `debugger`, used only for DGS navigation when a plain in-page click moved nothing (it attaches to the bound DGS tab for one pending request, then detaches, and is never used to read pages or network traffic; Chrome shows "started debugging this browser" while it is attached), never for Sagar Mein Yog (owner decision, 2 December 2026); `scripting`, used only to put `course-automation.js` back into an open sagarmeinyog.com tab whose copy was cut off (see [reloading the extension](#reloading-the-extension)); and `host_permissions` for `127.0.0.1:47613` and `sagarmeinyog.com` only. `content.js` runs on all pages, because Scroll and click works on whichever page you use; the course scripts run only on their sites (sagarmeinyog.com, DGS and its YouTube embeds). A test confirms the only address in the scripts is the local one.
 
@@ -440,6 +440,18 @@ Both course routines run in `PageController` like Scroll and click, but the exte
       five. The first run uses the app's own `PageController`, bound to its browser through `ScopedBridge`. Each
       further run gets its own controller, bridge, coroutine scope, live assessment (`runKey`) and run log, and they
       all end with the run.
+    - **A run started without choosing a browser** binds to the first browser whose page answers it
+      (`ScopedBridge.bindToFirstPage`), so a second profile's page never drives it.
+    - **Delayed starts** (owner request, 4 December 2026). The browser dialog has a tick box per browser and a typed
+      delay (`DelayedStarts.parseDelay`: empty or 0 is now, `45`, `1:30`, `2h`, at most a day), remembered per browser
+      in `AppPreferences.browserStartDelays`.
+        - `DelayedStarts` (in `ClickController`) starts each one once at its time. A browser not connected and free
+          then is checked every 10 seconds for up to 10 minutes, then skipped with a message.
+        - A delayed run sets `PageController.confirmSignedInProfile`: the signed-in Sagar Mein Yog person is confirmed
+          without asking when exactly one saved profile matches (`approval.profileAutoConfirmed`).
+        - Home and the running screen list them under **Starting later**, with Cancel.
+    - **Browser names in the records.** Chrome doesn't give an extension the profile's name, so each browser keeps its
+      AutoPilot name (renamed in Help). `routine.started` logs it as `browser`; live runs already send it.
     - **The mouse routines** stay exclusive in `ClickController`.
     - **The assessment turn.** `AssessmentTurn` has one holder and a first-come queue.
         - `PageController.turnAllows` holds back graded assessment and certificate steps (`TURN_KINDS`) until the run
@@ -808,14 +820,15 @@ On desktop, everything is in `~/.autopilot/` (`%USERPROFILE%\.autopilot\` on Win
 | `databases/autopilot.db` | Saved course progress: user profiles, lessons, videos, assessment results, DGS study time | Room (`AppRoomDatabase`, schema version 1) |
 | `databases/course-progress.db` | The older progress database. Imported into `autopilot.db` on its first open and kept as a backup | SQLite |
 | `databases/qa/` | One writable Q&A database per routine (AMC entries and learned answers), created by the first download or kept from an earlier version; `metadata.qa_source` says which. Older files are upgraded in place after a `<file>.before-v<version>.bak` copy; version 4 recomputes every stored `question_key` and `answer_key` with the app's rule, merging a row into a correctly keyed duplicate (learned answers win over bundled, AMC entries recorded in `qa_authoritative` over both); version 5 renames old file-name banks to plain names (`sagarmeinyog-ver-1.0.json` → `sagarmeinyog-v1`, `ces_qa.db` → `ces-qa-v1`, the Q&A sync contract's table) in `qa_questions` and `qa_authoritative`, merging the same way | SQLite (`PRAGMA user_version` 5) |
-| `extensions/chrome/` | The unpacked Chrome extension, rewritten at every start | Files |
+| `extensions/chrome/` | The unpacked Chrome and Edge extension, rewritten at every start | Files |
+| `extensions/firefox/` | The same extension with Firefox's manifest, rewritten at every start | Files |
 | `logs/` | Debug-run logs (Windows debug launcher) | Text |
 
 The window's size and position are stored separately, in Java Preferences under `com/jagdeep/autopilot/window`.
 
 `DesktopDataPaths` moves older files from the top of `~/.autopilot` into these folders before their stores open, and never overwrites an existing file. Absent or unknown saved values fall back to defaults, and unreadable documents are treated as empty. The first launch creates one ready-to-use routine, and each routine database is copied only when its private copy does not yet exist.
 
-**Routine files:** **Settings → Routine files** exports selected routines, or all of them, to a readable `.autopilot.json` file (`RoutineFileCodec`, format `autopilot-routines`, version 1), with each routine in the same shape the app saves. **Import** reads one back through the system's Open panel: each routine gets a new id, so nothing of the user's is replaced, and must pass the editor's own checks, so a damaged or hand-edited file can't add, for example, a 0 ms interval. Files over 2 million characters, other formats and unknown routine kinds are refused, and retired kinds are skipped. The file dialogs are `DesktopRoutineFiles` in `shared`; phones don't offer import or export.
+**Routine files** (import and export of `.autopilot.json` files) were removed on 4 December 2026 at the owner's request: nobody used them.
 
 **Uninstalling:**
 
@@ -844,7 +857,7 @@ Screen  ←  renders one UI state  ←  ViewModel  ←  flows
 | Routines | `HomeViewModel` | Rechecks permission every 2 seconds while it's missing, so allowing it in System Settings shows up by itself |
 | Routine editor | `RoutineEditorViewModel` | Holds the draft and pointer capture, with a section for each kind of routine. Its route holds only the routine's ID, or the kind of a new one |
 | Activity | `ActivityViewModel` | Shows history, and asks before clearing it |
-| Settings | `SettingsViewModel` | Rejects a hot key already in use, and shows the extension's setup, versions and connection, alert sounds, routine files and the Q&A database folder |
+| Settings | `SettingsViewModel` | Rejects a hot key already in use, and shows the extension's setup, versions and connection, and alert sounds (the Q&A database folder opens from a routine's options) |
 | Running routine | `HomeViewModel` (shared with Routines) | `RunningRoutineScreen`: live status, approvals, the current module and question, progress and the routine's options while it runs. Back leaves the run going |
 
 Desktop uses `DesktopShell` in `shared`, laid out like Android Studio: a toolbar (the page header; routines are started and stopped on the Routines page, the running page or with the hot key) in the title bar row, a narrow icon strip for the pages, the page in a rounded panel, and a status bar. `ShellModel` feeds the toolbar from the same `ClickController` and routines as the Routines page, so both always agree. Pages change with a fade. Phones use `TopLevelPager` with swiping, though the app itself is desktop-only for now: Android and iOS show "Desktop only for now".

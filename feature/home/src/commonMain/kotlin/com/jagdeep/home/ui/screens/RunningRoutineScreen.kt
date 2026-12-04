@@ -56,6 +56,7 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                     com.jagdeep.home.ui.components.RunsList(state.runs, state.selectedRun, viewModel::selectRun, viewModel::stopRun)
                     RunSection("Details: ${state.runs.firstOrNull { it.key == state.selectedRun }?.browser ?: state.runs.first().browser}")
                 }
+                com.jagdeep.home.ui.components.ScheduledStarts(state.scheduled, viewModel::cancelScheduled)
                 state.page.inactivityWarning?.let { warning ->
                     Text(warning, modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
                 }

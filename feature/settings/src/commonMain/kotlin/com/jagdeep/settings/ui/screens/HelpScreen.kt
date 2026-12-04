@@ -105,13 +105,13 @@ fun HelpScreen(
                 "Press Show extension folder above.",
                 "Open chrome://extensions.",
                 "Turn on Developer mode (top right).",
-                "Press Load unpacked and pick the extension folder.",
+                "Press Load unpacked and pick the chrome folder.",
                 "Pin it: puzzle icon in the toolbar, then the pin next to AutoPilot Page Helper.",
             )
             AddressRow("chrome://extensions", copy)
             Topic("Edge", "The same steps at edge://extensions. Developer mode is on the left.")
             AddressRow("edge://extensions", copy)
-            Topic("Firefox", "Open the address below, press Load Temporary Add-on, open the firefox folder and pick manifest.json.",
+            Topic("Firefox", "Open the address below, press Load Temporary Add-on, open the firefox folder (next to the chrome one) and pick manifest.json.",
                 "Firefox removes it when it quits. Load it again each time.")
             AddressRow("about:debugging#/runtime/this-firefox", copy)
             Note("DGS e-learning needs Chrome or Edge.")
@@ -171,7 +171,9 @@ fun HelpScreen(
                 "muted; click the page to get the sound back.")
 
             Title("Browsers")
-            Para("Each browser profile with Page Helper is one browser. Rename them, for example after the course user.")
+            Para("Each browser profile with Page Helper is one browser. Chrome doesn't tell AutoPilot the profile's name, " +
+                "so rename each one here to match it, for example \"Kedar - Chrome\". The name shows on every run, on " +
+                "your phone and in the run records.")
             if (knownBrowsers.isEmpty()) Note("None yet. A browser shows here once its Page Helper connects.")
             knownBrowsers.forEach { browser -> BrowserRow(browser, onRenameBrowser) }
 
@@ -179,7 +181,11 @@ fun HelpScreen(
             Steps(
                 "In Chrome, add one profile per course user (profile picture, top right, Add).",
                 "In each profile: add Page Helper, sign in to the course site as that user, and open the dashboard.",
-                "On Home press Start. AutoPilot asks which browser. Start in all free browsers starts every free one.",
+                "On Home press Start. AutoPilot lists the browsers. Tick each one to use.",
+                "Under each ticked browser, type when it starts: empty or 0 for now, minutes (45) or hours:minutes " +
+                    "(1:30). AutoPilot remembers it for that browser next time.",
+                "A start set for later happens once. It shows under Starting later, with Cancel. Keep AutoPilot and that " +
+                    "browser open, and the computer awake.",
                 "Running routine lists every run. Show opens its details; Stop on a row stops only that run.",
             )
             Topic("Rules",
@@ -188,7 +194,10 @@ fun HelpScreen(
                     "videos and quizzes meanwhile.",
                 "An answer one browser saves is used by the others at once.",
                 "Click routines and Scroll and click run alone: they use the real mouse.",
-                "Don't use the same course user in two profiles: the site may sign one out.")
+                "Don't use the same course user in two profiles: the site may sign one out.",
+                "A run that starts later confirms the profile by itself when the signed-in person is a saved profile. " +
+                    "Anyone else: it waits for you.",
+                "If that browser isn't open and free at its time, AutoPilot waits 10 minutes, then skips it and tells you.")
 
             Title("Other routines")
             Topic("DGS e-learning", "Chrome or Edge only. Select the course tab, then start. The tab can then stay behind.")

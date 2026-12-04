@@ -27,11 +27,7 @@ data class SettingsUiState(
     val extension: com.jagdeep.shared.browser.BrowserExtensionStatus = com.jagdeep.shared.browser.BrowserExtensionStatus(),
     val testingSound: Boolean = false,
     val soundProblem: String? = null,
-    val routineFilesAvailable: Boolean = false,
-    val transferableRoutines: List<com.jagdeep.shared.routines.TransferRoutine> = emptyList(),
-    val transferringRoutines: Boolean = false,
     val displayWakeProblem: String? = null,
-    val answerBankFolder: String? = null,
     val amc: com.jagdeep.shared.amc.AmcSyncState = com.jagdeep.shared.amc.AmcSyncState(),
     /** True while an AMC sign-in request is on its way. */
     val amcSigningIn: Boolean = false,
@@ -64,9 +60,7 @@ class SettingsViewModel(
     browserConnected: Flow<Boolean> = flowOf(false),
     /** Puts the Chrome extension in a folder and shows it; returns a problem to explain, or null. */
     private val installExtension: suspend () -> String? = { null },
-    private val routineTransfer: com.jagdeep.shared.routines.RoutineTransfer = com.jagdeep.shared.routines.NoRoutineTransfer,
     displayWakeProblem: Flow<String?> = flowOf(null),
-    private val answerBanks: com.jagdeep.shared.answers.AnswerBankFiles = com.jagdeep.shared.answers.NoAnswerBankFiles,
     extensionStatus: Flow<com.jagdeep.shared.browser.BrowserExtensionStatus> = flowOf(com.jagdeep.shared.browser.BrowserExtensionStatus()),
     private val testSound: suspend () -> String? = { "Sound testing isn't available on this platform." },
     private val amcSync: com.jagdeep.shared.amc.AmcSync = com.jagdeep.shared.amc.NoAmcSync,
@@ -75,16 +69,11 @@ class SettingsViewModel(
     /** Opens a link in the default browser; false when it couldn't. The link is never logged or kept. */
     private val openBrowser: suspend (String) -> Boolean = { false },
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(SettingsUiState(access = accessGate.access(), routineFilesAvailable = routineTransfer.isAvailable, answerBankFolder=answerBanks.folderPath,
+    private val mutableState = MutableStateFlow(SettingsUiState(access = accessGate.access(),
         runLogsAvailable = runLogFiles.isAvailable))
     val state = mutableState.asStateFlow()
     private val mutableMessages = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = mutableMessages.receiveAsFlow()
-    fun openAnswerBankFolder() { viewModelScope.launch {
-        try { answerBanks.openFolder()?.let { mutableMessages.send(it) } }
-        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { mutableMessages.send("Couldn't open the Q&A database folder. Check folder permissions.") }
-    } }
 
     /** The AMC connection this view model signs in and out of, for the AMC sync section. */
     internal val amc: com.jagdeep.shared.amc.AmcSync get() = amcSync
@@ -95,18 +84,6 @@ class SettingsViewModel(
         catch (_: Exception) { mutableMessages.send("Couldn't open the logs folder. Check folder permissions.") }
     } }
 
-    fun importRoutines() = transfer { routineTransfer.importRoutines() }
-    fun exportRoutines(ids: Set<String>) = transfer { routineTransfer.exportRoutines(ids) }
-    private fun transfer(action: suspend () -> String?) {
-        if (!routineTransfer.isAvailable || state.value.transferringRoutines) return
-        mutableState.update { it.copy(transferringRoutines = true) }
-        viewModelScope.launch {
-            try { action()?.let { mutableMessages.send(it) } }
-            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { mutableMessages.send("Couldn't transfer routines. Check the file and try again.") }
-            finally { mutableState.update { it.copy(transferringRoutines = false) } }
-        }
-    }
     /** A sign-in waiting for the admin's approval, trying again by itself. */
     private var amcWaiting: kotlinx.coroutines.Job? = null
 
@@ -197,7 +174,6 @@ class SettingsViewModel(
         viewModelScope.launch { amcSync.state.collect { sync -> mutableState.update { it.copy(amc = sync) } } }
         viewModelScope.launch { extensionStatus.collect { status -> mutableState.update { it.copy(extension = status) } } }
         viewModelScope.launch { displayWakeProblem.collect { problem -> mutableState.update { it.copy(displayWakeProblem = problem) } } }
-        viewModelScope.launch { routineTransfer.routines.collect { items -> mutableState.update { it.copy(transferableRoutines = items) } } }
         viewModelScope.launch {
             preferencesStore.data.collect { preferences -> mutableState.update { it.copy(preferences = preferences) } }
         }

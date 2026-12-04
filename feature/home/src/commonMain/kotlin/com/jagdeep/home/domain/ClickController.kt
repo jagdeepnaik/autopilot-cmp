@@ -95,6 +95,21 @@ class ClickController(
      */
     val qaDatabasesNeeded: Flow<Unit> = mutableQaDatabasesNeeded.asSharedFlow()
 
+    /** Browser routines waiting to start later in a chosen browser (owner request, 4 December 2026). */
+    val delayedStarts: DelayedStarts? = browserRuns?.let { runs ->
+        DelayedStarts(scope, now, newId,
+            ready = { browser -> runs.browsers.value.any { it.id == browser && it.connected } && !runs.busy(browser) },
+            start = { routine, browser -> startUnattended(runs, routine, browser) },
+            tell = { mutableMessages.tryEmit(it) })
+    }
+
+    private fun startUnattended(runs: BrowserRuns, routine: Routine, browser: String): String? {
+        if (state.value != RunState.Idle) return "a mouse routine is running."
+        val refusal = runs.start(routine, browser, unattended = true) ?: return null
+        if (refusal == com.jagdeep.shared.answers.QA_DATABASES_NEEDED) mutableQaDatabasesNeeded.tryEmit(Unit)
+        return refusal
+    }
+
     /** Pointer positions recorded with the capture hot key. */
     val captures: Flow<ScreenPoint> = mutableCaptures.asSharedFlow()
 

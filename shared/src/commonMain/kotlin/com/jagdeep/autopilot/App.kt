@@ -1,7 +1,6 @@
 package com.jagdeep.autopilot
 import com.jagdeep.autopilot.di.AppServices
 import com.jagdeep.autopilot.platform.appVersionName
-import com.jagdeep.autopilot.platform.createRoutineFiles
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -116,7 +115,6 @@ fun App(
     val androidPhone = routinesRunHere && !isDesktopPlatform()
     val navigationState = rememberNavigationState(RouteTopLevel.Home, if (androidPhone) TOP_LEVEL_ROUTES.toSet() + MONITOR_ROUTES else TOP_LEVEL_ROUTES.toSet())
     val navigator = remember { Navigator(navigationState) }
-    val routineFiles = remember { createRoutineFiles() }
     // Explanations can come from the hot key, whichever tab is open.
     LaunchedEffect(services) { services.controller.messages.collect(toastHost::show) }
     LaunchedEffect(services) { services.displayWakeProblem.collect { problem -> problem?.let { toastHost.show(it) } } }
@@ -184,7 +182,6 @@ fun App(
                         onTestSound = services::testAssessmentSound,
                         runHistory = services.runHistory,
                         liveLog = services.liveLog,
-                        routineFiles = routineFiles,
                         answerBanks = services.answerBanks,
                         amcSync = services.amcSync,
                         runLogFiles = services.runLogFiles,

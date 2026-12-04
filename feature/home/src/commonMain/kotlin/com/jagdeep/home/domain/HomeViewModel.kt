@@ -27,8 +27,6 @@ data class HomeUiState(
     val access: InputAccess = InputAccess.Granted,
     val toggleHotKey: HotKey = HotKey.F6,
     val routinePendingDeletion: Routine? = null,
-    /** Whether routines can be exported to and imported from files here. */
-    val canUseFiles: Boolean = true,
     /** True on Android: floating Start/Stop and Pick buttons replace the hot keys and the pointer. */
     val floatingControls: Boolean = false,
     /** Every browser routine running now, one per browser (owner request, 4 December 2026). */
@@ -39,6 +37,8 @@ data class HomeUiState(
     val browserChoice: BrowserChoice? = null,
     /** The selected routine can start in another, free browser while this one runs. */
     val canStartAnother: Boolean = false,
+    /** Routines waiting to start later in a chosen browser. */
+    val scheduled: List<DelayedStart> = emptyList(),
 ) {
     /** True while any routine runs, of any kind. */
     val isActive: Boolean get() = run != RunState.Idle || page.activity != null
@@ -57,7 +57,9 @@ data class RunSummary(
 
 /** Where [routine] can run: each connected browser, and whether it already runs something. */
 data class BrowserChoice(val routine: Routine, val options: List<Option>) {
-    data class Option(val id: String, val name: String, val user: String?, val busy: Boolean)
+    data class Option(val id: String, val name: String, val user: String?, val busy: Boolean, val startsAt: Long? = null,
+        /** The delay last chosen for this browser, in minutes. */
+        val delayMinutes: Int = 0)
 }
 
 /** Website automation uses the extension; pointer-based routines need native input permission. */
@@ -66,10 +68,9 @@ fun Routine.needsInputAccess(): Boolean = this !is CourseAutomationRoutine && th
 class HomeViewModel(
     private val controller: ClickController,
     private val repository: RoutineRepository,
-    private val files: RoutineFiles = NoRoutineFiles,
     private val newId: () -> String = { "" },
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(HomeUiState(access = controller.access(), canUseFiles = files.isAvailable, floatingControls = controller.usesFloatingControls))
+    private val mutableState = MutableStateFlow(HomeUiState(access = controller.access(), floatingControls = controller.usesFloatingControls))
     val state = mutableState.asStateFlow()
     private val mutableMessages = Channel<String>(Channel.BUFFERED)
 
@@ -77,6 +78,9 @@ class HomeViewModel(
     val messages: Flow<String> = mutableMessages.receiveAsFlow()
 
     init {
+        controller.delayedStarts?.let { starts ->
+            viewModelScope.launch { starts.pending.collect { list -> mutableState.update { it.copy(scheduled = list) } } }
+        }
         viewModelScope.launch {
             repository.library.collect { library ->
                 mutableState.update {
@@ -109,7 +113,11 @@ class HomeViewModel(
             val connected = runs.browsers.value.filter { it.connected }
             // One browser (or an older Page Helper without an id): exactly as before.
             if (connected.size > 1 || (connected.isNotEmpty() && controller.isActive)) {
-                val options = connected.map { BrowserChoice.Option(it.id, it.name, it.smyUser, runs.busy(it.id)) }
+                val waiting = controller.delayedStarts?.pending?.value.orEmpty()
+                val options = connected.map { browser ->
+                    BrowserChoice.Option(browser.id, browser.name, browser.smyUser, runs.busy(browser.id),
+                        waiting.firstOrNull { it.browser == browser.id }?.at, browser.startDelayMinutes)
+                }
                 if (options.all { it.busy }) {
                     mutableMessages.trySend("Every connected browser already runs a routine.")
                     return
@@ -126,12 +134,23 @@ class HomeViewModel(
 
     fun stop() = controller.stop()
 
-    /** Starts the routine being chosen in each of [browsers] (several: "Start in all free browsers"). */
-    fun startIn(browsers: List<String>) {
+    /**
+     * Starts the routine being chosen in each browser of [starts], each after its own delay in minutes (0: now; owner
+     * request, 4 December 2026). A later start happens once, by itself.
+     */
+    fun startIn(starts: Map<String, Int>) {
         val choice = state.value.browserChoice ?: return
         mutableState.update { it.copy(browserChoice = null) }
-        browsers.forEach { controller.start(choice.routine, it) }
+        starts.forEach { (browser, minutes) ->
+            controller.browserRuns?.rememberDelay?.invoke(browser, minutes)
+            val later = controller.delayedStarts
+            if (minutes <= 0 || later == null) controller.start(choice.routine, browser)
+            else later.schedule(choice.routine, browser, choice.options.firstOrNull { it.id == browser }?.name ?: "this browser", minutes * 60_000L)
+        }
     }
+
+    /** Cancels a start waiting for its time. */
+    fun cancelScheduled(id: String) { controller.delayedStarts?.cancel(id) }
 
     fun cancelBrowserChoice() = mutableState.update { it.copy(browserChoice = null) }
 
@@ -222,11 +241,6 @@ class HomeViewModel(
         controller.requestAccess()
     }
 
-    private val transfer = RoutineFileTransfer(repository, files, newId) { controller.isActive }
-    fun exportAll() = exportIds(state.value.routines.map { it.id }.toSet())
-    fun export(routine: Routine) = exportIds(setOf(routine.id))
-    private fun exportIds(ids: Set<String>) { viewModelScope.launch { transfer.exportRoutines(ids)?.let { mutableMessages.send(it) } } }
-    fun import() { viewModelScope.launch { transfer.importRoutines()?.let { mutableMessages.send(it) } } }
 
     fun requestDeletion(routine: Routine) = mutableState.update { it.copy(routinePendingDeletion = routine) }
 

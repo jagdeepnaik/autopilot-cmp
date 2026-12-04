@@ -105,6 +105,8 @@ internal class AppServices private constructor() {
     val browserDirectory = com.jagdeep.home.domain.BrowserDirectory(
         bridge.browsers, preferences.data.map { it.browserNames },
         { names -> preferences.save(preferences.data.first().copy(browserNames = names)) }, scope,
+        preferences.data.map { it.browserStartDelays },
+        { delays -> preferences.save(preferences.data.first().copy(browserStartDelays = delays)) },
     )
     /** "Browser 2" for a browser id, or null. */
     internal fun browserName(id: String?): String? = id?.let { browserDirectory.browsers.value.firstOrNull { it.id == id }?.name }
@@ -166,7 +168,7 @@ internal class AppServices private constructor() {
     /** Browser routines side by side, one per browser, at most five; the first uses [page]. */
     val browserRuns: com.jagdeep.home.domain.BrowserRuns = com.jagdeep.home.domain.BrowserRuns(page, primaryBridge, bridge, browserClaims, scope,
         { link, browser, runScope -> pageController(link, runScope, runLogs.newLog(), browser) },
-        browsers = browserDirectory.browsers, turn = assessmentTurn).also { runsMade = it }
+        browsers = browserDirectory.browsers, turn = assessmentTurn, rememberDelay = browserDirectory::rememberDelay).also { runsMade = it }
 
     // Runs every kind of routine, one at a time, handing Chrome routines to [page].
     val controller: ClickController = ClickController(

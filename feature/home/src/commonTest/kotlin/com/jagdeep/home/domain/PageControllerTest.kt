@@ -430,6 +430,33 @@ class PageControllerTest {
         assertEquals(1,progressClicks.size)
     }
 
+    @Test fun `a run started by a timer confirms the signed-in profile only when it is exactly one saved profile`() = runTest {
+        for ((shown, expected) in listOf("Saved User" to true, "Someone Else" to false)) {
+            val localBridge=FakeBridge()
+            val account=com.jagdeep.persistence.room.learning.LearningAccount("sagarmeinyog:saved user","Saved user",1)
+            val repository=object : CourseProgressRepository {
+                override val available=true
+                override fun accounts()=kotlinx.coroutines.flow.flowOf(listOf(account))
+                override suspend fun records(account:String)=emptyList<com.jagdeep.persistence.room.learning.LearningRecord>()
+                override suspend fun save(account:com.jagdeep.persistence.room.learning.LearningAccount,rows:List<com.jagdeep.persistence.room.learning.LearningRecord>) = Unit
+            }
+            val controller=PageController(FakeDesktop(),localBridge,MutableStateFlow(AppPreferences()),backgroundScope,
+                FakeRunHistory(),{currentTime},{"timer-$shown"},progressRepository=repository)
+            controller.confirmSignedInProfile=true
+            runCurrent()
+            assertNull(controller.start(CourseAutomationRoutine("r","Course",waitAfterClickMillis=0)))
+            runCurrent()
+            val session=Json.decodeFromString(HelperCommand.serializer(),localBridge.published.last()).courseAutomation!!.session
+            val snapshot=CourseSnapshot(session,"doc","/dashboard",profileName=shown,elements=listOf(CourseElement("home",href="/dashboard")))
+            val chunks=json.encodeToString(CourseSnapshot.serializer(),snapshot).chunked(1000)
+            chunks.forEachIndexed {i,chunk->localBridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(),CourseWireEvent("courseChunk",session,"c",i,chunks.size,chunk)));runCurrent()}
+            val activity=controller.state.value.activity as PageActivity.Automation
+            if (expected) assertNull(activity.progressProfile, "The saved person is signed in: confirmed without asking")
+            else assertEquals("Someone Else", activity.progressProfile?.detectedProfileName, "Someone else: still asked")
+            controller.stop();runCurrent()
+        }
+    }
+
     @Test
     fun `chosen profile unlocks username-less questions and each mode controls answering and submission`() = runTest {
         for (mode in AssessmentMode.entries) {

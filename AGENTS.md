@@ -277,7 +277,7 @@ private/
 - **App data** lives in `~/.autopilot/` (`%USERPROFILE%\.autopilot\` on Windows), owned by `DesktopDataPaths`:
   - `settings/`, `routines/` and `history/` hold DataStore files.
   - `databases/autopilot.db` is the Room database (`AppRoomDatabase`) with saved course progress. On its first open it imports the older `course-progress.db`, which is kept as a backup.
-  - `databases/qa/` holds the routine Q&A databases (the only Q&A store; the app never creates or reads `answer-banks/`, and leaves an old one untouched), `extensions/chrome/` the unpacked extension, and `logs/` the logs (`logs/runs/` the routine run logs, with a `<runId>.sent`, `.rejected` or `.unreadable` marker once uploaded or set aside). On Windows, `secure/` holds the DPAPI-encrypted AMC session (macOS and Linux use the system keychain instead).
+  - `databases/qa/` holds the routine Q&A databases (the only Q&A store; the app never creates or reads `answer-banks/`, and leaves an old one untouched), `extensions/chrome/` and `extensions/firefox/` the unpacked extension for Chrome and Edge, and for Firefox, and `logs/` the logs (`logs/runs/` the routine run logs, with a `<runId>.sent`, `.rejected` or `.unreadable` marker once uploaded or set aside). On Windows, `secure/` holds the DPAPI-encrypted AMC session (macOS and Linux use the system keychain instead).
 
   Installers and updates never touch this folder. A move between paths renames files, never overwrites an existing one. These databases hold real user progress: never delete or reset them as a shortcut. Schema changes follow Part A's version-1 rule, and dropping data needs the owner's explicit approval.
 - **Answer banks:**

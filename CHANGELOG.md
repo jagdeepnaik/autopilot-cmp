@@ -5,6 +5,17 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Settings is shorter:** the Routine files section (importing and exporting routines) is gone, as it wasn't used,
+  and so is the Q&A database folder row (open it from a routine's options).
+  The extension setup steps and the privacy note are up to date.
+- **The Firefox extension has its own folder:** `extensions/firefox`, next to `extensions/chrome`, instead of inside
+  the Chrome folder. Show extension folder opens the folder that holds both.
+- **Start each browser at its own time:** with several browsers, tick each one and type when it starts (now, 45
+  minutes, 1:30 and so on). AutoPilot remembers the time for each browser, starts it once, and lists it under
+  Starting later with Cancel. A run that starts later confirms the signed-in Sagar Mein Yog profile by itself when it
+  is a saved profile.
+- **Each run names its browser in the records:** the browser's AutoPilot name (rename it in Help to match the Chrome
+  profile) is in every run log.
 - **Two Chrome profiles no longer fight over one run:** a routine started without choosing a browser now uses the
   first browser whose course page answers, and the other profile waits until you start a run there. Before, both
   pages drove the same run and neither moved on.

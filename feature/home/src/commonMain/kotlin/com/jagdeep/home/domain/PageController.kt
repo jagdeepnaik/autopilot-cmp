@@ -294,6 +294,25 @@ class PageController(
             catch (_: Exception) { mutableState.update { it.copy(progressHistoryError = "Could not load saved profiles.") } }
         }
     }
+    /**
+     * Set for a run started later by a timer (owner request, 4 December 2026): nobody may be at the computer, so when
+     * the signed-in Sagar Mein Yog person is exactly one saved profile, that profile is confirmed without asking.
+     * Anyone else signed in is still asked about, as always.
+     */
+    var confirmSignedInProfile = false
+    private var autoConfirmedToken: String? = null
+
+    private fun confirmSignedInProfileIfKnown() {
+        if (!confirmSignedInProfile) return
+        val request = courseProgress?.request ?: return
+        if (request.loading || request.token == autoConfirmedToken) return
+        val shown = request.detectedProfileName ?: return
+        val match = request.profiles.singleOrNull { sameSmyPerson(it.displayName, shown) } ?: return
+        autoConfirmedToken = request.token
+        runLog.event(RunLogSource.Routine, "approval.profileAutoConfirmed", mapOf("savedProfiles" to request.profiles.size))
+        confirmProgressProfile(request.token, match.key)
+    }
+
     override fun confirmProgressProfile(token: String, localName: String) {
         val tracking = courseProgress ?: return
         scope.launch {
@@ -855,7 +874,9 @@ class PageController(
         runStartedAt = now()
         runLog.start(activity.routine.kind.name, activity.routine.name, runLogSettings(activity.routine) +
             mapOf("stopAtScreenCorner" to currentPreferences.value.stopAtScreenCorner, "stopWhenPointerMoves" to currentPreferences.value.stopWhenPointerMoves))
-        runLog.event(RunLogSource.Routine, "routine.started", bridgeData() + mapOf("accessibility" to automation.access.access().name))
+        // Which browser profile ran it, by its AutoPilot name, for the records (owner request, 4 December 2026).
+        runLog.event(RunLogSource.Routine, "routine.started", bridgeData() + mapOf("accessibility" to automation.access.access().name,
+            "browser" to browserLabel()))
         videoSampler.reset(); bridgeStats.reset(runStartedAt); clickSampler = ClickLogSampler(now)
         lastReason = null; lastActionKey = null; lastDecisionKey = null; lastPageState = null; lastPhase = null; phaseSince = runStartedAt
         dgsStaleLogged = false; loggedLookups.clear()
@@ -1468,6 +1489,7 @@ class PageController(
                 }
                 publish()
             }
+            confirmSignedInProfileIfKnown()
             observeProgress("course:${snapshot.document}", snapshot.progressMarker())
             val summary = "Course page ${snapshot.path} top=${snapshot.top} · " + snapshot.elements
                 .filter { it.visible && (it.tag in setOf("h1", "h2", "h3", "h4") || it.expanded != null) }

@@ -519,7 +519,7 @@ class CourseAutomationTest {
         for (speed in listOf(1.0, 1.5, 2.0)) {
             val routine = CourseAutomationRoutine("speed", "Course", playbackSpeed = speed)
             assertEquals(routine, routine.toDraft().toRoutine("speed"))
-            assertEquals(listOf(routine), RoutineFileCodec.decode(RoutineFileCodec.encode(listOf(routine)))?.routines)
+            assertEquals<Routine>(routine, Json.decodeFromString(Routine.serializer(), Json.encodeToString(Routine.serializer(), routine)))
             assertFalse(routine.toDraft().validate().hasAny)
             // The site plays its videos at 1× only (owner decision, 3 December 2026).
             assertEquals(1.0, CourseAutomationSession("session", playbackSpeed = speed).playbackSpeed)
@@ -693,7 +693,7 @@ class CourseAutomationTest {
         assertEquals("5", RoutineDraft(kind = RoutineKind.CourseAutomation).waitAfterClickSeconds)
         assertEquals("12", routine.toDraft().waitAfterClickSeconds)
         assertEquals(routine, routine.toDraft().toRoutine("custom"))
-        assertEquals(listOf(routine), RoutineFileCodec.decode(RoutineFileCodec.encode(listOf(routine)))?.routines)
+        assertEquals<Routine>(routine, Json.decodeFromString(Routine.serializer(), Json.encodeToString(Routine.serializer(), routine)))
         listOf("", "-1", "1.5", "86401", "invalid").forEach {
             assertTrue(routine.toDraft().copy(waitAfterClickSeconds = it).validate().hasAny)
         }
@@ -818,6 +818,6 @@ class CourseAutomationTest {
         val routine = CourseAutomationRoutine("new", "My course")
         assertFalse(routine.needsInputAccess())
         assertEquals(routine, routine.toDraft().toRoutine("new"))
-        assertEquals(listOf(routine), RoutineFileCodec.decode(RoutineFileCodec.encode(listOf(routine)))?.routines)
+        assertEquals<Routine>(routine, Json.decodeFromString(Routine.serializer(), Json.encodeToString(Routine.serializer(), routine)))
     }
 }
