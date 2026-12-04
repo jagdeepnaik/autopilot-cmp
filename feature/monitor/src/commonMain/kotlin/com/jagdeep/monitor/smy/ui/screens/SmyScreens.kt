@@ -292,14 +292,9 @@ fun RoutineRunsScreen(title: String, routine: String, live: LiveMonitor?, onBack
         if (runs.isEmpty()) item { EmptyState("Nothing running", message = "Runs of this routine show here while they go.") }
         // By computer, then one tab per browser when there are several (owner request, 5 December 2026).
         items(runs.byComputer(), key = { "computer-${it.computer}" }) { group ->
-            com.jagdeep.monitor.live.ui.ComputerRuns(group) { run, _ ->
-                OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(run.profileName.ifBlank { run.computer }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        RunRow(run, liveState?.refreshProblems?.get(run.id) ?: liveState?.commands?.get(run.id)?.resultText(),
-                            liveState?.commands?.get(run.id)?.status == "pending", onRefresh = { live?.refresh(run.id) })
-                    }
-                }
+            // The same card as the Live tab.
+            com.jagdeep.monitor.live.ui.ComputerRuns(group) { run, browser ->
+                if (live != null && liveState != null) com.jagdeep.monitor.live.ui.RunCard(run, liveState, live::refresh, live::approve, browser)
             }
         }
     }
@@ -340,7 +335,7 @@ private fun ProfileCard(
                 StatTile("Assessments", "${profile.assessmentsPassed}/$SMY_MODULE_COUNT", Icons.AutoMirrored.Outlined.Assignment)
                 StatTile("Certificates", "${profile.certificatesSaved}/$SMY_MODULE_COUNT", Icons.Outlined.WorkspacePremium)
             }
-            if (run != null) RunRow(run, refreshNote, refreshing, onRefresh)
+            // What runs now is on the Live tab's cards, with Refresh page (owner request, 5 December 2026).
             val footer = listOfNotNull(
                 profile.sources.joinToString(", ") { it.label() }.ifBlank { null },
                 formatDateTime(profile.lastCheckedAt)?.let { "checked $it" },
@@ -353,38 +348,6 @@ private fun ProfileCard(
                 )
             }
         }
-    }
-}
-
-/**
- * The person's routine running now on a computer, and Refresh page (owner request, 4 December 2026): it asks that
- * computer to reload the course tab, which it refuses during an assessment.
- */
-@Composable
-private fun RunRow(run: com.jagdeep.monitor.live.domain.LiveRun, note: String?, refreshing: Boolean, onRefresh: () -> Unit) {
-    val alert = run.needsAttention
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                // What the run is doing, in its own words; the phase word only where it says more (owner request,
-                // 5 December 2026: "Learning" showed even while a video played). Computer and browser are above.
-                val status = run.detail.ifBlank { run.phaseText() }
-                Text(if (run.phase == "learning") status else "${run.phaseText()} · $status".removeSuffix(" · ${run.phaseText()}"),
-                    style = MaterialTheme.typography.labelLarge, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                if (run.module.isNotBlank()) Text(run.module, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            androidx.compose.material3.OutlinedButton(onClick = onRefresh, enabled = run.refreshAllowed && !refreshing && run.computerConnected) {
-                Text(if (refreshing) "Refreshing…" else "Refresh page")
-            }
-        }
-        val why = when {
-            note != null -> note
-            !run.computerConnected -> "The computer isn't connected."
-            !run.refreshAllowed -> "Can't refresh during an assessment."
-            else -> null
-        }
-        if (why != null) Text(why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

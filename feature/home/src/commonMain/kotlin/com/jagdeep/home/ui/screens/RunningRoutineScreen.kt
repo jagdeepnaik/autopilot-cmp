@@ -23,6 +23,10 @@ import com.jagdeep.ui.components.*
 import com.jagdeep.ui.components.TopAppBarState
 import com.jagdeep.home.ui.navigation.RouteRunningRoutine
 
+/** How a run ends when the person stopped it: then the running screen goes Home instead of showing a summary. */
+private val USER_STOPS = setOf(com.jagdeep.shared.history.RunOutcome.StoppedByUser, com.jagdeep.shared.history.RunOutcome.PointerMoved,
+    com.jagdeep.shared.history.RunOutcome.ScreenCorner)
+
 @Composable
 fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
@@ -30,6 +34,25 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     val toast = LocalToastManager.current
     LaunchedEffect(viewModel) { viewModel.messages.collect { toast.show(it) } }
     SideEffect { topBar.value = TopAppBarState(null) { AppBarTop("Running routine", RouteRunningRoutine,onBack,{},{}) } }
+    // Everything stopped by you (or the last waiting start cancelled): back to Home. A run that ended by itself, finished
+    // or with a problem, keeps its summary here (owner request, 5 December 2026).
+    val busy = state.isActive || state.scheduled.isNotEmpty()
+    var wasBusy by remember { mutableStateOf(busy) }
+    var lastRunWhenBusy by remember { mutableStateOf(state.lastRun) }
+    var settling by remember { mutableStateOf(false) }
+    LaunchedEffect(busy) {
+        if (busy && !wasBusy) lastRunWhenBusy = state.lastRun
+        if (!busy && wasBusy) settling = true
+        wasBusy = busy
+    }
+    LaunchedEffect(settling) {
+        if (!settling) return@LaunchedEffect
+        kotlinx.coroutines.delay(400) // The run's record arrives just after it stops.
+        settling = false
+        val ended = state.lastRun
+        val stoppedByYou = ended == null || ended == lastRunWhenBusy || ended.outcome in USER_STOPS
+        if (stoppedByYou && !state.isActive && state.scheduled.isEmpty()) onBack()
+    }
     val page = state.page.activity
     state.browserChoice?.let { choice ->
         com.jagdeep.home.ui.components.BrowserChoiceDialog(choice, viewModel::startIn, viewModel::cancelBrowserChoice)
@@ -65,8 +88,9 @@ fun RunningRoutineScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                 com.jagdeep.home.ui.components.StartTimeDialog(title = "Start time for ${browser.name}", initialMinutes = browser.startDelayMinutes,
                     confirm = "Save", onStart = { chosen -> timing = null; viewModel.setStartTime(browser.id, chosen) }, onCancel = { timing = null })
             }
-            // One browser or several, a browser used here stays listed with its buttons after it stops or is cancelled.
-            if (state.isActive || state.scheduled.isNotEmpty() || tabBrowsers.isNotEmpty()) {
+            // While anything runs or waits, a browser used here stays listed with its buttons after it stops or is
+            // cancelled. Once nothing does, a stop goes Home and a run that ended by itself shows its summary.
+            if (state.isActive || state.scheduled.isNotEmpty()) {
                 if (tabBrowsers.isNotEmpty()) {
                     // Every ticked browser stays listed, whatever it is doing, with its own buttons (owner request,
                     // 5 December 2026: a cancelled start used to vanish from this list).

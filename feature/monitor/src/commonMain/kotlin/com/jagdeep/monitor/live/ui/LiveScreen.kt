@@ -1,5 +1,12 @@
 package com.jagdeep.monitor.live.ui
 
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -79,11 +86,11 @@ import com.jagdeep.ui.components.TopAppBarState
  * bar.
  */
 @Composable
-fun LiveHubScreen(monitor: LiveMonitor, background: BackgroundMonitoring) {
+fun LiveHubScreen(monitor: LiveMonitor, background: BackgroundMonitoring, onBack: (() -> Unit)? = null) {
     val bars = LocalTopAppBarManager.current
     val state by monitor.state.collectAsStateWithLifecycle()
     val connected = state.connected
-    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Live", null) {
+    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Live", onBack) {
         StatusBadge(if (connected) "Live" else "Offline", if (connected) BadgeTone.Positive else BadgeTone.Attention,
             Modifier.padding(end = 12.dp))
     } }) }
@@ -143,7 +150,11 @@ fun LiveContent(
     }
 }
 
-/** One running routine: who and where, what it does, what it needs, and where its answers came from. */
+/**
+ * One running routine (redesigned on owner request, 5 December 2026): who and which routine, what it is doing right now
+ * in its own words, the module, the open assessment, what it needs from you, where its answers came from, and Refresh
+ * page. Every live message about a run is here; the Sagar Mein Yog person cards no longer repeat it.
+ */
 @Composable
 internal fun RunCard(
     run: LiveRun,
@@ -154,34 +165,65 @@ internal fun RunCard(
     browser: String? = null,
 ) {
     val refresh = state.commands[run.id]
-    SectionCard(
-        title = run.profileName.ifBlank { "Routine" },
-        icon = Icons.Outlined.School,
-        modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 6.dp),
-        subtitle = browser?.takeIf { it.isNotBlank() },
-        // A badge only when the state matters (owner request, 5 December 2026): an ordinary running routine has none;
-        // its own status line below says exactly what it is doing.
-        trailing = {
-            when {
-                !run.computerConnected -> StatusBadge("Offline", BadgeTone.Attention)
-                run.approval != null -> StatusBadge("Needs you", BadgeTone.Attention)
-                run.needsAttention -> StatusBadge(run.phaseText(), BadgeTone.Attention)
-                run.phase == "assessment" || run.phase == "waitingForTurn" -> StatusBadge(run.phaseText(), BadgeTone.Info)
-                else -> Unit
-            }
-        },
+    val needsYou = run.approval != null || run.needsAttention
+    val scheme = MaterialTheme.colorScheme
+    androidx.compose.material3.ElevatedCard(
+        Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp),
+        colors = if (needsYou) androidx.compose.material3.CardDefaults.elevatedCardColors(containerColor = scheme.errorContainer.copy(alpha = 0.35f))
+        else androidx.compose.material3.CardDefaults.elevatedCardColors(),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (run.detail.isNotBlank()) Text(run.detail, style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (run.module.isNotBlank()) Text(run.module, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Who and which routine.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val name = run.profileName.ifBlank { routineTitle(run.routine) }
+                androidx.compose.foundation.layout.Box(
+                    Modifier.size(40.dp).background(scheme.primaryContainer, androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Text(name.trim().take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = scheme.onPrimaryContainer) }
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(routineTitle(run.routine), browser?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // A badge only when the state matters; an ordinary running routine's status line says the rest.
+                when {
+                    !run.computerConnected -> StatusBadge("Offline", BadgeTone.Attention)
+                    run.approval != null -> StatusBadge("Needs you", BadgeTone.Attention)
+                    run.needsAttention -> StatusBadge(run.phaseText(), BadgeTone.Attention)
+                    run.phase == "assessment" || run.phase == "waitingForTurn" -> StatusBadge(run.phaseText(), BadgeTone.Info)
+                    else -> Unit
+                }
+            }
+            // What it is doing right now.
+            val status = run.detail.ifBlank { run.phaseText() }
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(
+                    when {
+                        needsYou -> Icons.Outlined.ErrorOutline
+                        status.contains("video", ignoreCase = true) -> Icons.Outlined.PlayCircle
+                        run.phase == "assessment" -> Icons.Outlined.Quiz
+                        else -> Icons.Outlined.Autorenew
+                    },
+                    contentDescription = null, modifier = Modifier.size(20.dp), tint = if (needsYou) scheme.error else scheme.primary,
+                )
+                Text(status, style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+            if (run.module.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.School, contentDescription = null, modifier = Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
+                Text(run.module, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             run.answers?.assessment?.let { open -> AssessmentProgress(open) }
             run.approval?.let { approval -> ApprovalBlock(run, approval, state.approvals[run.id], state.approvalProblems[run.id], onApprove) }
             run.answers?.learned?.takeIf { it.isNotEmpty() }?.let { learned -> Learned(run.id, learned) }
-            (state.refreshProblems[run.id] ?: refresh?.resultText())?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (run.refreshAllowed && run.computerConnected) {
-                TextButton(onClick = { onRefresh(run.id) }, enabled = refresh?.status != "pending") { Text("Refresh page") }
+            // Refresh page, moved here from the Sagar Mein Yog person cards.
+            val note = state.refreshProblems[run.id] ?: refresh?.resultText()
+            if (run.computerConnected) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(note ?: if (!run.refreshAllowed) "No refresh during an assessment" else "", Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                TextButton(onClick = { onRefresh(run.id) }, enabled = run.refreshAllowed && refresh?.status != "pending") {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(if (refresh?.status == "pending") "Refreshing…" else "Refresh page", Modifier.padding(start = 6.dp))
+                }
             }
         }
     }

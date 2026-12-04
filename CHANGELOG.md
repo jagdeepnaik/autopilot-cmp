@@ -5,6 +5,13 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Phone Live cards, redesigned:** each running routine has one card with who and which routine, what it is doing now,
+  the module, the open assessment, what it needs from you and Refresh page. The Sagar Mein Yog person cards no longer
+  repeat it, the Progress routine screens use the same card, and Live has a clearer icon and its back arrow.
+
+- **Home stays plain:** start times show only on the running screen. Stopping everything there goes back to Home; a
+  run that ends by itself shows its summary.
+
 - **Each browser on its own:** the running screen has a tab for each browser you ticked at Start, and it stays
   whatever happens. Each has Start (with its saved time) or Stop, Start now while it waits, and Update time; none
   touches the others or leaves the screen. The Start list ticks the browsers you used last time.

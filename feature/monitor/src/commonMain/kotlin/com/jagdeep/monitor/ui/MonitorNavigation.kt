@@ -112,7 +112,8 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: A
     if (live != null) entry<RouteMonitor.Live> { LiveScreen(live, background, onBack = navigator::goBack) }
     // The bottom tab still named Activity in the code (saved places keep working) is the Live tab: Live and Activity.
     entry<RouteMonitor.Activity> {
-        if (live != null) LiveHubScreen(live, background)
+        // A back arrow to Home on Android, like Progress and Account.
+        if (live != null) LiveHubScreen(live, background, onBack = if (routinesHere) navigator::goBack else null)
         else com.jagdeep.monitor.kit.EmptyState("Not available", message = "Live activity isn't offered on this device.")
     }
     entry<RouteMonitor.SmyProfile> { route ->

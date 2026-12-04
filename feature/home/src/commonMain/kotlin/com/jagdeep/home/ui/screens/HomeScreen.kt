@@ -121,9 +121,14 @@ fun HomeScreen(
                     trailingContent = { TextButton(onClick = viewModel::dismissStartProblem) { Text("Dismiss") } },
                 )
             }
-            if (state.isActive) {
+            // Start times show only on the running screen (owner request, 5 December 2026); Home just links to it.
+            if (state.isActive || state.scheduled.isNotEmpty()) {
                 ListItem(
-                    headlineContent = { Text(if (state.runs.size > 1) "${state.runs.size} routines are running" else "A routine is running") },
+                    headlineContent = { Text(when {
+                        state.runs.size > 1 -> "${state.runs.size} routines are running"
+                        state.isActive -> "A routine is running"
+                        else -> "A routine is waiting to start"
+                    }) },
                     supportingContent = { Text("Open the running screen for status and actions. Going back here does not stop it.") },
                     trailingContent = { FilledTonalButton(onClick = onOpenRunning) { Text("View running routine") } },
                 )
@@ -141,7 +146,6 @@ fun HomeScreen(
                 onRetryAssessment = viewModel::retryAssessment,
                 onSaveReviewedAnswers = viewModel::saveReviewedAnswers)
             }
-            com.jagdeep.home.ui.components.ScheduledStarts(state.scheduled, viewModel::cancelScheduled)
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             if (state.routines.isEmpty()) {
                 EmptyRoutines(onNewRoutine = { choosingKind = true })
