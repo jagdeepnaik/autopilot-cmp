@@ -157,7 +157,8 @@
 
   // Looping or silent autoplaying videos are decoration, and a live stream never ends.
   function isWorthWatching(video) {
-    if (video.loop || (video.muted && video.autoplay) || video.duration === Infinity) return false;
+    // A course video the course script had to mute (Chrome refused sound) is still worth watching.
+    if (video.loop || (video.muted && video.autoplay && !window.__courseAutomation?.mutedHere?.(video)) || video.duration === Infinity) return false;
     const box = video.getBoundingClientRect();
     if (box.width <= 0 || box.height <= 0) return false;
     const style = getComputedStyle(video);

@@ -1670,7 +1670,7 @@ class PageController(
             runLog.event(RunLogSource.Routine, "recovery.reloadRequested", mapOf("request" to step.request, "reload" to step.reload,
                 "stalledMs" to step.stalledMillis, "sinceSnapshotMs" to at - lastCourseInventoryAt, "actionKind" to runner.action?.kind,
                 "actionRequest" to runner.action?.request, "snapshotSeen" to (lastCourseSnapshot != null)) + bridgeData(), RunLogLevel.Warn)
-            live.log(LiveSource.Routine) { "No progress for ${step.stalledMillis / 1000} seconds: reloading the course tab (${step.reload} of ${CourseStallRecovery.MAX_RELOADS})" }
+            live.log(LiveSource.Routine) { "No progress for ${step.stalledMillis / 1000} seconds: reloading the course tab (reload ${step.reload})" }
             updateDetail("No progress for ${step.stalledMillis / 60_000} min. Reloading the page.")
             publish()
         } else onRecoveryStep(step)
@@ -1686,7 +1686,7 @@ class PageController(
             }
             is CourseStallRecovery.Step.GaveUp -> {
                 runLog.event(RunLogSource.Routine, "recovery.gaveUp", mapOf("reason" to step.reason), RunLogLevel.Warn)
-                live.log(LiveSource.Routine) { "Automatic recovery stopped (${step.reason}); the stall alert follows if nothing changes" }
+                live.log(LiveSource.Routine) { "The reload didn't help (${step.reason}); reloading again after another stall period" }
                 publish()
             }
         }

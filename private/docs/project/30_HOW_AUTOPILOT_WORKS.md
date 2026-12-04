@@ -429,7 +429,7 @@ Both course routines run in `PageController` like Scroll and click, but the exte
       (`CourseAutomationSession.refreshRefusal`), within a minute of the last one, or while the browser is
       disconnected.
     - Otherwise `CourseStallRecovery.requestRefresh` asks the extension to reload the course tab, the same way
-      automatic recovery does, without using up its reloads. The extension's `smyPageReloaded` reply answers the
+      automatic recovery does, without counting as one of its reloads. The extension's `smyPageReloaded` reply answers the
       command; no reply within 25 seconds is reported as refused.
     - **Phones:** `LiveMonitor` keeps `runs` and the latest `commands`. Each SMY user card shows its run with
       **Refresh page**, and the Live screen lists every running routine. `LiveAlerts` notifies once per run and phase
@@ -476,9 +476,9 @@ A run can stop moving for reasons outside the app: an action's reply got lost, t
 2. **Never in an assessment.** A module assessment's test or result page is never reloaded, and neither is a page with a pending assessment, quiz or certificate action (`CourseAutomationSession.recoveryBlocker`), so nothing is answered or submitted twice. There the five-minute stall alert stays the only response. A stuck chapter quiz may be reloaded (`quizFlow`): the quiz is opened again and answered from the bank.
 3. **Reloading.** The app publishes `courseAutomation.reloadPageRequest` (a timestamp). The worker reloads only the run's own course tab, in front or in the background (1.17.0); another sagarmeinyog.com tab is left alone. It replies `smyPageReloaded` with success or a reason (`noTab`, `inactiveTab`, `reloadFailed`). A worker that restarts ignores a request older than 15 seconds, so a reload is never replayed.
 4. **Carrying on.** The reloaded page is a new document, so the old document's pending action and blocks are dropped (`pageReloaded`), and the next snapshot is read as a fresh page: the run continues from the step it shows. The extension only acts on an action addressed to the document showing, so no click from before the reload repeats.
-5. **Bounded.** One reload per stall. If the page doesn't come back and move within 60 seconds, recovery stops for that stall and the five-minute alert follows as before. A run reloads at most 5 times in all.
+5. **Keeps trying.** One reload per stall, with no limit for the run (owner decision, 4 December 2026: carrying on matters most, and the alert's sound only tells you). If the page doesn't come back and move within 60 seconds, that try stops, the five-minute alert rings as before, and the next reload follows after another 5 minutes without progress. (Until then a run reloaded at most 5 times.)
 
-Each step is in the run log: `recovery.reloadRequested` (how long it stalled, time since the last snapshot, the pending action), `recovery.reloaded` or `recovery.reloadRefused` (with the reason), `recovery.pageFound`, `recovery.recovered`, and `recovery.gaveUp` (`stillStalled`, `pageNotFound`, `noReloadReply`, `reloadRefused:<reason>` or `reloadLimit`).
+Each step is in the run log: `recovery.reloadRequested` (how long it stalled, time since the last snapshot, the pending action), `recovery.reloaded` or `recovery.reloadRefused` (with the reason), `recovery.pageFound`, `recovery.recovered`, and `recovery.gaveUp` (`stillStalled`, `pageNotFound`, `noReloadReply` or `reloadRefused:<reason>`), each followed by a new try after another stall period.
 
 **The course tab in the background** (owner decision, 3 December 2026). Only answering a quiz or assessment needs the
 course tab in front; the extension brings it there itself after a 5-second notice, and everything else runs behind
@@ -752,7 +752,7 @@ The app decides; `course-automation.js` carries out one `play` action at a time:
 - **"Playing" but its time doesn't move for 20 seconds** (a stalled stream or player): the app sends `play` with `restart`, and the page pauses the video and plays it again, at most once a minute per video. If that doesn't help, the stall recovery reloads the page.
 - **A replaced player:** each tick reads the page again and gives elements new ids, so a play request for an element that's gone fails and is retried on the new one.
 - **Videos in another site's frame** are seen (state only) and `play()` is tried there.
-- **Muting is never used.** Chrome would allow muted autoplay, but whether a muted video counts for the course is the owner's decision, so the app reports the refusal instead.
+- **Muted only when Chrome refuses sound** (Page Helper 1.19.1, owner decision, 4 December 2026: carrying on matters most). A reload forgets your click on the page, and Chrome then refuses `play()` with sound (`notAllowed`), so after a phone refresh or a stall reload the video used to stay paused. Now the page tries once more and then plays the video muted, which Chrome always allows. A video muted this way still counts as the course video (not a muted background loop). Sagar Mein Yog still never uses Chrome's debugger to click (owner decision, 2 December 2026). Until 1.19.1 muting was never used.
 
 ### Chrome's autoplay rules
 

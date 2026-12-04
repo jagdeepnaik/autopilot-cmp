@@ -1,6 +1,7 @@
 package com.jagdeep.home.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -241,8 +242,13 @@ private fun QuizLog(entries: List<QuizLogEntry>) {
     RunSection("Quizzes and assessments")
     if (entries.isEmpty()) Text("Nothing yet. Each question, the answer chosen, the site's verdict and what was learned show here.",
         Modifier.padding(horizontal=16.dp), style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
-    Column(Modifier.padding(horizontal=16.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        entries.take(15).forEach { entry ->
+    // A fixed-height box that scrolls on its own, so a long run never pushes the rest of the screen down
+    // (owner request, 4 December 2026). The newest line is at the top.
+    if (entries.isNotEmpty()) Column(Modifier.padding(horizontal=16.dp).fillMaxWidth().height(QUIZ_LOG_HEIGHT)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
+        .verticalScroll(rememberScrollState()).padding(8.dp)
+        .semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        entries.forEach { entry ->
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text(clockTime(entry.atMillis), Modifier.widthIn(min=64.dp), style=MaterialTheme.typography.bodySmall,
                     color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -252,6 +258,8 @@ private fun QuizLog(entries: List<QuizLogEntry>) {
         }
     }
 }
+
+private val QUIZ_LOG_HEIGHT = 200.dp
 
 private fun clockTime(millis: Long): String {
     val time = kotlin.time.Instant.fromEpochMilliseconds(millis).toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()).time

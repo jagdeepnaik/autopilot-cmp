@@ -4,9 +4,10 @@ package com.jagdeep.home.domain
  * Does what the user did by hand when a Sagar Mein Yog run stopped moving: reload the course tab once,
  * wait for the new page, and carry on from the step it shows.
  *
- * Bounded: one reload per stall. If the new page also makes no progress, it gives up and the normal
- * five-minute stall alert takes over; a run reloads at most [maxReloads] times in all. A wait for the
- * user, a timed wait or an assessment ([CourseAutomationSession.recoveryBlocker]) is never a stall.
+ * One reload per stall, with no limit for the run (owner decision, 4 December 2026: carrying on matters most; the
+ * stall alert's sound only tells the user). If the new page also makes no progress, this try stops, the stall alert
+ * rings as usual, and the next reload follows after another [stallMillis] without progress. A wait for the user, a
+ * timed wait or an assessment ([CourseAutomationSession.recoveryBlocker]) is never a stall.
  *
  * Progress is any change in what the page reports ([CourseSnapshot.progressMarker]). The first page
  * after a reload only shows the page was found again; the next change shows the run is moving.
@@ -14,7 +15,6 @@ package com.jagdeep.home.domain
 internal class CourseStallRecovery(
     private val stallMillis: Long = STALL_MILLIS,
     private val reloadTimeoutMillis: Long = RELOAD_TIMEOUT_MILLIS,
-    private val maxReloads: Int = MAX_RELOADS,
 ) {
     sealed interface Step {
         data object None : Step
@@ -28,7 +28,7 @@ internal class CourseStallRecovery(
         /** The page moved again after a reload. */
         data class Recovered(val afterMillis: Long) : Step
 
-        /** Recovery stopped for this stall; the stall alert takes over. [reason] is a short code. */
+        /** This reload didn't help; the next comes after another stall period. [reason] is a short code. */
         data class GaveUp(val reason: String) : Step
     }
 
@@ -41,13 +41,11 @@ internal class CourseStallRecovery(
     private var progressAt: Long? = null
     private var reloadAt: Long? = null
     private var pageFound = false
-    private var exhausted = false
     private var lastRequest = 0L
 
     /** Something on the page changed. */
     fun progressed(now: Long): Step {
         progressAt = now
-        exhausted = false
         val since = reloadAt ?: return Step.None
         if (pendingRequest != 0L) return Step.None // Still the old page, before the reload.
         if (!pageFound) {
@@ -72,15 +70,14 @@ internal class CourseStallRecovery(
         }
         reloadedAt?.let { since ->
             if (now - since < reloadTimeoutMillis) return Step.None
-            // The reload was sent, but the page didn't come back or didn't move: stop here.
-            return giveUp(if (pendingRequest != 0L) "noReloadReply" else if (pageFound) "stillStalled" else "pageNotFound")
+            // The reload was sent, but the page didn't come back or didn't move: try again after another stall period.
+            return giveUp(if (pendingRequest != 0L) "noReloadReply" else if (pageFound) "stillStalled" else "pageNotFound", now)
         }
         if (blocked) {
             progressAt = now
             return Step.None
         }
-        if (exhausted || now - lastProgress < stallMillis) return Step.None
-        if (reloads >= maxReloads) return giveUp("reloadLimit")
+        if (now - lastProgress < stallMillis) return Step.None
         reloads++
         lastRequest = maxOf(now, lastRequest + 1)
         pendingRequest = lastRequest
@@ -90,7 +87,7 @@ internal class CourseStallRecovery(
     }
 
     /**
-     * A reload asked from a phone (owner request, 4 December 2026). It doesn't count towards [maxReloads]; the caller
+     * A reload asked from a phone (owner request, 4 December 2026). It isn't counted in [reloads]; the caller
      * has already checked the run isn't in an assessment. The answer comes back through [acknowledged].
      */
     fun requestRefresh(now: Long): Long {
@@ -98,7 +95,6 @@ internal class CourseStallRecovery(
         pendingRequest = lastRequest
         reloadAt = now
         pageFound = false
-        exhausted = false
         return lastRequest
     }
 
@@ -106,16 +102,16 @@ internal class CourseStallRecovery(
     fun acknowledged(request: Long, success: Boolean, problem: String?, now: Long): Step {
         if (request == 0L || request != pendingRequest) return Step.None
         pendingRequest = 0
-        if (!success) return giveUp("reloadRefused:${problem ?: "unknown"}")
+        if (!success) return giveUp("reloadRefused:${problem ?: "unknown"}", now)
         reloadAt = now
         return Step.None
     }
 
-    private fun giveUp(reason: String): Step {
+    private fun giveUp(reason: String, now: Long): Step {
         pendingRequest = 0
         reloadAt = null
         pageFound = false
-        exhausted = true
+        progressAt = now // The next try waits a whole stall period again.
         return Step.GaveUp(reason)
     }
 
@@ -125,7 +121,5 @@ internal class CourseStallRecovery(
 
         /** How long a reload may take to bring the page back and moving. */
         const val RELOAD_TIMEOUT_MILLIS = 60_000L
-
-        const val MAX_RELOADS = 5
     }
 }

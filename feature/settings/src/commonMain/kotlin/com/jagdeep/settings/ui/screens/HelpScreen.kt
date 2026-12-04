@@ -88,7 +88,8 @@ fun HelpScreen(
 
             Title("Browsers")
             Para("Each Chrome profile with AutoPilot Page Helper is one browser. Use a profile per course user to run " +
-                "routines side by side; only one answers an assessment at a time.")
+                "routines side by side; only one answers an assessment at a time. The full guide is under " +
+                "\"Several routines at once: tutorial\" below.")
             if (knownBrowsers.isEmpty()) Note("None yet. A browser appears here once its Page Helper (1.19.0 or later) connects.")
             knownBrowsers.forEach { browser -> BrowserRow(browser, onRenameBrowser) }
 
@@ -141,6 +142,79 @@ fun HelpScreen(
             Topic("OLP and MarineSamraj", "Select the routine's tab, then start it. After that it can stay in the background.")
             Topic("Scroll and click", "Scrolling, videos and button-text steps run in the background.",
                 "A click at a picked screen spot needs the page in front: a notice says it comes to the front in 5 seconds, then it does.")
+
+            // A full guide to running routines in several browsers at once (owner request, 4 December 2026).
+            Title("Several routines at once: tutorial")
+            Para("AutoPilot can run browser routines side by side, one in each Chrome profile, each signed in as a " +
+                "different course user. Up to five run at once.")
+
+            Topic("1. Set up a profile for each user (once)")
+            Steps(
+                "In Chrome, click the profile picture at the top right, then Add. Make one profile per course user.",
+                "In each profile, load AutoPilot Page Helper: Show extension folder above, then chrome://extensions, " +
+                    "Developer mode, Load unpacked.",
+                "In each profile, sign in to the course site as that user and leave its dashboard open.",
+                "Come back here: each profile appears under Browsers above as Browser 1, Browser 2… Rename them, for " +
+                    "example after the user, so you know which is which.",
+            )
+            Note("Use profiles of one Chrome (or Edge). Separate copies of Chrome started another way aren't supported. " +
+                "Keep each profile's course window open; it can stay behind other windows.")
+
+            Topic("2. Start routines")
+            Steps(
+                "Select a routine on Home and press Start.",
+                "With more than one browser connected, AutoPilot asks where: Start here runs it in that browser; " +
+                    "Start in all free browsers runs it in every free one at once.",
+                "To add another while routines run, go to Home and press Choose browser on \"Start … in another browser\".",
+                "With only one browser connected, Start works exactly as before, with no question.",
+            )
+
+            Topic("3. Watch and control them")
+            Steps(
+                "Running routine shows a Runs list: browser, course user, what it is doing, and its place for an assessment.",
+                "A run that needs you is in red at the top. Press Show to see its details, answers and approvals below.",
+                "Stop on a row stops only that run. Stop all, the hot key or the floating Stop button stop every run.",
+                "Each run's quiz and assessment log, module progress and alerts are its own.",
+            )
+
+            Topic("What can run together",
+                "Yes: up to five browser routines at once, one per profile, in any mix.",
+                "• Sagar Mein Yog in Browser 1 and Sagar Mein Yog in Browser 2 (different users).",
+                "• Sagar Mein Yog with DGS e-learning, OLP or MarineSamraj in other profiles.",
+                "• DGS, OLP and MarineSamraj side by side.",
+                "No: two routines in the same profile.",
+                "No: click routines (mouse and keyboard) or Scroll and click together with anything else. They run alone, " +
+                    "because they use the real mouse and screen.",
+                "Avoid: the same course user in two profiles. The course site may sign one of them out.",
+                "DGS e-learning needs Chrome or Edge profiles.")
+
+            Topic("What happens by itself",
+                "Assessments take turns: one Sagar Mein Yog browser at a time answers a graded assessment, with its tab " +
+                    "brought to the front after a 5-second notice.",
+                "That browser keeps its turn until the assessment is done and its certificates are saved; then the next " +
+                    "one in line goes, first come first served.",
+                "A browser waiting for its turn never takes focus. It carries on with other modules' videos and answers " +
+                    "chapter quizzes in the background, and waits only when assessments are all that's left.",
+                "An answer one browser saves is used at once by the others.",
+                "A stalled run is reloaded once by itself. After five minutes without progress it rings, shows a warning " +
+                    "and sends a notification naming its browser.",
+                "DGS, OLP and MarineSamraj leave their assessments to you, so they never wait for a turn.")
+
+            Topic("Your phone",
+                "Open AutoPilot on the phone, signed in to the same AMC account.",
+                "Each user card in SMY progress shows that user's running routine with Refresh page. The Live screen lists " +
+                    "every routine running.",
+                "Refresh page reloads only that routine's course tab. The computer refuses it during an assessment and says why.",
+                "Turn on \"Answer and monitor remotely\" in a Sagar Mein Yog routine to answer unknown assessment " +
+                    "questions from the phone.",
+                "The phone tells you when a routine needs you, stops moving or fails, while AutoPilot is open on it.")
+
+            Topic("If something's wrong",
+                "A browser is missing from the list: reload Page Helper in that profile and check it shows 1.19.0 or later.",
+                "\"Every connected browser already runs a routine\": stop one, or open another profile.",
+                "\"The running routine was started without choosing a browser\": stop it, then start each routine from " +
+                    "the Start dialog.",
+                "A browser shows \"Waiting for the assessment turn\": another browser is answering. It goes next by itself.")
 
             Title("Troubleshooting")
             Topic("Not connected", "Check AutoPilot is open, the extension is turned on, and press reload on it.")

@@ -267,12 +267,14 @@ internal class AppServices private constructor() {
         }
         // Launched last: every service it reads exists by now.
         scope.launch {
-            combine(preferences.data, controller.state, page.state) { prefs, run, chrome ->
+            // Every browser's run counts, not only the first (owner report, 4 December 2026): the first run can
+            // finish while another browser's still goes.
+            combine(preferences.data, controller.state, page.state, browserRuns.others) { prefs, run, chrome, others ->
                 shouldKeepDisplayAwake(
                     routineEnabled = prefs.keepDisplayOn,
                     appEnabled = prefs.keepDisplayOnWhileAppOpen,
                     routineActive = run != RunState.Idle,
-                    pageHelperActive = chrome.activity != null,
+                    pageHelperActive = chrome.activity != null || others.isNotEmpty(),
                 )
             }.distinctUntilChanged().collect { awake ->
                 liveLog.log(LiveSource.App) { if (awake) "Keeping the display on" else "Display may sleep again" }

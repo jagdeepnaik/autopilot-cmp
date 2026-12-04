@@ -5,6 +5,20 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Videos start again after a refresh:** Chrome forgets your click on the course page when it reloads, and then won't
+  start a video with sound, so after a refresh from the phone or a stall recovery the video stayed paused and
+  AutoPilot kept trying. Page Helper 1.19.1 now plays it muted when Chrome refuses sound, which Chrome always allows,
+  and the routine carries on. Reload Page Helper in every profile.
+- **Stall recovery keeps trying:** a stopped Sagar Mein Yog page is no longer reloaded at most five times a run. Each
+  stall gets a reload, and if one doesn't help, the next follows after another five minutes without progress. The
+  stall alert still rings to tell you. Assessments are still never reloaded.
+- **The display stays on for every browser's routine:** with **Keep the display on while running**, a routine
+  still running in another browser now keeps the display on after the first browser's routine ends.
+- **Quizzes and assessments box keeps its size:** on the running screen it's a fixed-height box that scrolls inside,
+  newest at the top, instead of growing and pushing the rest of the screen down.
+- **Help has a tutorial for several routines at once:** setting up a Chrome profile for each user, starting and
+  watching routines, what can and can't run together, what happens by itself, the phone, and what to do if something's
+  wrong.
 - **Every browser's routine is watched for stalls:** a routine in any browser that makes no progress for five minutes
   now shows its own warning, rings and sends a notification naming its browser, and the phones show it as stopped.
 - **Answers are shared between browsers at once:** an answer one browser's routine saves (learned from a quiz, given on

@@ -30,6 +30,17 @@
   let elements = new Map();
   const practiceChoices = new Map();
   const originalSpeeds = new Map();
+  // Once more, then muted if Chrome still wants a click on the page first. A video muted here is still the course
+  // video, not a muted background loop.
+  const mutedHere = new WeakSet();
+  instance.mutedHere = (video) => mutedHere.has(video); // content.js shares this page's extension scope.
+  const decorative = (video) => video.loop || (video.muted && video.autoplay && !mutedHere.has(video)) || video.duration === Infinity;
+  async function playAgain(video) {
+    try { await video.play(); return null; } catch (error) { if (playProblem(error) !== 'notAllowed') return playProblem(error); }
+    mutedHere.add(video);
+    video.muted = true;
+    try { await video.play(); return null; } catch (error) { return playProblem(error); }
+  }
   function restoreSpeeds() {
     for (const [video, speed] of originalSpeeds) {
       try { if (video.isConnected) video.playbackRate = speed; } catch {}
@@ -39,7 +50,7 @@
   function applySpeed(speed) {
     if (![1, 1.5, 2].includes(speed)) speed = 1;
     for (const video of elements.values()) {
-      if (video.tagName !== 'VIDEO' || !video.isConnected || video.loop || (video.muted && video.autoplay) || video.duration === Infinity) continue;
+      if (video.tagName !== 'VIDEO' || !video.isConnected || decorative(video)) continue;
       try {
         if (!originalSpeeds.has(video)) originalSpeeds.set(video, video.playbackRate);
         if (video.playbackRate !== speed) video.playbackRate = speed;
@@ -303,7 +314,7 @@
           visible: visible(node), enabled: !node.matches(':disabled') && !node.closest('[inert],[aria-disabled="true"]') && getComputedStyle(node).pointerEvents !== 'none',
           expanded: node.hasAttribute('aria-expanded') ? node.getAttribute('aria-expanded') === 'true' : null,
           svg: !!node.querySelector('svg'), courseTitle: courseTitle(node),
-          ...(tag === 'video' ? { paused: node.paused, ended: node.ended, mediaPosition: Number.isFinite(node.currentTime) ? node.currentTime : null, decorative: node.loop || (node.muted && node.autoplay) || node.duration === Infinity,
+          ...(tag === 'video' ? { paused: node.paused, ended: node.ended, mediaPosition: Number.isFinite(node.currentTime) ? node.currentTime : null, decorative: decorative(node),
             // Player state only, for the app's run log (why a video doesn't play): never its address or captions.
             readyState: node.readyState, networkState: node.networkState, errorCode: node.error ? node.error.code : null,
             duration: Number.isFinite(node.duration) ? Math.round(node.duration * 10) / 10 : null, muted: node.muted,
@@ -348,6 +359,15 @@
           success = !node.paused;
           if (!success) problem = 'pausedAgain';
         } catch (error) { problem = playProblem(error); }
+        // Chrome plays sound only after a click on the page, and a reload forgets that click, so after a refresh the
+        // video never started again (owner report, 4 December 2026). Chrome always allows a muted video, so play it
+        // muted. (Sagar Mein Yog never uses Chrome's debugger to click: owner decision, 2 December 2026.)
+        if (problem === 'notAllowed') {
+          problem = node.paused ? await playAgain(node) : null;
+          await sleep(150);
+          success = !node.paused;
+          if (!success && !problem) problem = 'pausedAgain';
+        }
         if (success) problem = null;
       } else if ((action.kind === 'click' && !/quiz|assessment|exam|submit|delete|purchase/i.test(label(node))) || progressActionAllowed(action, node) || assessmentActionAllowed(action, node)) {
         node.scrollIntoView({ block: 'center' });
