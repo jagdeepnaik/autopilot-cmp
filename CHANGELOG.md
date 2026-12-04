@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-04
+
 - **Answers come from AMC first:** every routine syncs its answers with AMC before it starts (at most half a minute;
   offline, it carries on with this computer's answers), every two minutes while a routine runs, and passes new answers
   to running routines at once. AMC's answer always replaces the local one once your correction has reached AMC.
