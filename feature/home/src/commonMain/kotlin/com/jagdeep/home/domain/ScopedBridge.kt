@@ -58,14 +58,31 @@ class ScopedBridge(
         scope.launch { combine(bound, link.connected, link.browsers) { id, _, _ -> connectedNow(id) }.collect { mutableConnected.value = it } }
     }
 
+    /** Set by [bindToFirstPage]: the next browser whose page answers becomes this run's browser. */
+    private var bindOnFirstPage = false
+    /** What this run published last, so a browser bound mid-run gets it at once. */
+    private var lastState: String? = null
+
     override val incoming: Flow<String> = link.incoming.filter { raw ->
         val from = browserOf(raw)
+        if (bound.value == null && bindOnFirstPage && from != null && !isVersionOnly(raw) && !claims.ownedByOther(from, this)) {
+            bindOnFirstPage = false
+            if (bind(from)) lastState?.let { link.publishTo(from, it) }
+        }
         val id = bound.value
         if (id != null) from == id else from == null || !claims.ownedByOther(from, this)
     }
 
+    /**
+     * A run started without choosing a browser takes the first browser whose page answers it (owner report,
+     * 4 December 2026: with Sagar Mein Yog open in two Chrome profiles, both pages drove one run and neither moved).
+     * The other browsers then stay idle until a run is started in them.
+     */
+    fun bindToFirstPage() { if (bound.value == null) bindOnFirstPage = true }
+
     /** Binds this run to [id] (null: unbound). False when another run has that browser. */
     fun bind(id: String?): Boolean {
+        if (id == null) bindOnFirstPage = false
         val previous = bound.value
         if (id == previous) return true
         if (id != null && !claims.claim(id, this)) return false
@@ -81,6 +98,7 @@ class ScopedBridge(
     }
 
     override fun publish(stateJson: String) {
+        lastState = stateJson
         val id = bound.value
         if (id == null) link.publish(stateJson) else link.publishTo(id, stateJson)
     }
@@ -96,6 +114,11 @@ class ScopedBridge(
         /** What a browser without a run is told: nothing to do. */
         const val IDLE = """{"enabled":false}"""
         private val BROWSER = Regex(""""browser"\s*:\s*"([A-Za-z0-9-]{8,64})"""")
+
+        private val VERSION_ONLY = Regex("""^\s*\{\s*"type"\s*:\s*"extensionVersion"""")
+
+        /** A Page Helper's hello, sent by every browser whatever page it shows. */
+        fun isVersionOnly(raw: String) = VERSION_ONLY.containsMatchIn(raw)
 
         /** The browser named in an event (extension 1.19.0+ adds it last), or null. */
         fun browserOf(raw: String): String? = BROWSER.findAll(raw).lastOrNull()?.groupValues?.get(1)

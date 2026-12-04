@@ -30,7 +30,7 @@ internal const val FIREFOX_EXTENSION_FOLDER = "firefox"
 
 /**
  * Firefox's manifest from Chrome's (1.17.0): Firefox has no extension service workers, so it gets
- * `background.scripts`; it needs an add-on id; it doesn't know `key` or the DGS-only `debugger`. Chrome keeps its own
+ * `background.scripts`; it needs an add-on id; it doesn't know `key`, the DGS-only `debugger` or the OLP pop-up setting (`contentSettings`). Chrome keeps its own
  * manifest without these, because it warns about `background.scripts` in Manifest V3.
  */
 internal fun firefoxManifest(chrome: String): String {
@@ -40,7 +40,7 @@ internal fun firefoxManifest(chrome: String): String {
         source.forEach { (name, value) ->
             when (name) {
                 "key" -> Unit
-                "permissions" -> put(name, JsonArray(value.jsonArray.filter { it.jsonPrimitive.content != "debugger" }))
+                "permissions" -> put(name, JsonArray(value.jsonArray.filter { it.jsonPrimitive.content !in setOf("debugger", "contentSettings") }))
                 "background" -> put(name, buildJsonObject { put("scripts", JsonArray(BROWSER_EXTENSION_BACKGROUND.map(::JsonPrimitive))) })
                 else -> put(name, value)
             }

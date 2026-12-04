@@ -5,6 +5,15 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Two Chrome profiles no longer fight over one run:** a routine started without choosing a browser now uses the
+  first browser whose course page answers, and the other profile waits until you start a run there. Before, both
+  pages drove the same run and neither moved on.
+- **OLP stays on its course:** it waits for a course page to finish loading instead of searching again (it went back
+  and forth between search and the course), opens a chapter by its own button, doesn't open the same chapter again
+  while it loads, and ignores parts of the page that aren't the chapter player. Chapters open again: OLP opens each one in a
+  pop-up window, which Chrome blocked; pop-ups are now allowed for the OLP site only, and the run follows that window.
+  It never opens the assessment row. Chrome extension 1.19.3.
+
 ## [1.20.1] - 2026-12-04
 
 - **Switching accounts on the phone no longer closes the app:** switching between a reviewer and an ordinary account

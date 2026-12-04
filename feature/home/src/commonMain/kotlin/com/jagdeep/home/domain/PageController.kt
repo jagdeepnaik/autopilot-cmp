@@ -770,7 +770,7 @@ class PageController(
                 val bankFile = com.jagdeep.persistence.qa.QuestionAnswerBankNames.current(routine.answerBank)
                 activeAnswerBankStore = answerBankStore.forName(bankFile)
                 activeBankName = bankFile
-                val runner = OceanTGSession("${newId()}:${now()}", routine.answerPracticeQuestions, routine.courseCodes)
+                val runner = OceanTGSession("${newId()}:${now()}", routine.answerPracticeQuestions, routine.courseCodes, now)
                 runner.onAnswerLookup = { question, found -> logLookup(question, found, null) }
                 oceanTG = runner
                 launchActivity(PageActivity.Ocean(routine.copy(answerBank = bankFile), runner.progress), scrolling = false) {

@@ -63,7 +63,9 @@ class BrowserRuns(
         if (browser == null) {
             if (primary.isActive || extras.value.isNotEmpty()) return CHOOSE_BROWSER
             primaryBridge.bind(null)
-            return primary.start(routine)
+            val refusal = primary.start(routine)
+            if (refusal == null) primaryBridge.bindToFirstPage()
+            return refusal
         }
         if (busy(browser)) return "That browser already runs a routine."
         if (!primary.isActive) {

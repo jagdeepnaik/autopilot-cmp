@@ -114,9 +114,9 @@ class BrowserExtensionTest {
     }
 
     @Test
-    fun `extension permissions stay limited to alarms, the DGS debugger, the bring-to-front notice and re-attaching the course script, and storage for the browser id`() {
+    fun `extension permissions stay limited to alarms, OLP pop-ups, the DGS debugger, the bring-to-front notice and re-attaching the course script, and storage for the browser id`() {
         val manifest = kotlinx.serialization.json.Json.parseToJsonElement(bundled("manifest.json")) as kotlinx.serialization.json.JsonObject
-        assertEquals("[\"alarms\",\"debugger\",\"notifications\",\"scripting\",\"storage\"]", manifest["permissions"].toString())
+        assertEquals("[\"alarms\",\"contentSettings\",\"debugger\",\"notifications\",\"scripting\",\"storage\"]", manifest["permissions"].toString())
         // No "tabs" permission: the course tab is found through the Sagar Mein Yog host permission.
         assertEquals("[\"http://127.0.0.1:47613/*\",\"https://sagarmeinyog.com/*\"]", manifest["host_permissions"].toString())
         // Injection is only ever into Sagar Mein Yog tabs, which the host permissions already cover.
@@ -144,7 +144,7 @@ class BrowserExtensionTest {
             firefox["background"].toString(), "Firefox loads background.js first, then the rest")
         assertTrue("page-helper@autopilot.local" in firefox["browser_specific_settings"].toString())
         assertNull(firefox["key"])
-        assertEquals("[\"alarms\",\"notifications\",\"scripting\",\"storage\"]", firefox["permissions"].toString(), "Firefox has no debugger")
+        assertEquals("[\"alarms\",\"notifications\",\"scripting\",\"storage\"]", firefox["permissions"].toString(), "Firefox has no debugger or content settings")
         assertEquals(manifest["version"], firefox["version"])
         assertTrue("if (typeof importScripts === \"function\")" in bundled("background.js"))
         listOf("16", "32", "48", "128").forEach { size -> assertTrue("icon-$size.png" in BROWSER_EXTENSION_FILES, size) }

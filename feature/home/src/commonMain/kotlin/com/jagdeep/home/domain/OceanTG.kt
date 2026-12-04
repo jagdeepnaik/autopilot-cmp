@@ -54,6 +54,8 @@ internal data class OceanReading(
     val media: String = "none",
     val finished: Boolean = false,
     val practice: OceanPracticeQuestion? = null,
+    /** Whether a chapter player's "Next page" is on this page; null from an older helper (then any frame counts). */
+    val hasNext: Boolean? = null,
 )
 
 @Serializable
@@ -68,13 +70,22 @@ internal data class OceanCommand(val session: String, val action: OceanAction? =
 data class OceanProgress(val detail: String = "Waiting for Ocean Learning Platform", val chapter: String? = null, val slide: Int? = null, val slideCount: Int? = null, val completed: Boolean = false)
 
 /** Makes decisions only from the semantic reading sent by the page helper. */
-internal class OceanTGSession(val session: String, private val answerPracticeQuestions: Boolean, private val courseCodes: List<String>) {
+internal class OceanTGSession(
+    val session: String,
+    private val answerPracticeQuestions: Boolean,
+    private val courseCodes: List<String>,
+    private val now: () -> Long = { 0L },
+) {
     private var request = 0L
     private var pending: OceanAction? = null
     private var answers: CourseAnswerBank? = null
     private var profile: com.jagdeep.persistence.room.learning.LearningAccount? = null
     private var currentCode: String? = null
     private var currentCourse: String = ""
+    /** When a chapter player last reported; the course page underneath it is then left alone. */
+    private var playerSeenAt: Long? = null
+    /** The chapter last opened and when, so a slow player isn't opened again and again. */
+    private var opened: Pair<String, Long>? = null
     private val savedRecordKeys = mutableSetOf<String>()
     internal val pendingRecords = linkedMapOf<String, OceanCompletion>()
     var progress = OceanProgress(); private set
@@ -96,6 +107,7 @@ internal class OceanTGSession(val session: String, private val answerPracticeQue
         if (reading.session != session) return
         val practice = reading.practice
         if (practice != null) {
+            playerSeenAt = now()
             val question = CourseQuestion(practice.text, practice.text, practice.options.map { CourseOption(it.id, it.text) })
             val answer = (answers?.answer(reading.chapterTitle.orEmpty(), question) ?: answers?.answerAny(question))
                 .also { onAnswerLookup?.invoke(question, it != null) }
@@ -103,6 +115,9 @@ internal class OceanTGSession(val session: String, private val answerPracticeQue
             if (answer != null && answer.id != practice.options.firstOrNull { it.selected }?.id && answerPracticeQuestions) issue(reading, "answerPractice", answer.id)
             return
         }
+        // A frame that is neither a course page nor a chapter player (an embedded widget, a player still loading) says
+        // nothing about the run: acting on it sent "Next" to the wrong frame (owner report, 4 December 2026).
+        if (!reading.top && reading.hasNext == false && reading.media != "playing" && !reading.finished) return
         if (reading.top) {
             configureProfile(reading.profileName, emptySet())
             val currentCode = courseCodes.firstOrNull { it == reading.courseCode }
@@ -112,6 +127,16 @@ internal class OceanTGSession(val session: String, private val answerPracticeQue
                 progress = if (found == null) OceanProgress("No OLP activity was found for code $expected.") else OceanProgress("Opening OLP course $expected")
                 if (found != null) issue(reading, "openCourse", found.title)
                 return
+            }
+            if (reading.path.startsWith("/OLP/elearning/details/")) {
+                // The course number and chapters appear a moment after the page opens. Searching again before then
+                // left the course and looped between search and course (owner report, 4 December 2026).
+                if (reading.courseCode == null || reading.chapters.isEmpty()) {
+                    progress = OceanProgress("Waiting for the course page to load")
+                    return
+                }
+                // A chapter player is open over this page: it leads until it stops reporting.
+                if (playerSeenAt?.let { now() - it < PLAYER_QUIET_MILLIS } == true) return
             }
             if (currentCode == null && courseCodes.isNotEmpty()) {
                 val expected = courseCodes.firstOrNull { it !in completedCodes } ?: return
@@ -123,7 +148,7 @@ internal class OceanTGSession(val session: String, private val answerPracticeQue
             currentCourse = reading.courseTitle
             reading.chapters.filter { it.title.trim().lowercase() != "assessment" && it.status.contains("completed", true) }.forEach { saveChapter(it.title) }
             val next = reading.chapters.firstOrNull { chapter ->
-                chapter.title.trim().lowercase() != "assessment" &&
+                chapter.title.isNotBlank() && chapter.title.trim().lowercase() != "assessment" &&
                     !chapter.status.contains("completed", true) &&
                     "olp:${currentCode}:chapter:${CourseAnswerBank.normalize(chapter.title)}" !in savedRecordKeys
             }
@@ -132,10 +157,15 @@ internal class OceanTGSession(val session: String, private val answerPracticeQue
                 val nextCode = courseCodes.firstOrNull { it !in completedCodes }
                 progress = if (nextCode == null) OceanProgress("Chapters done. Start the assessments yourself.", completed = true) else OceanProgress("Searching OLP for course code $nextCode")
                 if (nextCode != null) issue(reading, "searchCourse", nextCode)
-            } else progress = OceanProgress("Opening ${next.title}", next.title)
-            if (next != null) issue(reading, "openChapter", next.id)
+                return
+            }
+            progress = OceanProgress("Opening ${next.title}", next.title)
+            val last = opened
+            if (last != null && last.first == next.title && now() - last.second < OPEN_WAIT_MILLIS) return
+            if (issue(reading, "openChapter", next.id)) opened = next.title to now()
             return
         }
+        playerSeenAt = now()
         progress = OceanProgress(
             when { reading.finished -> "Finishing ${reading.chapterTitle ?: "chapter"}"; reading.media == "playing" -> "Watching ${reading.chapterTitle ?: "chapter"}"; else -> "Continuing ${reading.chapterTitle ?: "chapter"}" },
             reading.chapterTitle, reading.slide, reading.slideCount,
@@ -157,10 +187,19 @@ internal class OceanTGSession(val session: String, private val answerPracticeQue
         pendingRecords[key] = OceanCompletion(key, "$code · $currentCourse", chapter)
     }
 
-    private fun issue(reading: OceanReading, kind: String, target: String? = null) {
+    /** Publishes an action for this page; false when the same one is already waiting. */
+    private fun issue(reading: OceanReading, kind: String, target: String? = null): Boolean {
         val old = pending
-        if (old != null && old.document == reading.document && old.kind == kind && old.target == target) return
+        if (old != null && old.document == reading.document && old.kind == kind && old.target == target) return false
         pending = OceanAction(++request, reading.document, kind, target)
+        return true
+    }
+
+    private companion object {
+        /** A player silent this long has closed; the course page leads again. */
+        const val PLAYER_QUIET_MILLIS = 15_000L
+        /** How long an opened chapter gets to show its player before it is opened again. */
+        const val OPEN_WAIT_MILLIS = 20_000L
     }
 }
 

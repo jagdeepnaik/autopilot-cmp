@@ -73,4 +73,27 @@ class ScopedBridgeTest {
         link.browsers.value = setOf(B); runCurrent()
         assertFalse(run.connected.value)
     }
+
+    @Test fun a_run_started_without_a_browser_takes_the_first_page_that_answers_and_ignores_the_other() = runTest {
+        val link = Link()
+        val run = ScopedBridge(link, BrowserClaims(), backgroundScope)
+        val heard = mutableListOf<String>()
+        backgroundScope.launch { run.incoming.collect { heard += it } }
+        runCurrent()
+        run.publish("go")
+        run.bindToFirstPage()
+        link.incoming.emit("""{"type":"extensionVersion","version":"1.19.3","browser":"$B"}"""); runCurrent()
+        assertNull(run.browser.value, "A hello from Page Helper says nothing about the page")
+        link.incoming.emit(event(A)); runCurrent()
+        assertEquals(A, run.browser.value)
+        assertEquals("go", link.own[A], "The bound browser gets the run's state at once")
+        assertEquals(ScopedBridge.IDLE, link.shared, "The other browser is told there's nothing to do")
+        heard.clear()
+        link.incoming.emit(event(B)); link.incoming.emit(event(A)); runCurrent()
+        assertEquals(listOf(event(A)), heard)
+        run.close()
+        assertNull(run.browser.value)
+        link.incoming.emit(event(B)); runCurrent()
+        assertNull(run.browser.value, "Stopped: no longer binding")
+    }
 }
