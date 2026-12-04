@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-04
+
 - **Signs in by itself after approval:** a new computer or phone waiting for the admin's approval keeps trying in the
   background and gets in as soon as the admin approves. No more Try again.
 - **New phone tabs:** Home (was Routines), Progress, Review for reviewers, Activity and Account last. Settings is in the
