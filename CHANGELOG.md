@@ -5,22 +5,17 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
-- **Mac notices come from AutoPilot:** they show AutoPilot's name and icon (they showed as "Script Editor"), and none
-  pops up while AutoPilot is in front, for example as a routine starts.
-
-- **Phone Live cards, redesigned:** each running routine has one card with who and which routine, what it is doing now,
-  the module, the open assessment, what it needs from you and Refresh page. The Sagar Mein Yog person cards no longer
-  repeat it, the Progress routine screens use the same card, and Live has a clearer icon and its back arrow.
-
-- **Home stays plain:** start times show only on the running screen. Stopping everything there goes back to Home; a
-  run that ends by itself shows its summary.
-
-- **Each browser on its own:** the running screen has a tab for each browser you ticked at Start, and it stays
-  whatever happens. Each has Start (with its saved time) or Stop, Start now while it waits, and Update time; none
-  touches the others or leaves the screen. The Start list ticks the browsers you used last time.
-- **Phone Live is clearer:** it no longer shows Offline by mistake (a run without a profile stopped it reading AMC),
-  cards drop repeated names, and an ordinary running routine shows what it is doing ("Watching the video.") instead
-  of "Learning". Live replaces Activity in the bottom bar, with Live and Activity as tabs side by side inside it.
+- **Each browser on its own:** the running screen lists every browser you started, with the person signed in there,
+  and keeps it whatever happens. Each has small Start or Stop, Start now and Update time links, and its own tab; none
+  touches the others. The Start list ticks the browsers you used last time.
+- **Home stays plain:** start times show only on the running screen. Stopping everything goes back to Home; a run
+  that ends by itself shows its summary.
+- **Phone Live tab:** Live replaces Activity in the bottom bar, with Live and Activity side by side inside. It no
+  longer shows Offline by mistake.
+- **Phone Live cards, redesigned:** one card per running routine with who, what it is doing now, the module, the
+  assessment, what it needs from you and Refresh page. The Sagar Mein Yog person cards no longer repeat it.
+- **Mac notices come from AutoPilot:** they show AutoPilot's name and icon instead of "Script Editor", and none pops
+  up while AutoPilot is in front.
 
 ## [1.21.0] - 2026-12-04
 
