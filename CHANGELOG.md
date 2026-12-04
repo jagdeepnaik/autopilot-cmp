@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-04
+
 - **After updating:** reload AutoPilot Page Helper (now 1.19.2) in every Chrome profile, from chrome://extensions. Help
   in the desktop app shows the version each browser has loaded.
 - **AMC:** AutoPilot now works with AMC at `https://amc.naikio.in` instead of Cosmos. Everyone signs in again once, and
