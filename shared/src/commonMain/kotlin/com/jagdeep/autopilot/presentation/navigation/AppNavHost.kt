@@ -56,6 +56,8 @@ fun AppNavHost(
     /** Android: the account's cards in Settings, and switching accounts in its top bar. */
     settingsAccount: (@Composable () -> Unit)? = null,
     settingsAccountActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+    /** Extra buttons in Home's top bar (the phone's update icon). */
+    homeTopBarActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     androidx.compose.runtime.LaunchedEffect(controller, navigator) {
         observeRunningNavigation(kotlinx.coroutines.flow.combine(controller.state, controller.page.state) { run, page ->
@@ -63,7 +65,7 @@ fun AppNavHost(
         }, navigator)
     }
     val stacks = navigationState.rememberDecoratedStacks(entryProvider {
-        homeEntryProvider(navigator, controller, routineRepository, newId, appIcon, answerBanks = answerBanks)
+        homeEntryProvider(navigator, controller, routineRepository, newId, appIcon, answerBanks = answerBanks, homeTopBarActions = homeTopBarActions)
         activityEntryProvider(navigator, runHistory, now, liveLog, developerMode = preferencesStore.data.map { it.developerMode })
         settingsEntryProvider(navigator, preferencesStore, accessGate, appVersion, browserConnected, onInstallExtension = ::installBrowserExtension, displayWakeProblem = displayWakeProblem, extensionStatus = extensionStatus, onTestSound = onTestSound, amcSync = amcSync, runLogFiles = runLogFiles, updateCheck = updateCheck, progressAlerts = progressAlerts, backgroundMonitoring = backgroundMonitoring, openBrowser = { url -> com.jagdeep.autopilot.platform.openInBrowser(url) },
             browsers = browserDirectory?.browsers ?: kotlinx.coroutines.flow.flowOf(emptyList()),

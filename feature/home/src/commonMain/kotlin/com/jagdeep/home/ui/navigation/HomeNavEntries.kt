@@ -35,6 +35,7 @@ fun EntryProviderScope<NavKey>.homeEntryProvider(
     newRoutineId: () -> String,
     appIcon: @Composable () -> Unit,
     answerBanks: com.jagdeep.shared.answers.AnswerBankFiles = com.jagdeep.shared.answers.NoAnswerBankFiles,
+    homeTopBarActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     entry<RouteTopLevel.Home> {
         val viewModel: HomeViewModel = viewModel(factory = viewModelFactory {
@@ -46,6 +47,7 @@ fun EntryProviderScope<NavKey>.homeEntryProvider(
             onNewRoutine = { kind -> navigator.navigate(RouteRoutineEditor(kind = kind.name)) },
             onEditRoutine = { navigator.navigate(RouteRoutineEditor(it.id)) },
             onOpenRunning = { navigator.navigate(RouteRunningRoutine) },
+            topBarActions = homeTopBarActions,
         )
     }
     entry<RouteRunningRoutine> {

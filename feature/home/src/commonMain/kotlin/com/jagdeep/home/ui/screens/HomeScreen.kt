@@ -69,6 +69,8 @@ fun HomeScreen(
     onNewRoutine: (RoutineKind) -> Unit,
     onEditRoutine: (Routine) -> Unit,
     onOpenRunning: () -> Unit = {},
+    /** Extra buttons in Home's top bar, for example the phone's update icon. */
+    topBarActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val toast = LocalToastManager.current
@@ -90,7 +92,7 @@ fun HomeScreen(
     val topBarManager = LocalTopAppBarManager.current
     SideEffect {
         topBarManager.value = TopAppBarState(RouteTopLevel.Home) {
-            AppBarTop("Home", RouteTopLevel.Home, {}, {}, {}, titleIcon = appIcon)
+            AppBarTop("Home", RouteTopLevel.Home, {}, {}, {}, actions = topBarActions, titleIcon = appIcon)
         }
     }
     state.browserChoice?.let { choice ->

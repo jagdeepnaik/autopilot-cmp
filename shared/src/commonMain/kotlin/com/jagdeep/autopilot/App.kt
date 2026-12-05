@@ -120,6 +120,8 @@ fun App(
     LaunchedEffect(services) { services.displayWakeProblem.collect { problem -> problem?.let { toastHost.show(it) } } }
     // A course routine refused for want of its Q&A database: explain, and offer the place to download it.
     var qaDatabasesNeeded by remember { androidx.compose.runtime.mutableStateOf(false) }
+    // The update window, opened from the desktop sidebar's entry or the phone's icon in Home's top bar.
+    var updateOpen by remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(services) { services.controller.qaDatabasesNeeded.collect { qaDatabasesNeeded = true } }
 
     // Null until the saved choice is read, so the app never flashes the wrong theme on launch.
@@ -204,6 +206,7 @@ fun App(
                         // request, 5 December 2026).
                         settingsAccount = if (androidPhone) ({ com.jagdeep.monitor.ui.AccountContent(services.amcSync, routinesHere = true) }) else null,
                         settingsAccountActions = { if (androidPhone) com.jagdeep.monitor.ui.SwitchAccountAction(services.amcSync) },
+                        homeTopBarActions = { if (!isDesktopPlatform()) com.jagdeep.autopilot.presentation.update.UpdateTopBarButton(services.appUpdate) { updateOpen = true } },
                     )
                 }
                 if (!isDesktopPlatform()) {
@@ -241,6 +244,8 @@ fun App(
                         // Help and Settings sit at the foot of the strip, as in Android Studio.
                         navigationItems = navigationItems.filterKeys { it != RouteTopLevel.Settings && it != RouteTopLevel.Help },
                         footerItems = navigationItems.filterKeys { it == RouteTopLevel.Help || it == RouteTopLevel.Settings },
+                        updateItem = com.jagdeep.autopilot.presentation.update.updateSidebarItem(services.appUpdate),
+                        onUpdate = { updateOpen = true },
                         onNavigate = navigator::navigate,
                         now = AppClock::nowMillis,
                         appVersion = appVersionName,
@@ -256,6 +261,7 @@ fun App(
                     ) { navHost(Modifier.fillMaxSize(), TOP_LEVEL_ROUTES) }
                 }
                 ToastHost(toastHost)
+                if (updateOpen) com.jagdeep.autopilot.presentation.update.UpdateWindow(services.appUpdate, isDesktopPlatform()) { updateOpen = false }
                 if (qaDatabasesNeeded) QaDatabasesNeededDialog(
                     onOpenSettings = { qaDatabasesNeeded = false; navigator.navigate(RouteTopLevel.Sync) },
                     onDismiss = { qaDatabasesNeeded = false },

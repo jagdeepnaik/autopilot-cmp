@@ -83,6 +83,9 @@ internal fun DesktopShell(
     navigationItems: Map<NavKey, MainNavigationItem>,
     /** Pages at the foot of the strip, such as Settings. */
     footerItems: Map<NavKey, MainNavigationItem>,
+    /** An update is available: its entry above Help, which opens the update window (owner request, 5 December 2026). */
+    updateItem: MainNavigationItem? = null,
+    onUpdate: () -> Unit = {},
     onNavigate: (NavKey) -> Unit,
     now: () -> Long,
     appVersion: String,
@@ -115,7 +118,7 @@ internal fun DesktopShell(
             }
         }
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            ToolStripe(selectedRoute, navigationItems, footerItems, stripExpanded, onNavigate, appIcon, appName) { stripExpanded = !stripExpanded }
+            ToolStripe(selectedRoute, navigationItems, footerItems, stripExpanded, onNavigate, appIcon, appName, updateItem, onUpdate) { stripExpanded = !stripExpanded }
             // The page as a rounded panel on the darker frame.
             Column(
                 Modifier.weight(1f).fillMaxHeight().padding(end = 6.dp)
@@ -236,6 +239,8 @@ private fun ToolStripe(
     onNavigate: (NavKey) -> Unit,
     appIcon: @Composable () -> Unit,
     appName: String,
+    updateItem: MainNavigationItem?,
+    onUpdate: () -> Unit,
     onToggle: () -> Unit,
 ) {
     val width by animateDpAsState(if (expanded) 168.dp else 44.dp)
@@ -256,6 +261,7 @@ private fun ToolStripe(
         HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
         items.forEach { (route, item) -> StripEntry(item, route == selectedRoute, expanded) { onNavigate(route) } }
         SidebarToggleArea(expanded, onToggle, Modifier.weight(1f))
+        updateItem?.let { StripEntry(it, isSelected = false, expanded = expanded, onClick = onUpdate, accent = true) }
         footerItems.forEach { (route, item) -> StripEntry(item, route == selectedRoute, expanded) { onNavigate(route) } }
     }
 }
@@ -263,7 +269,7 @@ private fun ToolStripe(
 /** One page in the strip. Narrow, its name shows on hover, to the right as in Android Studio. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StripEntry(item: MainNavigationItem, isSelected: Boolean, expanded: Boolean, onClick: () -> Unit) {
+private fun StripEntry(item: MainNavigationItem, isSelected: Boolean, expanded: Boolean, accent: Boolean = false, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val entry = @Composable {
         Row(
@@ -279,7 +285,7 @@ private fun StripEntry(item: MainNavigationItem, isSelected: Boolean, expanded: 
                 item.icon,
                 contentDescription = if (expanded) null else item.title,
                 modifier = Modifier.size(20.dp),
-                tint = if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                tint = if (isSelected) colors.onSecondaryContainer else if (accent) colors.primary else colors.onSurfaceVariant,
             )
             if (expanded) {
                 Text(item.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, color = if (isSelected) colors.onSecondaryContainer else colors.onSurface)

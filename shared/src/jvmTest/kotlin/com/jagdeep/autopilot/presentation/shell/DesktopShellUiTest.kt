@@ -200,4 +200,24 @@ class DesktopShellUiTest {
         setContent(ui(ShellUiState(isActive = true, operation = "Refresh · 3 clicks", nextClickAtMillis = 2_500)))
         onNodeWithText("Refresh · 3 clicks · next click in 1.5 s").assertExists()
     }
+
+    @Test
+    fun `given an update is offered then its entry sits above the footer and opens the update window`() = runDesktopComposeUiTest(1000, 600) {
+        var opened = 0
+        setContent {
+            AppTheme(darkTheme = true) {
+                DesktopShell(
+                    state = ShellUiState(), selectedRoute = RouteTopLevel.Home, navigationItems = items, footerItems = footerItems,
+                    updateItem = MainNavigationItem("Downloading 42%", Icons.Default.History), onUpdate = { opened++ },
+                    onNavigate = {}, now = { 1_000L }, appVersion = "1.0.0", toolbarStartInset = 0.dp, toolbarDragArea = { it() }, topBar = {},
+                    appIcon = { Icon(Icons.Default.History, "AutoPilot app logo", Modifier.size(24.dp)) }, appName = "AutoPilot",
+                ) { Text("Page content") }
+            }
+        }
+        // Narrow, the strip names it for screen readers; it sits above Settings.
+        val update = onNodeWithContentDescription("Downloading 42%")
+        assertTrue(update.getUnclippedBoundsInRoot().top < onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot().top)
+        update.performClick()
+        assertEquals(1, opened)
+    }
 }
