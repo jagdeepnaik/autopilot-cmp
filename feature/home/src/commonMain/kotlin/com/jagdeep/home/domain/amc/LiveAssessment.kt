@@ -110,6 +110,8 @@ class AmcLiveAssessment(
         var readyAt: Long? = null
         var problem: AmcProblem? = null
         var phase: Pair<String, Boolean>? = null
+        var sentPhase: Pair<String, Boolean>? = null
+        var settle: Job? = null
         val asked = mutableMapOf<String, LiveQuestion>()
         val ids = mutableMapOf<String, String>()
         val settled = mutableSetOf<String>()
@@ -147,9 +149,19 @@ class AmcLiveAssessment(
         val next = name(module) to inAssessment
         if (current.phase == next) return
         current.phase = next
-        current.queue.trySend {
-            val body = buildJsonObject { put("module", next.first); put("phase", if (inAssessment) "assessment" else "waiting") }
-            deliver(current, AmcMethod.Put, listOf("live", "sessions", current.sessionId!!, "state"), body.toString())
+        // Sent once it has held for STATE_SETTLE_MILLIS: a page between two questions, or read in parts, flickers
+        // between phases every reading, and sending each flip used up AMC's live limit for the whole account
+        // (5 December 2026), so phones stopped hearing the run.
+        current.settle?.cancel()
+        current.settle = scope.launch {
+            delay(STATE_SETTLE_MILLIS)
+            val settled = current.phase ?: return@launch
+            if (settled == current.sentPhase) return@launch
+            current.sentPhase = settled
+            current.queue.trySend {
+                val body = buildJsonObject { put("module", settled.first); put("phase", if (settled.second) "assessment" else "waiting") }
+                deliver(current, AmcMethod.Put, listOf("live", "sessions", current.sessionId!!, "state"), body.toString())
+            }
         }
     }
 
@@ -188,6 +200,7 @@ class AmcLiveAssessment(
         mutableState.value = LiveAssessmentState()
         // What is still queued is dropped: ending withdraws every open question on AMC anyway.
         ended.job?.cancel()
+        ended.settle?.cancel()
         val id = ended.sessionId ?: return
         scope.launch {
             withTimeoutOrNull(END_WAIT_MILLIS) {
@@ -322,5 +335,6 @@ class AmcLiveAssessment(
         const val CHECK_WHEN_BLOCKED_MILLIS = 3_000L
         const val READY_FOR_MILLIS = 15_000L
         const val END_WAIT_MILLIS = 10_000L
+        const val STATE_SETTLE_MILLIS = 2_000L
     }
 }

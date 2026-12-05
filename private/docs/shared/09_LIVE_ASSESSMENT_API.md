@@ -179,6 +179,9 @@ countdown, beside the runs going now.
 
 ## Limits
 
-Question 4,000 characters; 2 to 20 different options of 1,000; 500 questions a session; 1,500 live requests and 300
-connections per account in 15 minutes. A run: `profileName` and `browser` 200 characters, `module` 200, `detail` 500;
+Question 4,000 characters; 2 to 20 different options of 1,000; 500 questions a session; 6,000 live requests and 300
+connections per account in 15 minutes, and apart from those 300 phone decisions (`approve`, `refresh`, `answer`), so a
+busy computer never blocks a phone (5 December 2026; it was 1,500 in all). A computer sends a run's status text and
+counts at most every 5 seconds and an assessment's phase once it has held for 2 seconds; a decision, phase or module
+change goes at once. A run: `profileName` and `browser` 200 characters, `module` 200, `detail` 500;
 at most 10 open runs per computer.

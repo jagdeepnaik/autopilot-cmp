@@ -5,6 +5,12 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Submit automatically includes your answers:** with Submit automatically on, the assessment is submitted by itself
+  once every answer is selected, even when you or your phone answered some of them.
+- **Phone decisions arrive reliably:** the desktop app sends far fewer live updates, so AMC no longer stops listening
+  partway through an assessment. The Approve submission pop-up and every other decision now reach the phone, and the
+  phone hears when its decision was used.
+
 ## [1.22.1] - 2026-12-05
 
 - **Latest answers before every assessment:** right before a graded assessment starts, AutoPilot syncs with AMC, so

@@ -64,6 +64,31 @@ class LiveRunsTest {
         assertEquals(1, amc.streams)
     }
 
+    @Test fun text_changes_wait_but_a_decision_goes_at_once_and_a_result_leaves_out_an_empty_reason() = runTest {
+        val amc = FakeAmc()
+        val runs = AmcLiveRuns(amc, backgroundScope, { currentTime })
+        runs.report(status)
+        runCurrent()
+        runs.report(status.copy(detail = "Waiting 7 seconds.", movedAt = 1))
+        runCurrent()
+        assertEquals(1, amc.sent.size, "A text-only change waits")
+        val approval = LiveApproval("t1", "submitAssessment", "Emotional Wellness", "Submit?", listOf(LiveChoice("approve", "Submit")))
+        runs.report(status.copy(detail = "Waiting 6 seconds.", approval = approval))
+        runCurrent()
+        assertEquals(2, amc.sent.size, "A decision goes at once")
+        assertTrue("submitAssessment" in amc.sent.last().second)
+        runs.report(status.copy(detail = "Waiting 5 seconds.", approval = approval))
+        runCurrent()
+        assertEquals(2, amc.sent.size)
+        advanceTimeBy(AmcLiveRuns.MINOR_EVERY_MILLIS + 1)
+        runCurrent()
+        assertEquals(3, amc.sent.size, "The latest text follows within a few seconds")
+        assertTrue("Waiting 5 seconds." in amc.sent.last().second)
+        runs.result("cmd1", done = true)
+        runCurrent()
+        assertEquals("Post live/commands/cmd1/result" to """{"outcome":"done"}""", amc.sent.last())
+    }
+
     @Test fun a_waiting_start_is_sent_with_its_time_and_the_same_run_moves_on_without_it() = runTest {
         val amc = FakeAmc()
         val runs = AmcLiveRuns(amc, backgroundScope, { currentTime })

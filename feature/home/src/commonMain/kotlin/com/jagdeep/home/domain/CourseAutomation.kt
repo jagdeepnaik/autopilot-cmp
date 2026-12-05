@@ -788,10 +788,11 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             val fromBankOnly = CourseAnswerBank.normalize(module) !in outsideBank
             // Automatic mode may start a normal assessment without a prompt. Review mode must
             // pause before every new module attempt; a failed retry is always explicit in every
-            // mode because it consumes another attempt. Submitting without asking is its own setting, and only when
-            // every answer of the attempt came from the bank and was seen selected (owner request, 4 December 2026).
+            // mode because it consumes another attempt. Submitting without asking is its own setting, once every answer
+            // of the attempt was seen selected, including ones you or your phone gave: you already answered them (owner
+            // request, 5 December 2026; it used to ask whenever an answer didn't come from the bank).
             if (kind == CourseApprovalKind.SubmitAssessment) {
-                if (submitsAutomatically && fromBankOnly && allConfirmed) return true
+                if (submitsAutomatically && allConfirmed) return true
             } else if (assessmentMode == AssessmentMode.Automatic && !failedRetry) return true
             val token = "$pageId:$kind:$signature"
             if (kind == CourseApprovalKind.StartAssessment && path in approvedStarts) return true

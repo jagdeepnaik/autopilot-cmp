@@ -139,6 +139,10 @@ class LiveAssessmentTest {
         val setup = Setup(this)
         setup.live.begin("Asha", "Emotional Wellness"); runCurrent()
         setup.live.update("Emotional Wellness", true); setup.live.update("Emotional Wellness", true); runCurrent()
+        assertEquals(0, setup.amc.paths().count { it.endsWith("state") }, "A phase is sent once it has settled")
+        // A page flickering between phases sends nothing until it settles, then only the phase it settled on.
+        setup.live.update("Emotional Wellness", false); setup.live.update("Emotional Wellness", true); runCurrent()
+        advanceTimeBy(AmcLiveAssessment.STATE_SETTLE_MILLIS + 1); runCurrent()
         assertEquals(1, setup.amc.paths().count { it.endsWith("state") })
         setup.live.end(); runCurrent()
         assertEquals("Post live/sessions/ls1/end", setup.amc.paths().last())

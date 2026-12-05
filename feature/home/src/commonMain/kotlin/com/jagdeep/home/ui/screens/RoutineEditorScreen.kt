@@ -179,7 +179,7 @@ fun RoutineEditorScreen(viewModel: RoutineEditorViewModel, onBack: () -> Unit) {
                         ChoiceSetting("Assessment mode",draft.assessmentMode,modes) { mode -> update { it.copy(assessmentMode=mode) } }
                         if (draft.assessmentMode != com.jagdeep.home.domain.AssessmentMode.Manual) ListItem(
                             headlineContent = { Text("Submit automatically") },
-                            supportingContent = { Text("Submits at the end only when every answer came from the bank. If you or your phone answered any question, it asks first.") },
+                            supportingContent = { Text("Submits at the end by itself once every answer is selected, including the ones you or your phone gave.") },
                             trailingContent = { Switch(checked = draft.autoSubmit, onCheckedChange = { enabled -> update { it.copy(autoSubmit = enabled) } }) },
                         )
                         // Manual mode leaves the whole assessment to the person in Chrome.

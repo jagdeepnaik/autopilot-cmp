@@ -146,7 +146,8 @@ class AmcLiveRuns(
         scope.launch {
             val body = buildJsonObject {
                 put("outcome", if (done) "done" else "refused")
-                put("reason", reason?.take(200)?.let(::JsonPrimitive) ?: JsonNull)
+                // Left out when there is none: AMC takes a text or nothing, and refused null (5 December 2026).
+                reason?.trim()?.take(200)?.takeIf { it.isNotEmpty() }?.let { put("reason", it) }
             }.toString()
             withTimeoutOrNull(END_WAIT_MILLIS) {
                 while (retryable(requests.send(AmcMethod.Post, listOf("live", "commands", commandId, "result"), body = body))) delay(RETRY_MILLIS)
@@ -157,9 +158,16 @@ class AmcLiveRuns(
     /** Sends what changed, and repeats every run's status at least every [HEARTBEAT_MILLIS]. */
     private suspend fun work() {
         while (true) {
-            withTimeoutOrNull(HEARTBEAT_MILLIS / 4) { wake.receive() }
+            withTimeoutOrNull(MINOR_EVERY_MILLIS) { wake.receive() }
             val due = lock.withLock {
-                latest.values.filter { status -> sent[status.clientId] != status || now() - (sentAt[status.clientId] ?: 0) >= HEARTBEAT_MILLIS }
+                latest.values.filter { status ->
+                    val last = sent[status.clientId]
+                    val since = now() - (sentAt[status.clientId] ?: 0)
+                    // A decision, phase or module goes at once; the status text and counts change every second, so
+                    // they go at most every MINOR_EVERY_MILLIS (sending each used up AMC's live limit, 5 December 2026).
+                    last == null || last.withoutMinor() != status.withoutMinor() ||
+                        (last != status && since >= MINOR_EVERY_MILLIS) || since >= HEARTBEAT_MILLIS
+                }
             }
             for (status in due) {
                 val result = requests.send(AmcMethod.Put, listOf("live", "runs", status.clientId), body = body(status))
@@ -178,6 +186,8 @@ class AmcLiveRuns(
             }
         }
     }
+
+    private fun LiveRunStatus.withoutMinor() = copy(detail = null, movedAt = null, answers = null)
 
     private fun body(status: LiveRunStatus) = buildJsonObject {
         status.profileName?.trim()?.take(200)?.takeIf { it.isNotEmpty() }?.let { put("profileName", it) }
@@ -265,6 +275,7 @@ class AmcLiveRuns(
 
     companion object {
         internal const val HEARTBEAT_MILLIS = 60_000L
+        internal const val MINOR_EVERY_MILLIS = 5_000L
         internal const val RETRY_MILLIS = 2_000L
         internal const val LONGEST_RETRY_MILLIS = 15_000L
         internal const val END_WAIT_MILLIS = 10_000L

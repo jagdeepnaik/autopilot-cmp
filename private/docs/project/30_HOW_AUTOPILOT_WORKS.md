@@ -1097,7 +1097,7 @@ Sagar Mein Yog stores assessment mode, learning order and **Submit automatically
 - **Automatic:** starts and answers saved exact matches. A saved unsubmitted status does not by itself add a start approval. Unknown answers pause for help. A failed assessment still requires an explicit retry choice.
 - **Review approvals:** saved answers are available, but starts require approval.
 - **Manual:** approved starts work without an answer-bank match; the user supplies answers and approves submission.
-- **Submit automatically** (`CourseAutomationRoutine.autoSubmit`; owner request, 4 December 2026): Review and Automatic submit without asking only when every answer of the attempt came from the bank (`outsideBank` in `CourseAutomationSession` is empty for the module) and every answer was seen selected. An answer from a phone or picked in Chrome makes it ask. A routine saved before the setting (`autoSubmit` null) keeps what its mode did: Automatic submitted, Review asked.
+- **Submit automatically** (`CourseAutomationRoutine.autoSubmit`; owner request, 4 December 2026): Review and Automatic submit without asking once every answer of the attempt was seen selected, including answers from a phone or picked in Chrome (owner request, 5 December 2026: you already answered them; it used to ask whenever `outsideBank` held the module). With the setting off, the approval says when some answers didn't come from the bank. A routine saved before the setting (`autoSubmit` null) keeps what its mode did: Automatic submitted, Review asked.
 - **An answer picked in Chrome** is saved at once (`PageController.autoSavedManualAnswer`) and queued for AMC; the Save prompt stays only when saving fails.
 
 ### Answers from AMC first

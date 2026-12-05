@@ -361,7 +361,7 @@ class CourseAssessmentTest {
     }
 
     @Test
-    fun `submit automatically is its own setting and only for answers all from the bank`() {
+    fun `submit automatically is its own setting and includes answers you gave`() {
         fun started(autoSubmit: Boolean?, mode: AssessmentMode = AssessmentMode.Automatic): CourseAutomationSession {
             val runner = CourseAutomationSession("s", 0, answerAssessments = true, assessmentMode = mode, autoSubmit = autoSubmit)
             runner.configureAnswers(bank)
@@ -383,15 +383,22 @@ class CourseAssessmentTest {
         review.read(fromBank, 3000)
         assertNull(review.approval)
         assertEquals("assessmentSubmit", review.action?.kind)
-        // On, but one answer was picked in Chrome: it asks.
+        // On, and one answer was picked in Chrome: you answered it, so it still submits by itself.
         val unknown = q.copy(text = "New question?", options = q.options.map { it.copy(selected = it.id == "b") })
         val mixed = started(autoSubmit = true)
         val page = page(submit, assessment = CourseAssessment("Wellness", listOf(unknown), submit = "submit", totalQuestions = 1))
         mixed.read(page, 3000)
         assertTrue(mixed.acceptManualAnswer(mixed.manualAnswer!!.token))
         mixed.read(page, 4000)
-        assertEquals(CourseApprovalKind.SubmitAssessment, mixed.approval?.kind)
-        assertTrue(mixed.detail.contains("didn't come from the bank"))
+        assertNull(mixed.approval)
+        assertEquals("assessmentSubmit", mixed.action?.kind)
+        // Off, with an answer picked in Chrome: it asks, and says why.
+        val asks = started(autoSubmit = false)
+        asks.read(page, 3000)
+        assertTrue(asks.acceptManualAnswer(asks.manualAnswer!!.token))
+        asks.read(page, 4000)
+        assertEquals(CourseApprovalKind.SubmitAssessment, asks.approval?.kind)
+        assertTrue(asks.detail.contains("didn't come from the bank"))
         // A routine saved before the setting keeps what its mode did.
         assertTrue(CourseAutomationRoutine("r", "Course", assessmentMode = AssessmentMode.Automatic).submitsAutomatically)
         assertFalse(CourseAutomationRoutine("r", "Course", assessmentMode = AssessmentMode.Review).submitsAutomatically)
