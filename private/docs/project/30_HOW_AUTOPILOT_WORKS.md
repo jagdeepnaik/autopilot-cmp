@@ -861,7 +861,7 @@ On desktop, everything is in `~/.autopilot/` (`%USERPROFILE%\.autopilot\` on Win
 
 The window's size and position are stored separately, in Java Preferences under `com/jagdeep/autopilot/window`.
 
-`DesktopDataPaths` moves older files from the top of `~/.autopilot` into these folders before their stores open, and never overwrites an existing file. Absent or unknown saved values fall back to defaults, and unreadable documents are treated as empty. The first launch creates one ready-to-use routine, and each routine database is copied only when its private copy does not yet exist.
+`DesktopDataPaths` moves older files from the top of `~/.autopilot` into these folders before their stores open, and never overwrites an existing file. Absent or unknown saved values fall back to defaults, and unreadable documents are treated as empty. A first install has no routines until the user creates one (owner decision, 5 December 2026); later installs and updates read the saved ones. Each routine database is copied only when its private copy does not yet exist.
 
 **Routine files** (import and export of `.autopilot.json` files) were removed on 4 December 2026 at the owner's request: nobody used them.
 

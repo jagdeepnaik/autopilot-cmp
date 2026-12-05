@@ -286,6 +286,15 @@ class ClickControllerTest {
         runCurrent()
         assertEquals(RunState.Idle, controller.state.value)
         assertEquals(1, messages.size)
+        assertEquals(1, automation.accessRequests, "the permission is asked when a clicking routine starts")
+    }
+
+    @Test
+    fun `given the app starts with no routine, when nothing is started, then no permission is asked`() = runTest {
+        automation.inputAccess = InputAccess.NeedsPermission
+        controller()
+        runCurrent()
+        assertEquals(0, automation.accessRequests)
     }
 
     @Test

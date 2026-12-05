@@ -1,6 +1,5 @@
 package com.jagdeep.home.data
 
-import com.jagdeep.home.domain.ClickRoutine
 import com.jagdeep.home.domain.decodeRoutine
 import com.jagdeep.home.domain.hasLegacyBankName
 import com.jagdeep.home.domain.Routine
@@ -26,8 +25,9 @@ import kotlinx.serialization.json.contentOrNull
 
 /**
  * Routines as one JSON document in an ordinary (non-sensitive) preference store: names, screen
- * positions, timings and words. Writes are serialised. A first launch starts with one ready-to-use
- * routine. A routine that can't be read is left out rather than losing the others.
+ * positions, timings and words. Writes are serialised. A first install starts with no routines: the user creates
+ * them (owner decision, 5 December 2026). Later installs and updates read the saved ones. A routine that can't be
+ * read is left out rather than losing the others.
  */
 class PreferencesRoutineRepository(
     private val store: PreferencesStore<String>,
@@ -78,13 +78,11 @@ class PreferencesRoutineRepository(
     }
 
     private fun decode(raw: String): RoutineData {
-        if (raw.isBlank()) return firstLaunch()
-        val root = runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return firstLaunch()
+        if (raw.isBlank()) return RoutineData()
+        val root = runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return RoutineData()
         val routines = (root["routines"] as? JsonArray).orEmpty().mapNotNull { decodeRoutine(it, json) }
         return RoutineData(routines, (root["selectedId"] as? JsonPrimitive)?.contentOrNull)
     }
-
-    private fun firstLaunch() = RoutineData(routines = listOf(ClickRoutine(id = FIRST_ROUTINE_ID, name = "Click at the pointer")), selectedId = FIRST_ROUTINE_ID)
 
     @Serializable
     private data class RoutineData(
@@ -95,7 +93,6 @@ class PreferencesRoutineRepository(
     }
 
     private companion object {
-        const val FIRST_ROUTINE_ID = "routine-first"
         val json = Json { ignoreUnknownKeys = true }
     }
 }

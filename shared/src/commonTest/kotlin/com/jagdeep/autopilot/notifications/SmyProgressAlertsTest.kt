@@ -149,16 +149,14 @@ class SmyProgressAlertsTest {
         assertEquals(0, admin.smy.calls)
     }
 
-    @Test fun the_app_checks_on_sign_in_and_every_five_minutes_and_asks_for_permission_once() = runTest {
+    @Test fun the_app_checks_on_sign_in_and_every_five_minutes_and_never_asks_for_permission_by_itself() = runTest {
         val setup = Setup(this)
         setup.alerts.start(); runCurrent()
         assertEquals(true, setup.notifier.background)
         assertEquals(1, setup.smy.calls)
         advanceTimeBy(SmyProgressAlerts.CHECK_EVERY_MILLIS + 1); runCurrent()
         assertEquals(2, setup.smy.calls)
-        setup.alerts.askOnce(); runCurrent()
-        setup.alerts.askOnce(); runCurrent()
-        assertEquals(1, setup.notifier.asked)
+        assertEquals(0, setup.notifier.asked, "asked only from Settings")
         assertEquals(0, setup.notifier.cleared, "a start leaves what is shown")
     }
 }

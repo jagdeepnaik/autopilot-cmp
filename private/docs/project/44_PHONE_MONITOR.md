@@ -50,7 +50,8 @@ The phone notifies only the important SMY progress points (owner decision, 2 Dec
 assessment passed, a certificate saved, all ten modules finished. One notice per person; a newer one replaces it.
 
 - **Setting:** Android Settings → Notifications → **Progress notifications**; on iPhone in Account. On by default; the
-  phone's own permission is asked for once, after the first sign-in. Turning it off removes what is shown and stops the
+  phone's own permission is asked for only when the person taps **Allow** under it or turns it on, never at start
+  (owner decision, 5 December 2026). Turning it off removes what is shown and stops the
   background checks; progress made while it is off is never announced later.
 - **How:** `SmyProgressAlerts` reads `GET /smy/profiles` every 5 minutes while the app is alive, and from the phone's
   background check: Android's `JobScheduler` (`ProgressCheckJob`, about every 15 minutes, kept after a restart) or

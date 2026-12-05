@@ -141,6 +141,11 @@ fun SettingsScreen(
             if (notifications.available || keepOffered) Group("Notifications")
             if (notifications.available) {
                 SwitchRow("Progress notifications", notifications.explanation(), notifications.enabled, progressAlerts::setEnabled)
+                // Asked only when the person taps Allow, never at start (owner decision, 5 December 2026).
+                if (notifications.enabled && !notifications.allowed) ListItem(colors = transparent(),
+                    headlineContent = { Text("Notifications") },
+                    supportingContent = { Text("Not allowed on this phone yet.") },
+                    trailingContent = { TextButton(onClick = progressAlerts::requestPermission) { Text("Allow") } })
             }
             if (keepOffered) {
                 SwitchRow("Keep monitoring with the app closed",

@@ -5,6 +5,11 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Permissions only when a routine needs them:** the phone no longer asks to show notifications when the app opens.
+  A routine that clicks in other apps asks for Accessibility access when you start it, and browser routines ask for
+  nothing. Progress notifications have an Allow button in Settings.
+- **No starter routine on a fresh install:** a first install starts with an empty routine list, and you create your
+  own. Installing again or updating keeps every routine you saved.
 ## [1.23.0] - 2026-12-05
 
 - **Updates install from inside the app:** when AMC has a newer version, AutoPilot downloads it in the background,

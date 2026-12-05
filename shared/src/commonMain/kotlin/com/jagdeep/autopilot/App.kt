@@ -209,7 +209,8 @@ fun App(
                 if (!isDesktopPlatform()) {
                     // Phones monitor SMY progress and review (owner decision, 1 December 2026); Android also runs
                     // routines. The admin uses the AMC website.
-                    if (account?.isAdmin != true) LaunchedEffect(services) { services.progressAlerts?.askOnce() }
+                    // No permission is asked at start (owner decision, 5 December 2026): notifications are allowed from
+                    // Settings, and a routine asks only for what it needs when it is started.
                     if (account?.isAdmin == true) {
                         AdminOnPhoneScreen(services.amcSync, Modifier.safeDrawingPadding())
                     } else if (androidPhone) {

@@ -80,10 +80,18 @@ class PreferencesRoutineRepositoryTest {
         PreferencesRoutineRepository(store, backgroundScope).also { runCurrent() }
 
     @Test
-    fun `given a first launch when read then one ready routine is selected`() = runTest {
+    fun `given a first install when read then there are no routines until the user creates one`() = runTest {
         val library = repository(InMemoryPreferencesStore("")).library.value!!
-        assertEquals(1, library.routines.size)
-        assertEquals(library.routines.single(), library.selected)
+        assertTrue(library.routines.isEmpty())
+        assertNull(library.selected)
+    }
+
+    @Test
+    fun `given routines saved by an earlier install when a new build reads them then they are all there`() = runTest {
+        val store = InMemoryPreferencesStore("""{"selectedId":"b","routines":[{"type":"click","id":"a","name":"A"},{"type":"click","id":"b","name":"B"}]}""")
+        val library = repository(store).library.value!!
+        assertEquals(listOf("A", "B"), library.routines.map { it.name })
+        assertEquals("b", library.selected?.id)
     }
 
     @Test
@@ -102,13 +110,14 @@ class PreferencesRoutineRepositoryTest {
         repository.save(full)
         repository.save(full.copy(name = "Edited"))
         runCurrent()
-        assertEquals(listOf("Click at the pointer", "Edited"), repository.library.value!!.routines.map { it.name })
+        assertEquals(listOf("Edited"), repository.library.value!!.routines.map { it.name })
     }
 
     @Test
-    fun `given every routine deleted when reopened then the first-launch routine doesn't come back`() = runTest {
+    fun `given every routine deleted when reopened then none comes back`() = runTest {
         val store = InMemoryPreferencesStore("")
         val repository = repository(store)
+        repository.save(full)
         repository.library.value!!.routines.forEach { repository.delete(it.id) }
         runCurrent()
         val reloaded = repository(store).library.value!!
@@ -119,9 +128,10 @@ class PreferencesRoutineRepositoryTest {
     @Test
     fun `given a selection when another routine is deleted then the selection stays`() = runTest {
         val repository = repository(InMemoryPreferencesStore(""))
+        repository.save(ClickRoutine("other", "Other"))
         repository.save(full)
         repository.select("r")
-        repository.delete("routine-first")
+        repository.delete("other")
         runCurrent()
         assertEquals(full, repository.library.value!!.selected)
     }
@@ -138,7 +148,7 @@ class PreferencesRoutineRepositoryTest {
         }
         runCurrent()
         val reloaded = repository(store).library.value!!
-        assertEquals(listOf(full, scroll, helper), reloaded.routines.drop(1))
+        assertEquals(listOf(full, scroll, helper), reloaded.routines)
     }
 
     @Test

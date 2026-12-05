@@ -206,6 +206,8 @@ class ClickController(
         when (access) {
             InputAccess.Granted -> Unit
             InputAccess.NeedsPermission -> {
+                // Asked only now, when a routine that clicks in other apps is started.
+                runCatching { automation.access.requestAccess() }
                 mutableMessages.tryEmit("Allow Accessibility access so clicks can reach other apps.")
                 runLog.event(RunLogSource.Routine, "routine.refused", mapOf("reason" to "accessibilityPermissionNeeded"), RunLogLevel.Warn)
                 runLog.end(NOT_STARTED)

@@ -91,17 +91,6 @@ internal class SmyProgressAlerts(
         if (enabled) requestPermission()
     }
 
-    /** Asks for the phone's permission the first time the monitor is shown, once. */
-    fun askOnce() {
-        scope.launch {
-            val ask = mutex.withLock {
-                val document = read()
-                if (!document.enabled || document.asked) false else { write(document.copy(asked = true)); true }
-            }
-            if (ask) requestPermission()
-        }
-    }
-
     override fun requestPermission() = notifier.requestPermission { refreshPermission() }
 
     override fun refreshPermission() {

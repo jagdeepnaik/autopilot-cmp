@@ -93,7 +93,8 @@ internal fun RunPanel(
         AssessmentReview(activity.failure, activity.savingAnswer, activity.answerSaveError, onSaveReviewedAnswers)
     }
     // Website automation needs Chrome; pointer-based routines also require input permission.
-    val needsAccess = state.selected?.needsInputAccess() != false
+    // No routine selected needs nothing (owner decision, 5 December 2026).
+    val needsAccess = state.selected?.needsInputAccess() == true
     val access = if (needsAccess) state.access else InputAccess.Granted
     // Why a selected Chrome routine can't reach Chrome, such as another program holding its port.
     val chromeProblem = page.problem.takeIf { state.selected != null && state.selected !is ClickRoutine }
