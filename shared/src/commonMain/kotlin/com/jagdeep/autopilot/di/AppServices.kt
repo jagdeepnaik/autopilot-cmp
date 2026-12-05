@@ -44,6 +44,9 @@ import kotlinx.coroutines.launch
 /** How often answers sync with AMC while a browser routine runs. */
 private const val RUNNING_SYNC_EVERY_MILLIS = 2 * 60_000L
 
+/** How often an open app asks AMC whether a newer version is published. */
+internal const val UPDATE_CHECK_EVERY_MILLIS = 30 * 60_000L
+
 internal fun shouldKeepDisplayAwake(routineEnabled: Boolean, appEnabled: Boolean, routineActive: Boolean, pageHelperActive: Boolean): Boolean =
     appEnabled || (routineEnabled && (routineActive || pageHelperActive))
 
@@ -208,7 +211,11 @@ internal class AppServices private constructor() {
         ) { run, chrome, others, waiting -> run != RunState.Idle || chrome.activity != null || others.isNotEmpty() || waiting.isNotEmpty() },
         autoDownload = preferences.data.map { it.downloadUpdatesAutomatically }.distinctUntilChanged(),
         autoInstall = preferences.data.map { it.installUpdatesAutomatically }.distinctUntilChanged(),
-    )
+    ).also { update ->
+        // Asked at start, when Settings opens, and every 30 minutes, so an app left open learns of a new release
+        // and shows its icon (owner report, 5 December 2026).
+        scope.launch { while (true) { kotlinx.coroutines.delay(UPDATE_CHECK_EVERY_MILLIS); update.check() } }
+    }
 
     init {
         scope.launch {
