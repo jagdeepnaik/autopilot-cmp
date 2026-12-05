@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.22.2] - 2026-12-05
+
 - **Submit automatically includes your answers:** with Submit automatically on, the assessment is submitted by itself
   once every answer is selected, even when you or your phone answered some of them.
 - **Phone decisions arrive reliably:** the desktop app sends far fewer live updates, so AMC no longer stops listening
