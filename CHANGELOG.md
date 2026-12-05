@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-12-05
+
 - **Updates install from inside the app:** when AMC has a newer version, AutoPilot downloads it in the background,
   checks it, and installs it with one tap in Settings → About, never while a routine runs or waits to start. On
   Windows, macOS and Linux the app closes, installs and opens again (Windows asks for an administrator's approval,
