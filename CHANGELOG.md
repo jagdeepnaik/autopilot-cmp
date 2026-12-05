@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-05
+
 - **Where each answer came from:** AutoPilot now records whether a learned answer came from a chapter quiz, an
   assessment's review, your phone or the browser, and which quiz or assessment, and sends it to AMC with the answer so
   reviewers can see it.
