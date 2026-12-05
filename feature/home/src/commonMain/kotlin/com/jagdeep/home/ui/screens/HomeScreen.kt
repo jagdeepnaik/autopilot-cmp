@@ -138,7 +138,7 @@ fun HomeScreen(
                     supportingContent = { Text("Another Chrome profile is connected and free.") },
                     trailingContent = { FilledTonalButton(onClick = viewModel::start) { Text("Choose browser") } },
                 )
-            } else {
+            } else if (state.routines.isNotEmpty()) {
             RunPanel(state, viewModel::start, viewModel::stop, viewModel::requestAccess,
                 onApproveAssessment = viewModel::approveAssessment,
                 onManualAnswer = viewModel::confirmManualAnswer,
@@ -146,7 +146,8 @@ fun HomeScreen(
                 onRetryAssessment = viewModel::retryAssessment,
                 onSaveReviewedAnswers = viewModel::saveReviewedAnswers)
             }
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            // With no routines, only the centred "No routines yet" shows (owner request, 5 December 2026).
+            if (state.routines.isNotEmpty() || state.isActive || state.scheduled.isNotEmpty()) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             if (state.routines.isEmpty()) {
                 EmptyRoutines(onNewRoutine = { choosingKind = true })
             } else {

@@ -317,6 +317,9 @@ class HomeScreensUiTest {
         val viewModel = HomeViewModel(controller(), empty)
         setContent { AppTheme(darkTheme = false) { HomeScreen(viewModel, appIcon = {}, onNewRoutine = { opened = it }, onEditRoutine = {}) } }
         onNodeWithText("No routines yet").assertExists()
+        // Only the centred empty state: no status panel above it.
+        onNodeWithText("No routine yet").assertDoesNotExist()
+        onNodeWithText("Create a routine to get started.").assertDoesNotExist()
         onNodeWithText("New routine").performClick()
         RoutineKind.entries.forEach { onNodeWithText(it.label).assertExists() }
         onNodeWithText("Web page helper").assertDoesNotExist()

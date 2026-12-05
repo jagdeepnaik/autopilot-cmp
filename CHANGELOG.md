@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Cleaner empty Home:** with no routines, Home shows only the centred "No routines yet" with New routine, not a
+  second "No routine yet" panel above it.
 ## [1.23.1] - 2026-12-05
 
 - **Permissions only when a routine needs them:** the phone no longer asks to show notifications when the app opens.
