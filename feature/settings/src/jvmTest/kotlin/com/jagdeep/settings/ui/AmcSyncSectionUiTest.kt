@@ -96,7 +96,7 @@ class AmcSyncSectionUiTest {
             override fun check() { checks++ }
         }
         val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, updateCheck = updates)
-        setContent { AppTheme(darkTheme = false) { SettingsScreen(vm, {}, "1.1.0 (170 · abc1234)") } }
+        setContent { AppTheme(darkTheme = false) { SettingsScreen(vm, {}, "1.1.0 (170)") } }
         onNodeWithText("Update available: 1.1.1 (171)").performScrollTo().assertExists()
         onNodeWithText("Install").assertExists()
         assertEquals(1, checks)

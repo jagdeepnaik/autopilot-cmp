@@ -2,7 +2,7 @@ package com.jagdeep.autopilot.platform
 
 import com.jagdeep.common.config.AppConfig
 
-/** The compact version shown to people: for example, 1.1.0 (131 · e8a8630). */
+/** The compact version shown to people: for example, 1.1.0 (131). */
 internal const val APP_VERSION_PROPERTY = "autopilot.version"
 
 /** Complete SemVer build metadata for diagnostics: 1.1.0+build.131.ge8a8630. */

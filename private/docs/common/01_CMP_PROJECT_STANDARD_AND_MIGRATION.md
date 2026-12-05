@@ -377,7 +377,7 @@ include(":feature:shared"); include(":feature:home") // + every other feature
 
 - Declare every plugin with `apply false`: `androidApplication`, `androidLibrary`, `androidKotlinMultiplatformLibrary`, `androidLint`, `composeHotReload`, `composeMultiplatform`, `composeCompiler`, `kotlinMultiplatform`, `kotlinJvm`, `serialization`, `ksp`, `androidx.room`.
 - Compute values that several modules need **once** and store them in `extra`. AutoPilot's desktop version:
-  - `desktopVersion` = `1.1.0 (105 · a542753)` (release, Git commit count, short SHA), shown in the app
+  - `desktopVersion` = `1.1.0 (105)` (release and Git commit count), shown in the app
   - `desktopBuildIdentity` = `1.1.0+build.105.ga542753`, the SemVer identity
   - `desktopPackageVersion` = `1.1.105`, numeric for MSI/DMG/DEB, so each commit's MSI upgrades in place
 - Register `verifyFeatureModuleBoundaries`.

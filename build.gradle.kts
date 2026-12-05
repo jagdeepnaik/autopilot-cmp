@@ -47,7 +47,9 @@ val gitCommit: String = providers.exec {
     isIgnoreExitValue = true
 }.standardOutput.asText.get().trim().takeIf { it.matches(Regex("[0-9a-fA-F]{7}")) }
     ?: error("The desktop version needs the Git commit: run the build inside a full Git checkout.")
-val desktopVersion = "$releaseVersion ($buildNumber · $gitCommit)"
+// Shown to people: version and build only; the commit stays in desktopBuildIdentity for diagnostics (owner request,
+// 5 December 2026).
+val desktopVersion = "$releaseVersion ($buildNumber)"
 val desktopBuildIdentity = "$releaseVersion+build.$buildNumber.g$gitCommit"
 val desktopPackageVersion = "$major.$minor.$buildNumber"
 check(major in 0..255 && minor in 0..255 && buildNumber in 1..65535) {

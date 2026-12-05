@@ -486,7 +486,7 @@ The Mac target builds from your working folder and doesn't need a push. If you h
 The release version in `gradle/libs.versions.toml` follows Semantic Versioning (`MAJOR.MINOR.PATCH`), for example `1.1.0`. Desktop builds show a compact version and retain an immutable technical identity:
 
 ```text
-Visible:   1.1.0 (104 · 4614d49)
+Visible:   1.1.0 (104)
 Technical: 1.1.0+build.104.g4614d49
 ```
 
