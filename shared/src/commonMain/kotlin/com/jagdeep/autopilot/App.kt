@@ -204,7 +204,7 @@ fun App(
                         },
                         // Settings is Android's last tab, with the account inside and switching in its top bar (owner
                         // request, 5 December 2026).
-                        settingsAccount = if (androidPhone) ({ com.jagdeep.monitor.ui.AccountContent(services.amcSync, routinesHere = true) }) else null,
+                        settingsAccount = if (androidPhone) ({ com.jagdeep.monitor.ui.AccountSettingsRows(services.amcSync, routinesHere = true) }) else null,
                         settingsAccountActions = { if (androidPhone) com.jagdeep.monitor.ui.SwitchAccountAction(services.amcSync) },
                         homeTopBarActions = { if (!isDesktopPlatform()) com.jagdeep.autopilot.presentation.update.UpdateTopBarButton(services.appUpdate) { updateOpen = true } },
                     )

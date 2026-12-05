@@ -107,7 +107,7 @@ fun SettingsScreen(
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(vertical = 8.dp)) {
             if (account != null) {
                 Group("Account", first = true)
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { account() }
+                account()
             }
             Group("Automation", first = account == null)
             if (desktop) SwitchRow(

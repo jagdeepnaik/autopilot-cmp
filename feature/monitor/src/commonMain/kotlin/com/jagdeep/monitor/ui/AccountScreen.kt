@@ -1,5 +1,8 @@
 package com.jagdeep.monitor.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.outlined.Logout
+
 import androidx.compose.ui.semantics.semantics
 
 import androidx.compose.ui.semantics.contentDescription
@@ -172,6 +175,80 @@ fun AccountContent(amc: AmcSync, routinesHere: Boolean, alerts: ProgressAlerts =
             onConfirm = { confirm = false; scope.launch { amc.signOut() } },
             onDismiss = { confirm = false },
         )
+    }
+}
+
+/**
+ * Android Settings' Account group (owner request, 5 December 2026: grouped like the rest of Settings): one row per
+ * account on this phone (Signed in, or Switch), Add account, what this phone shows, and Sign out, as plain rows.
+ */
+@Composable
+fun AccountSettingsRows(amc: AmcSync, routinesHere: Boolean) {
+    val state by amc.state.collectAsState()
+    val account = state.account
+    val others = state.otherAccounts.filter { it.id != null }
+    val scope = rememberCoroutineScope()
+    var confirm by remember { mutableStateOf(false) }
+    var switching by remember { mutableStateOf<String?>(null) }
+    val rowColors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
+    Column {
+        androidx.compose.material3.ListItem(colors = rowColors,
+            leadingContent = { AccountInitial(account?.name ?: "?") },
+            headlineContent = { Text(account?.name ?: "Signed out", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            supportingContent = { Text(listOf(account?.roleLabel.orEmpty(), if (account != null) "Signed in" else "").filter { it.isNotBlank() }.joinToString(" · ")) })
+        others.forEach { other ->
+            androidx.compose.material3.ListItem(colors = rowColors,
+                leadingContent = { AccountInitial(other.name) },
+                headlineContent = { Text(other.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                supportingContent = { if (other.roleLabel.isNotBlank()) Text(other.roleLabel) },
+                trailingContent = {
+                    FilledTonalButton(
+                        onClick = { switching = other.id; scope.launch { try { amc.switchAccount(other.id!!) } finally { switching = null } } },
+                        enabled = switching == null,
+                    ) { Text(if (switching == other.id) "Switching…" else "Switch") }
+                })
+        }
+        if (state.holdsSeveral) androidx.compose.material3.ListItem(colors = rowColors,
+            modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { scope.launch { amc.addAccount() } },
+            leadingContent = { Icon(Icons.Outlined.PersonAdd, contentDescription = null) },
+            headlineContent = { Text("Add account") },
+            supportingContent = { Text("The admin approves this phone once for each account.") })
+        androidx.compose.material3.ListItem(colors = rowColors,
+            leadingContent = { Icon(Icons.Outlined.PhoneAndroid, contentDescription = null) },
+            headlineContent = { Text("On this phone") },
+            supportingContent = {
+                Text(listOf(
+                    if (account?.canReviewQa == true) "Progress shows every profile from every AutoPilot account and computer; Review has the answers waiting."
+                    else "Progress shows the profiles your own computers sent.",
+                    if (routinesHere) "Routines also run here, from Home." else "Routines run on your computer.",
+                ).joinToString(" "))
+            })
+        androidx.compose.material3.ListItem(colors = rowColors,
+            modifier = Modifier.clickable(enabled = account != null, role = androidx.compose.ui.semantics.Role.Button) { confirm = true },
+            leadingContent = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            headlineContent = { Text("Sign out", color = MaterialTheme.colorScheme.error) },
+            supportingContent = { Text(if (others.isEmpty()) "You'll need your email and password to sign in again." else "Only ${account?.name ?: "this account"} signs out; ${others.first().name} takes over.") })
+    }
+    if (confirm) {
+        ConfirmDialog(
+            title = "Sign out of ${account?.name ?: "AMC"}?",
+            text = if (others.isEmpty()) "You'll need your email and password to sign in again."
+            else "Only this account is signed out; ${others.first().name} takes over. You'll need this account's email and password to add it again.",
+            confirmLabel = "Sign out",
+            onConfirm = { confirm = false; scope.launch { amc.signOut() } },
+            onDismiss = { confirm = false },
+        )
+    }
+}
+
+/** A round initial for an account row. */
+@Composable
+private fun AccountInitial(name: String) {
+    androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.size(40.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(name.trim().firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
     }
 }
 

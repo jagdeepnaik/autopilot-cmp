@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Account grouped like the rest of Settings (phone):** each account on the phone is a row (Signed in, or Switch),
+  followed by Add account, what this phone shows, and Sign out, instead of separate cards and a loose button.
 ## [1.23.4] - 2026-12-05
 
 - **Update in sight:** when a newer version is available, a download icon appears in the computer's sidebar above
