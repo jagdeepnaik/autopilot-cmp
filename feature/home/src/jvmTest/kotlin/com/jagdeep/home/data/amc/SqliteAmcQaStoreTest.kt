@@ -110,7 +110,8 @@ class SqliteAmcQaStoreTest {
         yield()
         // Answers saved from quiz feedback are reviewed but not confirmed by the user: never uploaded, no signal.
         banks.forName(DEFAULT_ANSWER_BANK).saveReviewed("Module 1", listOf(ReviewedAnswer(CourseAnswer("Quiz?", listOf("A", "B"), "A"), null)))
-        banks.forName(DEFAULT_ANSWER_BANK).saveConfirmed("Module 1", listOf(ReviewedAnswer(CourseAnswer("  What   IS it? ", listOf("1. Alpha", "2. Beta"), "2. Beta"), null)))
+        banks.forName(DEFAULT_ANSWER_BANK).saveConfirmed("Module 1", listOf(ReviewedAnswer(CourseAnswer("  What   IS it? ", listOf("1. Alpha", "2. Beta"), "2. Beta"), null,
+            com.jagdeep.home.domain.AnswerOrigin(com.jagdeep.home.domain.AnswerOrigin.PHONE, "Module 1 assessment"))))
         signal.await()
         // References collected without review are never uploaded.
         banks.forName(DEFAULT_ANSWER_BANK).saveReference("Module 1", CourseAnswer("Ref?", listOf("X", "Reference answer"), "X"))
@@ -123,6 +124,8 @@ class SqliteAmcQaStoreTest {
         // Keys as the contract states them: 64-hex question key, normalised-text answer key.
         assertTrue(pending.keysFitContract())
         assertNotNull(pending.reviewedAt)
+        // Where it was learned goes with it (owner request, 5 December 2026).
+        assertEquals(com.jagdeep.home.domain.amc.AmcOrigin("phone", "Module 1 assessment"), pending.origin)
         assertEquals(1, store.pendingCount())
         assertTrue(store.markSubmitted("smy", mapOf(pending.clientId to "pending")))
         assertEquals(0, store.pendingCount())

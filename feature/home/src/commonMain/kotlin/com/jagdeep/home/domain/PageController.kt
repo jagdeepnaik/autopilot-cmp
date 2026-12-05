@@ -343,7 +343,8 @@ class PageController(
         mutableState.update { it.copy(activity = activity.copy(savingAnswer = save, answerSaveError = null)) }
         scope.launch {
             val result = if (save) try {
-                bankStore.saveConfirmed(request.module, listOf(ReviewedAnswer(CourseAnswer(request.question, request.options, request.answer), request.previousAnswer)))
+                bankStore.saveConfirmed(request.module, listOf(ReviewedAnswer(CourseAnswer(request.question, request.options, request.answer), request.previousAnswer,
+                    AnswerOrigin(AnswerOrigin.BROWSER, "${request.module} assessment"))))
             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (_: Exception) { AnswerBankSaveResult.Unavailable }
             else null
@@ -375,7 +376,8 @@ class PageController(
         val reviewed = answers.map { (id, answer) ->
             val question = failure.questions.singleOrNull { it.id == id } ?: return
             if (question.options.count { it == answer } != 1) return
-            ReviewedAnswer(CourseAnswer(question.question, question.options, answer), question.bankAnswer)
+            ReviewedAnswer(CourseAnswer(question.question, question.options, answer), question.bankAnswer,
+                AnswerOrigin(AnswerOrigin.ASSESSMENT, "${failure.module} assessment"))
         }
         mutableState.update { it.copy(activity = activity.copy(savingAnswer = true, answerSaveError = null)) }
         scope.launch {
@@ -1587,7 +1589,8 @@ class PageController(
                                     // The site's own feedback is the correct answer (owner decision, 2 December 2026): it
                                     // replaces the saved one, an AMC answer included, and goes to AMC for review.
                                     activeAnswerBankStore.saveConfirmed(module, listOf(ReviewedAnswer(
-                                        CourseAnswer(question.text, question.options.map { it.text }, correct.text), previous)))
+                                        CourseAnswer(question.text, question.options.map { it.text }, correct.text), previous,
+                                        AnswerOrigin(AnswerOrigin.QUIZ, "$module quiz"))))
                                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                                 catch (_: Exception) { AnswerBankSaveResult.Unavailable }
                                 runLog.event(RunLogSource.Answers, "answers.learned", mapOf("questionKey" to runLogQuestionKey(question.text, question.options.map { it.text }),
@@ -1752,7 +1755,8 @@ class PageController(
         val runner = courseAutomation ?: return@withLock
         val question = runner.remoteQuestion?.takeIf { it.key == answer.key && answer.option in it.options } ?: return@withLock
         val saved = try {
-            activeAnswerBankStore.saveConfirmed(question.module, listOf(ReviewedAnswer(CourseAnswer(question.text, question.options, answer.option), null)))
+            activeAnswerBankStore.saveConfirmed(question.module, listOf(ReviewedAnswer(CourseAnswer(question.text, question.options, answer.option), null,
+                AnswerOrigin(AnswerOrigin.PHONE, "${question.module} assessment"))))
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
         catch (_: Exception) { AnswerBankSaveResult.Unavailable }
         // Not saved (for example a conflict): still used for this assessment, as "continue without saving" does.

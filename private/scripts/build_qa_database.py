@@ -319,7 +319,7 @@ def split_routine_databases(master_path: Path) -> list[Path]:
         if path.exists():
             path.unlink()
     databases = {name: sqlite3.connect(path) for name, path in outputs.items()}
-    # Routine file schema version 5 (PRAGMA user_version), the same schema the app's in-place upgrade
+    # Routine file schema version 6 (PRAGMA user_version), the same schema the app's in-place upgrade
     # (core:persistence QuestionAnswerSchema) gives older files: remote-sync bookkeeping columns, the
     # 'compass' answer source, the sync_state table (version 2) and the qa_authoritative table of
     # admin-corrected questions (version 3); version 4 only repairs keys in older files and version 5 only
@@ -346,6 +346,7 @@ def split_routine_databases(master_path: Path) -> list[Path]:
           source TEXT NOT NULL CHECK(source IN ('source','learned','compass')),
           learned_at INTEGER, reviewed_at INTEGER,
           compass_revision INTEGER, client_id TEXT, submitted_at INTEGER, submit_status TEXT, confirmed_at INTEGER,
+          origin_kind TEXT, origin_name TEXT,
           PRIMARY KEY(question_id, answer_key)
         );
         CREATE UNIQUE INDEX qa_answers_client_id ON qa_answers(client_id);
@@ -355,7 +356,7 @@ def split_routine_databases(master_path: Path) -> list[Path]:
           entry_id TEXT NOT NULL, revision INTEGER NOT NULL,
           PRIMARY KEY(bank_name, module, question_key)
         );
-        PRAGMA user_version = 5;
+        PRAGMA user_version = 6;
     """
     for database in databases.values():
         database.execute("PRAGMA foreign_keys = ON")

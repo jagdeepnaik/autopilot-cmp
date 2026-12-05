@@ -112,7 +112,8 @@ class SqliteCourseAnswerBanks(
     }
     private suspend fun saveName(name: String, module: String, answers: List<ReviewedAnswer>, reviewed: Boolean, confirmed: Boolean = false): AnswerBankSaveResult {
         prepare()
-        val values = answers.mapNotNull { review -> review.answer.answer?.let { PersistedLearnedAnswer(module, review.answer.question, review.answer.options, it, review.previousAnswer) } }
+        val values = answers.mapNotNull { review -> review.answer.answer?.let { PersistedLearnedAnswer(module, review.answer.question, review.answer.options, it, review.previousAnswer,
+            review.origin?.kind, review.origin?.name?.take(200)) } }
         return when (store(routineDatabase(name)).save(name, values, reviewed, confirmed)) {
             PersistedWriteResult.Saved -> {
                 if (confirmed) mutableReviewedSaves.tryEmit(Unit)

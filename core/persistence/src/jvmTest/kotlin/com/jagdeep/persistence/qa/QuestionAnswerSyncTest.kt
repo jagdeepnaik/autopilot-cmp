@@ -161,6 +161,20 @@ class QuestionAnswerSyncTest {
         assertNotEquals(confirmed.clientId, corrected.clientId)
     }
 
+    @Test fun given_answers_learned_from_a_quiz_and_an_old_app_when_listed_then_each_upload_carries_where_it_came_from() = runBlocking {
+        val store = store(File(root, "smy.db"), oldSchemaFile("bundle.db"))
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Quiz?", listOf("One", "Two"), "Two", originKind = "quiz", originName = "Module quiz")),
+            reviewed = true, confirmed = true)
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Older?", listOf("One", "Two"), "One")), reviewed = true, confirmed = true)
+        val pending = store.pendingUploads(100)!!.associateBy { it.question }
+        assertEquals("quiz", pending.getValue("Quiz?").originKind)
+        assertEquals("Module quiz", pending.getValue("Quiz?").originName)
+        assertEquals(null, pending.getValue("Older?").originKind)
+        // The same answer saved again by a path that doesn't say where keeps where it was first learned.
+        store.save("bank-v1", listOf(LearnedQuestionAnswer("Module", "Quiz?", listOf("One", "Two"), "Two", previousAnswer = "Two")), reviewed = true)
+        assertEquals("Module quiz", store.pendingUploads(100)!!.single { it.question == "Quiz?" }.originName)
+    }
+
     @Test fun given_an_entry_whose_key_does_not_match_its_question_when_applied_then_it_is_skipped() = runBlocking {
         val store = store(File(root, "smy.db"), oldSchemaFile("bundle.db"))
         val forged = remote("e5", "Other?", listOf("A", "B"), listOf("A"), 3).copy(questionKey = "0".repeat(64))

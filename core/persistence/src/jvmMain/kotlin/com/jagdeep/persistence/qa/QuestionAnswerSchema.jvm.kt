@@ -29,6 +29,8 @@ import java.io.File
  * already exists under the new name is merged as in version 4. Nothing else in the file holds a bank name
  * (`sync_state` holds only the sync cursor; uploads read the name from the question row).
  *
+ * Version 6 adds `qa_answers.origin_kind` and `origin_name`: where a learned answer came from ([addAnswerOrigin]).
+ *
  * Every step from the file's version up to [VERSION] runs inside one transaction, after a backup copy
  * of the file is written next to it.
  *
@@ -36,7 +38,7 @@ import java.io.File
  * files; they keep their values for compatibility and change only through an approved migration.
  */
 internal object QuestionAnswerSchema {
-    const val VERSION = 5
+    const val VERSION = 6
 
     fun version(db: SQLiteConnection): Int = db.prepare("PRAGMA user_version").use { row -> if (row.step()) row.getLong(0).toInt() else 0 }
 
@@ -54,6 +56,7 @@ internal object QuestionAnswerSchema {
             db.exec(AUTHORITATIVE_TABLE)
             if (from < 4) repairKeys(db)
             if (from < 5) renameBanks(db)
+            if (from < 6) addAnswerOrigin(db)
             db.exec("PRAGMA user_version = $VERSION")
             db.exec("COMMIT")
         } catch (error: Throwable) {
@@ -117,6 +120,17 @@ internal object QuestionAnswerSchema {
         db.exec("CREATE UNIQUE INDEX IF NOT EXISTS qa_answers_client_id ON qa_answers(client_id)")
         db.exec(SYNC_STATE_TABLE)
         db.exec("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    }
+
+    /**
+     * Version 6 (owner request, 5 December 2026): where a learned answer came from, a chapter quiz, an assessment's
+     * review, a phone or the browser ([origin_kind]), and the quiz or assessment ([origin_name]), sent to AMC with the
+     * answer. Older answers keep both empty.
+     */
+    private fun addAnswerOrigin(db: SQLiteConnection) {
+        val answerColumns = columns(db, "qa_answers")
+        if ("origin_kind" !in answerColumns) db.exec("ALTER TABLE qa_answers ADD COLUMN origin_kind TEXT")
+        if ("origin_name" !in answerColumns) db.exec("ALTER TABLE qa_answers ADD COLUMN origin_name TEXT")
     }
 
     private class Question(val id: Long, val bank: String, val module: String, val text: String, val key: String)
@@ -283,6 +297,7 @@ internal object QuestionAnswerSchema {
           source TEXT NOT NULL CHECK(source IN ('source','learned','compass')),
           learned_at INTEGER, reviewed_at INTEGER,
           compass_revision INTEGER, client_id TEXT, submitted_at INTEGER, submit_status TEXT, confirmed_at INTEGER,
+          origin_kind TEXT, origin_name TEXT,
           PRIMARY KEY(question_id, answer_key)
         )
     """.trimIndent()

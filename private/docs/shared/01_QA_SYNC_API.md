@@ -192,7 +192,8 @@ An **entry** is one question with its options and its accepted answers. Its iden
             ],
             "answer": { "text": "Three", "answerKey": "three" },
             "learnedAt": "2026-11-28T08:55:10.000Z",
-            "reviewedAt": "2026-11-28T08:56:00.000Z"
+            "reviewedAt": "2026-11-28T08:56:00.000Z",
+            "origin": { "kind": "quiz", "name": "Module 3 quiz" }
         }
     ]
 }
@@ -216,6 +217,11 @@ Response `200`, one result per submission in the same order:
 - Limits per field: `bankName` 200 characters, `module` 200, `question` 4,000, each option and answer 1,000, at most
   12 options; `questionKey` is 64 lowercase hex characters and `answerKey` 1 to 1,000 characters. Anything else returns `400` for the whole
   request.
+- `origin` (added 5 December 2026, owner request) says where the app learned the answer, so a reviewer can weigh it:
+  `{ "kind", "name" }`. `kind` is `quiz` (a chapter quiz's feedback), `assessment` (corrected in an assessment's
+  review after a fail), `phone` (answered from a phone during an assessment) or `browser` (picked in the browser and
+  saved); `name` is the quiz or assessment, 1 to 200 characters. Optional: null or absent from an older app, which AMC
+  shows as not recorded. Any other value returns `400` for the whole request.
 - `already_known` and `conflict` compare `answerKey` with the approved entry's answers for the same identity.
 - Only answers the user confirmed in AutoPilot (saved with "Save and continue" or reviewed after an attempt) are
   submitted. AutoPilot never submits a guess.
@@ -274,7 +280,20 @@ The list response:
             "rejectionReason": null,
             "autoAccepted": false,
             "entryId": null,
-            "conflict": { "entryId": "e_8f2c…", "approvedAnswers": [{ "text": "Two", "answerKey": "two" }] }
+            "origin": { "kind": "assessment", "name": "Module 3 assessment" },
+            "conflict": {
+                "entryId": "e_8f2c…",
+                "approvedAnswers": [
+                    {
+                        "text": "Two",
+                        "answerKey": "two",
+                        "source": "learned",
+                        "origin": { "kind": "quiz", "name": "Module 3 quiz" },
+                        "submitterName": "Jagdeep",
+                        "addedAt": "2026-11-27T10:12:00.000Z"
+                    }
+                ]
+            }
         }
     ],
     "page": 1,
@@ -283,7 +302,12 @@ The list response:
 }
 ```
 
-`entryId` is the approved entry for the question, or `null`. `conflict` is `null` unless an approved entry with the same identity has different answers. Approve, reject and retire
+`entryId` is the approved entry for the question, or `null`. `origin` is as the app sent it, or `null` (an older app).
+`conflict` is `null` unless an approved entry with the same identity has different answers. Each of its
+`approvedAnswers` says where AMC's answer came from (added 5 December 2026): `source` is `bundled` (AutoPilot's audited
+sources), `learned` (approved from a submission) or `admin` (chosen by the admin or a reviewer); for `learned`,
+`origin`, `submitterName` and `addedAt` are the submission's that taught it (each `null` when unknown), otherwise
+`origin` and `submitterName` are `null` and `addedAt` is when the answer was added. Approve, reject and retire
 return `200` with the updated submission (or `{ "entry": { "id", "status", "revision" } }` for retire). A list item
 never shows the submitter's email or tokens.
 
@@ -375,7 +399,8 @@ Errors are `{ "error": "<sentence a person can read>" }`, never a stack trace or
 - **Opt-in and offline-first.** AutoPilot works fully without AMC; sync failures never pause a course routine.
 - **Never guess.** AMC serves only approved answers, each one confirmed by a person; AutoPilot still pauses on any question it cannot
   match exactly.
-- **Least data.** Submissions carry the question, options, chosen answer, module, times and app version. No page
+- **Least data.** Submissions carry the question, options, chosen answer, module, times, app version and where the
+  answer was learned (the quiz or assessment's name). No page
   addresses, course-site accounts, screenshots or other page text.
 - **SQLite only, no JSON** (owner decision, 29 November 2026). AutoPilot reads and writes Q&A only in its SQLite
   files (`~/.autopilot/databases/qa/<bank>.db`). It never creates, reads or imports a JSON answer bank, and a new

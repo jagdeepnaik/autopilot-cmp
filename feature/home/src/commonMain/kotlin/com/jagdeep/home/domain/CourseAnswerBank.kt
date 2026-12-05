@@ -185,7 +185,19 @@ enum class CourseApprovalKind { StartAssessment, SubmitAssessment, StartAssessme
 data class CourseApprovalRequest(val token: String, val kind: CourseApprovalKind, val module: String)
 data class ManualAnswerRequest(val token: String, val module: String, val question: String, val options: List<String>, val answer: String, val previousAnswer: String? = null)
 data class AssessmentReviewQuestion(val id: String, val question: String, val options: List<String>, val selectedAnswer: String?, val bankAnswer: String?)
-data class ReviewedAnswer(val answer: CourseAnswer, val previousAnswer: String?)
+/**
+ * Where a learned answer came from (owner request, 5 December 2026), sent to AMC so its reviewers can weigh it: [kind]
+ * is [QUIZ], [ASSESSMENT], [PHONE] or [BROWSER]; [name] is the quiz or assessment.
+ */
+data class AnswerOrigin(val kind: String, val name: String) {
+    companion object {
+        const val QUIZ = "quiz"
+        const val ASSESSMENT = "assessment"
+        const val PHONE = "phone"
+        const val BROWSER = "browser"
+    }
+}
+data class ReviewedAnswer(val answer: CourseAnswer, val previousAnswer: String?, val origin: AnswerOrigin? = null)
 data class AssessmentFailureRequest(val token: String, val module: String, val canRetry: Boolean, val questions: List<AssessmentReviewQuestion> = emptyList())
 enum class AssessmentAlertKind { Question, Failure, Stalled }
 fun interface AssessmentAlerts { fun play(kind: AssessmentAlertKind) }

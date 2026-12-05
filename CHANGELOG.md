@@ -5,6 +5,15 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Where each answer came from:** AutoPilot now records whether a learned answer came from a chapter quiz, an
+  assessment's review, your phone or the browser, and which quiz or assessment, and sends it to AMC with the answer so
+  reviewers can see it.
+- **Phone live cards keep one shape:** a card no longer grows and shrinks as the run moves. Refresh page sits beside
+  the name, the computer shows in the card, and Learned opens a list grouped by where the answers came from.
+- **Answer and decide from the phone, as on the desktop:** a question the bank can't answer, and every decision the
+  desktop app asks for, show highlighted in the run's card and open as a pop-up.
+- **Phone Live page:** Activity opens from an icon in the top bar; browser tabs are evenly spaced.
+
 ## [1.21.1] - 2026-12-04
 
 - **Each browser on its own:** the running screen lists every browser you started, with the person signed in there,

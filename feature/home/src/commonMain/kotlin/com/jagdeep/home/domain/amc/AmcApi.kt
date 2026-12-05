@@ -158,6 +158,17 @@ sealed class AmcApiException(message: String) : Exception(message) {
 const val COPY_PART_SIZE = 500
 const val COPY_MAX_PARTS = 20
 
+/** Where an answer was learned: [kind] `quiz`, `assessment`, `phone` or `browser`; [name] the quiz or assessment. */
+@Serializable data class AmcOrigin(val kind: String, val name: String) {
+    companion object {
+        private val KINDS = setOf("quiz", "assessment", "phone", "browser")
+
+        /** The contract's origin, or null when what was stored doesn't fit it (sent without one, never refused). */
+        fun of(kind: String?, name: String?): AmcOrigin? =
+            if (kind in KINDS && name != null && name.isNotBlank()) AmcOrigin(kind!!, name.trim().take(200)) else null
+    }
+}
+
 @Serializable data class AmcSubmission(
     val clientId: String,
     val bankName: String,
@@ -168,6 +179,8 @@ const val COPY_MAX_PARTS = 20
     val answer: AmcAnswer,
     val learnedAt: String? = null,
     val reviewedAt: String? = null,
+    /** Where the answer was learned (01_QA_SYNC_API.md, `origin`); null when this computer didn't record it. */
+    val origin: AmcOrigin? = null,
 ) {
     /** The contract's size limits; an answer outside them can never be sent. */
     fun fitsContract(): Boolean = bankName.isNotBlank() && bankName.length <= 200 &&

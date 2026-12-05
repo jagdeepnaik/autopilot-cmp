@@ -105,6 +105,7 @@ class SqliteAmcQaStore(
             answer = AmcAnswer(value.answer, value.answerKey),
             learnedAt = (value.learnedAt ?: value.reviewedAt)?.let { java.time.Instant.ofEpochMilli(it).toString() },
             reviewedAt = value.reviewedAt?.let { java.time.Instant.ofEpochMilli(it).toString() },
+            origin = com.jagdeep.home.domain.amc.AmcOrigin.of(value.originKind, value.originName),
         )
     }
 }

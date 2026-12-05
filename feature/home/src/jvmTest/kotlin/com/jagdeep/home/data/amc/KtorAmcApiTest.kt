@@ -4,6 +4,7 @@ import com.jagdeep.home.domain.amc.AmcAnswer
 import com.jagdeep.home.domain.amc.AmcApiException
 import com.jagdeep.home.domain.amc.AmcSubmission
 import com.jagdeep.home.domain.amc.AmcOption
+import com.jagdeep.home.domain.amc.AmcOrigin
 import com.jagdeep.home.domain.amc.AmcSmyModule
 import com.jagdeep.home.domain.amc.AmcSmyProfile
 import io.ktor.client.engine.mock.MockEngine
@@ -198,6 +199,19 @@ class KtorAmcApiTest {
         assertEquals(setOf("clientId", "bankName", "module", "question", "questionKey", "options", "answer", "learnedAt", "reviewedAt"), sent.keys)
         assertEquals(setOf("position", "text"), sent["options"]!!.jsonArray.first().jsonObject.keys)
         assertEquals(setOf("text", "answerKey"), sent["answer"]!!.jsonObject.keys)
+    }
+
+    @Test fun given_a_submission_with_where_it_was_learned_when_sent_then_the_origin_follows_the_contract() = runBlocking {
+        val submission = AmcSubmission("6f1d2a7e-0000-4000-8000-000000000001", "sagarmeinyog-v1", "Module 3", "Q?", "a".repeat(64),
+            listOf(AmcOption(1, "Two"), AmcOption(2, "Three")), AmcAnswer("Three", "three"), origin = AmcOrigin("quiz", "Module 3 quiz"))
+        api { json("""{"results":[{"clientId":"6f1d2a7e-0000-4000-8000-000000000001","status":"pending"}]}""") }.submit("test-access", "smy", listOf(submission))
+        val sent = Json.parseToJsonElement(requests.single().bodyText()).jsonObject["submissions"]!!.jsonArray.single().jsonObject
+        assertEquals(setOf("kind", "name"), sent["origin"]!!.jsonObject.keys)
+        assertEquals("\"quiz\"", sent["origin"]!!.jsonObject["kind"].toString())
+        // Only what the contract allows is sent; anything else goes without an origin rather than being refused.
+        assertEquals(null, AmcOrigin.of("guess", "Module 3 quiz"))
+        assertEquals(null, AmcOrigin.of("quiz", " "))
+        assertEquals(200, AmcOrigin.of("assessment", "x".repeat(300))!!.name.length)
     }
 
     @Test fun given_error_statuses_when_called_then_they_map_to_safe_exceptions() = runBlocking {

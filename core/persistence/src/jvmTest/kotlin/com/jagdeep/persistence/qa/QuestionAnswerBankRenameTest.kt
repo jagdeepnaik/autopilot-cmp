@@ -57,7 +57,7 @@ class QuestionAnswerBankRenameTest {
 
         driver.open(installed.absolutePath).use { db ->
             assertEquals(QuestionAnswerSchema.VERSION, QuestionAnswerSchema.version(db))
-            assertEquals(5, QuestionAnswerSchema.VERSION)
+            assertEquals(6, QuestionAnswerSchema.VERSION)
             assertEquals(setOf("sagarmeinyog-v1", "ces-qa-v1"), db.texts("SELECT DISTINCT bank_name FROM qa_questions"))
             assertEquals(setOf("sagarmeinyog-v1"), db.texts("SELECT DISTINCT bank_name FROM qa_authoritative"))
             assertEquals(1L, db.long("SELECT count(*) FROM qa_questions WHERE question_text='Twin?'"))
@@ -74,7 +74,7 @@ class QuestionAnswerBankRenameTest {
         // Uploads carry the new name.
         assertEquals(listOf("sagarmeinyog-v1"), store.pendingUploads(10)!!.map { it.bankName }.distinct())
 
-        val backup = File(root, "smy.db.before-v5.bak")
+        val backup = File(root, "smy.db.before-v${QuestionAnswerSchema.VERSION}.bak")
         assertTrue(backup.isFile)
         driver.open(backup.absolutePath).use { db ->
             assertEquals(4, QuestionAnswerSchema.version(db))
@@ -90,7 +90,7 @@ class QuestionAnswerBankRenameTest {
         SqliteQuestionAnswerStore(installed).entries("sagarmeinyog-v1")
         driver.open(installed.absolutePath).use { db -> QuestionAnswerSchema.upgrade(db, installed, backup = true) }
         assertEquals(first, snapshot(installed))
-        assertEquals(listOf("olp.db.before-v5.bak"), root.listFiles()!!.map { it.name }.filter { it.endsWith(".bak") })
+        assertEquals(listOf("olp.db.before-v${QuestionAnswerSchema.VERSION}.bak"), root.listFiles()!!.map { it.name }.filter { it.endsWith(".bak") })
     }
 
     /** A file as version 4 left it, holding old file-name banks; one question also exists under its new name. */

@@ -12,7 +12,19 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class StoredQuestionAnswer(val module: String, val question: String, val options: List<String>, val answers: List<String>, val source: String)
-data class LearnedQuestionAnswer(val module: String, val question: String, val options: List<String>, val answer: String, val previousAnswer: String? = null)
+/**
+ * An answer to save. [originKind] (`quiz`, `assessment`, `phone` or `browser`) and [originName] (the quiz or
+ * assessment) say where it was learned, for AMC's reviewers; null when unknown.
+ */
+data class LearnedQuestionAnswer(
+    val module: String,
+    val question: String,
+    val options: List<String>,
+    val answer: String,
+    val previousAnswer: String? = null,
+    val originKind: String? = null,
+    val originName: String? = null,
+)
 enum class QuestionAnswerWriteResult { Saved, Conflict, Invalid, Unavailable }
 
 /** One accepted answer as it is keyed in a routine file (`qa_answers.answer_key`). */
@@ -66,6 +78,8 @@ data class PendingQuestionAnswer(
     val answerKey: String,
     val learnedAt: Long?,
     val reviewedAt: Long?,
+    val originKind: String? = null,
+    val originName: String? = null,
 )
 
 /** The text normaliser used for question keys and answer keys in routine Q&A files. */
@@ -213,17 +227,20 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
         if (reviewed && ((previous != null && existing != setOf(previous)) || (previous == null && existing.isNotEmpty() && existing != setOf(answerKey)))) throw WriteConflict()
         if (!reviewed && existing.isNotEmpty() && existing != setOf(answerKey)) throw WriteConflict()
         // The same answer saved again keeps its upload identity, so it is never submitted twice.
-        val kept = db.prepare("SELECT client_id,submitted_at,submit_status,confirmed_at FROM qa_answers WHERE question_id=? AND source='learned' AND answer_key=?").use { row ->
+        val kept = db.prepare("SELECT client_id,submitted_at,submit_status,confirmed_at,origin_kind,origin_name FROM qa_answers WHERE question_id=? AND source='learned' AND answer_key=?").use { row ->
             row.bindLong(1, id); row.bindText(2, answerKey)
-            if (row.step()) listOf<Any?>(row.textOrNull(0), row.longOrNull(1), row.textOrNull(2), row.longOrNull(3)) else null
+            if (row.step()) listOf<Any?>(row.textOrNull(0), row.longOrNull(1), row.textOrNull(2), row.longOrNull(3), row.textOrNull(4), row.textOrNull(5)) else null
         }
+        // Where it was learned: this save's, else the one the same answer was first learned from.
+        val origin = if (value.originKind != null) value.originKind to value.originName else (kept?.get(4) as String?) to (kept?.get(5) as String?)
         db.prepare("DELETE FROM qa_answers WHERE question_id=?").use { row -> row.bindLong(1, id); row.step() }
-        db.prepare("INSERT INTO qa_answers(question_id,answer_text,answer_key,source,learned_at,reviewed_at,client_id,submitted_at,submit_status,confirmed_at) VALUES (?,?,?,'learned',?,?,?,?,?,?)").use { row ->
+        db.prepare("INSERT INTO qa_answers(question_id,answer_text,answer_key,source,learned_at,reviewed_at,client_id,submitted_at,submit_status,confirmed_at,origin_kind,origin_name) VALUES (?,?,?,'learned',?,?,?,?,?,?,?,?)").use { row ->
             val now = System.currentTimeMillis(); row.bindLong(1, id); row.bindText(2, value.answer); row.bindText(3, answerKey); row.bindLong(4, now); if (reviewed) row.bindLong(5, now) else row.bindNull(5)
             row.bindTextOrNull(6, kept?.get(0) as String?)
             row.bindLongOrNull(7, kept?.get(1) as Long?); row.bindTextOrNull(8, kept?.get(2) as String?)
             // Confirmation is kept when the same answer is saved again by an automatic path.
-            row.bindLongOrNull(9, if (confirmed && reviewed) now else kept?.get(3) as Long?); row.step()
+            row.bindLongOrNull(9, if (confirmed && reviewed) now else kept?.get(3) as Long?)
+            row.bindTextOrNull(10, origin.first); row.bindTextOrNull(11, origin.second); row.step()
         }
     }
 
@@ -337,11 +354,11 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
      */
     suspend fun pendingUploads(limit: Int): List<PendingQuestionAnswer>? = write { db ->
         val rows = db.prepare(
-            "SELECT a.question_id,a.answer_key,a.client_id,q.module,q.question_text,a.answer_text,a.learned_at,a.reviewed_at,q.bank_name,q.question_key FROM qa_answers a " +
+            "SELECT a.question_id,a.answer_key,a.client_id,q.module,q.question_text,a.answer_text,a.learned_at,a.reviewed_at,q.bank_name,q.question_key,a.origin_kind,a.origin_name FROM qa_answers a " +
                 "JOIN qa_questions q ON q.id=a.question_id WHERE $PENDING ORDER BY a.reviewed_at,a.question_id LIMIT ?",
         ).use { row ->
             row.bindLong(1, limit.toLong())
-            buildList { while (row.step()) add(listOf(row.getLong(0), row.getText(1), row.textOrNull(2), row.getText(3), row.getText(4), row.getText(5), row.longOrNull(6), row.longOrNull(7), row.getText(8), row.getText(9))) }
+            buildList { while (row.step()) add(listOf(row.getLong(0), row.getText(1), row.textOrNull(2), row.getText(3), row.getText(4), row.getText(5), row.longOrNull(6), row.longOrNull(7), row.getText(8), row.getText(9), row.textOrNull(10), row.textOrNull(11))) }
         }
         rows.map { values ->
             val questionId = values[0] as Long
@@ -351,7 +368,7 @@ class SqliteQuestionAnswerStore(private val databaseFile: File) {
                 }
             }
             PendingQuestionAnswer(clientId, values[8] as String, values[3] as String, values[4] as String, values[9] as String, optionsFor(db, questionId),
-                values[5] as String, values[1] as String, values[6] as Long?, values[7] as Long?)
+                values[5] as String, values[1] as String, values[6] as Long?, values[7] as Long?, values[10] as String?, values[11] as String?)
         }
     }
 
