@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.22.1] - 2026-12-05
+
 - **Latest answers before every assessment:** right before a graded assessment starts, AutoPilot syncs with AMC, so
   answers learned since the run began (on any computer or phone) are used. Offline, it uses the answers on this
   computer.
