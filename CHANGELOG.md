@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.23.4] - 2026-12-05
+
 - **Update in sight:** when a newer version is available, a download icon appears in the computer's sidebar above
   Help, and in Home's top bar on the phone. It shows how far the update is ("Downloading 42%", "Install 1.23.4"),
   and opens a window with the progress bar and Install.
