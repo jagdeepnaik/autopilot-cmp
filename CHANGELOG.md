@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.23.6] - 2026-12-05
+
 - **Updates noticed while the app stays open:** AutoPilot now also checks for a newer version every 30 minutes, so
   the update icon appears without restarting the app or opening Settings.
 ## [1.23.5] - 2026-12-05
