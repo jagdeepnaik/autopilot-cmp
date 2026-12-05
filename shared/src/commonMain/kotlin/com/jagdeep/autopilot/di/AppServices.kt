@@ -196,6 +196,20 @@ internal class AppServices private constructor() {
         liveRuns = liveRuns,
     )
 
+    /**
+     * The update check plus, on desktop and Android, the in-app update (owner decision, 5 December 2026). It never
+     * installs while a routine runs in any browser or a start waits: installing closes the app.
+     */
+    val appUpdate: com.jagdeep.shared.update.UpdateCheck = com.jagdeep.autopilot.platform.withInAppUpdate(
+        updateCheck, amcSync.requests, scope,
+        busy = combine(
+            controller.state, page.state, browserRuns.others,
+            controller.delayedStarts?.pending ?: kotlinx.coroutines.flow.flowOf(emptyList()),
+        ) { run, chrome, others, waiting -> run != RunState.Idle || chrome.activity != null || others.isNotEmpty() || waiting.isNotEmpty() },
+        autoDownload = preferences.data.map { it.downloadUpdatesAutomatically }.distinctUntilChanged(),
+        autoInstall = preferences.data.map { it.installUpdatesAutomatically }.distinctUntilChanged(),
+    )
+
     init {
         scope.launch {
             val monitor = com.jagdeep.home.domain.RoutineInactivityMonitor()

@@ -39,6 +39,8 @@ private val QA_DOWNLOAD = stringPreferencesKey("qa_download_choice")
 private val BROWSER_NAMES = stringPreferencesKey("browser_names")
 private val BROWSER_START_DELAYS = stringPreferencesKey("browser_start_delays")
 private val BROWSER_START_PICKED = stringPreferencesKey("browser_start_picked")
+private val DOWNLOAD_UPDATES = booleanPreferencesKey("download_updates_automatically")
+private val INSTALL_UPDATES = booleanPreferencesKey("install_updates_automatically")
 private val mapJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 private val namesSerializer = kotlinx.serialization.builtins.MapSerializer(String.serializer(), String.serializer())
 private val pickedSerializer = kotlinx.serialization.builtins.SetSerializer(String.serializer())
@@ -67,6 +69,8 @@ internal fun readAppPreferences(stored: Preferences): AppPreferences {
         browserNames = decodeOr(stored[BROWSER_NAMES], namesSerializer, defaults.browserNames),
         browserStartDelays = decodeOr(stored[BROWSER_START_DELAYS], delaysSerializer, defaults.browserStartDelays),
         browserStartPicked = decodeOr(stored[BROWSER_START_PICKED], pickedSerializer, defaults.browserStartPicked),
+        downloadUpdatesAutomatically = stored[DOWNLOAD_UPDATES] ?: defaults.downloadUpdatesAutomatically,
+        installUpdatesAutomatically = stored[INSTALL_UPDATES] ?: defaults.installUpdatesAutomatically,
     )
 }
 
@@ -87,6 +91,8 @@ internal fun writeAppPreferences(value: AppPreferences, stored: MutablePreferenc
     stored[BROWSER_NAMES] = mapJson.encodeToString(namesSerializer, value.browserNames)
     stored[BROWSER_START_DELAYS] = mapJson.encodeToString(delaysSerializer, value.browserStartDelays)
     stored[BROWSER_START_PICKED] = mapJson.encodeToString(pickedSerializer, value.browserStartPicked)
+    stored[DOWNLOAD_UPDATES] = value.downloadUpdatesAutomatically
+    stored[INSTALL_UPDATES] = value.installUpdatesAutomatically
 }
 
 private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =

@@ -124,8 +124,45 @@ added beside it.
   caller, also an account not allowed to download AutoPilot (it reveals only version and build); its `downloadUrl`
   still opens the Downloads page, which says what to do.
 - The app compares the server's `build` with its own build number (the commit count): if the server's is higher it
-  shows "Update available: <version> (<build>)" with an **Install** button that opens `downloadUrl`. If the call fails,
-  answers `404` or has no build number, it shows nothing.
+  shows "Update available: <version> (<build>)". If the call fails, answers `404` or has no build number, it shows
+  nothing. Builds before 1.23.0 offer an **Install** button that opens `downloadUrl`; later builds update themselves
+  (below) and open `downloadUrl` only when they can't.
+
+**In-app update** (owner decision, 5 December 2026), AutoPilot's namespace only
+([07](07_AUTOPILOT_API_V1.md#routes)), signed in with an AutoPilot app session and allowed to download, as for the
+Downloads page:
+
+| Route (`/api/apps/autopilot/v1` +) | Response `200` |
+| --- | --- |
+| `GET /update/:platform/file` | `{ "platform": "windows", "version": "1.1.0", "build": 170, "kind": "msi", "fileName": "AutoPilot-1.1.170.msi", "bytes": 136314880, "sha256": "e6b8…" }`, `Cache-Control: private, no-store` |
+| `GET /update/files/:version/:fileName` | The file, as `GET /api/downloads/autopilot/files/:version/:fileName` |
+
+- `:platform` is `windows`, `macos`, `linux` or `android`. `404` when the latest release has no file for it or nothing
+  is published; `401` signed out; `403 WRONG_APP` for another app's or a website token; `403 DOWNLOAD_NOT_ALLOWED` for
+  an account the admin has not allowed. They answer only these fields, of the latest release's one file for the
+  platform.
+- **What the app does:**
+    1. When the public check finds a newer build, it asks for the file and downloads it in the background (Settings
+       switch "Download updates automatically", on by default; off, it waits for **Download**). It downloads only a
+       build newer than its own, into its own updates folder, and keeps the file only when its size and SHA-256 match
+       exactly; anything else is deleted and shown as a failed download.
+    2. It never installs while a routine runs in any browser or a start is waiting: installing closes the app. **Install
+       now** then waits and installs as soon as nothing runs. The switch "Install automatically when nothing runs" (off
+       by default) installs a downloaded build without asking.
+    3. Each platform installs its own way, then AutoPilot opens again:
+        - **Windows:** `msiexec /i <file> /passive /norestart` after the app has quit; Windows asks for an
+          administrator's approval because the MSI installs for all users. The app reopens from its Start menu
+          shortcut.
+        - **macOS:** mounts the DMG, replaces the running `AutoPilot.app` with the one inside, and opens it. (Releases
+          include macOS only when it is published for macOS.)
+        - **Linux:** installs the DEB with `apt-get install`, through `sudo -n` where the account may do so without a
+          password, otherwise `pkexec`, which asks for the password.
+        - **Android:** hands the APK to Android's installer, which asks "Update AutoPilot?" every time (an app outside
+          the Play Store can't skip it). The first time, Android asks to allow installs from AutoPilot. The APK must be
+          signed with the same key as the installed app.
+    4. Signed out, refused or failing, it shows why in Settings → About and offers the Downloads page instead.
+- The admin sees each computer's version in Machines (`appVersion`,
+  [03](03_ACCOUNTS_AND_MACHINES_API.md#machines)).
 - **Deleting a release** (admin, to free the server's disk; owner decision, 29 November 2026), per product: AMC
   records it and from that moment leaves the version out of every answer above for that product, its update check
   included. When the latest is

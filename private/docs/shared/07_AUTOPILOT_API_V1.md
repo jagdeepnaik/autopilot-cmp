@@ -35,6 +35,7 @@ what each route does stay where they are: [01_QA_SYNC_API.md](01_QA_SYNC_API.md)
 | `POST /auth/change-password` | `POST /api/auth/app/change-password` | yes |
 | `POST /auth/browser-link` | `POST /api/auth/app/browser-link` | yes |
 | `GET /update/:platform` | `GET /api/app/:platform` | no |
+| `GET /update/:platform/file`, `GET /update/files/:version/:fileName` | none (new in this namespace only, [02](02_DIAGNOSTICS_AND_DOWNLOADS_API.md#downloads), "In-app update") | yes, allowed to download |
 | `GET /qa/banks` | `GET /api/qa/banks` | yes |
 | `GET /qa/banks/:bank/entries` | `GET /api/qa/banks/:bank/entries` | yes |
 | `POST /qa/banks/:bank/submissions` | `POST /api/qa/banks/:bank/submissions` | yes |

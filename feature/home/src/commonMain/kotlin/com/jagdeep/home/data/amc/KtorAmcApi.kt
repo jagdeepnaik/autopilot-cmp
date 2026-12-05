@@ -44,6 +44,8 @@ import io.ktor.http.appendPathSegments
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.TextContent
 import io.ktor.http.takeFrom
+import io.ktor.utils.io.readAvailable
+import com.jagdeep.shared.amc.DownloadWriteException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -211,6 +213,43 @@ class KtorAmcApi(
         }
     }
 
+    override suspend fun download(accessToken: String, path: List<String>, write: suspend (ByteArray, Int) -> Unit) {
+        require(path.isNotEmpty() && path.first() != "auth" && path.none { it.isEmpty() || it == "." || it == ".." })
+        try {
+            client.prepareRequest {
+                method = HttpMethod.Get
+                url(path, emptyMap())
+                // An installer of a few hundred megabytes may take a while; only a stalled connection fails.
+                timeout {
+                    requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                    socketTimeoutMillis = DOWNLOAD_SILENCE_MILLIS
+                }
+                header(APP_VERSION_HEADER, appVersion)
+                header(HttpHeaders.Authorization, "Bearer $accessToken")
+            }.execute { response ->
+                when (val status = response.status.value) {
+                    200 -> Unit
+                    401 -> throw AmcApiException.Unauthorized()
+                    403 -> throw AmcApiException.Forbidden(errorCode(response))
+                    404 -> throw AmcApiException.NotFound()
+                    429 -> throw AmcApiException.RateLimited(response.headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull())
+                    else -> throw if (status >= 500) AmcApiException.ServerTrouble(status) else AmcApiException.Rejected(status)
+                }
+                val channel = response.bodyAsChannel()
+                val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+                while (true) {
+                    val count = channel.readAvailable(buffer, 0, buffer.size)
+                    if (count < 0) break
+                    if (count > 0) write(buffer, count)
+                }
+            }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (known: AmcApiException) { throw known }
+        // The writer's own failure (a full disk, a file larger than published) is not the network's.
+        catch (problem: DownloadWriteException) { throw problem }
+        catch (_: Exception) { throw AmcApiException.Offline() }
+    }
+
     /** Tells the end of the stream (null text) from silence. */
     private class Line(val text: String?)
 
@@ -340,6 +379,9 @@ class KtorAmcApi(
 
     companion object {
         const val STREAM_SILENCE_MILLIS = 35_000L
+        /** A download that receives nothing for this long has stalled. */
+        const val DOWNLOAD_SILENCE_MILLIS = 60_000L
+        private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
         const val APP_VERSION_HEADER = "X-AutoPilot-App-Version"
         private val CODE = Regex("[A-Z][A-Z_]{1,63}")
 

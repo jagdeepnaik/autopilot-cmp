@@ -316,6 +316,11 @@ class AmcSyncEngine(
             authed(networkAttempts = if (method == AmcMethod.Get) ATTEMPTS else 1) { token -> api.request(token, method.name.uppercase(), path, query, body) }
         }
 
+        // Sent once (a retry would write the file twice); a token refused before any byte is refreshed once.
+        override suspend fun download(path: List<String>, write: suspend (ByteArray, Int) -> Unit) = adminCall {
+            authed(networkAttempts = 1) { token -> api.download(token, path, write) }
+        }
+
         // A long connection can't be wrapped in [authed]: a token refused at its start is refreshed once here.
         override fun stream(path: List<String>) = kotlinx.coroutines.flow.flow {
             if (state.value.account == null || state.value.passwordChangeRequired) throw SignInNeeded()
@@ -340,7 +345,7 @@ class AmcSyncEngine(
         is AmcApiException.RateLimited -> AmcProblem.RateLimited
         is AmcApiException.NotFound -> AmcProblem.NotFound
         is AmcApiException.Conflict -> AmcProblem.Conflict
-        is AmcApiException.Rejected -> AmcProblem.Invalid
+        is AmcApiException.Rejected, is com.jagdeep.shared.amc.DownloadWriteException -> AmcProblem.Invalid
         else -> AmcProblem.ServerTrouble
     }
 
@@ -348,7 +353,7 @@ class AmcSyncEngine(
         wire.machineLimit, wire.approvedMachines, wire.pendingMachines, wire.mustChangePassword, wire.createdAt, wire.lastSignInAt)
 
     private fun machine(wire: AmcMachineWire) = AmcAdminMachine(wire.id, wire.label, wire.platform, AmcMachineStatus.of(wire.status),
-        wire.firstSeenAt, wire.lastSeenAt, wire.approvedAt, wire.account?.id, wire.account?.name, wire.account?.email)
+        wire.firstSeenAt, wire.lastSeenAt, wire.approvedAt, wire.account?.id, wire.account?.name, wire.account?.email, wire.appVersion)
 
     /** Stops everything the signed-in account was doing, before it signs out or another account takes over. */
     private fun stopWork() {

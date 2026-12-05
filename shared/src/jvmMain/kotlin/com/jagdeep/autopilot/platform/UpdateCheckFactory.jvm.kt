@@ -22,3 +22,16 @@ internal fun desktopUpdatePlatform(osName: String = System.getProperty("os.name"
     osName.contains("Linux", ignoreCase = true) -> "linux"
     else -> null
 }
+
+internal actual fun withInAppUpdate(
+    check: UpdateCheck,
+    requests: com.jagdeep.shared.amc.AmcRequests,
+    scope: CoroutineScope,
+    busy: kotlinx.coroutines.flow.Flow<Boolean>,
+    autoDownload: kotlinx.coroutines.flow.Flow<Boolean>,
+    autoInstall: kotlinx.coroutines.flow.Flow<Boolean>,
+): UpdateCheck {
+    if (check === NoUpdateCheck) return check
+    val platform = desktopUpdatePlatform() ?: return check
+    return com.jagdeep.shared.update.AppUpdater(check, requests, DesktopUpdatePlatform(platform), buildNumberOf(appBuildIdentity), scope, busy, autoDownload, autoInstall)
+}

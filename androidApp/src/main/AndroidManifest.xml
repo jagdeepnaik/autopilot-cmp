@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- The in-app update: hands a downloaded AutoPilot APK to Android's installer, which always asks first. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- To list apps for "Only click while this app is in front" and tell which one is in front. -->
     <queries>
         <intent>
@@ -43,6 +46,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Android's installer reports the in-app update here (it shows its confirmation or a failure). -->
+        <receiver
+            android:name="com.jagdeep.autopilot.platform.UpdateInstallReceiver"
+            android:exported="false" />
 
         <!-- Taps in other apps for click routines; the user turns it on in Settings → Accessibility. -->
         <service

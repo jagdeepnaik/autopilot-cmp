@@ -185,7 +185,7 @@ fun App(
                         answerBanks = services.answerBanks,
                         amcSync = services.amcSync,
                         runLogFiles = services.runLogFiles,
-                        updateCheck = services.updateCheck,
+                        updateCheck = services.appUpdate,
                         progressAlerts = services.progressAlerts ?: NoProgressAlerts,
                         backgroundMonitoring = services.liveAlerts ?: NoBackgroundMonitoring,
                         browserDirectory = services.browserDirectory,

@@ -67,7 +67,9 @@ On this page:
   `/etc/machine-id`, Android `Settings.Secure.ANDROID_ID`. Only the hash leaves the computer.
 - **Machine record** (per account): `id`, `machineId`, `label` (the app's device name, for example `AutoPilot on
   MacBook`), `platform` (`windows`, `macos`, `linux`, `android`, `ios`), `status` (`pending`, `approved`, `revoked`),
-  `firstSeenAt`, `lastSeenAt`, `approvedAt`. The same physical machine may appear under several accounts.
+  `firstSeenAt`, `lastSeenAt`, `approvedAt`. The same physical machine may appear under several accounts. The admin's
+  machine list also has `appVersion`: the app version (`X-AutoPilot-App-Version`, for example
+  `1.22.2+build.297.g6b7b851`) the machine's newest session last reported, or `null`.
 - **Limit:** an account may have at most its machine limit of `approved` machines. Approving beyond it answers `409`;
   the admin raises the limit or revokes another machine first. Pending machines don't count.
 - **Revoking** a machine ends that machine's app sessions for that account at once.

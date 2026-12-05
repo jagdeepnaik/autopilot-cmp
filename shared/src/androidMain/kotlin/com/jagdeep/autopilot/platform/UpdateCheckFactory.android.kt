@@ -40,3 +40,17 @@ private suspend fun latestAndroidBuild(base: String): LatestBuild? = withContext
         )
     } catch (_: Exception) { null } finally { connection.disconnect() }
 }
+
+internal actual fun withInAppUpdate(
+    check: UpdateCheck,
+    requests: com.jagdeep.shared.amc.AmcRequests,
+    scope: CoroutineScope,
+    busy: kotlinx.coroutines.flow.Flow<Boolean>,
+    autoDownload: kotlinx.coroutines.flow.Flow<Boolean>,
+    autoInstall: kotlinx.coroutines.flow.Flow<Boolean>,
+): UpdateCheck {
+    if (check === NoUpdateCheck) return check
+    return com.jagdeep.shared.update.AppUpdater(
+        check, requests, AndroidUpdatePlatform(AndroidPlatform.context), buildNumberOf(MobileBuildInfo.BUILD_IDENTITY), scope, busy, autoDownload, autoInstall,
+    )
+}

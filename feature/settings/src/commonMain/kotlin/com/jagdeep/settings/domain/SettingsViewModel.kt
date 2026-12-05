@@ -45,6 +45,9 @@ data class SettingsUiState(
     val runLogsAvailable: Boolean = false,
     /** A newer published build of this app, offered in About; null when there's none or the check failed. */
     val update: com.jagdeep.shared.update.AppUpdate? = null,
+    /** The in-app update's progress, where this app installs its own updates ([installsInApp]). */
+    val install: com.jagdeep.shared.update.UpdateInstall = com.jagdeep.shared.update.UpdateInstall.None,
+    val installsInApp: Boolean = false,
 )
 
 
@@ -171,6 +174,8 @@ class SettingsViewModel(
         // Settings (with About) opening is one of the two times the app asks about updates.
         updateCheck.check()
         viewModelScope.launch { updateCheck.update.collect { update -> mutableState.update { it.copy(update = update) } } }
+        mutableState.update { it.copy(installsInApp = updateCheck.installsInApp) }
+        viewModelScope.launch { updateCheck.install.collect { install -> mutableState.update { it.copy(install = install) } } }
         viewModelScope.launch { amcSync.state.collect { sync -> mutableState.update { it.copy(amc = sync) } } }
         viewModelScope.launch { extensionStatus.collect { status -> mutableState.update { it.copy(extension = status) } } }
         viewModelScope.launch { displayWakeProblem.collect { problem -> mutableState.update { it.copy(displayWakeProblem = problem) } } }
@@ -193,6 +198,16 @@ class SettingsViewModel(
     }
 
     fun updateDeveloperMode(enabled: Boolean) = save(state.value.preferences.copy(developerMode = enabled))
+
+    /** Downloads the offered update (again), for the in-app update. */
+    fun downloadUpdate() = updateCheck.download()
+
+    /** Installs the downloaded update as soon as nothing runs. */
+    fun installUpdate() = updateCheck.installNow()
+
+    fun updateDownloadUpdatesAutomatically(enabled: Boolean) = save(state.value.preferences.copy(downloadUpdatesAutomatically = enabled))
+
+    fun updateInstallUpdatesAutomatically(enabled: Boolean) = save(state.value.preferences.copy(installUpdatesAutomatically = enabled))
 
     fun updateKeepDisplayOn(enabled: Boolean) = save(state.value.preferences.copy(keepDisplayOn = enabled))
     fun updateKeepDisplayOnWhileAppOpen(enabled: Boolean) = save(state.value.preferences.copy(keepDisplayOnWhileAppOpen = enabled))

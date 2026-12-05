@@ -52,6 +52,13 @@ interface AmcApi {
      */
     suspend fun request(accessToken: String, method: String, path: List<String>, query: Map<String, String>, body: String?): String =
         throw AmcApiException.NotFound()
+
+    /**
+     * A signed-in file of AutoPilot's namespace ([path] relative to it), passed to [write] in pieces as it arrives
+     * (the in-app update, 02_DIAGNOSTICS_AND_DOWNLOADS_API.md). [write] gets a buffer and how many of its bytes are new.
+     */
+    suspend fun download(accessToken: String, path: List<String>, write: suspend (ByteArray, Int) -> Unit): Unit =
+        throw AmcApiException.NotFound()
 }
 
 /** Failures carry no response body, token or request detail, so they are safe to log or show. */
@@ -310,6 +317,8 @@ object NoAmcQaStore : AmcQaStore {
     val lastSeenAt: String? = null,
     val approvedAt: String? = null,
     val account: AmcMachineAccount? = null,
+    /** The app version its newest session reported (admin list only; 03_ACCOUNTS_AND_MACHINES_API.md). */
+    val appVersion: String? = null,
 )
 
 @Serializable data class AmcMachinesPage(val machines: List<AmcMachineWire>, val page: Int = 1, val pageSize: Int = 0, val total: Int = 0)

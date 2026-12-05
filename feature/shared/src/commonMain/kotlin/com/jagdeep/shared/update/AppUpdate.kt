@@ -36,7 +36,21 @@ interface UpdateCheck {
 
     /** Asks AMC again (at start-up and when About opens); repeated calls within a few minutes are ignored. */
     fun check()
+
+    /** The in-app update's progress ([AppUpdater]); always [UpdateInstall.None] where the app can't update itself. */
+    val install: StateFlow<UpdateInstall> get() = NO_INSTALL
+
+    /** Whether this app downloads and installs updates itself; otherwise Install opens the Downloads page. */
+    val installsInApp: Boolean get() = false
+
+    /** Downloads the offered update (again). */
+    fun download() = Unit
+
+    /** Installs the downloaded update as soon as nothing runs. */
+    fun installNow() = Unit
 }
+
+private val NO_INSTALL: StateFlow<UpdateInstall> = MutableStateFlow<UpdateInstall>(UpdateInstall.None).asStateFlow()
 
 object NoUpdateCheck : UpdateCheck {
     override val update: StateFlow<AppUpdate?> = MutableStateFlow<AppUpdate?>(null).asStateFlow()

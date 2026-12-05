@@ -37,6 +37,10 @@ data class AppPreferences(
     val browserStartDelays: Map<String, Int> = emptyMap(),
     /** The browsers ticked the last time a routine was started in several (owner request, 5 December 2026). */
     val browserStartPicked: Set<String> = emptySet(),
+    /** Downloads a newer published build in the background (in-app update; owner decision, 5 December 2026). */
+    val downloadUpdatesAutomatically: Boolean = true,
+    /** Installs a downloaded build as soon as nothing runs, without asking (off: Install in Settings → About). */
+    val installUpdatesAutomatically: Boolean = false,
 )
 
 /** See [AppPreferences.qaDownload] (no longer read). */

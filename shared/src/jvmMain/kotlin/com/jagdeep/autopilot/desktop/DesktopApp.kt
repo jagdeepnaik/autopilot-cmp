@@ -71,16 +71,20 @@ private fun ApplicationScope.DesktopWindow() {
             .collect(windowPreferences::save)
     }
 
-    Window(
-        onCloseRequest = {
-            if(!closing) {
-                closing=true
-                closeScope.launch {
-                    windowPreferences.save(windowState)
-                    try {AppServices.shutdown()} finally {exitApplication()}
-                }
+    val close: () -> Unit = {
+        if(!closing) {
+            closing=true
+            closeScope.launch {
+                windowPreferences.save(windowState)
+                try {AppServices.shutdown()} finally {exitApplication()}
             }
-        },
+        }
+    }
+    // The in-app update closes the app the same way, so its helper can install the new build.
+    LaunchedEffect(Unit) { com.jagdeep.autopilot.platform.DesktopQuit.requests.collect { close() } }
+
+    Window(
+        onCloseRequest = close,
         title = AppConfig.APP_NAME,
         state = windowState,
         undecorated = DesktopTitleBar.isWindows,

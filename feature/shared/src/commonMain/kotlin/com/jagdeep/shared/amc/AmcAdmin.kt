@@ -67,6 +67,8 @@ data class AmcAdminMachine(
     val accountId: String?,
     val accountName: String?,
     val accountEmail: String?,
+    /** The AutoPilot version it last reported, for example `1.22.2+build.297.g6b7b851`, or null. */
+    val appVersion: String? = null,
 )
 
 /** Shown once to the admin; [toString] never prints the password. */

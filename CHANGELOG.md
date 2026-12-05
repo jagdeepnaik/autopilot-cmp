@@ -5,6 +5,11 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Updates install from inside the app:** when AMC has a newer version, AutoPilot downloads it in the background,
+  checks it, and installs it with one tap in Settings → About, never while a routine runs or waits to start. On
+  Windows, macOS and Linux the app closes, installs and opens again (Windows asks for an administrator's approval,
+  Linux for your password). On Android, Android asks you to confirm; the first time, allow installs from AutoPilot.
+  Switches in About turn off the automatic download, or install by themselves when nothing runs.
 - **One browser's assessments at a time, start to finish:** while one browser answers its round of assessments (its
   tab in front), the others don't begin theirs or ask to start one, on the computer or on your phone. They wait for
   the turn and show that they are waiting, then carry on when the round is done.

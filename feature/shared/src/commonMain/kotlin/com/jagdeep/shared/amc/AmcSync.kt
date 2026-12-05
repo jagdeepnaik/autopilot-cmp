@@ -249,7 +249,18 @@ interface AmcRequests {
      * AMC ends it; the caller connects again.
      */
     fun stream(path: List<String>): kotlinx.coroutines.flow.Flow<AmcStreamEvent> = kotlinx.coroutines.flow.emptyFlow()
+
+    /**
+     * A signed-in file of [path], passed to [write] in pieces as it arrives (the in-app update). Not retried: a lost
+     * connection fails it ([AmcProblem.Offline]) and the caller starts again. [write] may throw
+     * [DownloadWriteException] to stop it ([AmcProblem.Invalid]).
+     */
+    suspend fun download(path: List<String>, write: suspend (ByteArray, Int) -> Unit): AmcAdminResult<Unit> =
+        AmcAdminResult.Failed(AmcProblem.Unavailable)
 }
+
+/** Thrown by a download's writer to stop it: the file is larger than published, or it can't be saved. */
+class DownloadWriteException(message: String) : Exception(message)
 
 /** One server-sent event: its name and its JSON. */
 data class AmcStreamEvent(val event: String, val data: String)
