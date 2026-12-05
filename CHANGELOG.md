@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.23.3] - 2026-12-05
+
 - **Simpler version in About:** Settings shows the version and build, for example 1.23.2 (305), on the computer and
   the phone. The commit is no longer shown.
 ## [1.23.2] - 2026-12-05
