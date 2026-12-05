@@ -82,12 +82,16 @@ fun SettingsScreen(
     progressAlerts: ProgressAlerts = NoProgressAlerts,
     /** Phone: live questions and approvals with the app closed (moved here from Live, owner request, 5 December 2026). */
     backgroundMonitoring: com.jagdeep.shared.notifications.BackgroundMonitoring = com.jagdeep.shared.notifications.NoBackgroundMonitoring,
+    /** Android: the account's cards as Settings' first section (owner request, 5 December 2026: Settings replaces the Account tab). */
+    account: (@Composable () -> Unit)? = null,
+    /** Android: switching accounts, in the top bar. */
+    topBarActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val topBarManager = LocalTopAppBarManager.current
     val toast = LocalToastManager.current
     SideEffect {
-        topBarManager.value = TopAppBarState(RouteTopLevel.Settings) { AppBarTop("Settings", RouteTopLevel.Settings, onBack, {}, {}) }
+        topBarManager.value = TopAppBarState(RouteTopLevel.Settings) { AppBarTop("Settings", RouteTopLevel.Settings, onBack, {}, {}, topBarActions) }
     }
     LaunchedEffect(viewModel) {
         viewModel.refreshAccess()
@@ -101,7 +105,11 @@ fun SettingsScreen(
     val desktop = isDesktopPlatform()
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopStart) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(vertical = 8.dp)) {
-            Group("Automation", first = true)
+            if (account != null) {
+                Group("Account", first = true)
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { account() }
+            }
+            Group("Automation", first = account == null)
             if (desktop) SwitchRow(
                 title = "Keep the display on while running",
                 supporting = state.displayWakeProblem ?: "Prevents idle display sleep during a run. Normal sleep resumes when it stops.",

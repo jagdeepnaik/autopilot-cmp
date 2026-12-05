@@ -53,6 +53,9 @@ fun AppNavHost(
     browserDirectory: com.jagdeep.home.domain.BrowserDirectory? = null,
     /** More destinations beside the routines' own (Android adds the phone monitor's). */
     extraEntries: androidx.navigation3.runtime.EntryProviderScope<NavKey>.() -> Unit = {},
+    /** Android: the account's cards in Settings, and switching accounts in its top bar. */
+    settingsAccount: (@Composable () -> Unit)? = null,
+    settingsAccountActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     androidx.compose.runtime.LaunchedEffect(controller, navigator) {
         observeRunningNavigation(kotlinx.coroutines.flow.combine(controller.state, controller.page.state) { run, page ->
@@ -64,7 +67,8 @@ fun AppNavHost(
         activityEntryProvider(navigator, runHistory, now, liveLog, developerMode = preferencesStore.data.map { it.developerMode })
         settingsEntryProvider(navigator, preferencesStore, accessGate, appVersion, browserConnected, onInstallExtension = ::installBrowserExtension, displayWakeProblem = displayWakeProblem, extensionStatus = extensionStatus, onTestSound = onTestSound, amcSync = amcSync, runLogFiles = runLogFiles, updateCheck = updateCheck, progressAlerts = progressAlerts, backgroundMonitoring = backgroundMonitoring, openBrowser = { url -> com.jagdeep.autopilot.platform.openInBrowser(url) },
             browsers = browserDirectory?.browsers ?: kotlinx.coroutines.flow.flowOf(emptyList()),
-            onRenameBrowser = { id, name -> browserDirectory?.rename(id, name) })
+            onRenameBrowser = { id, name -> browserDirectory?.rename(id, name) },
+            account = settingsAccount, accountActions = settingsAccountActions)
         extraEntries()
     })
     if (isDesktopPlatform()) {

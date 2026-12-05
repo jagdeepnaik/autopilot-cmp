@@ -1,5 +1,11 @@
 package com.jagdeep.monitor.ui
 
+import androidx.compose.ui.semantics.semantics
+
+import androidx.compose.ui.semantics.contentDescription
+
+import androidx.compose.material.icons.outlined.ArrowDropDown
+
 import androidx.compose.ui.text.style.TextOverflow
 
 import androidx.compose.material3.HorizontalDivider
@@ -77,6 +83,18 @@ fun AccountScreen(amc: AmcSync, routinesHere: Boolean = false, onBack: (() -> Un
             }
         })
     }
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = ContentSidePadding, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) { AccountContent(amc, routinesHere, alerts) }
+}
+
+/**
+ * The account's cards, without a top bar or scrolling: shown on the Account screen, and as Settings' Account section
+ * on Android (owner request, 5 December 2026), where [alerts] is left out because Settings has its own notifications.
+ */
+@Composable
+fun AccountContent(amc: AmcSync, routinesHere: Boolean, alerts: ProgressAlerts = NoProgressAlerts) {
     val state by amc.state.collectAsState()
     val account = state.account
     val others = state.otherAccounts.filter { it.id != null }
@@ -85,10 +103,7 @@ fun AccountScreen(amc: AmcSync, routinesHere: Boolean = false, onBack: (() -> Un
     var confirm by remember { mutableStateOf(false) }
     /** The account being switched to, while that is under way. */
     var switching by remember { mutableStateOf<String?>(null) }
-    Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = ContentSidePadding, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionCard(title = if (state.holdsSeveral) "Accounts on this phone" else "Signed in to AMC",
             icon = if (state.holdsSeveral) Icons.Outlined.SwitchAccount else Icons.Outlined.AccountCircle) {
             // One row per account (owner request, 4 December 2026): who, their role, and Switch for the others.
@@ -157,6 +172,58 @@ fun AccountScreen(amc: AmcSync, routinesHere: Boolean = false, onBack: (() -> Un
             onConfirm = { confirm = false; scope.launch { amc.signOut() } },
             onDismiss = { confirm = false },
         )
+    }
+}
+
+/**
+ * Switching accounts from a top bar (owner request, 5 December 2026: prominent in Settings): the signed-in account's
+ * name with a switch icon; tapping lists the other accounts on this phone to switch to, and Add account.
+ */
+@Composable
+fun SwitchAccountAction(amc: AmcSync) {
+    val state by amc.state.collectAsState()
+    val account = state.account ?: return
+    val others = state.otherAccounts.filter { it.id != null }
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    var switching by remember { mutableStateOf(false) }
+    Box {
+        androidx.compose.material3.FilledTonalButton(
+            onClick = { open = true },
+            enabled = !switching,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 8.dp),
+            modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Switch account, signed in as ${account.name}" },
+        ) {
+            Icon(Icons.Outlined.SwitchAccount, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(if (switching) "Switching…" else account.name.trim().substringBefore(' '), Modifier.padding(start = 6.dp),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Column { Text(account.name); Text("Signed in", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) } },
+                leadingIcon = { Icon(Icons.Outlined.AccountCircle, contentDescription = null) },
+                onClick = { open = false },
+            )
+            others.forEach { other ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Column { Text(other.name); if (other.roleLabel.isNotBlank()) Text(other.roleLabel, style = MaterialTheme.typography.bodySmall) } },
+                    leadingIcon = { Icon(Icons.Outlined.SwitchAccount, contentDescription = null) },
+                    onClick = {
+                        open = false; switching = true
+                        scope.launch { try { amc.switchAccount(other.id!!) } finally { switching = false } }
+                    },
+                )
+            }
+            if (state.holdsSeveral) {
+                HorizontalDivider()
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text("Add account") },
+                    leadingIcon = { Icon(Icons.Outlined.PersonAdd, contentDescription = null) },
+                    onClick = { open = false; scope.launch { amc.addAccount() } },
+                )
+            }
+        }
     }
 }
 

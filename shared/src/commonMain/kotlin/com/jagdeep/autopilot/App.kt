@@ -200,6 +200,10 @@ fun App(
                             if (androidPhone) monitorEntryProvider(navigator, services.amcSync, account?.id.orEmpty(), routinesHere = true, live = services.liveMonitor, background = services.liveAlerts ?: NoBackgroundMonitoring,
                                 onOpenSettings = { navigator.navigate(com.jagdeep.settings.ui.navigation.RouteSettingsPage) })
                         },
+                        // Settings is Android's last tab, with the account inside and switching in its top bar (owner
+                        // request, 5 December 2026).
+                        settingsAccount = if (androidPhone) ({ com.jagdeep.monitor.ui.AccountContent(services.amcSync, routinesHere = true) }) else null,
+                        settingsAccountActions = { if (androidPhone) com.jagdeep.monitor.ui.SwitchAccountAction(services.amcSync) },
                     )
                 }
                 if (!isDesktopPlatform()) {
@@ -212,7 +216,7 @@ fun App(
                         val canReview = account?.canReviewQa == true
                         val tabs = androidTopLevelRoutes(canReview)
                         ResetOnAccountSwitch(navigationState, navigator, account?.id.orEmpty(), canReview)
-                        // Settings and the old Activity aren't tabs any more: a saved place there goes Home.
+                        // A saved place in a tab that is gone (the old Activity or Account) goes Home.
                         LaunchedEffect(tabs, navigationState.topLevelRoute) {
                             if (navigationState.topLevelRoute !in tabs) navigator.navigate(RouteTopLevel.Home)
                         }

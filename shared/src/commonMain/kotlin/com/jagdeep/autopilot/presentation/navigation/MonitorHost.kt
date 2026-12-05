@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -89,17 +90,18 @@ fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Comp
 }
 
 /**
- * Android's tabs (owner request, 4 December 2026): Home (the routines), Progress, Review for reviewers, Activity (the
- * live log), and Account last, whose top bar opens Settings.
+ * Android's tabs (owner requests, 4 and 5 December 2026): Home (the routines), Progress, Review for reviewers, Live, and
+ * Settings last, with the account inside it and switching accounts in its top bar.
  */
-fun androidTopLevelRoutes(canReview: Boolean): List<NavKey> = listOf(RouteTopLevel.Home) + monitorTopLevelRoutes(canReview)
+fun androidTopLevelRoutes(canReview: Boolean): List<NavKey> =
+    listOf(RouteTopLevel.Home) + monitorTopLevelRoutes(canReview).filter { it != RouteMonitor.Account } + RouteTopLevel.Settings
 
 fun androidNavigationItems(canReview: Boolean): Map<NavKey, MainNavigationItem> = linkedMapOf<NavKey, MainNavigationItem>().apply {
     put(RouteTopLevel.Home, MainNavigationItem("Home", Icons.Default.AdsClick))
     put(RouteMonitor.Progress, MainNavigationItem("Progress", Icons.Outlined.School))
     if (canReview) put(RouteMonitor.Review, MainNavigationItem("Review", Icons.Outlined.FactCheck))
     put(RouteMonitor.Activity, MainNavigationItem("Live", Icons.Outlined.MonitorHeart))
-    put(RouteMonitor.Account, MainNavigationItem("Account", Icons.Outlined.AccountCircle))
+    put(RouteTopLevel.Settings, MainNavigationItem("Settings", Icons.Outlined.Settings))
 }
 
 /**

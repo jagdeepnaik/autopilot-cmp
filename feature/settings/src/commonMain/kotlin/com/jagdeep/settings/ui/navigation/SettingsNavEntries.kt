@@ -54,20 +54,26 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
     /** Every browser profile with Page Helper, and renaming one (Help's Browsers list). */
     browsers: Flow<List<com.jagdeep.shared.browser.KnownBrowser>> = kotlinx.coroutines.flow.flowOf(emptyList()),
     onRenameBrowser: (id: String, name: String) -> Unit = { _, _ -> },
+    /** Android: the account's cards, shown as Settings' first section. */
+    account: (@androidx.compose.runtime.Composable () -> Unit)? = null,
+    /** Android: switching accounts, in Settings' top bar. */
+    accountActions: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     entry<RouteTopLevel.Settings> {
         val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
             initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, displayWakeProblem, extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser) }
         })
         SettingsScreen(viewModel, onBack = navigator::goBack, appVersion = appVersion, progressAlerts = progressAlerts, backgroundMonitoring = backgroundMonitoring,
-            onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) })
+            onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) },
+            account = account, topBarActions = accountActions)
     }
     entry<RouteSettingsPage> {
         val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
             initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, displayWakeProblem, extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser) }
         })
         SettingsScreen(viewModel, onBack = navigator::goBack, appVersion = appVersion, progressAlerts = progressAlerts, backgroundMonitoring = backgroundMonitoring,
-            onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) })
+            onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) },
+            account = account, topBarActions = accountActions)
     }
     entry<RouteTopLevel.Sync> {
         val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
