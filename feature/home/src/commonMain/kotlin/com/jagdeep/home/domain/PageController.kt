@@ -1645,7 +1645,10 @@ class PageController(
                 runner.configureProgress(tracking?.summary)
                 runner.remoteBlocked = liveAssessment.state.value.blocked
                 runner.syncAnswersBeforeAssessment = syncAnswers != null
+                runner.turnBusy = turn?.busyFor(turnId) == true
                 runner.read(snapshot, now())
+                // Waiting to begin or start an assessment while another browser answers: queue for the turn.
+                if (runner.wantsTurn) turn?.request(turnId)
                 runner.freshAnswersNeeded?.let { module -> syncBeforeAssessment(runner, module) }
                 syncLive(runner)
                 tracking?.capture(snapshot, runner, now())

@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -96,6 +97,28 @@ class BrowserRunsTest {
         setup.runs.stopAll()
         runCurrent()
         assertTrue(setup.runs.active().isEmpty())
+    }
+
+    @Test fun the_signed_in_person_is_read_without_starting_and_the_browser_is_let_go() = runTest {
+        val setup = Setup(this, desktop)
+        runCurrent()
+        val name = async { setup.runs.signedInSmyName(A) }
+        runCurrent()
+        val probe = command(setup.link.own[A])?.courseAutomation
+        assertNotNull(probe, "The browser is asked to find the course page")
+        assertNull(probe.action, "and nothing is clicked")
+        assertTrue(setup.runs.active().isEmpty(), "No routine runs")
+        val snapshot = """{"session":"${probe.session}","document":"d","path":"/dashboard","top":true,"ready":true,"profileName":"Asha Rao","elements":[]}"""
+        setup.link.incoming.emit("""{"type":"courseChunk","session":"${probe.session}","snapshot":"x","index":0,"total":1,"chunk":${Json.encodeToString(kotlinx.serialization.json.JsonPrimitive(snapshot))},"browser":"$A"}""")
+        runCurrent()
+        assertEquals("Asha Rao", name.await())
+        assertNull(setup.link.own[A], "The browser is let go")
+        assertNull(setup.runs.start(routine, A), "and can start its routine")
+        setup.runs.stopAll(); runCurrent()
+        // Not while another browser answers an assessment: finding the page would bring its tab forward.
+        setup.turn.request(B)
+        assertNull(setup.runs.signedInSmyName(C))
+        assertNull(setup.link.own[C])
     }
 
     @Test fun a_start_set_for_later_hands_its_run_id_to_the_smy_run_it_begins() = runTest {

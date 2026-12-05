@@ -463,6 +463,11 @@ Both course routines run in `PageController` like Scroll and click, but the exte
         - A delayed run sets `PageController.confirmSignedInProfile`: the signed-in Sagar Mein Yog person is confirmed
           without asking when exactly one saved profile matches (`approval.profileAutoConfirmed`).
         - Home and the running screen list them under **Starting later**, with Cancel.
+        - When Start is pressed for a later Sagar Mein Yog start, `BrowserRuns.signedInSmyName` reads who is signed in
+          there at once (owner request, 5 December 2026): it takes the browser briefly, asks Page Helper to find the
+          course page (no routine, no action), takes `profileName` from the first top-frame snapshot within 30 seconds
+          and lets the browser go. The name shows in Starting later and goes to the phones with the waiting run. It is
+          skipped while any browser holds the assessment turn, since finding the page brings its tab forward.
     - **Browser names.** Chrome doesn't give an extension its profile's name, so the desktop app finds it:
       `browserProfileName` looks for the browser id in each Chrome and Edge profile's Page Helper storage
       (`<profile>/Local Extension Settings/<extension id>/`, read only) and takes that profile's name from `Local State`.
@@ -477,6 +482,12 @@ Both course routines run in `PageController` like Scroll and click, but the exte
           focus, no video brought forward) and `practiceInBackground` (several runs: quiz steps go ahead hidden).
         - `followTurn` lets go of the turn after 15 seconds without an assessment, an assessment pass, a certificate,
           an approval or a question for the person.
+        - Nothing is asked without the turn (owner request, 5 December 2026). Before each read the controller sets
+          `CourseAutomationSession.turnBusy`; while another browser holds the turn, the run neither begins its round of
+          assessments (`StartAssessmentPass`, or Automatic's own start) nor asks to start a module (`StartAssessment`),
+          so no such approval reaches this computer or a phone. It shows "Waiting for the assessment turn…" and sets
+          `wantsTurn`, which queues it; asking (or Automatic starting) claims the turn too, so the turn is held from the
+          question through the whole round (`inAssessmentPass`).
     - **Carrying on while waiting.** In "assessment after each module", `CourseAutomationSession` sets aside a module
       whose assessment would open while another browser holds the turn (`deferredAssessments`). It carries on with the
       next module, and comes back (`resumeDeferredAssessments`) once the turn is free.

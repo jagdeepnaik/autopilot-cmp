@@ -250,6 +250,25 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     val remoteActive: Boolean get() = remoteAssist && answerAssessments && assessmentMode != AssessmentMode.Manual
     /** Why no assessment may start yet (set by the controller from the live connection); null when it may. */
     var remoteBlocked: String? = com.jagdeep.home.domain.amc.LIVE_STARTING
+    /**
+     * Another browser holds the assessment turn (set before each [read]). Its tab has to stay in front for all its
+     * assessments, so this run neither begins its assessments nor asks to start one, on this computer or a phone, until
+     * the turn is free; it sets [wantsTurn] to queue for it (owner request, 5 December 2026).
+     */
+    var turnBusy: Boolean = false
+    var wantsTurn: Boolean = false
+        private set
+    /**
+     * Claims the turn before beginning or starting an assessment, so it is held from the question on. True (and the
+     * run waits) while [turnBusy]: no approval is asked meanwhile.
+     */
+    private fun waitForTurn(what: String): Boolean {
+        wantsTurn = true
+        if (!turnBusy) return false
+        approval = null
+        detail = "Waiting for the assessment turn before $what: another browser is answering its assessments."
+        return true
+    }
     /** The module whose assessment is on the page or about to start, and whether its questions are open. */
     var remoteModule: Pair<String, Boolean>? = null
         private set
@@ -669,6 +688,8 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
 
     fun read(snapshot: CourseSnapshot, now: Long) {
         if (snapshot.session != session || !snapshot.ready) return
+        wantsTurn = false
+        if (waitingForAssessmentPass && waitForTurn("the assessments")) return
         // Automatic mode begins the round of assessments by itself (owner request, 4 December 2026).
         if (waitingForAssessmentPass && assessmentMode == AssessmentMode.Automatic) beginAssessmentPass()
         if (waitingForAssessmentPass) {
@@ -791,6 +812,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             // mode because it consumes another attempt. Submitting without asking is its own setting, once every answer
             // of the attempt was seen selected, including ones you or your phone gave: you already answered them (owner
             // request, 5 December 2026; it used to ask whenever an answer didn't come from the bank).
+            if (kind == CourseApprovalKind.StartAssessment && waitForTurn(module.ifBlank { "the next assessment" })) return false
             if (kind == CourseApprovalKind.SubmitAssessment) {
                 if (submitsAutomatically && allConfirmed) return true
             } else if (assessmentMode == AssessmentMode.Automatic && !failedRetry) return true
@@ -1489,6 +1511,7 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 }
                 if (learningOrder == LearningOrder.VideosFirst && answerAssessments && !assessmentPass && videoFinishedCourses.any { it !in passedAssessments }) {
                     waitingForAssessmentPass = true
+                    if (waitForTurn("the assessments")) return
                     // Automatic mode begins the round by itself (owner request, 4 December 2026).
                     if (assessmentMode == AssessmentMode.Automatic) { beginAssessmentPass(); return }
                     approval = CourseApprovalRequest("$session:assessment-pass", CourseApprovalKind.StartAssessmentPass, "Unfinished module assessments")

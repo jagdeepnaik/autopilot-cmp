@@ -36,6 +36,20 @@ class DelayedStartsTest {
         assertEquals(listOf("Started Sagar Mein Yog in Browser 1."), told)
     }
 
+    @Test fun theSignedInPersonIsReadWhenStartIsPressedAndShownWhileWaiting() = runTest {
+        val starts = DelayedStarts(backgroundScope, { testScheduler.currentTime }, { "s${++ids}" },
+            ready = { free }, start = { _, browser, runClientId -> started += browser; handed += runClientId; refusal }, tell = { told += it },
+            liveRuns = live, newClientId = { "c${ids}" }, identify = { browser -> if (browser == "b1") "Asha Rao" else null })
+        starts.schedule(routine, "b1", "Browser 1", 30 * 60_000L)
+        runCurrent()
+        assertEquals("Asha Rao", starts.pending.value.single().profileName)
+        assertEquals("Asha Rao", live.reported.last().profileName)
+        assertTrue(started.isEmpty(), "Reading the person starts nothing")
+        advanceTimeBy(30 * 60_000L + 1); runCurrent()
+        assertEquals(listOf("b1"), started)
+        assertTrue(starts.pending.value.isEmpty())
+    }
+
     @Test fun aCancelledStartNeverHappens() = runTest {
         val starts = starts()
         val item = starts.schedule(routine, "b1", "Browser 1", 60 * 60_000L)

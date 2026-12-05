@@ -112,7 +112,8 @@ class ClickController(
             ready = { browser -> runs.browsers.value.any { it.id == browser && it.connected } && !runs.busy(browser) },
             start = { routine, browser, runClientId -> startUnattended(runs, routine, browser, runClientId) },
             tell = { message -> if (message.startsWith("Started ")) mutableMessages.tryEmit(message) else refused(message) },
-            liveRuns = liveRuns)
+            liveRuns = liveRuns,
+            identify = { browser -> runs.signedInSmyName(browser)?.let(::shownSmyName) })
     }
 
     private fun startUnattended(runs: BrowserRuns, routine: Routine, browser: String, runClientId: String): String? {

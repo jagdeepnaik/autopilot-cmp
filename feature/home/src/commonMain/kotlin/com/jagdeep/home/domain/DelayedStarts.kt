@@ -21,7 +21,9 @@ private fun randomRunClientId(): String = kotlin.uuid.Uuid.random().toString()
  * waits ("Starts set for later"); an SMY run that starts from it keeps the same id.
  */
 data class DelayedStart(val id: String, val routine: Routine, val browser: String, val browserName: String, val at: Long,
-    val clientId: String = id)
+    val clientId: String = id,
+    /** Who is signed in to the course there, read when Start was pressed; null until known. */
+    val profileName: String? = null)
 
 /**
  * Starts a browser routine after a delay, once (owner request, 4 December 2026: with several browsers, each can start
@@ -43,6 +45,8 @@ class DelayedStarts(
     /** Shows each waiting start on the account's phones (09_LIVE_ASSESSMENT_API.md, "Starts set for later"). */
     private val liveRuns: LiveRuns = NoLiveRuns,
     private val newClientId: () -> String = ::randomRunClientId,
+    /** Reads who is signed in to the course in a browser, without starting anything; null when it can't tell. */
+    private val identify: suspend (browser: String) -> String? = { null },
 ) {
     private val mutablePending = MutableStateFlow(emptyList<DelayedStart>())
     private val jobs = mutableMapOf<String, Job>()
@@ -58,7 +62,16 @@ class DelayedStarts(
         mutablePending.update { list -> (list + item).sortedBy { it.at } }
         report(item)
         jobs[item.id] = launchStart(item, delayMillis)
+        if (routine is CourseAutomationRoutine && delayMillis > 0) learnProfile(item.id, browser)
         return item
+    }
+
+    /** Reads the signed-in person now (owner request, 5 December 2026), for this list and the phones. */
+    private fun learnProfile(id: String, browser: String) = scope.launch {
+        val name = identify(browser) ?: return@launch
+        val updated = mutablePending.value.firstOrNull { it.id == id }?.copy(profileName = name) ?: return@launch
+        mutablePending.update { list -> list.map { if (it.id == id) updated else it } }
+        report(updated)
     }
 
     /**
@@ -69,7 +82,7 @@ class DelayedStarts(
         val old = mutablePending.value.firstOrNull { it.id == id } ?: return null
         jobs.remove(id)?.cancel()
         val item = old.copy(at = now() + delayMillis)
-        mutablePending.update { list -> (list - old + item).sortedBy { it.at } }
+        mutablePending.update { list -> (list.filterNot { it.id == id } + item).sortedBy { it.at } }
         report(item)
         jobs[item.id] = launchStart(item, delayMillis)
         return item
@@ -79,7 +92,7 @@ class DelayedStarts(
     private fun report(item: DelayedStart) {
         liveRoutine(item.routine)?.let { kind ->
             liveRuns.report(LiveRunStatus(item.clientId, kind, WAITING_PHASE, refreshAllowed = false, browser = item.browserName,
-                startsAt = item.at))
+                profileName = item.profileName, startsAt = item.at))
         }
     }
 
@@ -118,7 +131,7 @@ class DelayedStarts(
 
     private fun finish(item: DelayedStart) {
         jobs.remove(item.id)
-        mutablePending.update { list -> list - item }
+        mutablePending.update { list -> list.filterNot { it.id == item.id } }
     }
 
     companion object {

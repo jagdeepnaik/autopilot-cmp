@@ -162,8 +162,16 @@ class CourseAssessmentTest {
         val dashboard = CourseSnapshot("s","dash","/dashboard",elements=listOf(
             CourseElement("passed",tag="a",href="/dashboard/courses/passed",courseTitle="Passed module",context="Passed module Completed Min. Pass 75% Duration 20min"),
             CourseElement("pending",tag="a",href=course,courseTitle="Wellness",context="Wellness In Progress Min. Pass 75% Duration 20min")))
+        // Another browser answering its assessments: nothing is asked, here or on a phone, until the turn is free.
+        runner.turnBusy = true
         runner.read(dashboard,3000); runner.read(dashboard,5000)
+        assertNull(runner.approval)
+        assertTrue(runner.wantsTurn)
+        assertTrue(runner.detail.contains("Waiting for the assessment turn"), runner.detail)
+        runner.turnBusy = false
+        runner.read(dashboard,5000)
         assertEquals(CourseApprovalKind.StartAssessmentPass,runner.approval?.kind)
+        assertTrue(runner.wantsTurn, "The turn is claimed from the question on")
         assertNull(runner.action)
         assertFalse(runner.completed)
         val token = runner.approval!!.token

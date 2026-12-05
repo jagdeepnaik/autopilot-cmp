@@ -5,6 +5,12 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **One browser's assessments at a time, start to finish:** while one browser answers its round of assessments (its
+  tab in front), the others don't begin theirs or ask to start one, on the computer or on your phone. They wait for
+  the turn and show that they are waiting, then carry on when the round is done.
+- **Who is signed in, before a later start:** when you press Start for a time later, AutoPilot reads who is signed in
+  to Sagar Mein Yog in that browser at once, and shows the name in Starting later and on your phone while it waits.
+
 ## [1.22.2] - 2026-12-05
 
 - **Submit automatically includes your answers:** with Submit automatically on, the assessment is submitted by itself

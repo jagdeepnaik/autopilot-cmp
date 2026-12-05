@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -58,6 +60,38 @@ class BrowserRuns(
 
     /** The browser [browser] already runs a routine. */
     fun busy(browser: String) = active().any { it.browser == browser }
+
+    /**
+     * Who is signed in to Sagar Mein Yog in [browser], read once without starting anything, so a start set for later
+     * shows the person from the moment Start is pressed (owner request, 5 December 2026). Finding the page brings its
+     * tab forward, so it isn't tried while any browser answers an assessment, or while [browser] runs a routine. Null
+     * when it can't tell within [timeoutMillis]; the browser is let go either way.
+     */
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+    suspend fun signedInSmyName(browser: String, timeoutMillis: Long = PROBE_MILLIS): String? {
+        if (busy(browser) || turn?.state?.value?.holder != null) return null
+        val probeScope = scope + SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
+        val bridge = ScopedBridge(link, claims, probeScope)
+        if (!bridge.bind(browser)) { probeScope.cancel(); return null }
+        val session = "probe-${kotlin.uuid.Uuid.random()}"
+        val wire = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val assembler = CourseSnapshotAssembler()
+        return try {
+            kotlinx.coroutines.withTimeoutOrNull(timeoutMillis) {
+                bridge.incoming
+                    .onStart { bridge.publish(probeCommand(session, kotlin.time.Clock.System.now().toEpochMilliseconds())) }
+                    .mapNotNull { raw ->
+                        val event = runCatching { wire.decodeFromString(CourseWireEvent.serializer(), raw) }.getOrNull()
+                        event?.takeIf { it.type == "courseChunk" && it.session == session }?.let(assembler::accept)
+                            ?.takeIf { it.top }?.profileName?.trim()?.takeIf { it.isNotEmpty() }
+                    }
+                    .first()
+            }
+        } finally {
+            bridge.close()
+            probeScope.cancel()
+        }
+    }
 
     /**
      * Starts [routine] in [browser] (null: the single-browser way). Returns why it can't, or null when it started.
@@ -121,6 +155,14 @@ class BrowserRuns(
     companion object {
         /** Owner decision, 4 December 2026. */
         const val MAX_RUNS = 5
+        /** How long [signedInSmyName] waits for the page to say who is signed in. */
+        const val PROBE_MILLIS = 30_000L
+
+        /** Only what finding the page and reading it needs: no routine, no action. */
+        internal fun probeCommand(session: String, findRequest: Long): String =
+            kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(HelperCommand.serializer(), HelperCommand(enabled = true, scrolling = false,
+                pixelsPerSecond = DEFAULT_PIXELS_PER_SECOND, words = emptyList(), advance = 0,
+                courseAutomation = CourseCommand(session, findSmyPageRequest = findRequest, frontAllowed = false)))
         const val CHOOSE_BROWSER = "A routine already runs. Choose a browser for this one."
         const val UNBOUND_FIRST = "The running routine was started without choosing a browser. Stop it, then start each routine in its browser."
         const val PRIMARY = "primary"

@@ -116,7 +116,7 @@ fun ScheduledStarts(starts: List<DelayedStart>, onCancel: (String) -> Unit, head
         starts.forEach { start ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("${start.browserName} · ${start.routine.name}", style = MaterialTheme.typography.bodyLarge)
+                    Text(listOfNotNull(start.browserName, start.profileName, start.routine.name).joinToString(" · "), style = MaterialTheme.typography.bodyLarge)
                     Text("Waiting to start · starts in ${countdown(start.at)} (at ${clockTime(start.at)})",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -192,7 +192,7 @@ fun BrowserTabs(tabs: List<Pair<String, String>>, selected: String?, onSelect: (
 fun WaitingStartPanel(start: DelayedStart) {
     Column(Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(start.routine.name, style = MaterialTheme.typography.titleLarge)
-        Text("Waiting to start in ${start.browserName}", style = MaterialTheme.typography.bodyLarge)
+        Text("Waiting to start in ${start.browserName}" + (start.profileName?.let { " · signed in: $it" } ?: ""), style = MaterialTheme.typography.bodyLarge)
         Text(countdown(start.at), style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
         Text("Starts at ${clockTime(start.at)}. Keep AutoPilot and that browser open, and the computer awake.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
