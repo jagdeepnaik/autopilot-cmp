@@ -63,6 +63,9 @@ interface RouteMonitor : NavKey {
     /** Live assessments, opened from SMY progress or a question's notification (phones that offer it). */
     @Serializable data object Live : RouteMonitor
 
+    /** What the live connection hears, opened from the icon in Live's top bar (owner request, 5 December 2026). */
+    @Serializable data object LiveActivity : RouteMonitor
+
     /** The account screen opened from SMY progress, where Account isn't a tab (Android, which has Routines). */
     @Serializable data object Accounts : RouteMonitor
 }
@@ -109,11 +112,14 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: A
         )
     }
     entry<RouteMonitor.RoutineRuns> { route -> RoutineRunsScreen(route.title, route.routine, live, onBack = navigator::goBack) }
+    if (live != null) entry<RouteMonitor.LiveActivity> { LiveLogScreen(live, onBack = navigator::goBack) }
     if (live != null) entry<RouteMonitor.Live> { LiveScreen(live, background, onBack = navigator::goBack) }
-    // The bottom tab still named Activity in the code (saved places keep working) is the Live tab: Live and Activity.
+    // The bottom tab still named Activity in the code (saved places keep working) is the Live tab; its top bar opens
+    // Activity.
     entry<RouteMonitor.Activity> {
         // A back arrow to Home on Android, like Progress and Account.
-        if (live != null) LiveHubScreen(live, background, onBack = if (routinesHere) navigator::goBack else null)
+        if (live != null) LiveHubScreen(live, background, onBack = if (routinesHere) navigator::goBack else null,
+            onOpenActivity = { navigator.navigate(RouteMonitor.LiveActivity) })
         else com.jagdeep.monitor.kit.EmptyState("Not available", message = "Live activity isn't offered on this device.")
     }
     entry<RouteMonitor.SmyProfile> { route ->
@@ -147,6 +153,7 @@ fun PolymorphicModuleBuilder<NavKey>.monitorSavedStateSerializer() {
     subclass(RouteMonitor.Live::class, RouteMonitor.Live.serializer())
     subclass(RouteMonitor.Accounts::class, RouteMonitor.Accounts.serializer())
     subclass(RouteMonitor.Activity::class, RouteMonitor.Activity.serializer())
+    subclass(RouteMonitor.LiveActivity::class, RouteMonitor.LiveActivity.serializer())
     subclass(RouteMonitor.SmyRoutine::class, RouteMonitor.SmyRoutine.serializer())
     subclass(RouteMonitor.RoutineRuns::class, RouteMonitor.RoutineRuns.serializer())
 }

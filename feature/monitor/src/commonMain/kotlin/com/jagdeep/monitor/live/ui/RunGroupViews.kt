@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jagdeep.monitor.kit.BadgeTone
 import com.jagdeep.monitor.kit.ContentSidePadding
@@ -33,28 +34,21 @@ import com.jagdeep.monitor.live.domain.LiveRun
 import com.jagdeep.ui.util.countdownText
 
 /**
- * One computer's runs (owner request, 5 December 2026): its name, then one tab per browser when it runs in more than
- * one, and the chosen browser's runs below. A start set for later shows as [WaitingRunCard]; every other run as
+ * One computer's runs (owner request, 5 December 2026): one tab per browser when it runs in more than one, and the
+ * chosen browser's runs below. A start set for later shows as [WaitingRunCard]; every other run as
  * [runCard].
  */
 @Composable
 fun ComputerRuns(group: ComputerRunGroup, runCard: @Composable (run: LiveRun, browser: String?) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(group.computer.ifBlank { "Computer" }, Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!group.connected) StatusBadge("Offline", BadgeTone.Attention)
-        }
+        // The computer's name is inside each card now, not a heading above them (owner request, 5 December 2026).
         var chosen by rememberSaveable(group.computer) { mutableStateOf<String?>(null) }
         val index = group.browsers.indexOfFirst { it.browser == chosen }.takeIf { it >= 0 } ?: group.firstTab
         if (group.showTabs) {
-            PrimaryScrollableTabRow(selectedTabIndex = index, edgePadding = ContentSidePadding) {
+            // Fixed Material tabs, evenly spaced across the width (owner request, 5 December 2026).
+            PrimaryTabRow(selectedTabIndex = index) {
                 group.browsers.forEachIndexed { at, browser ->
-                    Tab(selected = at == index, onClick = { chosen = browser.browser }, text = { Text(browser.label) })
+                    Tab(selected = at == index, onClick = { chosen = browser.browser }, text = { Text(browser.label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
             }
         }
@@ -76,7 +70,7 @@ fun WaitingRunCard(run: LiveRun, browser: String? = null, modifier: Modifier = M
         title = routineTitle(run.routine),
         icon = Icons.Outlined.Schedule,
         modifier = modifier,
-        subtitle = browser?.takeIf { it.isNotBlank() },
+        subtitle = listOfNotNull(browser?.takeIf { it.isNotBlank() }, run.computer.takeIf { it.isNotBlank() }).joinToString(" · ").ifBlank { null },
         trailing = { StatusBadge("Waiting to start", BadgeTone.Neutral) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

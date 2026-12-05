@@ -294,7 +294,7 @@ fun RoutineRunsScreen(title: String, routine: String, live: LiveMonitor?, onBack
         items(runs.byComputer(), key = { "computer-${it.computer}" }) { group ->
             // The same card as the Live tab.
             com.jagdeep.monitor.live.ui.ComputerRuns(group) { run, browser ->
-                if (live != null && liveState != null) com.jagdeep.monitor.live.ui.RunCard(run, liveState, live::refresh, live::approve, browser)
+                if (live != null && liveState != null) com.jagdeep.monitor.live.ui.RunCard(run, liveState, live::refresh, live::approve, browser, live::answer)
             }
         }
     }
