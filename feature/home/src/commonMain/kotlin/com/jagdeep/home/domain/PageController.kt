@@ -505,6 +505,29 @@ class PageController(
         }
     }
 
+    /** True while [syncBeforeAssessment]'s sync is under way, so a page read meanwhile doesn't start another. */
+    private var assessmentSyncRunning = false
+
+    /**
+     * Syncs with AMC right before a graded assessment starts (owner request, 5 December 2026), then lets it start with
+     * the latest answers. Offline or failed: it starts with the answers on this computer, as at the run's start.
+     */
+    private fun syncBeforeAssessment(runner: CourseAutomationSession, module: String) {
+        val sync = syncAnswers ?: return
+        if (assessmentSyncRunning) return
+        assessmentSyncRunning = true
+        live.log(LiveSource.Routine) { "Getting the latest answers from AMC before the $module assessment" }
+        scope.launch {
+            val synced = try { sync() } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { false }
+            if (synced) reloadAnswers()
+            runner.freshAnswersAt = now()
+            runner.freshAnswersNeeded = null
+            assessmentSyncRunning = false
+            runLog.event(RunLogSource.Answers, "answers.syncedBeforeAssessment", mapOf("synced" to synced, "moduleIndex" to moduleIndex(module)))
+            live.log(LiveSource.Routine) { if (synced) "Answers checked with AMC for $module" else "Couldn't reach AMC; $module uses the answers on this computer" }
+        }
+    }
+
     /** Since when this run has held the assessment turn without needing it. */
     private var turnIdleSince: Long? = null
     private var questionAlertAt: Long? = null
@@ -1621,7 +1644,9 @@ class PageController(
                 runner.configureCertificates(courseProgress?.summary?.displayName, certificateStore)
                 runner.configureProgress(tracking?.summary)
                 runner.remoteBlocked = liveAssessment.state.value.blocked
+                runner.syncAnswersBeforeAssessment = syncAnswers != null
                 runner.read(snapshot, now())
+                runner.freshAnswersNeeded?.let { module -> syncBeforeAssessment(runner, module) }
                 syncLive(runner)
                 tracking?.capture(snapshot, runner, now())
                 runner.configureProgress(tracking?.summary)

@@ -229,6 +229,18 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
     /** True while the run's first sync with AMC is under way: no assessment or quiz is answered until it ends. */
     var answersChecking = false
 
+    /**
+     * Sync with AMC, the source of truth, right before each graded assessment starts (owner request, 5 December 2026),
+     * so answers learned anywhere since the run began are used. Off when this computer has no AMC sync.
+     */
+    var syncAnswersBeforeAssessment = false
+
+    /** When the controller last finished that sync (whether or not AMC answered); fresh for [FRESH_ANSWERS_MILLIS]. */
+    var freshAnswersAt: Long? = null
+
+    /** The module whose assessment waits for a fresh sync; the controller syncs, sets [freshAnswersAt] and clears it. */
+    var freshAnswersNeeded: String? = null
+
     /** Told of every answer lookup (hit or miss), for the run log; never changes a decision. */
     var onAnswerLookup: ((question: CourseQuestion, found: Boolean) -> Unit)? = null
 
@@ -762,7 +774,16 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
             pendingAt = now
             detail = message
         }
-        fun requireApproval(kind: CourseApprovalKind, module: String, signature: String, allConfirmed: Boolean = true): Boolean {
+        // A graded assessment starts only with answers fresh from AMC: asks the controller to sync, then waits.
+        fun answersFresh(module: String): Boolean {
+            if (!syncAnswersBeforeAssessment) return true
+            val at = freshAnswersAt
+            if (at != null && now - at < FRESH_ANSWERS_MILLIS) return true
+            freshAnswersNeeded = module
+            detail = "Getting the latest answers from AMC before the ${module.ifBlank { "next" }} assessment."
+            return false
+        }
+        fun approvalGiven(kind: CourseApprovalKind, module: String, signature: String, allConfirmed: Boolean): Boolean {
             val failedRetry = kind == CourseApprovalKind.StartAssessment && CourseAnswerBank.normalize(module) in savedFailedTitles
             val fromBankOnly = CourseAnswerBank.normalize(module) !in outsideBank
             // Automatic mode may start a normal assessment without a prompt. Review mode must
@@ -784,6 +805,8 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                 else "All answers matched. Review $module and approve submission."
             return false
         }
+        fun requireApproval(kind: CourseApprovalKind, module: String, signature: String, allConfirmed: Boolean = true): Boolean =
+            approvalGiven(kind, module, signature, allConfirmed) && (kind != CourseApprovalKind.StartAssessment || answersFresh(module))
         if (view == CourseView.Assessment) {
             if (!snapshot.top) return
             // The run's first sync with AMC comes first, so an assessment or quiz uses the latest answers.
@@ -934,6 +957,8 @@ internal class CourseAutomationSession(val session: String, private val waitAfte
                     detail = "${module.ifBlank { "This module" }} assessment locked until its videos are done."
                     return
                 }
+                // The latest answers first, before deciding whether this module has any.
+                if (!isQuiz && !answersFresh(assessment.module)) return
                 // Chapter practice quizzes can teach the answer bank from the site's feedback,
                 // so they must be allowed to start even when this module has no saved entries.
                 // Graded assessments still require their validated module bank.
@@ -1594,3 +1619,6 @@ internal const val FROZEN_VIDEO_MILLIS = 20_000L
 
 /** At most one pause-and-play per stuck video in this time. */
 internal const val FROZEN_VIDEO_RETRY_MILLIS = 60_000L
+
+/** How long a sync with AMC counts as fresh for starting an assessment. */
+internal const val FRESH_ANSWERS_MILLIS = 60_000L

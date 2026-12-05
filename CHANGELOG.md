@@ -5,6 +5,13 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Latest answers before every assessment:** right before a graded assessment starts, AutoPilot syncs with AMC, so
+  answers learned since the run began (on any computer or phone) are used. Offline, it uses the answers on this
+  computer.
+
+- **Phone Settings tab:** Settings replaces Account in the bottom bar. Your account is its first section, and a
+  button in its top bar shows who is signed in and switches to another account on this phone.
+
 ## [1.22.0] - 2026-12-05
 
 - **Where each answer came from:** AutoPilot now records whether a learned answer came from a chapter quiz, an

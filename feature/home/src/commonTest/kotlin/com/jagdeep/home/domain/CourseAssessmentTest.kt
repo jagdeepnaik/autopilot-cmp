@@ -536,6 +536,42 @@ class CourseAssessmentTest {
     }
 
     @Test
+    fun `given sync before an assessment then it waits for fresh answers from AMC and then starts`() {
+        val runner = CourseAutomationSession("s", answerAssessments = true).apply { configureAnswers(bank); syncAnswersBeforeAssessment = true }
+        runner.configureProgress(CourseProgressSummary("user", "User", 1, listOf(
+            com.jagdeep.persistence.room.learning.LearningRecord("user", "videos", "Wellness", "module-videos", "All module videos", "completed", details = course, observedAt = 1)
+        )))
+        val modal = page(CourseElement("start", label = "Start Assessment"), assessment = CourseAssessment("Wellness", start = "start"))
+        // Before anything else, the controller is asked for the latest answers.
+        runner.read(modal, 0)
+        assertEquals("Wellness", runner.freshAnswersNeeded)
+        assertNull(runner.action)
+        assertTrue(runner.detail.startsWith("Getting the latest answers from AMC"))
+        // Synced: the approval comes next, and approving starts it while the answers are still fresh.
+        runner.freshAnswersAt = 1_000; runner.freshAnswersNeeded = null
+        runner.read(modal, 1_000)
+        assertEquals(CourseApprovalKind.StartAssessment, runner.approval?.kind)
+        runner.approveAssessment(runner.approval!!.token)
+        runner.read(modal, 2_000)
+        assertEquals("assessmentStart", runner.action?.kind)
+    }
+
+    @Test
+    fun `given an approval given long after the sync then the answers are synced again before starting`() {
+        val runner = CourseAutomationSession("s", answerAssessments = true).apply { configureAnswers(bank); syncAnswersBeforeAssessment = true }
+        runner.configureProgress(CourseProgressSummary("user", "User", 1, listOf(
+            com.jagdeep.persistence.room.learning.LearningRecord("user", "videos", "Wellness", "module-videos", "All module videos", "completed", details = course, observedAt = 1)
+        )))
+        val modal = page(CourseElement("start", label = "Start Assessment"), assessment = CourseAssessment("Wellness", start = "start"))
+        runner.freshAnswersAt = 0
+        runner.read(modal, 0)
+        runner.approveAssessment(runner.approval!!.token)
+        runner.read(modal, FRESH_ANSWERS_MILLIS + 1)
+        assertNull(runner.action)
+        assertEquals("Wellness", runner.freshAnswersNeeded)
+    }
+
+    @Test
     fun `review asks before starting an open assessment and then answers`() {
         val runner = CourseAutomationSession("s", answerAssessments = true).apply { configureAnswers(bank) }
         runner.configureProgress(CourseProgressSummary("user", "User", 1, listOf(
