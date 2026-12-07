@@ -129,6 +129,8 @@ fun LiveContent(
 ) {
     val running = state.runs.filterNot { it.ended }
     val kept by background.state.collectAsStateWithLifecycle()
+    // Monitoring with the app closed starts once Live has been shown (owner request, 7 December 2026).
+    androidx.compose.runtime.LaunchedEffect(background) { background.liveShown() }
     ReadableLazyColumn {
         ConnectionNotice(state, kept)?.let { notice -> item(key = "connection") { notice() } }
         // A question shows in its run's card; only one with no running card to sit in shows on its own.

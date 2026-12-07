@@ -149,7 +149,7 @@ fun SettingsScreen(
             }
             if (keepOffered) {
                 SwitchRow("Keep monitoring with the app closed",
-                    kept.problem ?: "On: questions and approvals reach you with the app closed. Off: keep the app open.",
+                    kept.problem ?: "On: opening Live keeps questions and approvals coming with the app closed; Close in its notification stops it. Off: keep the app open.",
                     kept.enabled, backgroundMonitoring::setEnabled)
                 if (kept.enabled && kept.batteryRestricted) ListItem(colors = transparent(),
                     headlineContent = { Text("Battery") },

@@ -22,6 +22,10 @@ import kotlinx.coroutines.launch
 /**
  * Rings for each waiting question until it is answered or gone, and keeps the connection while the app isn't on screen
  * when the person turned that on. Signing out stops it; the choice itself stays for the next sign-in.
+ *
+ * Monitoring starts the first time the Live tab is shown after the app opens, not at start. Closing its notification
+ * stops it, and it doesn't start again until the app is opened anew or the switch is turned on again (owner request,
+ * 7 December 2026).
  */
 internal class LiveAlerts(
     private val amc: AmcSync,
@@ -33,6 +37,8 @@ internal class LiveAlerts(
 ) : BackgroundMonitoring {
     private val mutableState = MutableStateFlow(BackgroundMonitoringState(offered = notifier.canRunInBackground))
     override val state = mutableState.asStateFlow()
+    private val liveOpened = MutableStateFlow(false)
+    private val closed = MutableStateFlow(false)
 
     fun start() {
         monitor.start()
@@ -48,8 +54,13 @@ internal class LiveAlerts(
             val signedIn = amc.state.map { state -> state.account?.let { !it.isAdmin } == true }.distinctUntilChanged()
             launch {
                 // Coming on screen tries again when the phone refused to start it in the background.
-                combine(signedIn, state.map { it.enabled }.distinctUntilChanged(), notifier.onScreen) { account, wanted, _ -> account && wanted }
-                    .collect(::run)
+                combine(signedIn, state.map { it.enabled }.distinctUntilChanged(), liveOpened, closed, notifier.onScreen) { account, wanted, opened, closedNow, _ ->
+                    account && wanted && opened && !closedNow
+                }.collect(::run)
+            }
+            launch {
+                val before = notifier.closes.value
+                notifier.closes.collect { count -> if (count != before) closed.value = true }
             }
             launch {
                 monitor.state.map { it.summary() to it.sessions.any { session -> session.inAssessment } }.distinctUntilChanged()
@@ -110,9 +121,12 @@ internal class LiveAlerts(
     override fun setEnabled(enabled: Boolean) {
         if (!notifier.canRunInBackground) return
         mutableState.update { it.copy(enabled = enabled, batteryRestricted = notifier.batteryRestricted()) }
+        if (enabled) closed.value = false
         scope.launch { store.save(if (enabled) ON else "") }
         if (enabled) requestPermission()
     }
+
+    override fun liveShown() { liveOpened.value = true }
 
     override fun openBatterySettings() = notifier.openBatterySettings()
 

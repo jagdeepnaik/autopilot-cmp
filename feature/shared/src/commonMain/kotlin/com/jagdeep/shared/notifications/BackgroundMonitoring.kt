@@ -8,6 +8,9 @@ interface BackgroundMonitoring {
     val state: StateFlow<BackgroundMonitoringState>
     fun setEnabled(enabled: Boolean)
 
+    /** The Live tab was shown: monitoring starts then, not when the app opens (owner request, 7 December 2026). */
+    fun liveShown() = Unit
+
     /** Opens the phone's battery settings for this app. */
     fun openBatterySettings()
 }

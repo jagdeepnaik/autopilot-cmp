@@ -5,6 +5,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Monitoring notification you can close (phone):** "Monitoring assessments" now starts when you open Live, not as
+  soon as the app opens. Its notification has a Close button; closing it (or swiping it away) stops monitoring, and
+  it doesn't come back until AutoPilot is started again.
+
 ## [1.23.6] - 2026-12-05
 
 - **Updates noticed while the app stays open:** AutoPilot now also checks for a newer version every 30 minutes, so

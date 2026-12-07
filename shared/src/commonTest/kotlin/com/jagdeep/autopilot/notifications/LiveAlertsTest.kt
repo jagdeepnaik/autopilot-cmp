@@ -52,6 +52,9 @@ class LiveAlertsTest {
         override fun clearAsks() { cleared++ }
         override fun setRunning(running: Boolean, text: String): Boolean { if (running && !allowed) return false; this.running = running; return true }
         override fun showStatus(text: String, assessmentRunning: Boolean) = Unit
+        override val closes = MutableStateFlow(0)
+        /** What the notification's Close button does: the service stops, then reports it. */
+        fun close() { running = false; closes.value += 1 }
         override fun batteryRestricted() = true
         override fun openBatterySettings() = Unit
     }
@@ -96,6 +99,7 @@ class LiveAlertsTest {
 
     @Test fun monitoring_in_the_background_is_kept_and_follows_the_sign_in() = runTest {
         val setup = Setup(this); runCurrent()
+        setup.alerts.liveShown()
         assertEquals(false, setup.notifier.running)
         setup.alerts.setEnabled(true); runCurrent()
         assertEquals(true, setup.notifier.running)
@@ -111,6 +115,7 @@ class LiveAlertsTest {
 
     @Test fun when_the_phone_refuses_it_says_so_and_tries_again_when_the_app_is_opened() = runTest {
         val setup = Setup(this, saved = LiveAlerts.ON)
+        setup.alerts.liveShown()
         setup.notifier.onScreen.value = false
         setup.notifier.allowed = false; runCurrent()
         assertNotNull(setup.alerts.state.value.problem)
@@ -118,6 +123,23 @@ class LiveAlertsTest {
         setup.notifier.onScreen.value = true; runCurrent()
         assertEquals(true, setup.notifier.running)
         assertNull(setup.alerts.state.value.problem)
+    }
+
+    @Test fun monitoring_starts_only_once_live_is_shown_and_stays_closed_after_close() = runTest {
+        val setup = Setup(this, saved = LiveAlerts.ON); runCurrent()
+        assertEquals(false, setup.notifier.running, "not when the app opens")
+        setup.alerts.liveShown(); runCurrent()
+        assertEquals(true, setup.notifier.running, "opening Live starts it")
+        setup.notifier.close(); runCurrent()
+        assertEquals(false, setup.notifier.running)
+        setup.notifier.onScreen.value = false; runCurrent()
+        setup.notifier.onScreen.value = true; runCurrent()
+        setup.alerts.liveShown(); runCurrent()
+        assertEquals(false, setup.notifier.running, "closed stays closed")
+        assertNull(setup.alerts.state.value.problem)
+        setup.alerts.setEnabled(false); runCurrent()
+        setup.alerts.setEnabled(true); runCurrent()
+        assertEquals(true, setup.notifier.running, "turning the switch on again starts it")
     }
 
     @Test fun a_phone_that_cannot_stay_connected_never_tries_and_is_not_asked() = runTest {

@@ -25,6 +25,7 @@ private const val STATUS_CHANNEL = "live_monitor"
 private const val RUN_CHANNEL = "live_run"
 private const val STATUS_ID = 0x4c56
 private const val EXTRA_TEXT = "text"
+private const val ACTION_CLOSE = "com.jagdeep.autopilot.action.CLOSE_LIVE_MONITOR"
 
 internal actual fun createLiveNotifier(): LiveNotifier? = AndroidLiveNotifier(AndroidPlatform.context)
 
@@ -94,6 +95,8 @@ private class AndroidLiveNotifier(private val context: Context) : LiveNotifier {
         return runCatching { context.startForegroundService(intent) }.isSuccess
     }
 
+    override val closes = LiveMonitorService.closes
+
     override fun showStatus(text: String, assessmentRunning: Boolean) {
         LiveMonitorService.holdAwake(context, assessmentRunning)
         if (LiveMonitorService.running) manager.notify(STATUS_ID, statusNotification(context, text))
@@ -116,6 +119,12 @@ private fun openLive(context: Context, request: Int): PendingIntent? =
         PendingIntent.getActivity(context, request, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
+/** Stops monitoring: the notification's Close button, or swiping it away (Android 14+ allows that). */
+private fun closeMonitoring(context: Context, request: Int): PendingIntent = PendingIntent.getService(
+    context, request, Intent(context, LiveMonitorService::class.java).setAction(ACTION_CLOSE),
+    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+)
+
 private fun statusNotification(context: Context, text: String): Notification {
     context.getSystemService(NotificationManager::class.java).createNotificationChannel(
         NotificationChannel(STATUS_CHANNEL, "Live monitoring", NotificationManager.IMPORTANCE_LOW).apply {
@@ -128,6 +137,8 @@ private fun statusNotification(context: Context, text: String): Notification {
         .setContentTitle("Monitoring assessments")
         .setContentText(text)
         .setContentIntent(openLive(context, STATUS_ID))
+        .addAction(Notification.Action.Builder(null, "Close", closeMonitoring(context, STATUS_ID)).build())
+        .setDeleteIntent(closeMonitoring(context, STATUS_ID + 1))
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setCategory(Notification.CATEGORY_SERVICE)
@@ -140,6 +151,15 @@ class LiveMonitorService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CLOSE) {
+            // Closed by the person: gone, and not started again (owner request, 7 December 2026).
+            running = false
+            holdAwake(this, false)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            closes.value += 1
+            return START_NOT_STICKY
+        }
         val notification = statusNotification(this, intent?.getStringExtra(EXTRA_TEXT) ?: "Connecting to AMC…")
         val started = runCatching {
             if (Build.VERSION.SDK_INT >= 34) startForeground(STATUS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -161,6 +181,9 @@ class LiveMonitorService : Service() {
     companion object {
         @Volatile internal var running = false
             private set
+
+        /** Counts each time the person closed the notification. */
+        internal val closes = kotlinx.coroutines.flow.MutableStateFlow(0)
         private var wakeLock: PowerManager.WakeLock? = null
 
         /** The processor stays awake only while an assessment is running, so a question is never late. */

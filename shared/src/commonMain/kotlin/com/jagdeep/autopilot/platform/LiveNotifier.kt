@@ -20,6 +20,9 @@ internal interface LiveNotifier {
     fun setRunning(running: Boolean, text: String): Boolean
     fun showStatus(text: String, assessmentRunning: Boolean)
 
+    /** Counts each time the person closed the monitoring notification (its Close button, or swiping it away). */
+    val closes: StateFlow<Int> get() = NEVER_CLOSED
+
     /** Keeps the display on while the app is on screen, where locking the phone would end the connection. */
     fun keepScreenOn(on: Boolean) = Unit
 
@@ -29,6 +32,8 @@ internal interface LiveNotifier {
     /** True while the app is on screen. */
     val onScreen: StateFlow<Boolean>
 }
+
+private val NEVER_CLOSED: StateFlow<Int> = kotlinx.coroutines.flow.MutableStateFlow(0)
 
 /** When a live assessment's notification was last tapped (0: never). */
 internal expect fun openLiveRequests(): StateFlow<Long>

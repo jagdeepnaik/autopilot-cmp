@@ -67,8 +67,11 @@ SMY progress → **Live assessments** (contract 09; owner decision, 2 December 2
 account's own computers, and asks for the answers their bank doesn't have.
 
 - **Connection:** `LiveMonitor` holds one while the app is on screen, or, with **Keep monitoring with the app closed**,
-  all the time through `LiveMonitorService` (a foreground service with a permanent notification). It answers AMC's checks
-  at once, so a computer knows a phone is really there. The processor is kept awake only during an assessment.
+  all the time through `LiveMonitorService` (a foreground service with a permanent notification). The service starts
+  the first time the Live tab is shown after AutoPilot starts, not at start. Its notification has **Close**; closing it
+  (or swiping it away) stops the service, and it doesn't start again until AutoPilot starts anew or the switch is
+  turned on again (owner request, 7 December 2026). It answers AMC's checks at once, so a computer knows a phone is
+  really there. The processor is kept awake only during an assessment.
 - **A question** rings on its own high-priority channel, again every 30 seconds, until it is answered or gone. A tap opens
   the screen; an option is chosen first and then sent, so a stray tap never answers. The first answer from any of the
   account's phones wins.
