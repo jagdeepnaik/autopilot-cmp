@@ -13,7 +13,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import com.amc.autopilot.di.AppServices
+import com.jagdeep.autopilot.platform.ProgressCheckJob
 import com.amc.monitor.smy.domain.ProgressNotice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,25 +88,5 @@ private class AndroidProgressNotifier(private val context: Context) : ProgressNo
                 .setPersisted(true)
                 .build(),
         )
-    }
-}
-
-/** The phone's background check: the app's own services, so one AMC session is used, whether or not a screen is open. */
-class ProgressCheckJob : JobService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var running: Job? = null
-
-    override fun onStartJob(params: JobParameters): Boolean {
-        running = scope.launch {
-            runCatching { AppServices.get().progressAlerts?.checkInBackground() }
-            jobFinished(params, false)
-        }
-        return true
-    }
-
-    /** The system stopped it (for example the network went): the next period checks again. */
-    override fun onStopJob(params: JobParameters): Boolean {
-        running?.cancel()
-        return false
     }
 }

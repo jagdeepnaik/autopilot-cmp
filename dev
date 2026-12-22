@@ -1669,6 +1669,7 @@ case "$command" in
         ./gradlew verifyFeatureModuleBoundaries --console=plain -q
         python3 private/scripts/check_core_neutral.py
         python3 private/scripts/check_platform_version.py
+        python3 private/scripts/check_android_components.py
         python3 private/scripts/check_doc_standard.py
         python3 private/scripts/check_doc_links.py
         python3 private/scripts/check_doc_neutral.py

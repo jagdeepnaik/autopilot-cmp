@@ -18,14 +18,15 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.provider.Settings
 import com.amc.autopilot.di.AppServices
+import com.jagdeep.autopilot.platform.LiveMonitorService
 import com.amc.monitor.live.domain.LiveQuestion
 
 private const val ASK_CHANNEL = "live_question"
 private const val STATUS_CHANNEL = "live_monitor"
 private const val RUN_CHANNEL = "live_run"
-private const val STATUS_ID = 0x4c56
-private const val EXTRA_TEXT = "text"
-private const val ACTION_CLOSE = "com.jagdeep.autopilot.action.CLOSE_LIVE_MONITOR"
+internal const val STATUS_ID = 0x4c56
+internal const val EXTRA_TEXT = "text"
+internal const val ACTION_CLOSE = "com.jagdeep.autopilot.action.CLOSE_LIVE_MONITOR"
 
 internal actual fun createLiveNotifier(): LiveNotifier? = AndroidLiveNotifier(AndroidPlatform.context)
 
@@ -125,7 +126,7 @@ private fun closeMonitoring(context: Context, request: Int): PendingIntent = Pen
     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
 )
 
-private fun statusNotification(context: Context, text: String): Notification {
+internal fun statusNotification(context: Context, text: String): Notification {
     context.getSystemService(NotificationManager::class.java).createNotificationChannel(
         NotificationChannel(STATUS_CHANNEL, "Live monitoring", NotificationManager.IMPORTANCE_LOW).apply {
             description = "Shows while AutoPilot stays connected for live assessments."
@@ -144,56 +145,4 @@ private fun statusNotification(context: Context, text: String): Notification {
         .setCategory(Notification.CATEGORY_SERVICE)
         .setVisibility(Notification.VISIBILITY_PRIVATE)
         .build()
-}
-
-/** Keeps the app's process, and with it the one live connection, running while monitoring is on. */
-class LiveMonitorService : Service() {
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_CLOSE) {
-            // Closed by the person: gone, and not started again (owner request, 7 December 2026).
-            running = false
-            holdAwake(this, false)
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            closes.value += 1
-            return START_NOT_STICKY
-        }
-        val notification = statusNotification(this, intent?.getStringExtra(EXTRA_TEXT) ?: "Connecting to AMC…")
-        val started = runCatching {
-            if (Build.VERSION.SDK_INT >= 34) startForeground(STATUS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-            else startForeground(STATUS_ID, notification)
-        }.isSuccess
-        running = started
-        if (!started) { stopSelf(); return START_NOT_STICKY }
-        // The system restarted the process: the app's services connect again as the saved setting says.
-        AppServices.get()
-        return START_STICKY
-    }
-
-    override fun onDestroy() {
-        running = false
-        holdAwake(this, false)
-        super.onDestroy()
-    }
-
-    companion object {
-        @Volatile internal var running = false
-            private set
-
-        /** Counts each time the person closed the notification. */
-        internal val closes = kotlinx.coroutines.flow.MutableStateFlow(0)
-        private var wakeLock: PowerManager.WakeLock? = null
-
-        /** The processor stays awake only while an assessment is running, so a question is never late. */
-        @Synchronized
-        internal fun holdAwake(context: Context, hold: Boolean) {
-            val lock = wakeLock ?: context.applicationContext.getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoPilot:live").apply { setReferenceCounted(false) }.also { wakeLock = it }
-            if (hold) lock.acquire(MAX_AWAKE_MILLIS) else if (lock.isHeld) lock.release()
-        }
-
-        private const val MAX_AWAKE_MILLIS = 4 * 60 * 60_000L
-    }
 }

@@ -19,7 +19,7 @@ val gitCommitCount: Provider<Int> = providers.exec {
 
 // The release signing set-up (keystore.properties, the Keychain password) is `releaseSigning` in build-logic.
 android {
-    namespace = "com.amc.autopilot"
+    namespace = "com.jagdeep.autopilot"
 
     defaultConfig {
         applicationId = libs.versions.androidApplicationId.get()

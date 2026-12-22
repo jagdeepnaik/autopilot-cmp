@@ -8,6 +8,7 @@ import java.lang.ref.WeakReference
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.amc.autopilot.automation.AndroidAutomation
+import com.jagdeep.autopilot.platform.AppAccessibilityService
 import com.amc.logger.Log
 import com.amc.logger.initLoggerAndroid
 

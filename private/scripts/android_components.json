@@ -1,0 +1,8 @@
+{
+  "com.jagdeep.autopilot.MainApplication": "application",
+  "com.jagdeep.autopilot.MainActivity": "activity",
+  "com.jagdeep.autopilot.platform.UpdateInstallReceiver": "receiver",
+  "com.jagdeep.autopilot.platform.AppAccessibilityService": "service",
+  "com.jagdeep.autopilot.platform.LiveMonitorService": "service",
+  "com.jagdeep.autopilot.platform.ProgressCheckJob": "service"
+}
