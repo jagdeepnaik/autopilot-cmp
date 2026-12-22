@@ -1,24 +1,12 @@
 package com.amc.ui.navigation
 
 import androidx.navigation3.runtime.NavKey
-import kotlinx.serialization.Serializable
 
-interface RouteTopLevel : NavKey {
-    @Serializable
-    data object Home : RouteTopLevel
+/** A top-level destination: one of the app's main places, each with its own back stack. The app declares them. */
+interface RouteTopLevel : NavKey
 
-    /** Transfers in progress and history. */
-    @Serializable
-    data object Activity : RouteTopLevel
-
-    /** AMC sync: status and every exchange with AMC (desktop). */
-    @Serializable
-    data object Sync : RouteTopLevel
-
-    /** How to set up and use the browser extension (desktop). */
-    @Serializable
-    data object Help : RouteTopLevel
-
-    @Serializable
-    data object Settings : RouteTopLevel
-}
+/**
+ * The app's start destination, a [RouteTopLevel]. The top bar shows the app's mark there instead of a Back button, as
+ * there is nowhere to go back to.
+ */
+interface RouteStart : RouteTopLevel

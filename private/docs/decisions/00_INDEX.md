@@ -16,4 +16,5 @@ These records say why AutoPilot's big choices were made. They are never rewritte
 | [C03](C03_APP_LAYER_AND_DEFERRED_PIECES.md) | The app layer, and what is not moved yet | foundation | accepted | 2026-12-22 |
 | [C04](C04_CODE_PACKAGES_AND_SHIPPED_IDENTIFIERS.md) | Code packages are com.amc; shipped identifiers keep their values | autopilot | accepted | 2026-12-22 |
 | [C05](C05_AMC_CLIENT_IN_AUTOPILOT_NETWORK.md) | The AMC client is its own module, `autopilot/network` | autopilot | accepted | 2026-12-22 |
+| [C06](C06_NAVIGATION_SHELL_DEFINITION_AND_LAYOUT_CLASS.md) | Navigation routes, the app definition and the layout class | AutoPilot | accepted | 2026-12-22 |
 <!-- docs-index:end -->

@@ -1,5 +1,6 @@
 package com.amc.activity.ui.navigation
 
+import com.amc.autopilot.navigation.TopLevel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -11,7 +12,6 @@ import com.amc.shared.history.RunHistoryStore
 import com.amc.shared.live.LiveLog
 import kotlinx.coroutines.flow.Flow
 import com.amc.ui.navigation.Navigator
-import com.amc.ui.navigation.RouteTopLevel
 
 fun EntryProviderScope<NavKey>.activityEntryProvider(
     navigator: Navigator,
@@ -20,7 +20,7 @@ fun EntryProviderScope<NavKey>.activityEntryProvider(
     live: LiveLog,
     developerMode: Flow<Boolean>,
 ) {
-    entry<RouteTopLevel.Activity> {
+    entry<TopLevel.Activity> {
         val viewModel: ActivityViewModel = viewModel(factory = viewModelFactory {
             initializer { ActivityViewModel(history, now, live, developerMode) }
         })

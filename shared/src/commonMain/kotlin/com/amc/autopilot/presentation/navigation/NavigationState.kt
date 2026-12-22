@@ -20,7 +20,7 @@ import com.amc.home.ui.navigation.RouteRunningRoutine
 import com.amc.settings.ui.navigation.RouteAmcAccounts
 import com.amc.settings.ui.navigation.RouteAmcMachines
 import com.amc.ui.navigation.NavigationState
-import com.amc.ui.navigation.topLevelSavedStateSerializer
+import com.amc.autopilot.navigation.topLevelSavedStateSerializer
 import kotlinx.serialization.PolymorphicSerializer
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic

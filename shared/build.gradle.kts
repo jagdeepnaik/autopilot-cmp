@@ -83,6 +83,8 @@ kotlin {
             implementation(project(":autopilot:database"))
             implementation(project(":autopilot:localbridge"))
             implementation(project(":autopilot:network"))
+            implementation(project(":autopilot:navigation"))
+            implementation(project(":core:shell"))
             implementation(project(":core:logger"))
             implementation(project(":core:persistence"))
             implementation(project(":core:ui"))

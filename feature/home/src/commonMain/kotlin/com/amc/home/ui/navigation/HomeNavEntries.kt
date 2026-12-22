@@ -1,5 +1,6 @@
 package com.amc.home.ui.navigation
 
+import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -18,7 +19,6 @@ import com.amc.home.ui.screens.HomeScreen
 import com.amc.home.ui.screens.RoutineEditorScreen
 import com.amc.ui.navigation.Navigator
 import com.amc.ui.navigation.RouteFlow
-import com.amc.ui.navigation.RouteTopLevel
 import kotlinx.serialization.Serializable
 
 /** Create or edit a routine; holds only its opaque id, or the kind of a new one. Owned by this feature. */
@@ -37,7 +37,7 @@ fun EntryProviderScope<NavKey>.homeEntryProvider(
     answerBanks: com.amc.shared.answers.AnswerBankFiles = com.amc.shared.answers.NoAnswerBankFiles,
     homeTopBarActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
-    entry<RouteTopLevel.Home> {
+    entry<TopLevel.Home> {
         val viewModel: HomeViewModel = viewModel(factory = viewModelFactory {
             initializer { HomeViewModel(controller, repository, newRoutineId) }
         })

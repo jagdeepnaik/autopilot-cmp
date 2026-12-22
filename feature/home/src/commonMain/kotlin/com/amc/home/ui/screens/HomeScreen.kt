@@ -1,5 +1,6 @@
 package com.amc.home.ui.screens
 
+import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,7 +60,6 @@ import com.amc.home.ui.util.routineSummary
 import com.amc.ui.components.AppBarTop
 import com.amc.ui.components.LocalTopAppBarManager
 import com.amc.ui.components.TopAppBarState
-import com.amc.ui.navigation.RouteTopLevel
 
 /** The start destination: what's running, the action to change that, and every kind of routine. */
 @Composable
@@ -91,8 +91,8 @@ fun HomeScreen(
     }
     val topBarManager = LocalTopAppBarManager.current
     SideEffect {
-        topBarManager.value = TopAppBarState(RouteTopLevel.Home) {
-            AppBarTop("Home", RouteTopLevel.Home, {}, {}, {}, actions = topBarActions, titleIcon = appIcon)
+        topBarManager.value = TopAppBarState(TopLevel.Home) {
+            AppBarTop("Home", TopLevel.Home, {}, {}, {}, actions = topBarActions, titleIcon = appIcon)
         }
     }
     state.browserChoice?.let { choice ->

@@ -1,5 +1,6 @@
 package com.amc.settings.ui.navigation
 
+import com.amc.autopilot.navigation.TopLevel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -16,7 +17,6 @@ import com.amc.settings.ui.screens.SettingsScreen
 import com.amc.shared.preferences.AppPreferences
 import com.amc.ui.navigation.Navigator
 import com.amc.ui.navigation.RouteFlow
-import com.amc.ui.navigation.RouteTopLevel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
@@ -59,7 +59,7 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
     /** Android: switching accounts, in Settings' top bar. */
     accountActions: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
-    entry<RouteTopLevel.Settings> {
+    entry<TopLevel.Settings> {
         val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
             initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, displayWakeProblem, extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser) }
         })
@@ -75,14 +75,14 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
             onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) },
             account = account, topBarActions = accountActions)
     }
-    entry<RouteTopLevel.Sync> {
+    entry<TopLevel.Sync> {
         val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
             initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, displayWakeProblem, extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser) }
         })
         com.amc.settings.ui.screens.AmcSyncScreen(viewModel, onBack = navigator::goBack, runLogFiles = runLogFiles,
             onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) })
     }
-    entry<RouteTopLevel.Help> {
+    entry<TopLevel.Help> {
         com.amc.settings.ui.screens.HelpScreen(onBack = navigator::goBack, onShowExtensionFolder = onInstallExtension,
             extensionStatus = extensionStatus, browserConnected = browserConnected, browsers = browsers, onRenameBrowser = onRenameBrowser)
     }

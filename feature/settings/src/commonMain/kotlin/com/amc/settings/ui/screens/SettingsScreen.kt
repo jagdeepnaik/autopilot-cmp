@@ -1,5 +1,6 @@
 package com.amc.settings.ui.screens
 
+import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -65,7 +66,6 @@ import com.amc.ui.components.AppBarTop
 import com.amc.ui.components.LocalToastManager
 import com.amc.ui.components.LocalTopAppBarManager
 import com.amc.ui.components.TopAppBarState
-import com.amc.ui.navigation.RouteTopLevel
 import com.amc.ui.platform.isDesktopPlatform
 import com.amc.ui.themes.Palette
 import com.amc.ui.themes.previewColors
@@ -91,7 +91,7 @@ fun SettingsScreen(
     val topBarManager = LocalTopAppBarManager.current
     val toast = LocalToastManager.current
     SideEffect {
-        topBarManager.value = TopAppBarState(RouteTopLevel.Settings) { AppBarTop("Settings", RouteTopLevel.Settings, onBack, {}, {}, topBarActions) }
+        topBarManager.value = TopAppBarState(TopLevel.Settings) { AppBarTop("Settings", TopLevel.Settings, onBack, {}, {}, topBarActions) }
     }
     LaunchedEffect(viewModel) {
         viewModel.refreshAccess()

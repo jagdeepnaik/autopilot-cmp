@@ -1,4 +1,5 @@
 package com.amc.autopilot.di
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.autopilot.TOP_LEVEL_ROUTES
 import com.amc.autopilot.platform.readAppPreferences
 import com.amc.autopilot.platform.writeAppPreferences
@@ -8,7 +9,6 @@ import com.amc.autopilot.automation.HotKey
 import com.amc.shared.preferences.AppPreferences
 import com.amc.shared.preferences.ColorPalette
 import com.amc.shared.preferences.ThemeMode
-import com.amc.ui.navigation.RouteTopLevel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 class AppWiringTest {
     @Test
     fun `given the app shell when listing destinations then routines come first`() {
-        assertEquals(listOf(RouteTopLevel.Home, RouteTopLevel.Activity, RouteTopLevel.Sync, RouteTopLevel.Help, RouteTopLevel.Settings), TOP_LEVEL_ROUTES)
+        assertEquals(listOf(TopLevel.Home, TopLevel.Activity, TopLevel.Sync, TopLevel.Help, TopLevel.Settings), TOP_LEVEL_ROUTES)
     }
 
     @Test

@@ -71,15 +71,19 @@ core/common/                # com.amc.common: platform/, time/
 core/logger/                # com.amc.logger
 core/ui/                    # com.amc.ui
   components/               # reusable composables only (app bars, scaffold, list rows, toast/snackbar)
-  navigation/               # routes, NavigationState, Navigator, TopLevelPager
+  layout/                   # LayoutClass (Phone, Tablet, Desktop) and the window-size classes
+  navigation/               # route marker types (RouteTopLevel, RouteStart, RouteFlow), NavigationState, Navigator, TopLevelPager
   platform/                 # form factor and display helpers (expect/actual)
   themes/                   # AppTheme, Palette*.kt, Typography, Shape, SystemBars
   util/                     # non-composable UI helpers (formatting, user-message text)
 core/network/               # connectivity/, discovery/, speed/, util/
+core/shell/                 # com.amc.shell: AppDefinition (names, identifiers, look and navigation of an app)
+core/testing-ui/            # com.amc.testing.ui: the picture-test harness (JVM only)
 core/persistence/           # preferences/ (the reusable stores)
 autopilot/automation/       # com.amc.autopilot.automation: mouse, keyboard, front app
 autopilot/localbridge/      # com.amc.autopilot.localbridge: loopback link to the Chrome extension
 autopilot/network/          # com.amc.autopilot.network: the AMC HTTP contract, wire models and Ktor client (KtorAmcApi)
+autopilot/navigation/       # com.amc.autopilot.navigation: TopLevel (Home, Activity, Sync, Help, Settings) and its saved-state registration
 autopilot/database/         # com.amc.autopilot.database: Room (room/) and the routine Q&A files (qa/)
 core/notifications/         # system notifications
 core/transfer/              # socket transfer runtime (unused by AutoPilot, kept; C02)
@@ -123,7 +127,7 @@ When creating a new project from this template, perform a targeted product clean
 
 ## Navigation, UI, and DI
 
-- Reuse the Navigation 3 infrastructure in `core:ui`: central top-level routes, serialized saved state, `Navigator`, `NavigationState`, and an `AppNavHost` assembled by `shared`.
+- Reuse the Navigation 3 infrastructure in `core:ui`: the route marker types, `Navigator`, `NavigationState`; AutoPilot's own top-level routes (`TopLevel`) are in `autopilot:navigation` and its `AppDefinition` (`AUTOPILOT_APP`) is in `shared`; `Navigator`, `NavigationState`, and an `AppNavHost` assembled by `shared`.
 - Let each feature own its navigation entry provider. Keep top-level navigation items in `shared`.
 - Screens receive ViewModels, never repositories directly. Entry providers create ViewModels and supply dependencies.
 - Use Koin for new dependency-injection registrations while preserving compatible existing composition-root behavior during incremental migration.
@@ -278,14 +282,14 @@ private/
   - The same connection carries **accounts and machines** (contract: [accounts and machines](private/docs/shared/03_ACCOUNTS_AND_MACHINES_API.md)). Sign-in also sends `machineId`, the SHA-256 of `"autopilot-machine-v1:"` plus the computer's own identifier (macOS IOPlatformUUID, Windows MachineGuid, Linux `/etc/machine-id`, Android ANDROID_ID), and `platform`; only the hash leaves the computer, and neither is ever logged or shown. **Open AMC** fetches a one-time browser link and opens it only in the default browser, only on the AMC site itself; it is never logged, shown or kept. Temporary passwords (a must-change sign-in, or the admin's create and reset) are never stored or logged; a temporary password the admin creates is shown once. The admin pages (Accounts, Machines) appear only for the `admin` role, live in `feature:settings` and reach AMC only through the `AmcAdmin` contract in `feature:shared`; admin writes are never retried automatically.
 - **Modules in use:**
   - `autopilot:automation` is the only code that touches the mouse, keyboard state, the front app and the Accessibility permission.
-  - `autopilot:localbridge`, `autopilot:network`, `autopilot:database`, `core:common`, `core:logger`, `core:persistence` and `core:ui` are also used.
+  - `autopilot:localbridge`, `autopilot:network`, `autopilot:navigation`, `autopilot:database`, `core:common`, `core:logger`, `core:persistence` and `core:ui` are also used.
   - `feature:home` holds the Routines page, the routine editor, the runners and course automation. `feature:activity` holds history and the live log, `feature:settings` holds settings, and `feature:shared` holds the cross-feature contracts.
 
   `core:network`, `core:notifications` and `core:transfer` are inherited template modules that AutoPilot doesn't use; don't wire them into features. The shared core modules are reused across projects: change them only with explicit approval, and keep them product-neutral.
 - **Navigation:**
   - The top-level destinations are Routines (`RouteTopLevel.Home`, the start destination), Activity and Settings.
   - The desktop app uses `DesktopShell`: a toolbar with the page header (no routine controls; owner decision, 2 December 2026), a sidebar, a page panel and a status bar. Starting a routine opens the **Running routine** screen.
-  - Cross-feature navigation uses `RouteFlow` keys in `core:ui`; a feature never imports another concrete feature.
+  - Cross-feature navigation uses `RouteFlow` keys (the marker type is in `core:ui`; each feature declares its own); a feature never imports another concrete feature.
 - **UI:**
   - It follows the Zynk template's design system in `core:ui`: palettes, `AdaptiveNavigationScaffold`, `TopLevelPager`, `TopAppBarState`, toasts, and the shared rows. Reuse those before writing new components.
   - `Palette.Default` is AutoPilot's default palette (`DEFAULT_COLOR_PALETTE` in `feature:shared`).

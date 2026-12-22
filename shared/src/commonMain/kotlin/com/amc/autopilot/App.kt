@@ -1,10 +1,12 @@
 package com.amc.autopilot
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.autopilot.di.AppServices
 import com.amc.autopilot.platform.appVersionName
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.padding
@@ -37,6 +39,9 @@ import com.amc.autopilot.presentation.shell.DesktopShell
 import com.amc.autopilot.presentation.shell.DesktopToolbarHeight
 import com.amc.autopilot.presentation.shell.ShellModel
 import com.amc.autopilot.presentation.shell.ShellUiState
+import com.amc.shell.LocalAppDefinition
+import com.amc.ui.layout.ProvideLayoutClass
+import com.amc.ui.layout.layoutClassFor
 import com.amc.ui.platform.isDesktopPlatform
 import kotlinx.coroutines.launch
 import androidx.navigation3.runtime.NavKey
@@ -64,7 +69,6 @@ import com.amc.ui.components.TopAppBarState
 import com.amc.ui.components.rememberToastHostState
 import com.amc.ui.navigation.MainNavigationItem
 import com.amc.ui.navigation.Navigator
-import com.amc.ui.navigation.RouteTopLevel
 import com.amc.ui.themes.AppTheme
 import com.amc.ui.themes.Palette
 import com.amc.settings.domain.AmcGate
@@ -76,8 +80,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.painterResource
 
-/** Top-level destinations, in the order they appear in navigation. */
-internal val TOP_LEVEL_ROUTES: List<NavKey> = listOf(RouteTopLevel.Home, RouteTopLevel.Activity, RouteTopLevel.Sync, RouteTopLevel.Help, RouteTopLevel.Settings)
+/** Top-level destinations, in the order they appear in navigation (from [AUTOPILOT_APP]). */
+internal val TOP_LEVEL_ROUTES: List<NavKey> = AUTOPILOT_APP.navigation.topLevel
 
 /** Application UI shell: hands the process-scoped [AppServices] to feature entry providers. */
 /**
@@ -101,19 +105,10 @@ fun App(
     val topAppBarManager = remember { MutableStateFlow(TopAppBarState()) }
     val toastHost = rememberToastHostState()
     val topAppBar by topAppBarManager.collectAsState()
-    val navigationItems = remember {
-        linkedMapOf<NavKey, MainNavigationItem>(
-            RouteTopLevel.Home to MainNavigationItem("Home", Icons.Default.AdsClick),
-            RouteTopLevel.Activity to MainNavigationItem("Activity", Icons.Default.History),
-            // AMC sync and Help (owner request, 3 December 2026).
-            RouteTopLevel.Sync to MainNavigationItem("AMC sync", Icons.Default.Sync),
-            RouteTopLevel.Help to MainNavigationItem("Help", Icons.AutoMirrored.Filled.HelpOutline),
-            RouteTopLevel.Settings to MainNavigationItem("Settings", Icons.Default.Settings),
-        )
-    }
+    val navigationItems = AUTOPILOT_APP.navigation.tabs
     // Android phones also keep the monitor's tabs (owner decision, 1 December 2026).
     val androidPhone = routinesRunHere && !isDesktopPlatform()
-    val navigationState = rememberNavigationState(RouteTopLevel.Home, if (androidPhone) TOP_LEVEL_ROUTES.toSet() + MONITOR_ROUTES else TOP_LEVEL_ROUTES.toSet())
+    val navigationState = rememberNavigationState(AUTOPILOT_APP.navigation.startRoute, if (androidPhone) TOP_LEVEL_ROUTES.toSet() + MONITOR_ROUTES else TOP_LEVEL_ROUTES.toSet())
     val navigator = remember { Navigator(navigationState) }
     // Explanations can come from the hot key, whichever tab is open.
     LaunchedEffect(services) { services.controller.messages.collect(toastHost::show) }
@@ -135,6 +130,7 @@ fun App(
     }
     // Same names on both sides; feature:shared can't depend on core:ui's enum.
     val palette = Palette.valueOf(colorPalette.name)
+    ProvideAppEnvironment {
     AppTheme(darkTheme = darkTheme, palette = palette) {
         val scheme = MaterialTheme.colorScheme
         // The desktop shell's frame colour, so a title bar joins the toolbar below it.
@@ -222,7 +218,7 @@ fun App(
                         ResetOnAccountSwitch(navigationState, navigator, account?.id.orEmpty(), canReview)
                         // A saved place in a tab that is gone (the old Activity or Account) goes Home.
                         LaunchedEffect(tabs, navigationState.topLevelRoute) {
-                            if (navigationState.topLevelRoute !in tabs) navigator.navigate(RouteTopLevel.Home)
+                            if (navigationState.topLevelRoute !in tabs) navigator.navigate(TopLevel.Home)
                         }
                         // A tap on a question's notification opens the live assessments, over SMY progress.
                         if (services.liveMonitor != null) OpenLiveWhenAsked(navigationState, navigator)
@@ -242,8 +238,8 @@ fun App(
                         state = shellState,
                         selectedRoute = navigationState.topLevelRoute,
                         // Help and Settings sit at the foot of the strip, as in Android Studio.
-                        navigationItems = navigationItems.filterKeys { it != RouteTopLevel.Settings && it != RouteTopLevel.Help },
-                        footerItems = navigationItems.filterKeys { it == RouteTopLevel.Help || it == RouteTopLevel.Settings },
+                        navigationItems = navigationItems.filterKeys { it != TopLevel.Settings && it != TopLevel.Help },
+                        footerItems = navigationItems.filterKeys { it == TopLevel.Help || it == TopLevel.Settings },
                         updateItem = com.amc.autopilot.presentation.update.updateSidebarItem(services.appUpdate),
                         onUpdate = { updateOpen = true },
                         onNavigate = navigator::navigate,
@@ -256,17 +252,32 @@ fun App(
                         appIcon = { AppLogo(24.dp) },
                         appName = AppConfig.APP_NAME,
                         windowControls = windowControls,
-                        windowIdentity = { windowIdentity { navigator.navigate(RouteTopLevel.Home) } },
+                        windowIdentity = { windowIdentity { navigator.navigate(TopLevel.Home) } },
                         toolbarBlankAreaModifier = toolbarBlankAreaModifier,
                     ) { navHost(Modifier.fillMaxSize(), TOP_LEVEL_ROUTES) }
                 }
                 ToastHost(toastHost)
                 if (updateOpen) com.amc.autopilot.presentation.update.UpdateWindow(services.appUpdate, isDesktopPlatform()) { updateOpen = false }
                 if (qaDatabasesNeeded) QaDatabasesNeededDialog(
-                    onOpenSettings = { qaDatabasesNeeded = false; navigator.navigate(RouteTopLevel.Sync) },
+                    onOpenSettings = { qaDatabasesNeeded = false; navigator.navigate(TopLevel.Sync) },
                     onDismiss = { qaDatabasesNeeded = false },
                 )
             }
+        }
+    }
+    }
+}
+
+/**
+ * Hands the app's definition and the kind of screen (phone, tablet or desktop) to everything below. Start-up order:
+ * [AppServices] first (they outlive the window), then the saved theme (nothing is drawn until it is read), then AMC's
+ * sign-in gate, then the shell for this platform.
+ */
+@Composable
+private fun ProvideAppEnvironment(content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalAppDefinition provides AUTOPILOT_APP) {
+            ProvideLayoutClass(layoutClassFor(maxWidth, maxHeight, isDesktopPlatform()), content)
         }
     }
 }

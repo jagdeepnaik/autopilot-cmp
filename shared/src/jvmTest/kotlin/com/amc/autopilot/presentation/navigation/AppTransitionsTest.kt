@@ -1,15 +1,18 @@
 package com.amc.autopilot.presentation.navigation
 
+import com.amc.autopilot.navigation.TopLevel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import com.amc.ui.navigation.RouteFlow
-import com.amc.ui.navigation.RouteTopLevel
+import kotlinx.serialization.Serializable
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class AppTransitionsTest {
-    private val routes = listOf<NavKey>(RouteTopLevel.Home, RouteTopLevel.Sync, RouteTopLevel.Activity, RouteTopLevel.Settings)
+    @Serializable private data object SomeFlow : RouteFlow
+
+    private val routes = listOf<NavKey>(TopLevel.Home, TopLevel.Sync, TopLevel.Activity, TopLevel.Settings)
 
     @Test
     fun `given real Navigation 3 entries when finding their tab then the default content key resolves to the right position`() {
@@ -21,6 +24,6 @@ class AppTransitionsTest {
 
     @Test
     fun `given a flow screen when finding its tab then it has none`() {
-        assertNull(routeIndexOf(NavEntry<NavKey>(RouteFlow.Send) {}.contentKey, routes))
+        assertNull(routeIndexOf(NavEntry<NavKey>(SomeFlow) {}.contentKey, routes))
     }
 }

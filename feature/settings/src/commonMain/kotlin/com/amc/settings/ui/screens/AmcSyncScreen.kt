@@ -1,5 +1,6 @@
 package com.amc.settings.ui.screens
 
+import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +51,6 @@ import com.amc.ui.components.AppBarTop
 import com.amc.ui.components.LocalToastManager
 import com.amc.ui.components.LocalTopAppBarManager
 import com.amc.ui.components.TopAppBarState
-import com.amc.ui.navigation.RouteTopLevel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -72,7 +72,7 @@ fun AmcSyncScreen(
     val toast = LocalToastManager.current
     val scope = rememberCoroutineScope()
     SideEffect {
-        topBarManager.value = TopAppBarState(RouteTopLevel.Sync) { AppBarTop("AMC sync", RouteTopLevel.Sync, onBack, {}, {}) }
+        topBarManager.value = TopAppBarState(TopLevel.Sync) { AppBarTop("AMC sync", TopLevel.Sync, onBack, {}, {}) }
     }
     // Re-reads the clock every minute so "5 minutes ago" stays true while the screen is open.
     var clock by remember { mutableLongStateOf(now()) }

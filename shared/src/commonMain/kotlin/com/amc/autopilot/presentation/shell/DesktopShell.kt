@@ -1,5 +1,6 @@
 package com.amc.autopilot.presentation.shell
 
+import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import com.amc.ui.navigation.RouteTopLevel
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
@@ -249,7 +249,7 @@ private fun ToolStripe(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(Modifier.height(36.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp))
-            .clickable(role = Role.Button, onClickLabel = "Open Home") { onNavigate(RouteTopLevel.Home) }
+            .clickable(role = Role.Button, onClickLabel = "Open Home") { onNavigate(TopLevel.Home) }
             .semantics { contentDescription = "Open Home" },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),

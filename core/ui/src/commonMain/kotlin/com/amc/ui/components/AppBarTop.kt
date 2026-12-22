@@ -21,7 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.navigation3.runtime.NavKey
-import com.amc.ui.navigation.RouteTopLevel
+import com.amc.ui.navigation.RouteStart
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -41,9 +41,9 @@ fun AppBarTop(
 ) {
     TopAppBar(
         title = { Text(title) },
-        // Back on every screen except Home, the start destination, which shows [titleIcon] there.
+        // Back on every screen except the start destination (Home in AutoPilot), which shows [titleIcon] there.
         navigationIcon = {
-            if (selectedRoute != RouteTopLevel.Home) {
+            if (selectedRoute !is RouteStart) {
                 BackButton(onBackButtonClicked)
             } else if (titleIcon != null) {
                 Box(Modifier.size(NAVIGATION_SLOT_SIZE), contentAlignment = Alignment.Center) { titleIcon() }

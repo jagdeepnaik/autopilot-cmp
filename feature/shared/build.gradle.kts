@@ -18,6 +18,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             api(project(":autopilot:automation"))
             api(project(":autopilot:network"))
+            api(project(":autopilot:navigation"))
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

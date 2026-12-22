@@ -5,6 +5,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Navigation, app definition and screen kinds (no change to the app):** AutoPilot's top-level routes move from
+  `core:ui` to `autopilot/navigation`; `core:shell` holds the `AppDefinition` and `shared` declares AutoPilot's;
+  `core:ui` gains `LayoutClass` (phone, tablet, desktop), provided to every screen. The unused `RouteFlow.PairDevice`
+  and `Send` routes are removed. Pictures are unchanged (decision C06).
 - **The AMC client is its own module (no change to the app):** `AmcApi`, its wire models, `KtorAmcApi` and the update
   check result move from `feature:home` and `feature:shared` to `autopilot/network` (`com.amc.autopilot.network`);
   `Sha256` moves to `core:common`. Paths, headers and bodies are unchanged (`KtorAmcApiTest` moved with the client).

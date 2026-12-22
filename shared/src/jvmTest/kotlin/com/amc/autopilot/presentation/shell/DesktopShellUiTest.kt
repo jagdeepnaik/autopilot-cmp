@@ -1,5 +1,6 @@
 package com.amc.autopilot.presentation.shell
 
+import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
@@ -26,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.amc.home.domain.ClickRoutine
 import com.amc.ui.navigation.MainNavigationItem
-import com.amc.ui.navigation.RouteTopLevel
 import com.amc.ui.themes.AppTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,22 +35,22 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class DesktopShellUiTest {
     private val items = linkedMapOf<NavKey, MainNavigationItem>(
-        RouteTopLevel.Home to MainNavigationItem("Routines", Icons.Default.History),
-        RouteTopLevel.Activity to MainNavigationItem("Activity", Icons.Default.History),
+        TopLevel.Home to MainNavigationItem("Routines", Icons.Default.History),
+        TopLevel.Activity to MainNavigationItem("Activity", Icons.Default.History),
     )
     private val footerItems = linkedMapOf<NavKey, MainNavigationItem>(
-        RouteTopLevel.Settings to MainNavigationItem("Settings", Icons.Default.Settings),
+        TopLevel.Settings to MainNavigationItem("Settings", Icons.Default.Settings),
     )
 
     private fun ui(state: ShellUiState, onNavigate: (NavKey) -> Unit = {},
                    header: @androidx.compose.runtime.Composable () -> Unit = {
-                       com.amc.ui.components.AppBarTop("Home", RouteTopLevel.Home, {}, {}, {}, titleIcon = { Icon(Icons.Default.History, "Page icon", Modifier.size(18.dp)) })
+                       com.amc.ui.components.AppBarTop("Home", TopLevel.Home, {}, {}, {}, titleIcon = { Icon(Icons.Default.History, "Page icon", Modifier.size(18.dp)) })
                    }) =
         @androidx.compose.runtime.Composable {
             AppTheme(darkTheme = true) {
                 DesktopShell(
                     state = state,
-                    selectedRoute = RouteTopLevel.Home, navigationItems = items, footerItems = footerItems, onNavigate = onNavigate, now = { 1_000L },
+                    selectedRoute = TopLevel.Home, navigationItems = items, footerItems = footerItems, onNavigate = onNavigate, now = { 1_000L },
                     appVersion = "1.0.0",
                     toolbarStartInset = 0.dp, toolbarDragArea = { it() }, topBar = header,
                     appIcon = { Icon(Icons.Default.History, "AutoPilot app logo", Modifier.size(24.dp)) },
@@ -73,7 +73,7 @@ class DesktopShellUiTest {
         onNodeWithText("AutoPilot").assertDoesNotExist()
         onNodeWithContentDescription("Expand sidebar from toolbar").performClick()
         onNodeWithText("AutoPilot").performClick()
-        assertEquals<NavKey?>(RouteTopLevel.Home, destination)
+        assertEquals<NavKey?>(TopLevel.Home, destination)
         onNodeWithContentDescription("Collapse sidebar from toolbar").performClick()
         onNodeWithText("AutoPilot").assertDoesNotExist()
     }
@@ -83,7 +83,7 @@ class DesktopShellUiTest {
         var destination: NavKey? = null
         setContent(ui(ShellUiState(), onNavigate = { destination = it }))
         onNodeWithContentDescription("Open Home").performClick()
-        assertEquals<NavKey?>(RouteTopLevel.Home, destination)
+        assertEquals<NavKey?>(TopLevel.Home, destination)
     }
 
     @Test
@@ -92,10 +92,10 @@ class DesktopShellUiTest {
             AppTheme(darkTheme = false) {
                 DesktopShell(
                     state = ShellUiState(),
-                    selectedRoute = RouteTopLevel.Home, navigationItems = items, footerItems = footerItems,
+                    selectedRoute = TopLevel.Home, navigationItems = items, footerItems = footerItems,
                     onNavigate = {}, now = { 0L }, appVersion = "1.0.0",
                     toolbarStartInset = 0.dp, toolbarHeight = 38.dp, toolbarDragArea = { it() },
-                    topBar = { com.amc.ui.components.AppBarTop("Home", RouteTopLevel.Home, {}, {}, {}) },
+                    topBar = { com.amc.ui.components.AppBarTop("Home", TopLevel.Home, {}, {}, {}) },
                     windowControls = { com.amc.autopilot.desktop.WindowsWindowControls(false, {}, {}, {}) },
                     windowIdentity = { com.amc.autopilot.desktop.WindowsWindowIdentity() },
                 ) { Text("Page content") }
@@ -179,9 +179,9 @@ class DesktopShellUiTest {
         onNodeWithContentDescription("Stop").assertDoesNotExist()
         onNodeWithContentDescription("Start").assertDoesNotExist()
         onNodeWithContentDescription("Settings").performClick()
-        assertEquals<NavKey?>(RouteTopLevel.Settings, navigatedTo, "Settings opens from the foot of the strip")
+        assertEquals<NavKey?>(TopLevel.Settings, navigatedTo, "Settings opens from the foot of the strip")
         onNodeWithContentDescription("Activity").performClick()
-        assertEquals<NavKey?>(RouteTopLevel.Activity, navigatedTo)
+        assertEquals<NavKey?>(TopLevel.Activity, navigatedTo)
     }
 
     @Test
@@ -207,7 +207,7 @@ class DesktopShellUiTest {
         setContent {
             AppTheme(darkTheme = true) {
                 DesktopShell(
-                    state = ShellUiState(), selectedRoute = RouteTopLevel.Home, navigationItems = items, footerItems = footerItems,
+                    state = ShellUiState(), selectedRoute = TopLevel.Home, navigationItems = items, footerItems = footerItems,
                     updateItem = MainNavigationItem("Downloading 42%", Icons.Default.History), onUpdate = { opened++ },
                     onNavigate = {}, now = { 1_000L }, appVersion = "1.0.0", toolbarStartInset = 0.dp, toolbarDragArea = { it() }, topBar = {},
                     appIcon = { Icon(Icons.Default.History, "AutoPilot app logo", Modifier.size(24.dp)) }, appName = "AutoPilot",

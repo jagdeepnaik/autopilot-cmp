@@ -1,5 +1,6 @@
 package com.amc.settings.ui.screens
 
+import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,6 @@ import com.amc.ui.components.AppBarTop
 import com.amc.ui.components.LocalToastManager
 import com.amc.ui.components.LocalTopAppBarManager
 import com.amc.ui.components.TopAppBarState
-import com.amc.ui.navigation.RouteTopLevel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -62,7 +62,7 @@ fun HelpScreen(
     val extension by extensionStatus.collectAsState(BrowserExtensionStatus())
     val connected by browserConnected.collectAsState(false)
     SideEffect {
-        topBarManager.value = TopAppBarState(RouteTopLevel.Help) { AppBarTop("Help", RouteTopLevel.Help, onBack, {}, {}) }
+        topBarManager.value = TopAppBarState(TopLevel.Help) { AppBarTop("Help", TopLevel.Help, onBack, {}, {}) }
     }
     val showFolder: () -> Unit = { scope.launch { onShowExtensionFolder()?.let { toast.show(it) } } }
     val copy: (String) -> Unit = { address ->

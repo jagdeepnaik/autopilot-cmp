@@ -1,5 +1,6 @@
 package com.amc.activity.ui.screens
 
+import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,7 +58,6 @@ import com.amc.activity.ui.util.runTimeLabel
 import com.amc.ui.components.AppBarTop
 import com.amc.ui.components.LocalTopAppBarManager
 import com.amc.ui.components.TopAppBarState
-import com.amc.ui.navigation.RouteTopLevel
 import kotlinx.datetime.TimeZone
 
 /** What ran, how long for, and why it stopped: most useful after leaving a routine unattended. */
@@ -69,8 +69,8 @@ fun ActivityScreen(viewModel: ActivityViewModel, onBack: () -> Unit) {
     // The top bar's Clear empties the list of runs, so it's only offered while that list shows.
     val offerClear = hasRecords && !state.showsLive
     SideEffect {
-        topBarManager.value = TopAppBarState(RouteTopLevel.Activity) {
-            AppBarTop("Activity", RouteTopLevel.Activity, onBack, {}, {}, actions = {
+        topBarManager.value = TopAppBarState(TopLevel.Activity) {
+            AppBarTop("Activity", TopLevel.Activity, onBack, {}, {}, actions = {
                 if (offerClear) TextButton(onClick = viewModel::requestClear) { Text("Clear") }
             })
         }

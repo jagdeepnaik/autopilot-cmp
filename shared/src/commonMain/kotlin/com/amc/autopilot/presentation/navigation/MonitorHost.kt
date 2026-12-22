@@ -1,5 +1,6 @@
 package com.amc.autopilot.presentation.navigation
 
+import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.amc.ui.navigation.NavigationState
-import com.amc.ui.navigation.RouteTopLevel
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.School
@@ -94,14 +94,14 @@ fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Comp
  * Settings last, with the account inside it and switching accounts in its top bar.
  */
 fun androidTopLevelRoutes(canReview: Boolean): List<NavKey> =
-    listOf(RouteTopLevel.Home) + monitorTopLevelRoutes(canReview).filter { it != RouteMonitor.Account } + RouteTopLevel.Settings
+    listOf(TopLevel.Home) + monitorTopLevelRoutes(canReview).filter { it != RouteMonitor.Account } + TopLevel.Settings
 
 fun androidNavigationItems(canReview: Boolean): Map<NavKey, MainNavigationItem> = linkedMapOf<NavKey, MainNavigationItem>().apply {
-    put(RouteTopLevel.Home, MainNavigationItem("Home", Icons.Default.AdsClick))
+    put(TopLevel.Home, MainNavigationItem("Home", Icons.Default.AdsClick))
     put(RouteMonitor.Progress, MainNavigationItem("Progress", Icons.Outlined.School))
     if (canReview) put(RouteMonitor.Review, MainNavigationItem("Review", Icons.Outlined.FactCheck))
     put(RouteMonitor.Activity, MainNavigationItem("Live", Icons.Outlined.MonitorHeart))
-    put(RouteTopLevel.Settings, MainNavigationItem("Settings", Icons.Outlined.Settings))
+    put(TopLevel.Settings, MainNavigationItem("Settings", Icons.Outlined.Settings))
 }
 
 /**
