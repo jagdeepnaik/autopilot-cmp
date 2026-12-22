@@ -25,7 +25,6 @@ hyphens, ending in `-v<number>` (the [Q&A sync contract](../shared/01_QA_SYNC_AP
 | Sagar Mein Yog | `smy.db` | `sagarmeinyog-v1` |
 | OLP | `olp.db` | `oceantg-v1`, `olp-apk-01-v1` … `olp-apk-06-v1`, `olp-apk-multi-answer-reference-v1` |
 | Seagull | `seagull.db` | `ces-qa-v1` |
-| MarineSamraj | `marinesamraj.db` | `marinesamraj-public-v1` |
 | DGS (reserved, no entries yet) | `smy.db` | `dgs-elearning-v1` |
 
 Up to 1.8.1 the names were old file names (`sagarmeinyog-ver-1.0.json`, `ces_qa.db` and so on). 1.9.0 renames them in
@@ -55,7 +54,7 @@ Approved corrections and learned answers are written to the chosen bank inside i
 The reviewed audit sources stay in `private/qa/` (JSON and CSV exports, for example
 `private/qa/sagarmeinyog-ver-1.0.json`); they are read only by the build script, never by the app. After changing a
 source record, run `python3 private/scripts/build_qa_database.py`. It rebuilds `private/qa/smy.db`, `olp.db`,
-`seagull.db` and `marinesamraj.db` with plain bank names (a source named `<bank>-ver-<major>.<minor>.json` becomes
+and `seagull.db` with plain bank names (a source named `<bank>-ver-<major>.<minor>.json` becomes
 `<bank>-v<major>`); `QaImportSourceKeysTest` (`shared`) checks their keys. These files are not packaged: AMC imports
 them as approved entries (`npm run qa:import -- --bank <key> --file <path>`, in the AMC project), and every app gets
 the change with its next sync, without touching its learned answers.

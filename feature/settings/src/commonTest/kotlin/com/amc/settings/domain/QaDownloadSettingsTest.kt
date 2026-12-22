@@ -37,9 +37,9 @@ class QaDownloadSettingsTest {
 
     private class FakeSync(status: QaBankStatus) : AmcSync {
         override val state = MutableStateFlow(AmcSyncState(available = true,
-            qaDatabases = QaDatabasesState(listOf("smy", "olp", "seagull", "marinesamraj").map { QaBankFile(it, status) })))
+            qaDatabases = QaDatabasesState(listOf("smy", "olp", "seagull").map { QaBankFile(it, status) })))
         var downloads = 0
-        var sizes: Map<String, Int>? = mapOf("smy" to 689, "olp" to 24_464, "seagull" to 33_963, "marinesamraj" to 0)
+        var sizes: Map<String, Int>? = mapOf("smy" to 689, "olp" to 24_464, "seagull" to 33_963)
         override suspend fun signIn(email: String, password: String): AmcSignInResult {
             state.value = state.value.copy(account = AmcAccount("Tester"))
             return AmcSignInResult.SignedIn
@@ -71,15 +71,15 @@ class QaDownloadSettingsTest {
     }
 
     @Test fun the_row_says_what_is_there_how_far_a_download_got_and_why_it_stopped() {
-        fun state(vararg statuses: QaBankStatus) = QaDatabasesState(listOf("smy", "olp", "seagull", "marinesamraj").zip(statuses) { bank, status -> QaBankFile(bank, status) })
-        val missing = state(QaBankStatus.Missing, QaBankStatus.Missing, QaBankStatus.Missing, QaBankStatus.Missing)
+        fun state(vararg statuses: QaBankStatus) = QaDatabasesState(listOf("smy", "olp", "seagull").zip(statuses) { bank, status -> QaBankFile(bank, status) })
+        val missing = state(QaBankStatus.Missing, QaBankStatus.Missing, QaBankStatus.Missing)
         assertTrue(qaDatabasesText(missing).startsWith("Course routines need the Q&A databases from AMC"))
-        val running = state(QaBankStatus.Ready, QaBankStatus.Partial, QaBankStatus.Missing, QaBankStatus.Missing).copy(downloading = true, currentBank = "olp", entriesDownloaded = 12_345)
-        assertEquals("Downloading: 1 of 4 databases done, 12,345 entries so far (Ocean Learning Platform).", qaDatabasesText(running))
+        val running = state(QaBankStatus.Ready, QaBankStatus.Partial, QaBankStatus.Missing).copy(downloading = true, currentBank = "olp", entriesDownloaded = 12_345)
+        assertEquals("Downloading: 1 of 3 databases done, 12,345 entries so far (Ocean Learning Platform).", qaDatabasesText(running))
         val offline = running.copy(downloading = false, currentBank = null, problem = AmcSyncOutcome.Offline)
-        assertTrue(qaDatabasesText(offline).startsWith("Couldn't reach AMC, so the download stopped. 1 of 4 databases are ready."))
+        assertTrue(qaDatabasesText(offline).startsWith("Couldn't reach AMC, so the download stopped. 1 of 3 databases are ready."))
         assertTrue(qaDatabasesText(offline).endsWith("It continues where it stopped."))
-        assertTrue(qaDatabasesText(state(QaBankStatus.Ready, QaBankStatus.Ready, QaBankStatus.Ready, QaBankStatus.Ready)).startsWith("All 4 Q&A databases"))
+        assertTrue(qaDatabasesText(state(QaBankStatus.Ready, QaBankStatus.Ready, QaBankStatus.Ready)).startsWith("All 3 Q&A databases"))
         assertEquals("about 24,500", approximateCount(24_464))
         assertEquals("689", approximateCount(689))
     }

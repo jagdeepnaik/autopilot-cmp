@@ -15,8 +15,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 
 /**
- * Browser routines in several browsers at once (owner decision, 4 December 2026): Sagar Mein Yog, DGS, OLP and
- * MarineSamraj, one run per browser, at most [maxRuns]. The first run uses the app's own [primary] controller, exactly
+ * Browser routines in several browsers at once (owner decision, 4 December 2026): Sagar Mein Yog, DGS and OLP,
+ * one run per browser, at most [maxRuns]. The first run uses the app's own [primary] controller, exactly
  * as with one browser; each further run gets a controller of its own, bound to its browser, that ends with the run.
  */
 class BrowserRuns(
@@ -56,7 +56,7 @@ class BrowserRuns(
 
     /** True for the routines that run inside a browser tab and can run side by side. */
     fun runsInParallel(routine: Routine) =
-        routine is CourseAutomationRoutine || routine is DgsELearningRoutine || routine is OceanTGRoutine || routine is MarineSamrajRoutine
+        routine is CourseAutomationRoutine || routine is DgsELearningRoutine || routine is OceanTGRoutine
 
     /** The browser [browser] already runs a routine. */
     fun busy(browser: String) = active().any { it.browser == browser }

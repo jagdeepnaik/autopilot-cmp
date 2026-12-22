@@ -9,7 +9,7 @@ data class QaOption(val position: Int, val text: String)
 
 data class QaAnswer(val text: String, val key: String)
 
-/** A routine's Q&A bank (`smy`, `olp`, `seagull`, `marinesamraj`) and its approved entries. */
+/** A routine's Q&A bank (`smy`, `olp`, `seagull`) and its approved entries. */
 data class Bank(val key: String, val entryCount: Long) {
     val label: String get() = bankLabel(key)
 }
@@ -19,7 +19,6 @@ fun bankLabel(key: String): String = when (key) {
     "smy" -> "Sagar Mein Yog"
     "olp" -> "Ocean Learning Platform"
     "seagull" -> "Seagull CES"
-    "marinesamraj" -> "MarineSamraj"
     else -> key
 }
 

@@ -30,7 +30,6 @@ AutoPilot-specific commands, machine workflows, routine behavior and recorded ev
 | 40 | [How the Chrome Extension Works](40_CHROME_EXTENSION_ARCHITECTURE.md) | This page explains how AutoPilot controls Chrome through its extension. |
 | 41 | [Android APK Resource and SQLCipher Database Extraction](41_SEAGULL_ASSISTANT_APK_EXTRACTION_TUTORIAL.md) | This page is a step-by-step tutorial for unpacking an Android app file, inspecting its resources, finding its encrypted database and exporting the data. |
 | 42 | [Home Server SSH Access Restrictions](42_HOME_SERVER_SSH_ACCESS.md) | This page describes the rules for who may sign in to the home server over SSH. |
-| 43 | [MarineSamraj Public Collection](43_MARINESAMRAJ_PUBLIC_COLLECTION.md) | This page describes the MarineSamraj public collection routine. |
 | 44 | [The phone app: a monitor](44_PHONE_MONITOR.md) | This page explains the AutoPilot phone app, which monitors SMY progress and Q&A review. |
 | 45 | [Plan: notifications, phone refresh and routines in several browsers](45_PLAN_MULTI_BROWSER_ROUTINES.md) | This page is a plan for running Sagar Mein Yog routines in several Chrome browsers at the same time, with notifications and phone refresh. |
 <!-- docs-index:end -->

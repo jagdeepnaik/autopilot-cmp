@@ -255,12 +255,11 @@ class PageControllerTest {
         listOf<Routine>(
             CourseAutomationRoutine("smy","Sagar Mein Yog"),
             OceanTGRoutine("olp","Ocean Learning Platform"),
-            MarineSamrajRoutine("ms","MarineSamraj"),
         ).forEach { routine ->
             assertEquals(com.amc.shared.answers.QA_DATABASES_NEEDED, controller.start(routine), routine.name)
             assertNull(controller.state.value.activity)
         }
-        assertEquals(listOf("sagarmeinyog-v1", "oceantg-v1", "marinesamraj-public-v1"), asked)
+        assertEquals(listOf("sagarmeinyog-v1", "oceantg-v1"), asked)
         // DGS uses no bank, so it starts whether or not the databases are downloaded.
         assertNull(controller.start(DgsELearningRoutine("dgs","DGS"))); runCurrent()
         controller.stop(); runCurrent()

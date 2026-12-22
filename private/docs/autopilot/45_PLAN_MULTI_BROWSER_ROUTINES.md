@@ -23,7 +23,7 @@ Checkpoint before any of this work: commit `538fe2c`, local tag `before-multi-br
 - Decisions on 4 December 2026:
     - A run waiting for the turn carries on with other modules' videos and quizzes. It holds still only when it
       has nothing left to do except assessments.
-    - The other browser routines (DGS, OLP, MarineSamraj) can run in parallel too. The routines that click with
+    - The other browser routines (DGS, OLP) can run in parallel too. The routines that click with
       the mouse can't.
     - Phones are told live when an assessment answer isn't in the bank, and can answer it so the routine carries on.
     - A phone can ask the computer to refresh a stopped run's page from the user card. The computer refuses during
@@ -33,7 +33,7 @@ Checkpoint before any of this work: commit `538fe2c`, local tag `before-multi-br
 
 - **Browser:** one Chrome profile (or one Chrome started with its own `--user-data-dir`) with AutoPilot Page Helper
   loaded. Each has its own copy of the extension, its own cookies and so its own course user.
-- **Run:** one browser routine (Sagar Mein Yog, DGS, OLP or MarineSamraj) running in one browser.
+- **Run:** one browser routine (Sagar Mein Yog, DGS or OLP) running in one browser.
 - **Assessment turn:** permission, held by one run at a time, to bring its tab to the front and answer an assessment.
 
 ## Why it can't work today
@@ -73,12 +73,12 @@ Chrome profile C (Page Helper, browserId C) ─┘  per-browser     └─ Run C
 - **An old extension still works.** A Page Helper without an ID is treated as the single "default" browser, exactly as
   today; only one run is possible with it.
 - **Browser routines run in parallel; mouse routines don't** (owner decision, 4 December 2026).
-    - Sagar Mein Yog, DGS, OLP and MarineSamraj can each run in their own browser at the same time, mixed in any
+    - Sagar Mein Yog, DGS and OLP can each run in their own browser at the same time, mixed in any
       combination: one run per browser.
     - The routines that click with the real mouse or keyboard stay one at a time and can't start while any other
       routine runs. That covers the click routines, plus scroll and click, whose picked-spot clicks need the real
       mouse and the screen.
-    - DGS, OLP and MarineSamraj leave their assessments to you, so only Sagar Mein Yog takes the assessment turn.
+    - DGS and OLP leave their assessments to you, so only Sagar Mein Yog takes the assessment turn.
 - **One run per SMY user.** A second run that finds the same SMY profile as a running one stops at once and says which
   browser already has it.
 - **Each phase ships on its own**, with a tag before it, so any phase can be rolled back.
@@ -303,7 +303,7 @@ Tests:
 - Assessment turn order: first come, first served.
 - A run waiting for the turn carries on with other modules' videos and quizzes; it holds only when nothing but
   assessments is left.
-- DGS, OLP and MarineSamraj also run in parallel; the mouse and keyboard routines, including scroll and click, don't.
+- DGS and OLP also run in parallel; the mouse and keyboard routines, including scroll and click, don't.
 - Live notification and phone answering for unknown answers (Phase 1 and the existing live API); phone refresh from
   the user card, refused during an assessment (Phase 2).
 - No Socket.IO: the existing live stream does the job.

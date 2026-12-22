@@ -54,12 +54,6 @@ internal fun runLogSettings(routine: Routine): Map<String, Any?> = when (routine
         "answerPracticeQuestions" to routine.answerPracticeQuestions,
         "courseCodes" to routine.courseCodes.size,
     )
-    is MarineSamrajRoutine -> mapOf(
-        "maxPages" to routine.maxPages,
-        "clickDelayMillis" to routine.clickDelayMillis,
-        "continueSavedCollection" to routine.continueSavedCollection,
-        "includeBookmarks" to routine.includeBookmarks,
-    )
 }
 
 /**

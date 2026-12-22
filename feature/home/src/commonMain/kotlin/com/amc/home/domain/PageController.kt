@@ -79,8 +79,6 @@ sealed interface PageActivity {
     ) : PageActivity
 
     data class Ocean(override val routine: OceanTGRoutine, val progress: OceanProgress) : PageActivity
-
-    data class MarineSamraj(override val routine: MarineSamrajRoutine, val progress: MarineSamrajProgress) : PageActivity
 }
 
 data class PageState(
@@ -164,7 +162,6 @@ internal data class HelperCommand(
     val courseAutomation: CourseCommand? = null,
     val dgs: DgsCommand? = null,
     val oceanTG: OceanCommand? = null,
-    val marineSamraj: MarineSamrajCommand? = null,
 )
 
 @Serializable
@@ -572,9 +569,6 @@ class PageController(
     private var pendingText: String? = null
     private var courseAutomation: CourseAutomationSession? = null
     private var oceanTG: OceanTGSession? = null
-    private var marineSamraj: MarineSamrajSession? = null
-    private val marineSamrajChunks = MarineSamrajReadingAssembler()
-    private var marineSamrajCheckpointJson: String? = null
     private val oceanProgressMutex = Mutex()
     private var activeAnswerBankStore: CourseAnswerBankStore = answerBankStore
     private var courseProgress: CourseProgressSession? = null
@@ -857,21 +851,6 @@ class PageController(
                 automation.apps.bringToFront(BROWSER_APP_NAME)
                 null
             }
-            is MarineSamrajRoutine -> {
-                val bankFile = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(routine.answerBank)
-                activeAnswerBankStore = answerBankStore.forName(bankFile)
-                activeBankName = bankFile
-                val runner = MarineSamrajSession("${newId()}:${now()}", routine.maxPages, routine.includeBookmarks, routine.continueSavedCollection)
-                if (routine.continueSavedCollection && progressRepository.available) runner.waitForRestore()
-                marineSamrajCheckpointJson = null
-                marineSamraj = runner
-                marineSamrajChunks.clear()
-                launchActivity(PageActivity.MarineSamraj(routine.copy(answerBank = bankFile), runner.progress), scrolling = false) {
-                    performMarineSamraj(routine, runner)
-                }
-                automation.apps.bringToFront(BROWSER_APP_NAME)
-                null
-            }
             is ScrollClickRoutine -> {
                 if (automation.access.access() != InputAccess.Granted) return "Allow Accessibility access so clicks can reach Chrome."
                 pageReading.value = null
@@ -887,7 +866,6 @@ class PageController(
     private fun courseAnswerBank(routine: Routine): String? = when (routine) {
         is CourseAutomationRoutine -> com.amc.shared.answers.DEFAULT_ANSWER_BANK
         is OceanTGRoutine -> routine.answerBank
-        is MarineSamrajRoutine -> routine.answerBank
         is DgsELearningRoutine, is ScrollClickRoutine, is ClickRoutine -> null
     }
 
@@ -908,7 +886,6 @@ class PageController(
             publish()
         }
         if (state.value.activity is PageActivity.Ocean) { oceanTG = null; publish() }
-        if (state.value.activity is PageActivity.MarineSamraj) { marineSamraj = null; publish() }
         if (active) job?.cancel()
         return active
     }
@@ -920,7 +897,7 @@ class PageController(
                 live.log(LiveSource.Keys) { "Scroll key: stopping scroll and click" }
                 stop()
             }
-            is PageActivity.Automation, is PageActivity.Ocean, is PageActivity.MarineSamraj, is PageActivity.Dgs, null -> Unit
+            is PageActivity.Automation, is PageActivity.Ocean, is PageActivity.Dgs, null -> Unit
         }
     }
 
@@ -1119,31 +1096,6 @@ class PageController(
         }
     }
 
-    private suspend fun performMarineSamraj(routine: MarineSamrajRoutine, runner: MarineSamrajSession) {
-        val startedAt = now()
-        var outcome = RunOutcome.StoppedByUser
-        try {
-            if (progressRepository.available) {
-                try {
-                    val bank = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(routine.answerBank)
-                    val saved = progressRepository.records("marinesamraj:public").firstOrNull { it.key == bank && it.kind == "marinesamraj-crawl" }
-                    val checkpoint = saved?.let { json.decodeFromString(MarineSamrajCheckpoint.serializer(), it.details) } ?: MarineSamrajCheckpoint()
-                    if (routine.continueSavedCollection) runner.restore(checkpoint)
-                } catch (error: CancellationException) { throw error }
-                catch (e: Exception) { runLog.error(RunLogSource.Routine, "routine.checkpointLoadFailed", e); runner.pauseForStorageFailure() }
-            }
-            while (true) {
-                if (!state.value.isConnected) { outcome = RunOutcome.BrowserDisconnected; break }
-                if (runner.progress.completed) { outcome = RunOutcome.Completed; break }
-                kotlinx.coroutines.delay(200)
-            }
-        } catch (e: CancellationException) { throw e }
-        catch (e: Exception) { outcome = failed(e); throw e }
-        finally {
-            withContext(NonCancellable) { endActivity(); record(routine.name, startedAt, runner.progress.questions.toLong(), outcome) }
-        }
-    }
-
     private suspend fun record(name: String, startedAt: Long, clicks: Long, outcome: RunOutcome) {
         val record = RunRecord(newId(), name, startedAt, now(), clicks, outcome)
         live.log(LiveSource.Routine) { "Ended $name: ${outcome.label}, $clicks clicks" }
@@ -1176,8 +1128,6 @@ class PageController(
         liveAssessment.end()
         liveAsked = null
         oceanTG = null
-        marineSamraj = null
-        marineSamrajChunks.clear()
         courseProgress = null
         stallRecovery = null
         courseFrontNotice = null
@@ -1241,7 +1191,6 @@ class PageController(
                 mutableState.update { it.copy(activity=activity.copy(progress=runner.progress)) }; publish(); return
             }
         }
-        if (handleMarineSamrajMessage(raw)) return
         if (handleOceanMessage(raw)) return
         if (handleCourseMessage(raw)) return
         live.log(LiveSource.Chrome) { "← ${raw.take(MAX_LOGGED_MESSAGE)}" }
@@ -1308,66 +1257,6 @@ class PageController(
         else -> PageVideo.None
     }
 
-    private suspend fun handleMarineSamrajMessage(raw: String): Boolean {
-        val chunk = runCatching { json.decodeFromString(CourseWireEvent.serializer(), raw) }.getOrNull()
-        if (chunk?.type == "marineSamrajChunk") {
-            val runner = marineSamraj ?: return true
-            if (chunk.session != runner.session) return true
-            marineSamrajChunks.accept(chunk)?.let { reading -> processMarineSamrajReading(reading) }
-            return true
-        }
-        val action = runCatching { json.decodeFromString(MarineSamrajActionAck.serializer(), raw) }.getOrNull()
-        if (action?.type == "marineSamrajAction") {
-            runLog.event(RunLogSource.Extension, "extension.ack", mapOf("routine" to "marineSamraj", "request" to action.request, "success" to action.success),
-                if (action.success) RunLogLevel.Debug else RunLogLevel.Warn)
-            marineSamraj?.takeIf { it.session == action.session }?.acknowledge(action.request, action.success)
-            publish()
-            return true
-        }
-        val reading = runCatching { json.decodeFromString(MarineSamrajReading.serializer(), raw) }.getOrNull() ?: return false
-        if (reading.type != "marineSamrajReading") return false
-        return processMarineSamrajReading(reading)
-    }
-
-    private suspend fun processMarineSamrajReading(reading: MarineSamrajReading): Boolean {
-        val runner = marineSamraj ?: return true
-        if (reading.session != runner.session) return true
-        runner.read(reading)
-        runner.takeCapture()?.let { capture ->
-            // The generic Q&A store requires selectable options.  A public written answer is kept
-            // verbatim as the answer and first option; the second marker preserves its text safely.
-            val result = try {
-                activeAnswerBankStore.saveReference(capture.module, CourseAnswer(capture.question, listOf(capture.answer, "Reference answer"), capture.answer))
-            } catch (error: CancellationException) { throw error }
-            catch (_: Exception) { false }
-            runner.captureSaved(result)
-            runLog.event(RunLogSource.Answers, "answers.referenceSaved", mapOf("questionKey" to runLogQuestionKey(capture.question, listOf(capture.answer, "Reference answer")), "saved" to result),
-                if (result) RunLogLevel.Info else RunLogLevel.Warn)
-        }
-        if (progressRepository.available) runner.checkpoint()?.let { checkpoint ->
-            val encoded = json.encodeToString(MarineSamrajCheckpoint.serializer(), checkpoint)
-            if (encoded != marineSamrajCheckpointJson) {
-                val timestamp = now()
-                val account = com.amc.autopilot.database.room.learning.LearningAccount("marinesamraj:public", "MarineSamraj public collection", timestamp)
-                val row = com.amc.autopilot.database.room.learning.LearningRecord(account.key, activeAnswerBankNameForMarineSamraj(), "MarineSamraj", "marinesamraj-crawl", "Public collection queue", "saved", details = encoded, observedAt = timestamp)
-                try {
-                    progressRepository.save(account, listOf(row))
-                    marineSamrajCheckpointJson = encoded
-                } catch (error: CancellationException) { throw error }
-                catch (e: Exception) { runLog.error(RunLogSource.Routine, "routine.checkpointSaveFailed", e); runner.pauseForStorageFailure() }
-            }
-        }
-        logReason(runner.progress.detail, emptyList(), mapOf("pages" to runner.progress.pages, "questions" to runner.progress.questions, "actionPending" to (runner.action != null)))
-        val activity = state.value.activity as? PageActivity.MarineSamraj ?: return true
-        mutableState.update { it.copy(activity = activity.copy(progress = runner.progress)) }
-        observeProgress("marinesamraj", "${runner.progress.pages}:${runner.progress.questions}:${runner.progress.detail}")
-        publish()
-        return true
-    }
-
-    private fun activeAnswerBankNameForMarineSamraj(): String =
-        (state.value.activity as? PageActivity.MarineSamraj)?.routine?.answerBank ?: MARINESAMRAJ_ANSWER_BANK
-
     private suspend fun handleOceanMessage(raw: String): Boolean {
         val action = runCatching { json.decodeFromString(OceanActionAck.serializer(), raw) }.getOrNull()
         if (action?.type == "oceanAction") {
@@ -1425,7 +1314,7 @@ class PageController(
             pixelsPerSecond = when (activity) {
                 is PageActivity.ScrollClick -> activity.routine.pixelsPerSecond
                 null -> DEFAULT_PIXELS_PER_SECOND
-                is PageActivity.Automation, is PageActivity.Ocean, is PageActivity.MarineSamraj, is PageActivity.Dgs -> DEFAULT_PIXELS_PER_SECOND
+                is PageActivity.Automation, is PageActivity.Ocean, is PageActivity.Dgs -> DEFAULT_PIXELS_PER_SECOND
             },
             words = emptyList(),
             advance = 0,
@@ -1444,10 +1333,6 @@ class PageController(
                     frontAllowed = turn?.busyFor(turnId) != true, practiceInBackground = parallel())
             },
             oceanTG = oceanTG?.let { OceanCommand(it.session, it.action) },
-            marineSamraj = marineSamraj?.let {
-                val routine = (state.value.activity as? PageActivity.MarineSamraj)?.routine
-                MarineSamrajCommand(it.session, it.action, routine?.clickDelayMillis ?: 2_000, routine?.includeBookmarks == true, routine?.continueSavedCollection != true)
-            },
         )
         val encoded = json.encodeToString(HelperCommand.serializer(), command)
         if (encoded != lastPublished) {
@@ -1455,7 +1340,7 @@ class PageController(
             runLog.event(RunLogSource.Bridge, "bridge.publish", mapOf("bytes" to encoded.length, "enabled" to command.enabled, "scrolling" to command.scrolling,
                 "autoRun" to command.autoRun, "clickRequest" to command.clickRequest, "clickPending" to (command.clickText != null),
                 "courseActionKind" to command.courseAutomation?.action?.kind, "courseActionRequest" to command.courseAutomation?.action?.request,
-                "dgsAction" to command.dgs?.action, "oceanActionKind" to command.oceanTG?.action?.kind, "marineSamrajActionRequest" to command.marineSamraj?.action?.request),
+                "dgsAction" to command.dgs?.action, "oceanActionKind" to command.oceanTG?.action?.kind),
                 RunLogLevel.Debug)
         }
         lastPublished = encoded

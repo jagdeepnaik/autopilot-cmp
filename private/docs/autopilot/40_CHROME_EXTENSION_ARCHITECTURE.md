@@ -202,9 +202,9 @@ state, so an older Page Helper without an id keeps working as the one browser. `
 browsers polling now; `BrowserDirectory` names each "Browser N" the first time (saved in `AppPreferences.browserNames`)
 and notes the course user its page showed. Help lists them and lets the person rename one.
 
-**Every routine in the background (1.18.0, owner request, 3 December 2026).** DGS, OLP, MarineSamraj and scroll and
+**Every routine in the background (1.18.0, owner request, 3 December 2026).** DGS, OLP and scroll and
 click each bind the tab selected when the run starts, then follow that tab whether or not it is in front.
-`keepTabAwake(key, tabId, type)` sends the routine's wake message (`dgsWake`, `oceanWake`, `marineSamrajWake`,
+`keepTabAwake(key, tabId, type)` sends the routine's wake message (`dgsWake`, `oceanWake`,
 `scrollWake`) to every frame of the bound tab each second, because Chrome slows a hidden tab's own timers, and turns
 off auto-discard for the run. Scroll and click scrolls on a timer when the tab is hidden (no animation frames there)
 and reports `focused` only when its tab is the selected tab of the Chrome window in front. Before a click at a picked

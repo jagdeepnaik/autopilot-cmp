@@ -187,20 +187,19 @@ data class QaDatabasesState(
     val partial: Boolean get() = banks.any { it.status == QaBankStatus.Partial }
 }
 
-/** The contract's four banks, in order, with their names and approximate sizes (used when AMC can't be asked). */
+/** The contract's three banks, in order, with their names and approximate sizes (used when AMC can't be asked). */
 object QaBanks {
-    val keys: List<String> = listOf("smy", "olp", "seagull", "marinesamraj")
+    val keys: List<String> = listOf("smy", "olp", "seagull")
 
     fun label(bank: String): String = when (bank) {
         "smy" -> "Sagar Mein Yog"
         "olp" -> "Ocean Learning Platform"
         "seagull" -> "Seagull CES"
-        "marinesamraj" -> "MarineSamraj"
         else -> bank
     }
 
-    /** Approximate entry counts (November 2026): about 59,000 in all. MarineSamraj starts empty and is learned. */
-    val approximateEntries: Map<String, Int> = mapOf("smy" to 700, "olp" to 24_500, "seagull" to 34_000, "marinesamraj" to 0)
+    /** Approximate entry counts (November 2026): about 59,000 in all. */
+    val approximateEntries: Map<String, Int> = mapOf("smy" to 700, "olp" to 24_500, "seagull" to 34_000)
 }
 
 enum class AmcSignInResult {

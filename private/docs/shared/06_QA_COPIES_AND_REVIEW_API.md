@@ -61,6 +61,8 @@ On this page:
 
 - **A difference** is a question (bank, `bankName`, `module`, `questionKey`) for which the app's answer is not among
   AMC's approved answers, or for which AMC has no approved entry. One difference per question and answer key.
+- **Retired banks.** A copy of a retired bank (`marinesamraj`, see the Q&A sync contract's "Retired banks") is accepted
+  and dropped: `200 { "received": <part>, "complete": <part is the last> }`, nothing stored.
 - **Replacing.** AMC keeps the parts of a copy until all `parts` arrived (an hour at most), then replaces the
   account's previous copy of that bank with it in one transaction. Answer `200 { "received": 1, "complete": false }`
   until the last part, then `{ "received": 3, "complete": true }`. A part sent twice is accepted once. Parts of

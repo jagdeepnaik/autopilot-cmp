@@ -88,14 +88,6 @@ data class RoutineDraft(
     val autoSubmit: Boolean = false,
     /** OLP activity numbers, comma or line separated. */
     val oceanCourseCodes: String = "",
-    /** Maximum permitted public pages per MarineSamraj collection run. */
-    val marineSamrajMaxPages: String = "250",
-    /** Pause before each public page/control action. Zero keeps the old immediate behavior. */
-    val marineSamrajClickDelaySeconds: String = "2",
-    /** Continue from the saved queue rather than beginning from the MarineSamraj home hierarchy. */
-    val marineSamrajContinueSavedCollection: Boolean = false,
-    /** Explicit consent before copying signed-in bookmark rows into the local routine database. */
-    val marineSamrajIncludeBookmarks: Boolean = false,
 )
 
 /** Field-level problems; a null field is fine. */
@@ -147,7 +139,6 @@ fun Routine.toDraft(): RoutineDraft = when (this) {
     is DgsELearningRoutine -> RoutineDraft(kind=kind,name=name,requiredHours=requiredHours.toString(),creditedHours=creditedHours.toString(),pixelsPerSecond=pixelsPerSecond,playbackSpeed=playbackSpeed,waitAfterClickSeconds=(waitAfterClickMillis/1000).toString(),answerBank=com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank))
     is CourseAutomationRoutine -> RoutineDraft(kind = RoutineKind.CourseAutomation, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank), answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates, remoteAssist = remoteAssist, autoSubmit = submitsAutomatically)
     is OceanTGRoutine -> RoutineDraft(kind = kind, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), answerQuizzes = answerPracticeQuestions, answerBank = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank), oceanCourseCodes = courseCodes.joinToString(", "))
-    is MarineSamrajRoutine -> RoutineDraft(kind = kind, name = name, answerBank = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank), marineSamrajMaxPages = maxPages.toString(), marineSamrajClickDelaySeconds = (clickDelayMillis / 1_000).toString(), marineSamrajContinueSavedCollection = continueSavedCollection, marineSamrajIncludeBookmarks = includeBookmarks)
 }
 
 fun ClickRoutine.toDraft(): RoutineDraft {
@@ -217,12 +208,6 @@ fun RoutineDraft.validate(): DraftErrors = when (kind) {
         points = if (oceanCodes().isEmpty()) "Enter at least one OLP activity code." else null,
         answerBank = answerBankError(answerBank),
         waitAfterClick = if (waitAfterClickSeconds.trim().toLongOrNull()?.let { it in 0..86_400 } == true) null else "Enter whole seconds from 0 to 86400.",
-    )
-    RoutineKind.MarineSamraj -> DraftErrors(
-        name = nameError(),
-        points = if (marineSamrajMaxPages.trim().toIntOrNull()?.let { it in 1..1_000 } == true) null else "Use a page limit from 1 to 1000.",
-        waitAfterClick = if (marineSamrajClickDelaySeconds.trim().toLongOrNull()?.let { it in 0..60 } == true) null else "Use whole seconds from 0 to 60.",
-        answerBank = answerBankError(answerBank),
     )
 }
 
@@ -295,15 +280,6 @@ fun RoutineDraft.toRoutine(id: String): Routine = when (kind) {
     RoutineKind.DgsELearning -> DgsELearningRoutine(id,name.trim(),requiredHours.toDouble(),creditedHours.toDouble(),pixelsPerSecond.coerceIn(MIN_PIXELS_PER_SECOND,MAX_PIXELS_PER_SECOND),playbackSpeed,waitAfterClickSeconds.toLong()*1000,com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank))
     RoutineKind.CourseAutomation -> CourseAutomationRoutine(id = id, name = name.trim(), waitAfterClickMillis = waitAfterClickSeconds.trim().toLong() * 1000, playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.amc.shared.answers.DEFAULT_ANSWER_BANK, answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates, remoteAssist = remoteAssist, autoSubmit = autoSubmit.takeIf { it != (assessmentMode == AssessmentMode.Automatic) })
     RoutineKind.OceanTG -> OceanTGRoutine(id, name.trim(), waitAfterClickSeconds.trim().toLong() * 1000, answerQuizzes, com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank), oceanCodes())
-    RoutineKind.MarineSamraj -> MarineSamrajRoutine(
-        id = id,
-        name = name.trim(),
-        maxPages = marineSamrajMaxPages.trim().toInt(),
-        clickDelayMillis = marineSamrajClickDelaySeconds.trim().toLong() * 1_000,
-        continueSavedCollection = marineSamrajContinueSavedCollection,
-        includeBookmarks = marineSamrajIncludeBookmarks,
-        answerBank = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank),
-    )
 }
 
 private fun RoutineDraft.oceanCodes(): List<String> = oceanCourseCodes.split(',', '\n', '\r').map(String::trim).filter(String::isNotEmpty).distinct()

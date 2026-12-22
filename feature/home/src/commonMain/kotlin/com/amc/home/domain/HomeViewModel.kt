@@ -73,7 +73,7 @@ data class BrowserChoice(val routine: Routine, val options: List<Option>) {
 }
 
 /** Website automation uses the extension; pointer-based routines need native input permission. */
-fun Routine.needsInputAccess(): Boolean = this !is CourseAutomationRoutine && this !is DgsELearningRoutine && this !is OceanTGRoutine && this !is MarineSamrajRoutine
+fun Routine.needsInputAccess(): Boolean = this !is CourseAutomationRoutine && this !is DgsELearningRoutine && this !is OceanTGRoutine
 
 /** [HomeUiState.selectedRun] for a start waiting for its time: this prefix and the start's id. */
 const val WAITING = "waiting:"
@@ -294,7 +294,6 @@ class HomeViewModel(
                     is PageActivity.Automation -> activity.detail
                     is PageActivity.Dgs -> activity.progress.detail
                     is PageActivity.Ocean -> activity.progress.detail
-                    is PageActivity.MarineSamraj -> activity.progress.detail
                     else -> ""
                 },
                 needsYou = automation?.let { it.approval != null || it.manualAnswer != null || it.failure != null || it.progressProfile != null || it.detailIsAlert } == true,
@@ -373,5 +372,4 @@ internal fun Routine.withId(id: String): Routine = when (this) {
     is CourseAutomationRoutine -> copy(id = id)
     is DgsELearningRoutine -> copy(id = id)
     is OceanTGRoutine -> copy(id = id)
-    is MarineSamrajRoutine -> copy(id = id)
 }

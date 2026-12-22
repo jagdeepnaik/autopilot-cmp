@@ -5,6 +5,11 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **MarineSamraj is removed (owner decision, 22 December 2026):** the MarineSamraj public Q&A routine, its page in the
+  editor and the run screen, its Chrome extension scripts (the extension is now 1.20.0: reload it in every browser) and
+  its bank are gone from the app. A MarineSamraj routine saved by an older version is skipped when routines load and the
+  others load as before; its Q&A file, progress records and run logs stay on the computer, unused. Q&A sync now covers
+  three banks (Sagar Mein Yog, OLP, Seagull).
 - **Structure and security checks (no change to the app):** `./dev check` also checks the feature packages, the layout
   class, the Room schema hashes and the Android component names; `./dev security code` runs gitleaks and Semgrep
   (decision C07).

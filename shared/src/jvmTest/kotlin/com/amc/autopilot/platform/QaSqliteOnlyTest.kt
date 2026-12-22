@@ -57,7 +57,7 @@ class QaSqliteOnlyTest {
     @Test fun `no Q and A database is packaged or read from the app`() {
         // Nothing on the app's class path ...
         assertNull(javaClass.getResource("/qa-routines"))
-        listOf("smy.db", "olp.db", "seagull.db", "marinesamraj.db").forEach { assertNull(javaClass.getResource("/qa-routines/$it"), it) }
+        listOf("smy.db", "olp.db", "seagull.db").forEach { assertNull(javaClass.getResource("/qa-routines/$it"), it) }
         // ... and no database file in the app's resources at all.
         val resources = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
             .map { File(it, "shared/src/jvmMain/resources") }.first { it.isDirectory }

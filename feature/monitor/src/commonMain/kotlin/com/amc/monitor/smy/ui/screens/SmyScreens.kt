@@ -211,7 +211,7 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
 }
 
 /** Every routine Progress shows, in order, as the live API names them, and their titles (more will come). */
-val PROGRESS_ROUTINES = listOf("smy" to "Sagar Mein Yog", "dgs" to "DGS e-learning", "olp" to "OLP", "marinesamraj" to "MarineSamraj")
+val PROGRESS_ROUTINES = listOf("smy" to "Sagar Mein Yog", "dgs" to "DGS e-learning", "olp" to "OLP")
 
 /**
  * Progress (owner request, 4 December 2026): one card per routine; a tap opens that routine's own screen. Sagar Mein Yog

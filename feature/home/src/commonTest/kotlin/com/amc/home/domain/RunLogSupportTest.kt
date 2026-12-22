@@ -99,7 +99,7 @@ class RunLogSupportTest {
     @Test fun given_each_routine_kind_when_settings_are_logged_then_they_hold_no_text() {
         val routines = listOf(
             ClickRoutine("c", "Click", onlyInApp = "Google Chrome"), ScrollClickRoutine("s", "Scroll"),
-            CourseAutomationRoutine("a", "SMY"), DgsELearningRoutine("d", "DGS"), OceanTGRoutine("o", "OLP"), MarineSamrajRoutine("m", "MS"),
+            CourseAutomationRoutine("a", "SMY"), DgsELearningRoutine("d", "DGS"), OceanTGRoutine("o", "OLP"),
         )
         routines.forEach { routine ->
             val settings = runLogSettings(routine)

@@ -98,7 +98,6 @@ class SqliteCourseAnswerBanks(
     /** The routine file that holds [bank] (a plain name, the contract's table). */
     internal fun routineDatabase(bank: String) = when {
         bank.startsWith("olp-apk-") || bank == "oceantg-v1" -> "olp.db"
-        bank == "marinesamraj-public-v1" -> "marinesamraj.db"
         bank == "ces-qa-v1" -> "seagull.db"
         else -> SMY_DATABASE
     }
@@ -146,12 +145,11 @@ class SqliteCourseAnswerBanks(
 
     internal companion object {
         const val SMY_DATABASE = "smy.db"
-        val ROUTINE_DATABASES = listOf(SMY_DATABASE, "olp.db", "seagull.db", "marinesamraj.db")
+        val ROUTINE_DATABASES = listOf(SMY_DATABASE, "olp.db", "seagull.db")
         private val LEGACY_NAMES = mapOf(
             SMY_DATABASE to listOf("smy_qa.db", "sagarmeinyog_qa.db"),
             "olp.db" to listOf("olp_qa.db"),
             "seagull.db" to listOf("seagull_qa.db"),
-            "marinesamraj.db" to listOf("marinesamraj_qa.db"),
         )
     }
 }

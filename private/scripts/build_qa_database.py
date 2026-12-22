@@ -4,7 +4,7 @@
 The audit sources (JSON and CSV exports) stay unchanged in private/qa as the record of where every
 reviewed answer came from; they are read only here. The app ships no Q&A file (owner decision,
 29 November 2026): it downloads every entry from AMC. These files (private/qa/smy.db, olp.db,
-seagull.db, marinesamraj.db) are what AMC seeds its database from, with
+seagull.db) are what AMC seeds its database from, with
 `npm run qa:import -- --bank <key> --file <path>`. Each bank gets its plain name (the Q&A sync
 contract's bank names, for example sagarmeinyog-v1), never a file name.
 """
@@ -312,9 +312,6 @@ def split_routine_databases(master_path: Path) -> list[Path]:
     """Create compact routine databases. Source files in private/qa remain the audit record."""
     master = sqlite3.connect(master_path)
     outputs = {name: QA / name for name in {routine_database_name(row[0]) for row in master.execute("SELECT DISTINCT routine FROM qa_question_sources")}}
-    # MarineSamraj public pages are learned at run time; its routine database is written empty, so AMC
-    # knows the bank and its schema matches the others.
-    outputs.setdefault("marinesamraj.db", QA / "marinesamraj.db")
     for path in outputs.values():
         if path.exists():
             path.unlink()

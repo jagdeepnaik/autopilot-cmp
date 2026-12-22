@@ -49,7 +49,7 @@ class BrowserExtensionTest {
     @Test
     fun `background imports each helper only once`() {
         val background = bundled("background.js")
-        listOf("course-automation-background.js", "dgs-elearning-background.js", "dgs-browser-clicks.js", "oceantg-background.js", "marinesamraj-background.js").forEach { helper ->
+        listOf("course-automation-background.js", "dgs-elearning-background.js", "dgs-browser-clicks.js", "oceantg-background.js").forEach { helper ->
             assertEquals(1, Regex(Regex.escape(helper)).findAll(background).count(), "$helper must be imported once")
         }
     }
@@ -141,7 +141,7 @@ class BrowserExtensionTest {
         assertEquals("{\"service_worker\":\"background.js\"}", manifest["background"].toString())
         assertNull(manifest["browser_specific_settings"])
         val firefox = kotlinx.serialization.json.Json.parseToJsonElement(firefoxManifest(bundled("manifest.json"))) as kotlinx.serialization.json.JsonObject
-        assertEquals("{\"scripts\":[\"background.js\",\"course-automation-background.js\",\"dgs-elearning-background.js\",\"dgs-browser-clicks.js\",\"oceantg-background.js\",\"marinesamraj-background.js\"]}",
+        assertEquals("{\"scripts\":[\"background.js\",\"course-automation-background.js\",\"dgs-elearning-background.js\",\"dgs-browser-clicks.js\",\"oceantg-background.js\"]}",
             firefox["background"].toString(), "Firefox loads background.js first, then the rest")
         assertTrue("page-helper@autopilot.local" in firefox["browser_specific_settings"].toString())
         assertNull(firefox["key"])

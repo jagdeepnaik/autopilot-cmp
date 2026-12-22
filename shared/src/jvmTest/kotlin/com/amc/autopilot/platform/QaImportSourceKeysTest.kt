@@ -29,7 +29,7 @@ class QaImportSourceKeysTest {
 
     @Test fun `every question key and answer key in the import files matches the app's text rules`() {
         var questions = 0
-        listOf("smy.db", "olp.db", "seagull.db", "marinesamraj.db").forEach { name ->
+        listOf("smy.db", "olp.db", "seagull.db").forEach { name ->
             BundledSQLiteDriver().open(copyOf(name).absolutePath).use { db ->
                 val questionMismatches = mutableListOf<String>()
                 val answerMismatches = mutableListOf<String>()
@@ -59,7 +59,7 @@ class QaImportSourceKeysTest {
     }
 
     @Test fun `the import files carry plain bank names in the current schema`() {
-        listOf("smy.db", "olp.db", "seagull.db", "marinesamraj.db").forEach { name ->
+        listOf("smy.db", "olp.db", "seagull.db").forEach { name ->
             BundledSQLiteDriver().open(copyOf(name).absolutePath).use { db ->
                 db.prepare("PRAGMA user_version").use { row -> row.step(); assertEquals(5L, row.getLong(0), name) }
                 db.prepare("SELECT DISTINCT bank_name FROM qa_questions").use { row ->

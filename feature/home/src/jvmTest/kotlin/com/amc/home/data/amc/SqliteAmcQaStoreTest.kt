@@ -38,10 +38,10 @@ class SqliteAmcQaStoreTest {
         }
     }
 
-    /** An installation that already has its four routine files (seeded by an earlier version from its bundle). */
+    /** An installation that already has its three routine files (seeded by an earlier version from its bundle). */
     private fun banks(): SqliteCourseAnswerBanks {
         val folder = File(root, "qa").apply { mkdirs() }
-        listOf("smy.db", "olp.db", "seagull.db", "marinesamraj.db").forEach { name -> File(folder, name).let { if (!it.exists()) emptyBundle().copyTo(it) } }
+        listOf("smy.db", "olp.db", "seagull.db").forEach { name -> File(folder, name).let { if (!it.exists()) emptyBundle().copyTo(it) } }
         return SqliteCourseAnswerBanks(folder)
     }
 

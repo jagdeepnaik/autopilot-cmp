@@ -123,7 +123,6 @@ class QaFirstDownloadTest {
         "smy" to entries("smy", "sagarmeinyog-v1", 2_500),
         "olp" to entries("olp", "olp-apk-01-v1", 1_200) + entries("olp", "oceantg-v1", 30),
         "seagull" to entries("seagull", "ces-qa-v1", 900),
-        "marinesamraj" to emptyList(),
     )
 
     private suspend fun signIn(setup: Setup) = assertEquals(AmcSignInResult.SignedIn, setup.engine.signIn("person@example.com", "test-password"))
@@ -141,9 +140,21 @@ class QaFirstDownloadTest {
         // AMC is the source of truth: the first sign-in downloads every bank without being asked (1 December 2026).
         signIn(setup)
         withTimeout(120_000) { setup.engine.awaitQaDownload() }
-        assertEquals(List(4) { QaBankStatus.Ready }, setup.engine.state.value.qaDatabases.banks.map { it.status })
+        assertEquals(List(3) { QaBankStatus.Ready }, setup.engine.state.value.qaDatabases.banks.map { it.status })
         assertTrue(setup.api.requests.isNotEmpty())
         assertTrue(setup.banks.databaseReady("sagarmeinyog-v1"))
+    }
+
+    @Test fun a_bank_amc_still_lists_but_the_app_has_retired_is_never_asked_for_or_created() = runBlocking {
+        // MarineSamraj was retired on 22 December 2026; an AMC that has not been updated may still list its bank.
+        val setup = setup(smallFeed() + ("marinesamraj" to entries("marinesamraj", "marinesamraj-public-v1", 5)))
+        setup.engine.start()
+        withTimeout(10_000) { setup.engine.state.first { it.restored } }
+        signIn(setup)
+        withTimeout(120_000) { setup.engine.awaitQaDownload() }
+        assertEquals(List(3) { QaBankStatus.Ready }, setup.engine.state.value.qaDatabases.banks.map { it.status })
+        assertTrue(setup.api.requests.none { it.first == "marinesamraj" })
+        assertFalse(File(folder, "marinesamraj.db").exists())
     }
 
     @Test fun a_saved_sign_in_continues_an_unfinished_download_at_start() = runBlocking {
@@ -161,7 +172,7 @@ class QaFirstDownloadTest {
         engine.start()
         withTimeout(10_000) { engine.state.first { it.restored } }
         withTimeout(120_000) { engine.state.first { !it.qaDatabases.downloading && it.qaDatabases.needed.isEmpty() } }
-        assertEquals(List(4) { QaBankStatus.Ready }, engine.state.value.qaDatabases.banks.map { it.status })
+        assertEquals(List(3) { QaBankStatus.Ready }, engine.state.value.qaDatabases.banks.map { it.status })
     }
 
     @Test fun answers_amc_lacks_are_sent_as_the_account_copy_once_and_again_only_when_they_change() = runBlocking {
@@ -221,13 +232,13 @@ class QaFirstDownloadTest {
         signIn(setup)
         download(setup)
         val qa = setup.engine.state.value.qaDatabases
-        assertEquals(List(4) { QaBankStatus.Ready }, qa.banks.map { it.status })
+        assertEquals(List(3) { QaBankStatus.Ready }, qa.banks.map { it.status })
         assertEquals(null, qa.problem)
         assertEquals(feed.values.sumOf { it.size }, qa.entriesDownloaded)
         // Pages of the contract's largest size, from revision 0.
         assertTrue(setup.api.requests.all { it.third == 1_000 })
         assertEquals(0L, setup.api.requests.first { it.first == "smy" }.second)
-        listOf("sagarmeinyog-v1", "oceantg-v1", "olp-apk-01-v1", "ces-qa-v1", "marinesamraj-public-v1").forEach { assertTrue(setup.banks.databaseReady(it), it) }
+        listOf("sagarmeinyog-v1", "oceantg-v1", "olp-apk-01-v1", "ces-qa-v1").forEach { assertTrue(setup.banks.databaseReady(it), it) }
 
         // Questions, options (in position order) and answers as the feed gave them, found by exact lookup.
         val bank = setup.banks.forName("sagarmeinyog-v1").load()!!
@@ -277,7 +288,7 @@ class QaFirstDownloadTest {
         val restarted = setup(feed)
         signIn(restarted)
         download(restarted)
-        assertEquals(List(4) { QaBankStatus.Ready }, restarted.engine.state.value.qaDatabases.banks.map { it.status })
+        assertEquals(List(3) { QaBankStatus.Ready }, restarted.engine.state.value.qaDatabases.banks.map { it.status })
         assertEquals(feed.getValue("smy")[1_999].revision, restarted.api.requests.first { it.first == "smy" }.second)
         BundledSQLiteDriver().open(File(folder, "smy.db").absolutePath).use { db ->
             db.prepare("SELECT count(*) FROM qa_questions").use { row -> row.step(); assertEquals(2_500L, row.getLong(0)) }
@@ -299,14 +310,14 @@ class QaFirstDownloadTest {
         assertFalse(setup.banks.databaseReady("sagarmeinyog-v1"))
         setup.api.pageGate = null
         download(setup)
-        assertEquals(List(4) { QaBankStatus.Ready }, setup.engine.state.value.qaDatabases.banks.map { it.status })
+        assertEquals(List(3) { QaBankStatus.Ready }, setup.engine.state.value.qaDatabases.banks.map { it.status })
         assertFalse(setup.engine.state.value.qaDatabases.cancelled)
     }
 
     @Test fun an_installation_with_its_files_keeps_working_without_a_download() = runBlocking {
         // Files an earlier version seeded from its bundle, in the schema it shipped.
         folder.mkdirs()
-        listOf("smy.db", "olp.db", "seagull.db", "marinesamraj.db").forEach { name ->
+        listOf("smy.db", "olp.db", "seagull.db").forEach { name ->
             BundledSQLiteDriver().open(File(folder, name).absolutePath).use { db ->
                 listOf(
                     "CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
@@ -322,7 +333,7 @@ class QaFirstDownloadTest {
         assertTrue(setup.banks.databaseReady("ces-qa-v1"))
         setup.engine.start()
         signIn(setup)
-        assertEquals(List(4) { QaBankStatus.Ready }, setup.engine.state.value.qaDatabases.banks.map { it.status })
+        assertEquals(List(3) { QaBankStatus.Ready }, setup.engine.state.value.qaDatabases.banks.map { it.status })
         assertTrue(setup.engine.state.value.qaDatabases.needed.isEmpty())
         // Normal sync keeps them up to date, from their own cursor, in normal pages.
         withTimeout(30_000) { setup.engine.state.first { it.lastOutcome != null && !it.syncing } }
@@ -342,7 +353,6 @@ class QaFirstDownloadTest {
             "smy" to entries("smy", "sagarmeinyog-v1", 700),
             "olp" to entries("olp", "olp-apk-01-v1", 24_000) + entries("olp", "oceantg-v1", 500),
             "seagull" to entries("seagull", "ces-qa-v1", 33_000),
-            "marinesamraj" to emptyList(),
         )
         val setup = setup(feed)
         signIn(setup)
@@ -351,7 +361,7 @@ class QaFirstDownloadTest {
         val seconds = (System.nanoTime() - started) / 1e9
         val total = feed.values.sumOf { it.size }
         assertEquals(total, setup.engine.state.value.qaDatabases.entriesDownloaded)
-        assertEquals(List(4) { QaBankStatus.Ready }, setup.engine.state.value.qaDatabases.banks.map { it.status })
+        assertEquals(List(3) { QaBankStatus.Ready }, setup.engine.state.value.qaDatabases.banks.map { it.status })
         val size = folder.listFiles()!!.filter { it.extension == "db" }.sumOf { it.length() }
         println("QA_DOWNLOAD_TIMING entries=$total pages=${setup.api.requests.size} seconds=${"%.1f".format(seconds)} bytes=$size")
         assertTrue(seconds < 300, "Took $seconds s")

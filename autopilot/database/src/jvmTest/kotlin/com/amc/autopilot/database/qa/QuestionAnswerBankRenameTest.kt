@@ -25,7 +25,6 @@ class QuestionAnswerBankRenameTest {
             "olp-apk-06-ver-1.0.json" to "olp-apk-06-v1",
             "olp-apk-multi-answer-reference-ver-1.0.json" to "olp-apk-multi-answer-reference-v1",
             "ces_qa.db" to "ces-qa-v1",
-            "marinesamraj-public-ver-1.0.json" to "marinesamraj-public-v1",
             "dgs-elearning-ver-1.0.json" to "dgs-elearning-v1",
             "sagarmeinyog.json" to "sagarmeinyog-v1",
             // The rule, for any other old name.

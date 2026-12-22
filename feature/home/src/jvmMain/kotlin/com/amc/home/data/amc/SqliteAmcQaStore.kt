@@ -91,7 +91,7 @@ class SqliteAmcQaStore(
 
     companion object {
         /** AMC bank key → routine file (the contract's table). */
-        private val BANK_FILES = linkedMapOf("smy" to "smy.db", "olp" to "olp.db", "seagull" to "seagull.db", "marinesamraj" to "marinesamraj.db")
+        private val BANK_FILES = linkedMapOf("smy" to "smy.db", "olp" to "olp.db", "seagull" to "seagull.db")
         private const val REVISION_KEY = "amc_revision"
 
         /** Shapes a local answer as the contract's submission, with the file's own keys. */

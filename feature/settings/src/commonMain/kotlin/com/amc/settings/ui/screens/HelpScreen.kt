@@ -201,7 +201,7 @@ fun HelpScreen(
 
             Title("Other routines")
             Topic("DGS e-learning", "Chrome or Edge only. Select the course tab, then start. The tab can then stay behind.")
-            Topic("OLP and MarineSamraj", "Select the routine's tab, then start. The tab can then stay behind.")
+            Topic("OLP", "Select the routine's tab, then start. The tab can then stay behind.")
             Topic("Scroll and click", "Runs in the background, except a click at a picked screen spot: that brings the " +
                 "page to the front after a 5-second notice.")
 

@@ -35,7 +35,7 @@ class QaDownloadUiTest {
 
     private class FakeSync : AmcSync {
         override val state = MutableStateFlow(AmcSyncState(available = true,
-            qaDatabases = QaDatabasesState(listOf("smy", "olp", "seagull", "marinesamraj").map { QaBankFile(it, QaBankStatus.Missing) })))
+            qaDatabases = QaDatabasesState(listOf("smy", "olp", "seagull").map { QaBankFile(it, QaBankStatus.Missing) })))
         var downloads = 0
         var cancels = 0
         override suspend fun signIn(email: String, password: String): AmcSignInResult {
@@ -47,7 +47,7 @@ class QaDownloadUiTest {
         override fun answersChanged() = Unit
         override fun downloadQaDatabases() { downloads++ }
         override fun cancelQaDownload() { cancels++ }
-        override suspend fun qaBankSizes() = mapOf("smy" to 689, "olp" to 24_464, "seagull" to 33_963, "marinesamraj" to 0)
+        override suspend fun qaBankSizes() = mapOf("smy" to 689, "olp" to 24_464, "seagull" to 33_963)
     }
 
     @Test fun after_the_first_sign_in_no_dialog_asks_and_the_settings_button_downloads() = runDesktopComposeUiTest(1000, 2400) {
@@ -67,7 +67,7 @@ class QaDownloadUiTest {
         sync.state.value = sync.state.value.copy(qaDatabases = sync.state.value.qaDatabases.copy(downloading = true, currentBank = "smy", entriesDownloaded = 500))
         waitForIdle()
         // The view model picks the change up on its own dispatcher, so wait for the row rather than for idle.
-        val progress = "Downloading: 0 of 4 databases done, 500 entries so far (Sagar Mein Yog)."
+        val progress = "Downloading: 0 of 3 databases done, 500 entries so far (Sagar Mein Yog)."
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(progress, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Cancel").performClick()
         assertEquals(1, sync.cancels)

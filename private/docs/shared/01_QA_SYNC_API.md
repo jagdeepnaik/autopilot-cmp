@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/01_QA_SYNC_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 2 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+Last checked: 22 December 2026 (MarineSamraj retired). Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
 AutoPilot desktop apps share their routine question-and-answer banks through AMC (`https://amc.naikio.in`).
 Every app downloads the **approved** answers; answers an app learns go to AMC as **submissions**. One that answers a
@@ -15,6 +15,7 @@ On this page:
 - [Overview](#overview)
 - [Signing in](#signing-in)
 - [Banks and entries](#banks-and-entries)
+- [Retired banks](#retired-banks)
 - [Downloading approved entries](#downloading-approved-entries)
 - [Submitting learned answers](#submitting-learned-answers)
 - [Reviewing submissions (AMC website)](#reviewing-submissions-amc-website)
@@ -85,7 +86,8 @@ A **bank** is one routine's Q&A database. Keys are fixed:
 | `smy` | `smy.db` | Sagar Mein Yog | `sagarmeinyog-v1` |
 | `olp` | `olp.db` | Ocean Learning Platform | `oceantg-v1` |
 | `seagull` | `seagull.db` | Seagull CES | `ces-qa-v1` |
-| `marinesamraj` | `marinesamraj.db` | MarineSamraj | `marinesamraj-public-v1` |
+
+The bank `marinesamraj` (MarineSamraj) was retired on 22 December 2026: [Retired banks](#retired-banks).
 
 An **entry** is one question with its options and its accepted answers. Its identity is
 `(bank, bankName, module, questionKey)`, the same as the unique key of `qa_questions` in AutoPilot's files.
@@ -157,6 +159,26 @@ An **entry** is one question with its options and its accepted answers. Its iden
 - `source`: `bundled` (from AutoPilot's audited sources) or `learned` (approved from a submission).
 - `status`: `approved`, or `retired` when an admin withdraws the entry. Apps delete retired entries they got from
   AMC; they never delete their own bundled or learned answers because of it.
+
+## Retired banks
+
+Owner decision, 22 December 2026: MarineSamraj is not part of AMC any more. AutoPilot 1.23.7 and older still know the
+bank `marinesamraj` and may ask for it, so AMC answers it **harmlessly**, without ever failing the request or the app's
+other banks:
+
+| Request for a retired bank | Answer |
+| --- | --- |
+| `GET /api/qa/banks` | The bank is not listed |
+| `GET /api/qa/banks/:bank/entries?after=` | `200 { "entries": [], "nextAfter": <after>, "hasMore": false }` |
+| `POST /api/qa/banks/:bank/submissions` | `200`, every submission answered `already_known`, nothing stored (the app marks them sent) |
+| `PUT /api/qa/banks/:bank/copy` | `200 { "received": <part>, "complete": <part is the last> }`, nothing stored |
+
+- The admin routes (entries, problems, copies, downloads) answer `404 That Q&A bank does not exist.` for a retired bank,
+  and the website shows no trace of it. Rows stored before the retirement stay in the database untouched; AMC no longer
+  reads, lists or counts them.
+- The `marinesamraj` row of the `qa_banks` table stays, because stored rows reference it. A retired key is never
+  reused for another bank.
+- Newer AutoPilot builds have no MarineSamraj routine and never send the bank.
 
 ## Downloading approved entries
 

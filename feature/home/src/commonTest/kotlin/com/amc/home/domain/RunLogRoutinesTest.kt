@@ -41,7 +41,7 @@ class RunLogRoutinesTest {
     @Test fun given_each_chrome_routine_kind_when_run_and_stopped_then_its_log_has_a_start_and_an_end() = runTest {
         val routines = listOf(
             ScrollClickRoutine("s", "Scroll", points = listOf(ClickPoint(10, 10))), DgsELearningRoutine("d", "DGS"),
-            CourseAutomationRoutine("a", "SMY"), OceanTGRoutine("o", "OLP"), MarineSamrajRoutine("m", "MS"),
+            CourseAutomationRoutine("a", "SMY"), OceanTGRoutine("o", "OLP"),
         )
         for (routine in routines) {
             val log = RecordingRunLog()

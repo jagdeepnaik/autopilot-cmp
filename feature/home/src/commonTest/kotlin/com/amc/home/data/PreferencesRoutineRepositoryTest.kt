@@ -35,18 +35,16 @@ class PreferencesRoutineRepositoryTest {
     fun `routines saved with old file-name Q and A banks are rewritten once with plain names`() = runTest {
         val saved = """{"selectedId":"o","routines":[{"type":"courseAutomation","id":"s","name":"Yoga","answerBankFile":"sagarmeinyog-ver-1.0.json"},""" +
             """{"type":"oceanTG","id":"o","name":"Ocean","answerBankFile":"oceantg-ver-1.0.json","courseCodes":["1108"]},""" +
-            """{"type":"marineSamraj","id":"m","name":"Marine","answerBankFile":"marinesamraj-public-ver-1.0.json"},""" +
             """{"type":"dgsELearning","id":"d","name":"DGS","requiredHours":2.0,"answerBankFile":"dgs-elearning.json"},""" +
             """{"type":"courseAutomation","id":"c","name":"Custom","answerBankFile":"fleet-ver-2.0.json"}]}"""
         val store = InMemoryPreferencesStore(saved)
         val library = repository(store).library.value!!
         val names = library.routines.associate { it.id to (it as? CourseAutomationRoutine)?.answerBank }
         assertEquals("fleet-v2", names["c"])
-        assertEquals(listOf("sagarmeinyog-v1", "oceantg-v1", "marinesamraj-public-v1", "dgs-elearning-v1", "fleet-v2"), library.routines.map {
+        assertEquals(listOf("sagarmeinyog-v1", "oceantg-v1", "dgs-elearning-v1", "fleet-v2"), library.routines.map {
             when (it) {
                 is CourseAutomationRoutine -> it.answerBank
                 is com.amc.home.domain.OceanTGRoutine -> it.answerBank
-                is com.amc.home.domain.MarineSamrajRoutine -> it.answerBank
                 is com.amc.home.domain.DgsELearningRoutine -> it.answerBank
                 else -> null
             }
@@ -58,6 +56,25 @@ class PreferencesRoutineRepositoryTest {
         assertEquals(listOf("1108"), (library.routines[1] as com.amc.home.domain.OceanTGRoutine).courseCodes)
         repository(store)
         assertEquals(rewritten, store.data.value)
+    }
+
+    @Test
+    fun `a saved MarineSamraj routine from an older version is skipped and the other routines load`() = runTest {
+        val saved = """{"selectedId":"click","routines":[""" +
+            """{"type":"marineSamraj","id":"m","name":"Marine","answerBankFile":"marinesamraj-public-v1","maxPages":25,"includeBookmarks":true},""" +
+            """{"type":"click","id":"click","name":"Click"},""" +
+            """{"type":"oceanTG","id":"o","name":"Ocean","answerBankFile":"oceantg-v1","courseCodes":["1108"]},""" +
+            """{"type":"marineSamraj","id":"m2","name":"Marine two"}]}"""
+        val store = InMemoryPreferencesStore(saved)
+        val library = repository(store).library.value!!
+        assertEquals(listOf("click", "o"), library.routines.map { it.id })
+        assertEquals("click", library.selected?.id)
+        // Loading alone changes nothing on disk; a later save keeps the readable routines and the selection.
+        assertEquals(saved, store.data.value)
+        val repository = repository(store)
+        repository.save(ClickRoutine("extra", "Extra"))
+        runCurrent()
+        assertEquals(listOf("click", "o", "extra"), repository(store).library.value!!.routines.map { it.id })
     }
 
     @Test

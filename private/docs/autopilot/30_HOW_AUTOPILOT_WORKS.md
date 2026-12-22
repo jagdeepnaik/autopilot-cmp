@@ -116,7 +116,7 @@ The Routines page lists every routine, whatever its kind, and **New routine** as
 | Sagar Mein Yog automation | `CourseAutomationRoutine` (`courseAutomation`) | `PageController` with `CourseAutomationSession` | Works through unfinished courses and videos on sagarmeinyog.com and handles module assessments in the chosen mode ([section 9](#9-course-routines-sagar-mein-yog-and-dgs)) |
 | DGS E-Learning | `DgsELearningRoutine` (`dgsELearning`) | `PageController` with `DgsSession` | Reads DGS e-book pages and watches their videos until the study-time target ([section 9](#9-course-routines-sagar-mein-yog-and-dgs)) |
 
-To add a kind: add a `Routine` subtype and a `RoutineKind` entry, teach `RoutineDraft` to edit it, add its editor section, and give it a runner that `ClickController.start` hands it to. Routines saved before kinds existed have no `type` and load as click routines. The retired kinds (`pageHelper`, `courseHelper`) are skipped when routines load or are imported, without disturbing the others.
+To add a kind: add a `Routine` subtype and a `RoutineKind` entry, teach `RoutineDraft` to edit it, add its editor section, and give it a runner that `ClickController.start` hands it to. Routines saved before kinds existed have no `type` and load as click routines. The retired kinds (`pageHelper`, `courseHelper`, and `marineSamraj`, retired on 22 December 2026 by the owner's decision: the MarineSamraj public Q&A routine, its Chrome extension scripts and its bank are gone) are skipped when routines load or are imported, without disturbing the others (`PreferencesRoutineRepositoryTest`). A skipped routine is dropped from the saved list the next time any routine is saved; its Q&A file (`marinesamraj.db`), progress records and run logs stay on disk, untouched and unused. Older AutoPilot builds that still sync the `marinesamraj` bank are answered harmlessly by AMC ([the contract's retired banks](../shared/01_QA_SYNC_API.md#retired-banks)).
 
 ---
 
@@ -452,14 +452,14 @@ Both course routines run in `PageController` like Scroll and click, but the exte
       that is skipped or refused, sends `DELETE`.
         - **The same run moves on.** `BrowserRuns.start(…, runClientId)` sets `PageController.handOverRunClientId`
           for that one start, and an SMY run reports under it instead of a new UUID, so the phones see the waiting
-          card become the running one. DGS, OLP and MarineSamraj runs don't report to AMC while they run, so their
+          card become the running one. DGS and OLP runs don't report to AMC while they run, so their
           waiting run is deleted when they start.
         - **On the phone** a waiting run shows "Waiting to start", a countdown to `startsAt` ticking every second
           (`countdownText` in `core:ui`, shared with the desktop) and the start time. It never notifies. An AMC
           without `startsAt` still parses.
 8. **Several browsers at once** (owner decisions, 4 December 2026; design in
    [45_PLAN_MULTI_BROWSER_ROUTINES.md](45_PLAN_MULTI_BROWSER_ROUTINES.md)).
-    - **Starting.** `BrowserRuns` starts browser routines (SMY, DGS, OLP, MarineSamraj) one per browser, at most
+    - **Starting.** `BrowserRuns` starts browser routines (SMY, DGS, OLP) one per browser, at most
       five. The first run uses the app's own `PageController`, bound to its browser through `ScopedBridge`. Each
       further run gets its own controller, bridge, coroutine scope, live assessment (`runKey`) and run log, and they
       all end with the run.
@@ -559,7 +559,7 @@ connected extension versions, opens the extension folder, and copies browser add
 
 - **Signing in.** Email and password go once to `POST /api/auth/app/login`, with this computer's hashed machine ID (see [AMC accounts and machines](#amc-accounts-and-machines)); the password isn't kept. The refresh token is stored only in platform secure storage (macOS Keychain, Windows DPAPI in `~/.autopilot/secure/`, or the Linux Secret Service); the 15-minute access token lives only in memory. On a `401` the app refreshes once (the refresh token rotates, so the new one is saved before it's used; a lost refresh reply is retried once with the same token, which AMC accepts for 60 seconds) and retries; if AMC refuses again, the session is wiped and Settings asks you to sign in again. **Sign out** wipes the token and tells AMC when it's reachable.
 - **Order.** For each bank the app first sends its waiting answers (see Uploading), then downloads, so a confirmed answer that differs from AMC reaches the admin's review before AMC's answer replaces it on this computer.
-- **Downloading.** For each bank (`smy`, `olp`, `seagull`, `marinesamraj`) whose file is on this computer and complete (see the next section; a missing or partly downloaded file is left to the first download), the app asks for entries after the last revision it saw, 500 at a time, and stores them in that routine's `.db` with `source = 'compass'` (an already-shipped storage value kept from the service's former name, like the `compass_*` columns), under the entry's own `bankName`, `module` and `questionKey` (the file's `qa_questions` identity; an entry whose key doesn't match its question and options is skipped). Each page and its revision cursor (`sync_state` key `amc_revision`; the former `compass_revision` cursor is ignored, so the first sync after the rename downloads every approved entry again) are saved in one transaction. A retired entry removes only what AMC added.
+- **Downloading.** For each bank (`smy`, `olp`, `seagull`) whose file is on this computer and complete (see the next section; a missing or partly downloaded file is left to the first download), the app asks for entries after the last revision it saw, 500 at a time, and stores them in that routine's `.db` with `source = 'compass'` (an already-shipped storage value kept from the service's former name, like the `compass_*` columns), under the entry's own `bankName`, `module` and `questionKey` (the file's `qa_questions` identity; an entry whose key doesn't match its question and options is skipped). Each page and its revision cursor (`sync_state` key `amc_revision`; the former `compass_revision` cursor is ignored, so the first sync after the rename downloads every approved entry again) are saved in one transaction. A retired entry removes only what AMC added.
 - **AMC is the source of truth** for every approved entry (owner decision, 28 November 2026), whether or not it carries `authoritative: true` (an admin corrected it on the AMC website, or approved a submission; the flag is still read but no longer changes anything). An entry's answers replace every local answer for that `bankName`, `module` and `questionKey`, bundled, learned or earlier AMC rows alike, in the same transaction as the rest of the page. A learned answer removed this way is never uploaded. Local answers stay in use only for questions AMC has no entry for: those learned answers are kept, and the confirmed ones are still uploaded. The question is recorded in the file's `qa_authoritative` table (schema version 3; the name is kept from when only corrections were recorded), which outlives the question row, so:
     - an automatic save (a reference) never replaces the AMC answer and is never uploaded. A practice quiz's own
       feedback is the exception (owner decision, 2 December 2026): the site's correct answer is saved as confirmed, so
@@ -571,7 +571,7 @@ connected extension versions, opens the extension folder, and copies browser add
 
     Up to 1.6.1 only `authoritative` entries replaced local answers. So that entries those versions already downloaded follow the current rule, the first open of each routine file by this version clears its sync cursor once (metadata flag `amc_owns_entries`; no answer is touched) and the next sync downloads every entry again.
 - **Bank names.** A `bankName` is a plain name, never a file name (`sagarmeinyog-v1`, `oceantg-v1`,
-  `olp-apk-01-v1` … `olp-apk-06-v1`, `olp-apk-multi-answer-reference-v1`, `ces-qa-v1`, `marinesamraj-public-v1`,
+  `olp-apk-01-v1` … `olp-apk-06-v1`, `olp-apk-multi-answer-reference-v1`, `ces-qa-v1`,
   reserved `dgs-elearning-v1`). Up to 1.8.1 they were old JSON or database file names; 1.9.0 renames them in every
   routine file (schema version 5) and in saved routines, and sends only plain names. AMC answers plain names to
   `X-AutoPilot-App-Version` 1.9.0 and later; an old name that still arrives is stored under its plain name
@@ -658,7 +658,7 @@ bundled file. Desktop only: Android has no course routines, so it downloads noth
     | Downloaded completely | `cosmos` and `cosmos_download_complete = '1'` | Use it |
     | Seeded by an earlier version from its bundle | `bundled-legacy` (written the first time this version opens a file without `qa_source`) | Use it, signed in or not |
 
-  Course routines (Sagar Mein Yog, OLP, Seagull and MarineSamraj; DGS uses no bank) check their bank's file when they
+  Course routines (Sagar Mein Yog, OLP and Seagull; DGS uses no bank) check their bank's file when they
   start (`CourseAnswerBankStore.databaseReady`, a file check and one small read, remembered once usable) and refuse
   with "Download the Q&A databases first, in AMC sync."; the app shows it in a dialog
   with **Open AMC sync**, which opens Settings. Click and scroll routines are unaffected. Normal sync works only on
@@ -667,7 +667,7 @@ bundled file. Desktop only: Android has no course routines, so it downloads noth
 - **Updating an existing installation.** Its files are already there, so nothing is downloaded: they are marked
   `bundled-legacy` and keep syncing as before, from their own cursor, with every learned answer kept.
 - **The developer tool.** `python3 private/scripts/build_qa_database.py` still builds `private/qa/smy.db`, `olp.db`,
-  `seagull.db` and `marinesamraj.db` from the reviewed sources, for AMC's `npm run qa:import`; they are never
+  and `seagull.db` from the reviewed sources, for AMC's `npm run qa:import`; they are never
   packaged.
 
 ### AMC accounts and machines
@@ -683,7 +683,7 @@ AMC accounts are made only by the admin, and each works only on computers the ad
 
 ### Routine run logs (diagnostics)
 
-Every routine run, of every kind (click, multi-point, scroll and click, Sagar Mein Yog, DGS, OLP and MarineSamraj), is logged so stuck runs (Chrome needing a refresh, a video that never plays) can be diagnosed. The contract is [diagnostics and downloads](../shared/02_DIAGNOSTICS_AND_DOWNLOADS_API.md).
+Every routine run, of every kind (click, multi-point, scroll and click, Sagar Mein Yog, DGS and OLP), is logged so stuck runs (Chrome needing a refresh, a video that never plays) can be diagnosed. The contract is [diagnostics and downloads](../shared/02_DIAGNOSTICS_AND_DOWNLOADS_API.md).
 
 - **The file.** `~/.autopilot/logs/runs/<YYYY-MM-DD>/<runId>.jsonl`: a `run.start` header (routine kind, name, numeric settings, app version, OS), one `event` per line (`seq`, `level`, `source`, `event`, flat `data`), and `run.end` (outcome, event count, duration). `FileRunLog` (`shared` `data/`) writes it as the run happens and flushes at least twice a second, and at once on an error, so a hang or crash still leaves the log. Folders older than 30 days are deleted at start-up. Refused starts (Chrome not connected, extension out of date, no Accessibility access) are logged as short `NotStarted` runs.
 - **What is logged.** Routine steps as reason templates (the status line with quoted text, names and numbers removed), every action sent to the page (kind, request, element id, label up to 40 characters), decisions (approvals, attention, manual answers, failures), answer lookups by `questionKey` and hit or miss, pauses and safety stops, the stall monitor, alerts, bridge connect/disconnect/problems, message types and sizes (the first of each type, then a summary every 5 seconds), silences over 5 seconds, every published command (size and action), and video state changes (paused, ended, `readyState`, `networkState`, error code, muted, buffering) with a heartbeat every 5 seconds that warns when a playing video's time stops moving. Clicks are sampled: the first ten one by one, then a count every 5 seconds. Extension 1.15.24 reports the player state for this (state only); 1.16.0 adds why a play request failed (`problem` on `extension.ack`: `notAllowed`, `notSupported`, `aborted`, `playFailed`, `pausedAgain`), script injections and the stall recovery's steps.

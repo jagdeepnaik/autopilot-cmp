@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/09_LIVE_ASSESSMENT_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 5 December 2026 (starts set for later; silent runs end). Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+Last checked: 22 December 2026 (MarineSamraj routine retired; before that 5 December 2026: starts set for later, silent runs end). Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
 While AutoPilot answers a Sagar Mein Yog assessment on a computer, the account that owns that computer can watch it live
 on its phones and answer the questions the Q&A bank doesn't have (owner decision, 2 December 2026). Off by default, a
@@ -78,7 +78,8 @@ when one needs the person, and can ask the computer to refresh a stopped run's c
 
 `Run`: `{ "id", "clientId", "profileName", "computer", "computerConnected", "browser", "routine", "module", "phase",
 "detail", "refreshAllowed", "movedAt", "startsAt", "startedAt", "updatedAt", "endedAt" }`.
-- `routine` is `smy`, `dgs`, `olp` or `marinesamraj`.
+- `routine` is `smy`, `dgs` or `olp`. AutoPilot 1.23.7 and older may still send the retired `marinesamraj`
+  ([Retired routines](#retired-routines)).
 - `phase` is `waiting` ([Starts set for later](#starts-set-for-later)), `learning`, `waitingForTurn`, `assessment`,
   `needsYou`, `stalled`, `failed` or `finished`.
 - `refreshAllowed` is false while the run is in an assessment.
@@ -118,6 +119,14 @@ when one needs the person, and can ask the computer to refresh a stopped run's c
   computer had sent `DELETE` (`phase: "finished"`, its pending commands expire, phones get the `run` event); the
   computer's next `PUT` opens it again. This covers an app closed or a computer that lost its connection mid-run.
 - Runs are deleted 7 days after their last change, with their commands.
+
+## Retired routines
+
+Owner decision, 22 December 2026: MarineSamraj is not part of AMC any more. An older AutoPilot may still report a run
+with `routine: "marinesamraj"`. AMC accepts the body, stores nothing and answers `200 { "run" }` with a run that has
+`phase: "finished"` and an `endedAt`, so the app and its other runs carry on. No phone or website page lists such a run,
+and a `DELETE /live/runs/:clientId` for it answers `404`, as for any run AMC does not hold. Runs stored before the
+retirement stay in the database (the database still allows the value) and are no longer shown.
 
 ## Approvals and answer counts
 

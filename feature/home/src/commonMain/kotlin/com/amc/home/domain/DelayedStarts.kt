@@ -140,7 +140,6 @@ class DelayedStarts(
             is CourseAutomationRoutine -> "smy"
             is DgsELearningRoutine -> "dgs"
             is OceanTGRoutine -> "olp"
-            is MarineSamrajRoutine -> "marinesamraj"
             is ScrollClickRoutine, is ClickRoutine -> null
         }
 

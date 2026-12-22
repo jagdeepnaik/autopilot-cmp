@@ -16,7 +16,6 @@ object QuestionAnswerBankNames {
         "oceantg-ver-1.0.json" to "oceantg-v1",
         "olp-apk-multi-answer-reference-ver-1.0.json" to "olp-apk-multi-answer-reference-v1",
         "ces_qa.db" to "ces-qa-v1",
-        "marinesamraj-public-ver-1.0.json" to "marinesamraj-public-v1",
         "dgs-elearning-ver-1.0.json" to "dgs-elearning-v1",
         // Defaults saved in routines before the names had versions.
         "sagarmeinyog.json" to "sagarmeinyog-v1",
