@@ -1,6 +1,17 @@
 # 03 — SSH Tutorial: Theory, Commands, Keys and Configuration
 
-[All documentation](../00_INDEX.md) · [Common guides](00_INDEX.md) · [Project machine guides](../project/00_INDEX.md)
+**Type:** tutorial · **Layer:** common · **Checked:** 2026-12-22
+
+## Overview
+
+This tutorial teaches SSH from the beginning, without tying it to any one project. It explains how a connection works,
+how keys and the config file are used, and how to copy files and fix problems. Follow it in order, and note which
+commands run on the client and which on the server. The addresses and names in it are placeholders, so use your
+project's machine guide for the real values.
+
+## Technical
+
+[All documentation](../00_INDEX.md) · [Common guides](00_INDEX.md) · [Project machine guides](../autopilot/00_INDEX.md)
 
 This guide teaches SSH independently of any project. Commands marked **client** run on the
 computer you connect from; **server** commands run on the destination. Example addresses,
@@ -627,7 +638,7 @@ records for unrelated machines.
 | Interactive Windows PowerShell | `ssh -tt build-host powershell.exe -NoLogo -NoProfile` |
 | Local manual | `man ssh`, `man ssh_config`, `man scp` |
 
-For this project's real connections, use the [Legion guide](../project/21_BUILD_WINDOWS_ON_LEGION.md),
+For this project's real connections, use the [Legion guide](../autopilot/21_BUILD_WINDOWS_ON_LEGION.md),
 [Mac VM setup](10_SET_UP_MAC_LOCAL_BUILD_VMS.md),
 [home server setup](09_SET_UP_HOME_SERVER_AND_WINDOWS_VM.md) and
 [remote Legion route](11_SETUP_LEGION_VIA_HOME_SERVER_CLOUDFLARE.md).
@@ -832,7 +843,7 @@ Do not remove the only working key while installing a replacement. Keep required
 forwarding available for build VMs and other approved destinations.
 
 For a worked change with an owner-authorized sudo step, a dedicated key file, active-rule
-checks and a timed rollback, see the [project server hardening procedure](../project/42_HOME_SERVER_SSH_ACCESS.md).
+checks and a timed rollback, see the [project server hardening procedure](../autopilot/42_HOME_SERVER_SSH_ACCESS.md).
 Its helper is specific to the reviewed server and firewall layout; adapt and review it
 before using it elsewhere. Never treat a staged policy file as proof that a running daemon
 has loaded it: repeat fresh positive and negative connection tests.

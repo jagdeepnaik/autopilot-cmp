@@ -96,7 +96,7 @@ The hot keys and both pointer stops can be changed in Settings.
 | --- | --- | --- |
 | macOS (Apple Silicon) | Tested | Needs Accessibility permission, which the app asks for. |
 | Windows 11 (x64) | Tested on Legion | Install, launch and Smart App Control are checked there (`./dev run legion`). Apps running as administrator can't be clicked. |
-| Windows 10 (x64, 22H2) | Expected to work, not tested yet | A static audit found nothing Windows 11-only that it depends on; see [the Windows 10 notes](private/docs/project/30_HOW_AUTOPILOT_WORKS.md#windows-10). |
+| Windows 10 (x64, 22H2) | Expected to work, not tested yet | A static audit found nothing Windows 11-only that it depends on; see [the Windows 10 notes](private/docs/autopilot/30_HOW_AUTOPILOT_WORKS.md#windows-10). |
 | Linux | Not supported yet | The app opens but can't click. |
 | Android, iOS | Not supported yet | The app opens and says it's desktop-only. |
 
@@ -182,7 +182,7 @@ feature/shared     Contracts shared by more than one feature
 iosApp/            iOS entry point (Xcode project)
 ```
 
-Features depend only on core modules and `feature:shared`, never on each other. [How it works](private/docs/project/30_HOW_AUTOPILOT_WORKS.md) explains every step, including how the app talks to Chrome. Coding and architecture conventions are in [AGENTS.md](AGENTS.md).
+Features depend only on core modules and `feature:shared`, never on each other. [How it works](private/docs/autopilot/30_HOW_AUTOPILOT_WORKS.md) explains every step, including how the app talks to Chrome. Coding and architecture conventions are in [AGENTS.md](AGENTS.md).
 
 ## AutoPilot identity
 

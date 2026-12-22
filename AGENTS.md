@@ -1,9 +1,10 @@
 # Engineering Preferences — KMP/CMP Template First
 
-This file has two parts:
+This file has three parts:
 
 - **Part A — Core CMP instructions:** reusable coding preferences, project structure, and engineering guidelines applicable to all CMP projects using this template.
-- **Part B — AutoPilot-specific instructions:** project conventions and constraints that supplement Part A.
+- **Part B — Platform layers, checks and docs:** the layers, the version of the reusable platform, the checks and the documentation split.
+- **Part C — AutoPilot-specific instructions:** project conventions and constraints that supplement Parts A and B.
 
 **Project standard:** every CMP project follows [the CMP project standard and migration guide](private/docs/common/01_CMP_PROJECT_STANDARD_AND_MIGRATION.md): module layout, package layout, Gradle setup, the `private/` folder, and the step-by-step migration with a reusable prompt.
 
@@ -52,11 +53,11 @@ The app is split the way the current Android Studio Compose Multiplatform templa
   - Already-shipped wire, storage, and platform identifiers (for example mDNS service types, protocol tags, Keystore aliases, DataStore keys, and file names) keep their values for compatibility. Rename the code symbol that holds them, and change a value only through an approved migration.
 - Each concrete feature remains independent. Never import one concrete feature from another.
 - `feature:shared` is for compact, stable, non-sensitive feature models/contracts genuinely consumed by two or more features. Reusable persistence interfaces and implementations belong in `core:persistence`; `feature:shared` is not a dumping ground and must not contain screen-specific UI, repositories for one feature, credentials, or platform code.
-- Project structure (product-specific core modules are listed in Part B):
+- Project structure (AutoPilot's own modules are in `autopilot/`, see Part B):
 
 ```text
 shared/                     # shared app and composition root (KMP library, all targets)
-  com.amc.<app>/        # App.kt (all platforms); MainViewController.kt (iosMain)
+  com.amc.autopilot/    # App.kt (all platforms); MainViewController.kt (iosMain)
     di/                     # AppServices: app-scoped dependency wiring (composition root)
     data/                   # app-level implementations
     platform/               # each expect (Xxx.kt) with its actuals (Xxx.android/ios/jvm.kt); AndroidPlatform
@@ -75,8 +76,12 @@ core/ui/                    # com.amc.ui
   themes/                   # AppTheme, Palette*.kt, Typography, Shape, SystemBars
   util/                     # non-composable UI helpers (formatting, user-message text)
 core/network/               # connectivity/, discovery/, speed/, util/
-core/persistence/           # preferences/, room/ (dao/, entity/, per-domain stores)
+core/persistence/           # preferences/ (the reusable stores)
+autopilot/automation/       # com.amc.autopilot.automation: mouse, keyboard, front app
+autopilot/localbridge/      # com.amc.autopilot.localbridge: loopback link to the Chrome extension
+autopilot/database/         # com.amc.autopilot.database: Room (room/) and the routine Q&A files (qa/)
 core/notifications/         # system notifications
+core/transfer/              # socket transfer runtime (unused by AutoPilot, kept; C02)
 feature/shared/             # com.amc.shared.<capability>: cross-feature contracts
 feature/<name>/             # one concrete feature each (layout below)
 private/                    # docs/, scripts/, reports/, data folders, plans/, signing/, secrets/, misc/ (see "Private folder")
@@ -222,7 +227,7 @@ private/
 - **`misc/` is the default for anything temporary or unimportant:** backups, screenshots, captures, research notes, throwaway reports, scratch files, old copies and one-off helpers. Reports worth keeping go in `reports/`. It's git-ignored as a whole, so nothing in it reaches GitHub. Never make the build, the app or a tracked guide depend on a file in `misc/`; move the file to its proper folder first.
 - `docs/`: number the guides `NN_TOPIC.md` by how often they're used, keep `00_INDEX.md` current, and update every link when renumbering. Link to a section with GitHub-style heading links (`[text](#heading-text)`, or `file.md#heading-text` for another guide): lowercase, punctuation dropped, spaces as hyphens. Keep a long guide in one file with an "On this page" list. In Android Studio, Cmd+Click a link in the editor to follow it; the Markdown preview follows `#` links only when the IDE runs on JetBrains Runtime with JCEF (see `private/docs/common/02_GIT_GUIDE.md`).
 - `dev` at the project root is the single user-facing project command. `private/scripts/` is tracked because the build machines pull its internal implementations from Git; Gradle and Windows builds also invoke `private/scripts/windows/` PowerShell support files directly.
-- Split tracked guides into `private/docs/common/` (reusable conventions and tutorials) and `private/docs/project/` (app-specific commands, machines and features). Keep a `00_INDEX.md` in each group and the main index at `private/docs/00_INDEX.md`. Root `dev` follows the action-first command standard in the common CMP guide; document supported target differences in the project command reference.
+- Split tracked guides into `private/docs/common/` (reusable conventions and tutorials), `private/docs/foundation/` (platform layers) and `private/docs/autopilot/` (app-specific commands, machines and features). Keep a `00_INDEX.md` in each group and the main index at `private/docs/00_INDEX.md`. Root `dev` follows the action-first command standard in the common CMP guide; document supported target differences in the project command reference.
 - Guide numbering: reserve `01–19` for common guides and `20` onward for project guides; `00_INDEX.md` is the index exception. Classify reusable setup, installation, debugging and troubleshooting procedures as common; keep actual product behavior, machine workflows and test evidence in project. Identify project-specific worked examples explicitly in common guides. Renumber incoming links and command error references together whenever guides move.
 - Guide filenames use uppercase words separated by underscores: `NN_TOPIC_NAME.md`; keep the title number consistent. Classify by the guide's main purpose. Named-app extraction findings and QA import procedures belong in project even when their tools are reusable (for example AutoPilot's Seagull Assistant extraction guide). A generic tutorial belongs in common. Preserve useful content during moves; dated reports stay in `private/reports/`, temporary files in `private/misc/`.
 - For every documentation move or rename, update the main and group indexes, relative source links, heading links, README, AGENTS.md, script help/error references and other tracked references together. Verify local targets/anchors, scan for stale paths and numbering, and run a diff check. Check documented commands against their implementation; do not present historical evidence as current live validation. Follow the private-folder and documentation rules in section 6.1 of the common CMP migration guide.
@@ -246,7 +251,16 @@ private/
 - Keep the app name configurable.
 - Show changed-file ownership and test/build evidence in each delivery summary.
 
-# Part B — AutoPilot-specific instructions
+# Part B — Platform layers, checks and docs
+
+- **Layers** ([guide](private/docs/foundation/01_MODULE_LAYERS.md)): `shells -> shared -> feature:* -> autopilot:* -> foundation:* -> core:*`. `core/` never names the product; `autopilot/` holds the app's own reusable-by-no-one code (`automation`, `localbridge`, `database`); there is no `foundation/` yet ([C01](private/docs/decisions/C01_PLATFORM_LAYOUT_WITHOUT_FOUNDATION.md)). Pieces deliberately not moved yet are listed in [C03](private/docs/decisions/C03_APP_LAYER_AND_DEFERRED_PIECES.md).
+- **Build set-up** lives in `build-logic/` (`amc.kmp-base`, `amc.kmp-library`, `amc.feature`, `amc.android-app`, `amc.desktop-app`); a module's build file keeps only its namespace, framework name and own dependencies.
+- **Code packages** are `com.amc.*`; shipped identifiers keep their values ([C04](private/docs/decisions/C04_CODE_PACKAGES_AND_SHIPPED_IDENTIFIERS.md)).
+- **Platform version:** `core/VERSION`, `CHANGELOG_PLATFORM.md`, tag `platform-vX.Y.Z` ([guide](private/docs/foundation/02_PLATFORM_VERSION_AND_TAGS.md)). Change the platform only with a line in `CHANGELOG_PLATFORM.md`.
+- **Checks:** `./dev check` runs the layer check, the product-word check for `core/` (baseline only shrinks), the platform version, the docs standard, links, generated indexes and the docs word baseline. Proofs for structure-only work: `python3 private/scripts/test_counts.py`, `private/scripts/apk_badging.sh` and the Room `identityHash` values in `autopilot/database/schemas/`.
+- **Docs** are split by layer: `private/docs/common/`, `foundation/`, `autopilot/`, `decisions/` and the read-only `shared/`. Every page has `**Type:** … · **Layer:** … · **Checked:** <date>`, then `## Overview` and `## Technical`. Indexes are generated by `private/scripts/generate_doc_indexes.py`.
+
+# Part C — AutoPilot-specific instructions
 
 ## Project conventions
 
@@ -254,7 +268,7 @@ private/
   - **Routines** click for the user in any app: click, multi-point click, and scroll-and-click.
   - **Course routines** work through Sagar Mein Yog and DGS e-learning courses in Chrome, through the bundled Chrome extension.
 
-  macOS and Windows are the supported platforms, and a Linux DEB is built. Android and iOS build and run, but show "Desktop only for now". Priorities, in order: the user stays in control of every automation, privacy, correctness of saved progress and answers, reliability, maintainability, UX. [How AutoPilot works](private/docs/project/30_HOW_AUTOPILOT_WORKS.md) explains the design; update it when the design changes.
+  macOS and Windows are the supported platforms, and a Linux DEB is built. Android and iOS build and run, but show "Desktop only for now". Priorities, in order: the user stays in control of every automation, privacy, correctness of saved progress and answers, reliability, maintainability, UX. [How AutoPilot works](private/docs/autopilot/30_HOW_AUTOPILOT_WORKS.md) explains the design; update it when the design changes.
 - **No backend, analytics or telemetry; one opt-in outside connection.** The app and the extension talk to each other only over loopback, through `core:localbridge`: `127.0.0.1:47613`, accepting only the origin `chrome-extension://ebilomdffnbhihdfgkeienfcbceomkap`. These values are `BROWSER_LINK_PORT`, `BROWSER_EXTENSION_ORIGIN` and `BROWSER_EXTENSION_ID` in `shared` `platform/BrowserExtension.kt`, and the extension manifest's key fixes that ID. Never widen the extension's host permissions or the trusted origin.
   - The only outside connection is **AMC Q&A sync** (owner-approved 28 November 2026): the desktop app, after the user signs in to AMC in Settings, talks over HTTPS to the configured AMC URL only (`amcUrl` in `gradle/libs.versions.toml`, default `https://amc.naikio.in`). It downloads approved Q&A entries and uploads the answers the user confirmed. Nothing else leaves the computer: no course progress, routines, history, course-site accounts, page addresses or page text. The contract is [the Q&A sync API](private/docs/shared/01_QA_SYNC_API.md) (generated from the AMC hub; change it there first).
   - Sync is opt-in and offline-first: nothing happens on the network until sign-in, failures never pause a routine, and course automation still uses exact matches only. The refresh token lives only in platform secure storage (`SystemSecurePreferencesStore`: macOS Keychain, Windows DPAPI, Linux Secret Service), the access token only in memory; the password is never stored; none of them is logged. Never add another outside connection, and never send more than the contract allows.
@@ -262,8 +276,8 @@ private/
   - The same connection carries **live assessments** (owner-approved 2 December 2026; contract: [live assessments](private/docs/shared/09_LIVE_ASSESSMENT_API.md)), only while an SMY run with "Answer and monitor remotely" on is at an assessment: the person's profile name, the module, and each assessment question with its options and the chosen answer, to the phones of the same AMC account, kept 7 days. Nothing else of the page is sent. An answer from a phone is used only for that very question, with one of its options, while nobody chose one in Chrome; AutoPilot never guesses. Never add a push service or another connection for it without the owner's approval.
   - The same connection carries **accounts and machines** (contract: [accounts and machines](private/docs/shared/03_ACCOUNTS_AND_MACHINES_API.md)). Sign-in also sends `machineId`, the SHA-256 of `"autopilot-machine-v1:"` plus the computer's own identifier (macOS IOPlatformUUID, Windows MachineGuid, Linux `/etc/machine-id`, Android ANDROID_ID), and `platform`; only the hash leaves the computer, and neither is ever logged or shown. **Open AMC** fetches a one-time browser link and opens it only in the default browser, only on the AMC site itself; it is never logged, shown or kept. Temporary passwords (a must-change sign-in, or the admin's create and reset) are never stored or logged; a temporary password the admin creates is shown once. The admin pages (Accounts, Machines) appear only for the `admin` role, live in `feature:settings` and reach AMC only through the `AmcAdmin` contract in `feature:shared`; admin writes are never retried automatically.
 - **Modules in use:**
-  - `core:automation` is the only code that touches the mouse, keyboard state, the front app and the Accessibility permission.
-  - `core:localbridge`, `core:common`, `core:logger`, `core:persistence` and `core:ui` are also used.
+  - `autopilot:automation` is the only code that touches the mouse, keyboard state, the front app and the Accessibility permission.
+  - `autopilot:localbridge`, `autopilot:database`, `core:common`, `core:logger`, `core:persistence` and `core:ui` are also used.
   - `feature:home` holds the Routines page, the routine editor, the runners and course automation. `feature:activity` holds history and the live log, `feature:settings` holds settings, and `feature:shared` holds the cross-feature contracts.
 
   `core:network`, `core:notifications` and `core:transfer` are inherited template modules that AutoPilot doesn't use; don't wire them into features. The shared core modules are reused across projects: change them only with explicit approval, and keep them product-neutral.
@@ -328,6 +342,6 @@ private/
 
 ## Project documentation
 
-- Keep plans, proposals, roadmaps, phase tracking, and implementation status in `private/plans/`; follow Part A's "Private folder" layout for the rest of `private/`. Part B contains durable project instructions and links, not the plans themselves.
+- Keep plans, proposals, roadmaps, phase tracking, and implementation status in `private/plans/`; follow Part A's "Private folder" layout for the rest of `private/`. Part C contains durable project instructions and links, not the plans themselves.
 - [The documentation index](private/docs/00_INDEX.md) is the entry point to every guide in `private/docs/`. Keep it current whenever a guide is added, renamed or renumbered.
 - `private/zynk-cmp-main/` is a read-only reference copy of the Zynk template project, and `private/Test/` of the current Android Studio CMP template (both git-ignored). Use them to match patterns; never edit them or depend on them from the build.

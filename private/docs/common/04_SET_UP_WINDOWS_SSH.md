@@ -1,6 +1,16 @@
 # 04 — Set Up Windows SSH
 
-Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../project/00_INDEX.md).
+**Type:** how-to · **Layer:** common · **Checked:** 2026-12-22
+
+## Overview
+
+This guide shows how to prepare and use SSH access to the Windows Legion laptop from the Mac. It is a reusable procedure
+with worked AutoPilot examples, so adapt the names and paths for another project. It also explains which machine each
+SSH shortcut reaches, so you choose the right one.
+
+## Technical
+
+Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../autopilot/00_INDEX.md).
 
 [All guides](../00_INDEX.md) · [Password-free login](05_SET_UP_PASSWORD_FREE_SSH.md) · [SSH basics](03_UNDERSTAND_SSH_AND_KEYS.md)
 

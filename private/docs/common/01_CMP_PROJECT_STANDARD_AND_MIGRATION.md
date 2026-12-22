@@ -1,6 +1,17 @@
 # 01 — CMP Project Standard and Migration Guide
 
-[All guides](../00_INDEX.md) · [Git guide](02_GIT_GUIDE.md) · [One-command builds](../project/20_ONE_COMMAND_BUILDS.md)
+**Type:** how-to · **Layer:** common · **Checked:** 2026-12-22
+
+## Overview
+
+This guide sets out the standard layout for every Compose Multiplatform project and how to move an older project to it.
+It exists so that all projects share the same modules, folders and run configurations. AutoPilot is the reference
+example, so you can compare your project with it. Copy the guide into the project you are moving, then follow the steps
+and give the migration prompt to your coding agent.
+
+## Technical
+
+[All guides](../00_INDEX.md) · [Git guide](02_GIT_GUIDE.md) · [One-command builds](../autopilot/20_ONE_COMMAND_BUILDS.md)
 
 This is the standard layout for every Compose Multiplatform (CMP) project, and the procedure for moving an older project to it. It follows the structure that Android Studio's current CMP template generates (`shared` + `androidApp` + `desktopApp` + `iosApp`). It extends that structure with this template's `core:*` and `feature:*` modules, its phone and desktop UI layout, a small fixed set of run configurations, and the `private/` folder.
 
@@ -56,7 +67,7 @@ AutoPilot is the reference implementation. It was migrated on 13 November 2026, 
 shared/
   build.gradle.kts
   src/
-    commonMain/kotlin/com/jagdeep/<app>/
+    commonMain/kotlin/com/amc/<app>/
       App.kt                              # root composable for every platform
       di/AppServices.kt                   # app-scoped services, created once
       data/                               # app-level implementations (for example MemoryLiveLog)
@@ -64,13 +75,13 @@ shared/
       presentation/navigation/            # AppNavHost, NavigationState (remember + saved state), AppTransitions
       presentation/shell/                 # DesktopShell, its model, sidebar pieces (common code, desktop use)
     commonMain/composeResources/          # drawables, strings (generated Res)
-    androidMain/kotlin/com/jagdeep/<app>/
+    androidMain/kotlin/com/amc/<app>/
       platform/AndroidPlatform.kt         # holds the application Context; init(context)
       platform/Xxx.android.kt             # actuals
-    iosMain/kotlin/com/jagdeep/<app>/
+    iosMain/kotlin/com/amc/<app>/
       MainViewController.kt               # fun MainViewController() = ComposeUIViewController { App() }
       platform/Xxx.ios.kt
-    jvmMain/kotlin/com/jagdeep/<app>/
+    jvmMain/kotlin/com/amc/<app>/
       desktop/DesktopApp.kt               # fun runDesktopApp(): the window, title bar and shell
       desktop/…                           # title bar, toolbar, window controls, window preferences
       platform/Xxx.jvm.kt, DesktopDataPaths.kt
@@ -79,12 +90,12 @@ shared/
 androidApp/
   build.gradle.kts
   src/main/AndroidManifest.xml
-  src/main/kotlin/com/jagdeep/<app>/MainActivity.kt      # enableEdgeToEdge(); setContent { App() }
-  src/main/kotlin/com/jagdeep/<app>/MainApplication.kt   # AndroidPlatform.init(applicationContext)
+  src/main/kotlin/com/amc/<app>/MainActivity.kt      # enableEdgeToEdge(); setContent { App() }
+  src/main/kotlin/com/amc/<app>/MainApplication.kt   # AndroidPlatform.init(applicationContext)
   src/main/res/                                          # launcher icons, themes
 desktopApp/
   build.gradle.kts
-  src/main/kotlin/com/jagdeep/<app>/main.kt              # fun main() = runDesktopApp()
+  src/main/kotlin/com/amc/<app>/main.kt              # fun main() = runDesktopApp()
   app-icons/                                             # .icns, Linux PNG (the .ico may live in shared resources)
 iosApp/
   iosApp.xcodeproj/                                      # build phase runs :shared:embedAndSignAppleFrameworkForXcode
@@ -93,10 +104,10 @@ iosApp/
   Configuration/Config.xcconfig
 core/<name>/
   build.gradle.kts
-  src/commonMain/kotlin/com/jagdeep/<name>/…, src/<platform>Main/…, src/commonTest/…
+  src/commonMain/kotlin/com/amc/<name>/…, src/<platform>Main/…, src/commonTest/…
 feature/<name>/
   build.gradle.kts
-  src/commonMain/kotlin/com/jagdeep/<name>/{data,domain,ui/screens,ui/components,ui/navigation,ui/util}
+  src/commonMain/kotlin/com/amc/<name>/{data,domain,ui/screens,ui/components,ui/navigation,ui/util}
   src/commonTest/, src/jvmTest/ (+ jvmMain/ only when the feature has desktop-only code)
 ```
 
@@ -536,7 +547,7 @@ Every project has an executable `dev` at its root: `./dev <action> <target> [opt
 | `git <action>` | Repository operations: status, check, fetch, pull, diff, history, branches, push-all |
 | `version patch\|minor\|major` | Change the release version, commit, tag `v<version>` and push |
 
-Target names (for example `mac`, `legion`, `all`) are project configuration; document them in the project command guide. `--remote` switches the network route only when asked, and `--no-tests` must be reported in results. AutoPilot's command reference: [20 · One-command builds](../project/20_ONE_COMMAND_BUILDS.md).
+Target names (for example `mac`, `legion`, `all`) are project configuration; document them in the project command guide. `--remote` switches the network route only when asked, and `--no-tests` must be reported in results. AutoPilot's command reference: [20 · One-command builds](../autopilot/20_ONE_COMMAND_BUILDS.md).
 
 ## 7. Run configurations
 

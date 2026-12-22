@@ -1,6 +1,16 @@
 # 05 — Set Up Password-Free SSH with a Protected Key
 
-Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../project/00_INDEX.md).
+**Type:** how-to · **Layer:** common · **Checked:** 2026-12-22
+
+## Overview
+
+This guide shows how to set up password-free SSH to the Windows machine with a protected key. It is a reusable procedure
+with worked AutoPilot examples, so adapt the names and paths for another project. It starts with the first password
+sign-in and the shared connection, then moves to key-based access.
+
+## Technical
+
+Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../autopilot/00_INDEX.md).
 
 [All guides](../00_INDEX.md) · [SSH setup](04_SET_UP_WINDOWS_SSH.md) · [Key explanations](03_UNDERSTAND_SSH_AND_KEYS.md)
 

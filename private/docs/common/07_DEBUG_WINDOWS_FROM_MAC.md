@@ -1,8 +1,18 @@
 # 07 — Debug a Windows JVM Application from the Mac
 
-Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../project/00_INDEX.md).
+**Type:** how-to · **Layer:** common · **Checked:** 2026-12-22
 
-[All guides](../00_INDEX.md) · [One-time launcher setup](../project/35_SET_UP_WINDOWS_DEBUG_LAUNCHER.md)
+## Overview
+
+This guide shows how to debug a Windows Java application from the Mac. It is a reusable procedure with worked AutoPilot
+examples, so adapt the names and paths for another project. You start the app so that it waits for the debugger, open a
+tunnel from the Mac and then attach. Only the chosen app is debugged, and other Java programs are left running.
+
+## Technical
+
+Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../autopilot/00_INDEX.md).
+
+[All guides](../00_INDEX.md) · [One-time launcher setup](../autopilot/35_SET_UP_WINDOWS_DEBUG_LAUNCHER.md)
 
 ## PART F — REMOTE DEBUGGING — selected app only
 
@@ -16,7 +26,7 @@ Sign into the Legion desktop. In **Windows SSH PowerShell**:
 Start-ScheduledTask -TaskName 'AutoPilot-Debug'
 ```
 
-This uses the configured interactive launcher on the signed-in desktop. If the task is missing, follow [initial debug launcher setup](../project/35_SET_UP_WINDOWS_DEBUG_LAUNCHER.md#14-how-the-debug-launcher-was-created). If AutoPilot is already running or port 5005 is occupied, close the intended previous debug session first; do not launch duplicates.
+This uses the configured interactive launcher on the signed-in desktop. If the task is missing, follow [initial debug launcher setup](../autopilot/35_SET_UP_WINDOWS_DEBUG_LAUNCHER.md#14-how-the-debug-launcher-was-created). If AutoPilot is already running or port 5005 is occupied, close the intended previous debug session first; do not launch duplicates.
 
 ### F2. Open the debugger tunnel
 

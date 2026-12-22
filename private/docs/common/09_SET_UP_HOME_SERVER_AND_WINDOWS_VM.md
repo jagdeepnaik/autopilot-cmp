@@ -1,10 +1,20 @@
 # 09 — Set Up the Home Server and Windows Build VM
 
-Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../project/00_INDEX.md).
+**Type:** how-to · **Layer:** common · **Checked:** 2026-12-22
+
+## Overview
+
+This guide shows how to set up the home server and the Windows build machine on it. It splits the one-time preparation
+from the later work of building and downloading an installer. Preparation is already complete, so use it only for a new
+server, machine or app checkout. It is a reusable procedure with worked AutoPilot examples.
+
+## Technical
+
+Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../autopilot/00_INDEX.md).
 
 [All guides](../00_INDEX.md)
 
-**One-time preparation only. Already configured? Use [VM controls](../project/28_START_STOP_WINDOWS_BUILD_VM.md), [Windows VM build](../project/29_BUILD_WINDOWS_IN_SERVER_VM.md), or [Linux build](../project/26_BUILD_LINUX_ON_SERVER.md).**
+**One-time preparation only. Already configured? Use [VM controls](../autopilot/28_START_STOP_WINDOWS_BUILD_VM.md), [Windows VM build](../autopilot/29_BUILD_WINDOWS_IN_SERVER_VM.md), or [Linux build](../autopilot/26_BUILD_LINUX_ON_SERVER.md).**
 
 # Debian + Windows 11 Home/Pro: build-server installation
 
@@ -19,7 +29,7 @@ Prepared for Jagdeep, 10 November 2026. This document separates one-time server 
 
 **YOUR CURRENT POSITION: preparation is complete.** Both Windows and Linux start Gradle with JDK 21. Do not repeat the ISO download, disk creation, Windows installation, account/key setup, or clone commands.
 
-**To build now, open [PART B — Build commands](../project/38_BUILD_TASKS_QUICK_LINKS.md).** For Windows, start at **1.2** if the VM is already running, or **1.1** if it is off. For Linux, start at **2.1**.
+**To build now, open [PART B — Build commands](../autopilot/38_BUILD_TASKS_QUICK_LINKS.md).** For Windows, start at **1.2** if the VM is already running, or **1.1** if it is off. For Linux, start at **2.1**.
 
 **Current build results:** Linux tests and DEB packaging completed. The Windows MSI build was stopped at your request; no successful MSI result is claimed. No further builds or monitoring will run unless requested.
 
@@ -907,14 +917,14 @@ No Android Studio, Chrome, Chrome extension or desktop automation permissions ar
 
 ```powershell
 New-Item -ItemType Directory -Force C:\Build | Out-Null
-git clone --branch main https://github.com/jagdeepnaik/autopilot-cmp.git C:\Build\autopilot-cmp
+git clone --branch main https://github.com/amcnaik/autopilot-cmp.git C:\Build\autopilot-cmp
 if ($LASTEXITCODE -ne 0) { throw 'Clone failed. Do not overwrite an existing checkout.' }
 Set-Location C:\Build\autopilot-cmp
 .\gradlew.bat --version
 if ($LASTEXITCODE -ne 0) { throw 'Gradle startup failed.' }
 ```
 
-**Windows preparation stops here.** A successful `--version` check confirms the tools start; it does not create an installer. Do not repeat this checkout setup for each build. The actual MSI build command is in [Part B, section 1.6](../project/29_BUILD_WINDOWS_IN_SERVER_VM.md#16-build-the-msi).
+**Windows preparation stops here.** A successful `--version` check confirms the tools start; it does not create an installer. Do not repeat this checkout setup for each build. The actual MSI build command is in [Part B, section 1.6](../autopilot/29_BUILD_WINDOWS_IN_SERVER_VM.md#16-build-the-msi).
 
 ## 13. Prepare the Linux build checkout
 
@@ -924,7 +934,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Gradle startup failed.' }
 **Debian SSH session:**
 
 ```bash
-git clone --branch main https://github.com/jagdeepnaik/autopilot-cmp.git /srv/build/autopilot-cmp
+git clone --branch main https://github.com/amcnaik/autopilot-cmp.git /srv/build/autopilot-cmp
 cd /srv/build/autopilot-cmp
 chmod +x gradlew
 java -version
@@ -941,7 +951,7 @@ You now have the VM, SSH connections, JDK/Git/Gradle, and separate Windows/Linux
 
 # PART B — REPEATABLE BUILD AND DOWNLOAD
 
-Use the separate **[Build commands guide](../project/38_BUILD_TASKS_QUICK_LINKS.md)** from this point onward:
+Use the separate **[Build commands guide](../autopilot/38_BUILD_TASKS_QUICK_LINKS.md)** from this point onward:
 
 1. **Windows MSI:** section 1.1 to start the VM if off, otherwise section 1.2 to connect. The build itself is section 1.6.
 2. **Linux DEB:** start at section 2.1. The build itself is section 2.5.
@@ -1003,7 +1013,7 @@ An MSI cannot be installed on the Mac. Transfer it to the Windows laptop for ins
 
 ## 15. Start, monitor and shut down
 
-**For the clearer step-by-step SSH instructions, use [Part B, section 1.1](../project/28_START_STOP_WINDOWS_BUILD_VM.md#11-windows-vm-connect-check-start-monitor-and-stop): connect to Debian, check/start the VM, monitor resources, shut down Windows through SSH, or disconnect without stopping it. Each action identifies the correct Terminal window. The commands below are supplementary reference.**
+**For the clearer step-by-step SSH instructions, use [Part B, section 1.1](../autopilot/28_START_STOP_WINDOWS_BUILD_VM.md#11-windows-vm-connect-check-start-monitor-and-stop): connect to Debian, check/start the VM, monitor resources, shut down Windows through SSH, or disconnect without stopping it. Each action identifies the correct Terminal window. The commands below are supplementary reference.**
 
 
 Start the VM when required, **Debian**:

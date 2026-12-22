@@ -1,0 +1,18 @@
+# Decision records
+
+**Type:** reference · **Layer:** autopilot · **Checked:** 2026-12-22
+
+## Overview
+
+These records say why AutoPilot's big choices were made. They are never rewritten: a new record replaces an old one.
+
+## Technical
+
+<!-- docs-index:begin -->
+| ID | Decision | Layer | Status | Date |
+|---|---|---|---|---|
+| [C01](C01_PLATFORM_LAYOUT_WITHOUT_FOUNDATION.md) | AutoPilot uses the platform layers without a foundation layer | autopilot | accepted | 2026-12-22 |
+| [C02](C02_INHERITED_CORE_MODULES_STAY.md) | The unused template modules stay in core | foundation | accepted | 2026-12-22 |
+| [C03](C03_APP_LAYER_AND_DEFERRED_PIECES.md) | The app layer, and what is not moved yet | foundation | accepted | 2026-12-22 |
+| [C04](C04_CODE_PACKAGES_AND_SHIPPED_IDENTIFIERS.md) | Code packages are com.amc; shipped identifiers keep their values | autopilot | accepted | 2026-12-22 |
+<!-- docs-index:end -->

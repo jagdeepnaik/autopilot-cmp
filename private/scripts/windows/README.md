@@ -10,7 +10,7 @@ AutoPilot's Windows MSI must be built on Windows. GitHub Actions can produce it 
    ```powershell
    New-Item -ItemType Directory -Force "$env:USERPROFILE\Projects" | Out-Null
    Set-Location "$env:USERPROFILE\Projects"
-   git clone https://github.com/jagdeepnaik/autopilot-cmp.git
+   git clone https://github.com/amcnaik/autopilot-cmp.git
    Set-Location autopilot-cmp
    powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\private\scripts\windows\Build-Distribution.ps1
    ```
@@ -28,7 +28,7 @@ Use the single action-first command from the project root:
 ./dev debug legion
 ```
 
-The commands for the Mac and the home server, and how they work, are in `private/docs/project/20_ONE_COMMAND_BUILDS.md`.
+The commands for the Mac and the home server, and how they work, are in `private/docs/autopilot/20_ONE_COMMAND_BUILDS.md`.
 
 ## Install or update remotely from the Mac
 

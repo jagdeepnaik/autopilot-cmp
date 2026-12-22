@@ -1,6 +1,16 @@
 # 02 — Git: How It Works and How to Use It
 
-[All guides](../00_INDEX.md) · [One-command builds](../project/20_ONE_COMMAND_BUILDS.md) · [Build on Legion](../project/21_BUILD_WINDOWS_ON_LEGION.md)
+**Type:** how-to · **Layer:** common · **Checked:** 2026-12-22
+
+## Overview
+
+This guide explains how Git works and how this project uses it. It covers the ideas behind Git, the commands you are
+likely to need and recipes for common situations. Start with the one-line commit and push shortcut, then look up other
+tasks as they come up.
+
+## Technical
+
+[All guides](../00_INDEX.md) · [One-command builds](../autopilot/20_ONE_COMMAND_BUILDS.md) · [Build on Legion](../autopilot/21_BUILD_WINDOWS_ON_LEGION.md)
 
 A complete guide to Git as this project uses it: the ideas behind it, every command you're likely to need, what each one actually does, and recipes for the situations that come up. Commands are for the Mac Terminal unless a section says otherwise. They work the same in Windows PowerShell and on Linux.
 
@@ -96,7 +106,7 @@ A file can therefore be in three states at once: changed in the working tree but
 
 ### 1.4 Remotes and tracking branches
 
-- A **remote** is another copy of the repository that yours knows about. Here there's one, called **`origin`**: `https://github.com/jagdeepnaik/autopilot-cmp.git`.
+- A **remote** is another copy of the repository that yours knows about. Here there's one, called **`origin`**: `https://github.com/amcnaik/autopilot-cmp.git`.
 - **`origin/main`** is your machine's *record* of where `main` was on GitHub the last time you talked to it. It only updates on `fetch`, `pull` or `push`.
 - Your `main` **tracks** `origin/main`, so Git can tell you how far apart they are: *ahead 2* means you have 2 commits GitHub doesn't; *behind 3* means GitHub has 3 you don't.
 
@@ -118,9 +128,9 @@ Nothing travels between the Mac and Legion directly. That's why the build machin
 | --- | --- |
 | One branch, `main`, pushed to `origin` on GitHub | Simple; every machine builds the same line of history |
 | Build machines (Legion, server, VM) only `git pull --ff-only` | They never create their own commits, so a pull is always a clean fast-forward |
-| Commit and push on the Mac before any remote build | Builds come from Git only. `dev` refuses uncommitted Mac work, and pushes unpushed commits ([01](../project/20_ONE_COMMAND_BUILDS.md#1-git-is-the-only-way-code-reaches-a-build-machine)) |
+| Commit and push on the Mac before any remote build | Builds come from Git only. `dev` refuses uncommitted Mac work, and pushes unpushed commits ([01](../autopilot/20_ONE_COMMAND_BUILDS.md#1-git-is-the-only-way-code-reaches-a-build-machine)) |
 | Never overwrite uncommitted work on a build machine | If one has local changes, compare them with GitHub, stash as a backup, then pull ([recipe](#147-a-build-machine-has-local-changes)) |
-| The app version is `<major>.<minor>.<commit count>` | `git rev-list --count HEAD` gives the third part, so every commit raises the version ([01](../project/20_ONE_COMMAND_BUILDS.md#2-semantic-version-build-number-and-commit)). Clones must have full history (not shallow) for this |
+| The app version is `<major>.<minor>.<commit count>` | `git rev-list --count HEAD` gives the third part, so every commit raises the version ([01](../autopilot/20_ONE_COMMAND_BUILDS.md#2-semantic-version-build-number-and-commit)). Clones must have full history (not shallow) for this |
 | `private/misc/`, `private/plans/`, `private/signing/` are git-ignored | Temporary files, working plans and secrets never reach GitHub (see AGENTS.md, "Private folder") |
 
 Checkouts: Mac `/Users/jagdeep/Projects/AndroidStudio/AutoPilot` · Legion `C:\Users\jagdeep\Projects\AutoPilot` · Server `/srv/build/autopilot-cmp` · VM `C:\Build\autopilot-cmp`.
@@ -165,8 +175,8 @@ macOS and Linux end lines with LF; Windows traditionally uses CRLF. On Windows, 
 ### 3.5 Getting a copy
 
 ```sh
-git clone https://github.com/jagdeepnaik/autopilot-cmp.git              # full history (needed for the version number)
-git clone https://github.com/jagdeepnaik/autopilot-cmp.git my-folder    # into a named folder
+git clone https://github.com/amcnaik/autopilot-cmp.git              # full history (needed for the version number)
+git clone https://github.com/amcnaik/autopilot-cmp.git my-folder    # into a named folder
 ```
 
 `clone` downloads every commit, sets up `origin`, and checks out `main`. Avoid `--depth 1` (a *shallow* clone) here, because it would make the commit count, and therefore the version, wrong. Check with `git rev-parse --is-shallow-repository` (should print `false`).
@@ -538,7 +548,7 @@ git commit -m "What changed and why"
 git push origin main
 ```
 
-`dev` then pulls it on the build machines ([01](../project/20_ONE_COMMAND_BUILDS.md)).
+`dev` then pulls it on the build machines ([01](../autopilot/20_ONE_COMMAND_BUILDS.md)).
 
 ### 14.2 See what's waiting to be pushed, or pulled
 

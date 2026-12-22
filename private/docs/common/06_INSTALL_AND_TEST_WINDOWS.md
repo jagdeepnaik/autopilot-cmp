@@ -1,14 +1,24 @@
 # 06 — Install and Test a Windows Desktop Application
 
-Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../project/00_INDEX.md).
+**Type:** how-to · **Layer:** common · **Checked:** 2026-12-22
 
-[All guides](../00_INDEX.md) · [Build installer](../project/21_BUILD_WINDOWS_ON_LEGION.md) · [Fix installer errors](08_FIX_WINDOWS_INSTALLER.md)
+## Overview
+
+This guide shows how to install and test a Windows desktop application on the Legion laptop. It is a reusable procedure
+with worked AutoPilot examples, so adapt the names and paths for another project. It explains how to install on the
+desktop or over SSH, and why the app must be opened from its shortcut.
+
+## Technical
+
+Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../autopilot/00_INDEX.md).
+
+[All guides](../00_INDEX.md) · [Build installer](../autopilot/21_BUILD_WINDOWS_ON_LEGION.md) · [Fix installer errors](08_FIX_WINDOWS_INSTALLER.md)
 
 ## PART E — INSTALL AND TEST — Legion desktop
 
 Use the physical Legion desktop for installer dialogs and GUI testing. SSH alone does not show the Windows screen. To install or update without touching the laptop, use [PART S — install over SSH](#part-s--install-or-update-over-ssh--from-the-mac) below, then check the window on the desktop.
 
-The current AutoPilot build removes the blocked unsigned Java MSI helper through `private/scripts/windows/Remove-UnsignedMsiHelper.ps1`, and its shortcuts start the app through the bundled, Microsoft-signed `javaw.exe` because Smart App Control blocks the generated `AutoPilot.exe`. Always open AutoPilot from its Start menu or desktop shortcut. The recorded installation result and remaining validation are in [Windows installer diagnosis](../project/31_WINDOWS_INSTALLER_DIAGNOSIS.md). Keep Smart App Control enabled. Successful installation on Legion does not establish trust on every recipient's PC; trusted signing remains a separate distribution step.
+The current AutoPilot build removes the blocked unsigned Java MSI helper through `private/scripts/windows/Remove-UnsignedMsiHelper.ps1`, and its shortcuts start the app through the bundled, Microsoft-signed `javaw.exe` because Smart App Control blocks the generated `AutoPilot.exe`. Always open AutoPilot from its Start menu or desktop shortcut. The recorded installation result and remaining validation are in [Windows installer diagnosis](../autopilot/31_WINDOWS_INSTALLER_DIAGNOSIS.md). Keep Smart App Control enabled. Successful installation on Legion does not establish trust on every recipient's PC; trusted signing remains a separate distribution step.
 
 ### E1. Close AutoPilot normally
 

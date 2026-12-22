@@ -1,6 +1,17 @@
 # 11 — Set up Legion access through the home server and Cloudflare
 
-Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../project/00_INDEX.md).
+**Type:** how-to · **Layer:** common · **Checked:** 2026-12-22
+
+## Overview
+
+This guide shows how to reach the Legion laptop through the home server and Cloudflare when the Mac cannot connect
+directly. The connection goes to the home server first, which then connects to Legion on the home network. It works only
+when the home server is online and Cloudflare access is signed in. It is a reusable procedure with worked AutoPilot
+examples.
+
+## Technical
+
+Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../autopilot/00_INDEX.md).
 
 Use this route when the Mac cannot reach Legion directly. SSH first reaches the home server
 through Cloudflare, then the home server connects to Legion at `192.168.1.22` on the home LAN.

@@ -5,6 +5,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Documentation split by layer (no change to the app):** `private/docs/` now has `common/`, `foundation/`, `autopilot/`
+  (was `project/`) and `decisions/`; every guide has a type line with its layer, an Overview and a Technical section;
+  indexes are generated and `./dev check` checks the standard, links, indexes and a shrink-only word baseline.
+  `AGENTS.md` has Parts A, B (platform layers) and C (AutoPilot).
 - **Platform layout (no change to the app):** `platform.settings.gradle.kts` lists the reusable modules, `core/VERSION`
   and `CHANGELOG_PLATFORM.md` give the platform its own version (1.0.0), the module-layer check now covers core,
   `autopilot/*` and features, and `./dev check` runs it with the product-word check for `core/`.

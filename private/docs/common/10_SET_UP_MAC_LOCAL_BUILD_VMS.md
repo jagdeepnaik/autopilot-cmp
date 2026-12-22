@@ -1,8 +1,18 @@
 # 10 — Set Up Windows and Linux Build VMs on the Mac
 
-Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../project/00_INDEX.md).
+**Type:** how-to · **Layer:** common · **Checked:** 2026-12-22
 
-[All guides](../00_INDEX.md) · [One-command builds](../project/20_ONE_COMMAND_BUILDS.md#quick-reference) · [SSH setup](04_SET_UP_WINDOWS_SSH.md) · [Git guide](02_GIT_GUIDE.md)
+## Overview
+
+This guide shows how to prepare the Mac to build the app locally and in Windows and Linux virtual machines. It lists the
+components each machine needs and why. The build code stays in the project's script, and the virtual machines are
+reached over SSH. It is a reusable procedure with worked AutoPilot examples.
+
+## Technical
+
+Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../autopilot/00_INDEX.md).
+
+[All guides](../00_INDEX.md) · [One-command builds](../autopilot/20_ONE_COMMAND_BUILDS.md#quick-reference) · [SSH setup](04_SET_UP_WINDOWS_SSH.md) · [Git guide](02_GIT_GUIDE.md)
 
 This guide prepares the Mac to build AutoPilot locally on macOS, Windows 11 in a VM, and Linux in a VM. The build code remains in `./dev`; the local VM targets use SSH.
 
@@ -167,7 +177,7 @@ Use a dedicated clean checkout in each VM. The paths below are examples.
 ```powershell
 New-Item -ItemType Directory -Force C:\Users\Jagdeep\Projects | Out-Null
 Set-Location C:\Users\Jagdeep\Projects
-git clone https://github.com/jagdeepnaik/autopilot-cmp.git AutoPilot
+git clone https://github.com/amcnaik/autopilot-cmp.git AutoPilot
 Set-Location C:\Users\Jagdeep\Projects\AutoPilot
 git status --short
 ```
@@ -177,7 +187,7 @@ git status --short
 ```sh
 mkdir -p "$HOME/Projects"
 cd "$HOME/Projects"
-git clone https://github.com/jagdeepnaik/autopilot-cmp.git AutoPilot
+git clone https://github.com/amcnaik/autopilot-cmp.git AutoPilot
 cd AutoPilot
 git status --short
 ```

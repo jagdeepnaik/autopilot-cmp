@@ -1,8 +1,18 @@
 # 08 — Fix and Verify the AutoPilot Windows Installer
 
-Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../project/00_INDEX.md).
+**Type:** how-to · **Layer:** common · **Checked:** 2026-12-22
 
-[All guides](../00_INDEX.md) · [Normal installation](06_INSTALL_AND_TEST_WINDOWS.md) · [Diagnosis evidence](../project/31_WINDOWS_INSTALLER_DIAGNOSIS.md)
+## Overview
+
+This guide shows how to build, check and reinstall the AutoPilot Windows installer so that it works with Smart App
+Control. Use it when an install fails with Error 1723 or the app is blocked as unsafe. It explains what went wrong and
+how it is fixed, and repeats every command you need. It is a reusable procedure with worked AutoPilot examples.
+
+## Technical
+
+Reusable procedure with worked AutoPilot examples. App names, SSH aliases, paths, script hooks and recorded results below are specific examples; adapt them to the destination project. Current AutoPilot commands and machine details are maintained in the [project guides](../autopilot/00_INDEX.md).
+
+[All guides](../00_INDEX.md) · [Normal installation](06_INSTALL_AND_TEST_WINDOWS.md) · [Diagnosis evidence](../autopilot/31_WINDOWS_INSTALLER_DIAGNOSIS.md)
 
 ## PART H — MSI UNDER SMART APP CONTROL — build, check, reinstall
 
@@ -48,7 +58,7 @@ Expected: `Valid`, then `C:\Program Files\AutoPilot\runtime\bin\javaw.exe`.
 | Check | `Install-Msi.ps1` lists any unsigned files left in the runtime. Its launch check starts the shortcut through a temporary interactive Windows task (important when the installer is run over SSH), then requires the Java VM to be loaded in the process because `javaw.exe` stays open while it shows a load error. |
 | Still unsigned | `app\skiko-windows-x64.dll` (Compose's graphics library) and JNA's helper DLL, which it extracts at run time. Smart App Control allows them today, since many apps ship them unchanged. Only trusted code signing removes that remaining risk. |
 
-Full evidence: [Windows installer diagnosis](../project/31_WINDOWS_INSTALLER_DIAGNOSIS.md).
+Full evidence: [Windows installer diagnosis](../autopilot/31_WINDOWS_INSTALLER_DIAGNOSIS.md).
 
 ### H1. Push the code from the Mac
 
