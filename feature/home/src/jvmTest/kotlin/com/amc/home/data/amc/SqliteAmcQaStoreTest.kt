@@ -7,7 +7,7 @@ import com.amc.home.domain.ReviewedAnswer
 import com.amc.home.domain.amc.AmcAnswer
 import com.amc.home.domain.amc.AmcEntry
 import com.amc.home.domain.amc.AmcOption
-import com.amc.persistence.qa.QuestionAnswerText
+import com.amc.autopilot.database.qa.QuestionAnswerText
 import com.amc.shared.answers.DEFAULT_ANSWER_BANK
 import java.io.File
 import kotlin.io.path.createTempDirectory

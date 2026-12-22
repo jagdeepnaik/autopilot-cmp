@@ -9,12 +9,12 @@ import com.amc.home.domain.amc.AmcEntry
 import com.amc.home.domain.amc.AmcOption
 import com.amc.home.domain.amc.AmcQaStore
 import com.amc.home.domain.amc.AmcSubmission
-import com.amc.persistence.qa.KeyedAnswer
-import com.amc.persistence.qa.PendingQuestionAnswer
-import com.amc.persistence.qa.QuestionAnswerBankNames
-import com.amc.persistence.qa.QuestionAnswerOrigin
+import com.amc.autopilot.database.qa.KeyedAnswer
+import com.amc.autopilot.database.qa.PendingQuestionAnswer
+import com.amc.autopilot.database.qa.QuestionAnswerBankNames
+import com.amc.autopilot.database.qa.QuestionAnswerOrigin
 import com.amc.shared.amc.QaBankStatus
-import com.amc.persistence.qa.RemoteQuestionAnswer
+import com.amc.autopilot.database.qa.RemoteQuestionAnswer
 
 /**
  * Maps each AMC bank to its routine Q&A file. Entries are stored under their own `bankName`,

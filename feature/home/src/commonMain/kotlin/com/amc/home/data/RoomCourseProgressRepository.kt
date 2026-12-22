@@ -1,7 +1,7 @@
 package com.amc.home.data
 
 import com.amc.home.domain.CourseProgressRepository
-import com.amc.persistence.room.learning.*
+import com.amc.autopilot.database.room.learning.*
 
 class RoomCourseProgressRepository(private val store: LearningProgressStore) : CourseProgressRepository {
     override val available get() = store.available

@@ -1,6 +1,6 @@
 package com.amc.home.domain
 
-import com.amc.persistence.qa.QuestionAnswerText
+import com.amc.autopilot.database.qa.QuestionAnswerText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

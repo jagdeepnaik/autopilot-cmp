@@ -3,7 +3,7 @@ package com.amc.home.data
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.amc.home.domain.CourseAnswer
 import com.amc.home.domain.MARINESAMRAJ_ANSWER_BANK
-import com.amc.persistence.qa.SqliteQuestionAnswerStore
+import com.amc.autopilot.database.qa.SqliteQuestionAnswerStore
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking

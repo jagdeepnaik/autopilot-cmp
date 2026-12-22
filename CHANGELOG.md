@@ -5,6 +5,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **AutoPilot's database is its own module (no change to the app):** the Room database, its learning-progress tables
+  and the question-and-answer SQLite files move from `core/persistence` to `autopilot/database`
+  (`com.amc.autopilot.database.room` and `.qa`). Table definitions, file names and both schema identity hashes are
+  unchanged. `core/persistence` keeps only the reusable preference stores.
 - **Product code leaves `core/` (no change to the app):** the mouse, keyboard and front-app code and the link to the
   Chrome extension are now the app's own layer, `autopilot/automation` and `autopilot/localbridge`
   (`com.amc.autopilot.automation`, `com.amc.autopilot.localbridge`). `core/` is meant to be reused by other apps.

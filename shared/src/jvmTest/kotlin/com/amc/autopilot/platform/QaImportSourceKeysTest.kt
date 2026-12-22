@@ -1,8 +1,8 @@
 package com.amc.autopilot.platform
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import com.amc.persistence.qa.QuestionAnswerBankNames
-import com.amc.persistence.qa.QuestionAnswerText
+import com.amc.autopilot.database.qa.QuestionAnswerBankNames
+import com.amc.autopilot.database.qa.QuestionAnswerText
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest

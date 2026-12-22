@@ -11,6 +11,7 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(project(":autopilot:automation"))
             implementation(project(":core:common"))
+            implementation(project(":autopilot:database"))
             implementation(project(":autopilot:localbridge"))
             implementation(project(":core:logger"))
             implementation(project(":core:persistence"))

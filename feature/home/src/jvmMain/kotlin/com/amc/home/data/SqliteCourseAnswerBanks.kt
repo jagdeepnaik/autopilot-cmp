@@ -5,12 +5,12 @@ import com.amc.home.domain.CourseAnswer
 import com.amc.home.domain.CourseAnswerBank
 import com.amc.home.domain.CourseAnswerBankStore
 import com.amc.home.domain.ReviewedAnswer
-import com.amc.persistence.qa.LearnedQuestionAnswer as PersistedLearnedAnswer
-import com.amc.persistence.qa.QuestionAnswerWriteResult as PersistedWriteResult
-import com.amc.persistence.qa.QuestionAnswerBankNames
-import com.amc.persistence.qa.QuestionAnswerOrigin
+import com.amc.autopilot.database.qa.LearnedQuestionAnswer as PersistedLearnedAnswer
+import com.amc.autopilot.database.qa.QuestionAnswerWriteResult as PersistedWriteResult
+import com.amc.autopilot.database.qa.QuestionAnswerBankNames
+import com.amc.autopilot.database.qa.QuestionAnswerOrigin
 import com.amc.shared.answers.QA_DATABASES_NEEDED
-import com.amc.persistence.qa.SqliteQuestionAnswerStore
+import com.amc.autopilot.database.qa.SqliteQuestionAnswerStore
 import java.io.File
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

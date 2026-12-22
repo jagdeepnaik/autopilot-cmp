@@ -40,13 +40,13 @@ class PageControllerTest {
     @Test fun `final completion waits for its database save and then verifies website history`() = runTest {
         val localBridge=FakeBridge()
         val saveGate=kotlinx.coroutines.CompletableDeferred<Unit>()
-        val saved=mutableMapOf<String,com.amc.persistence.room.learning.LearningRecord>()
-        val account=com.amc.persistence.room.learning.LearningAccount("sagarmeinyog:u","Person",100)
+        val saved=mutableMapOf<String,com.amc.autopilot.database.room.learning.LearningRecord>()
+        val account=com.amc.autopilot.database.room.learning.LearningAccount("sagarmeinyog:u","Person",100)
         val repo=object:CourseProgressRepository {
             override val available=true
             override fun accounts()=kotlinx.coroutines.flow.flowOf(listOf(account))
             override suspend fun records(account:String)=saved.values.toList()
-            override suspend fun save(account:com.amc.persistence.room.learning.LearningAccount,records:List<com.amc.persistence.room.learning.LearningRecord>) {
+            override suspend fun save(account:com.amc.autopilot.database.room.learning.LearningAccount,records:List<com.amc.autopilot.database.room.learning.LearningRecord>) {
                 if(records.any {it.kind=="module-videos"}) saveGate.await()
                 records.forEach {saved[it.key]=it}
             }
@@ -338,12 +338,12 @@ class PageControllerTest {
     @Test
     fun `given a completed module then save it locally before selecting another course without another scan`() = runTest {
         var imports = 0
-        val profiles = MutableStateFlow(emptyList<com.amc.persistence.room.learning.LearningAccount>())
+        val profiles = MutableStateFlow(emptyList<com.amc.autopilot.database.room.learning.LearningAccount>())
         val repository = object : CourseProgressRepository {
             override val available = true
             override fun accounts() = profiles
-            override suspend fun records(account: String) = emptyList<com.amc.persistence.room.learning.LearningRecord>()
-            override suspend fun save(account: com.amc.persistence.room.learning.LearningAccount, records: List<com.amc.persistence.room.learning.LearningRecord>) {
+            override suspend fun records(account: String) = emptyList<com.amc.autopilot.database.room.learning.LearningRecord>()
+            override suspend fun save(account: com.amc.autopilot.database.room.learning.LearningAccount, records: List<com.amc.autopilot.database.room.learning.LearningRecord>) {
                 if(records.isEmpty()) imports++
                 profiles.value = listOf(account)
             }
@@ -441,14 +441,14 @@ class PageControllerTest {
     @Ignore
     @Test fun `every start verifies website history even when selected profile was previously checked`() = runTest {
         val localBridge=FakeBridge()
-        val account=com.amc.persistence.room.learning.LearningAccount("sagarmeinyog:user","User",999)
-        val saved=mutableMapOf<String,com.amc.persistence.room.learning.LearningRecord>()
-        saved["videos"]=com.amc.persistence.room.learning.LearningRecord(account.key,"videos","Wellness","module-videos","Videos","completed",details="/dashboard/courses/module",observedAt=999)
+        val account=com.amc.autopilot.database.room.learning.LearningAccount("sagarmeinyog:user","User",999)
+        val saved=mutableMapOf<String,com.amc.autopilot.database.room.learning.LearningRecord>()
+        saved["videos"]=com.amc.autopilot.database.room.learning.LearningRecord(account.key,"videos","Wellness","module-videos","Videos","completed",details="/dashboard/courses/module",observedAt=999)
         val repository=object:CourseProgressRepository {
             override val available=true
             override fun accounts()=kotlinx.coroutines.flow.flowOf(listOf(account))
             override suspend fun records(account:String)=saved.values.filter {it.account==account}
-            override suspend fun save(account:com.amc.persistence.room.learning.LearningAccount,rows:List<com.amc.persistence.room.learning.LearningRecord>) {rows.forEach {saved[it.key]=it}}
+            override suspend fun save(account:com.amc.autopilot.database.room.learning.LearningAccount,rows:List<com.amc.autopilot.database.room.learning.LearningRecord>) {rows.forEach {saved[it.key]=it}}
         }
         val controller=PageController(FakeDesktop(),localBridge,MutableStateFlow(AppPreferences()),backgroundScope,
             FakeRunHistory(),{currentTime},{"start-check"},progressRepository=repository)
@@ -495,12 +495,12 @@ class PageControllerTest {
     @Test fun `a run started by a timer confirms the signed-in profile only when it is exactly one saved profile`() = runTest {
         for ((shown, expected) in listOf("Saved User" to true, "Someone Else" to false)) {
             val localBridge=FakeBridge()
-            val account=com.amc.persistence.room.learning.LearningAccount("sagarmeinyog:saved user","Saved user",1)
+            val account=com.amc.autopilot.database.room.learning.LearningAccount("sagarmeinyog:saved user","Saved user",1)
             val repository=object : CourseProgressRepository {
                 override val available=true
                 override fun accounts()=kotlinx.coroutines.flow.flowOf(listOf(account))
-                override suspend fun records(account:String)=emptyList<com.amc.persistence.room.learning.LearningRecord>()
-                override suspend fun save(account:com.amc.persistence.room.learning.LearningAccount,rows:List<com.amc.persistence.room.learning.LearningRecord>) = Unit
+                override suspend fun records(account:String)=emptyList<com.amc.autopilot.database.room.learning.LearningRecord>()
+                override suspend fun save(account:com.amc.autopilot.database.room.learning.LearningAccount,rows:List<com.amc.autopilot.database.room.learning.LearningRecord>) = Unit
             }
             val controller=PageController(FakeDesktop(),localBridge,MutableStateFlow(AppPreferences()),backgroundScope,
                 FakeRunHistory(),{currentTime},{"timer-$shown"},progressRepository=repository)
@@ -523,13 +523,13 @@ class PageControllerTest {
     fun `chosen profile unlocks username-less questions and each mode controls answering and submission`() = runTest {
         for (mode in AssessmentMode.entries) {
             val localBridge=FakeBridge()
-            val account=com.amc.persistence.room.learning.LearningAccount("sagarmeinyog:user","Saved user",1)
-            val records=mutableMapOf<String,com.amc.persistence.room.learning.LearningRecord>()
+            val account=com.amc.autopilot.database.room.learning.LearningAccount("sagarmeinyog:user","Saved user",1)
+            val records=mutableMapOf<String,com.amc.autopilot.database.room.learning.LearningRecord>()
             val repository=object : CourseProgressRepository {
                 override val available=true
                 override fun accounts()=kotlinx.coroutines.flow.flowOf(listOf(account))
                 override suspend fun records(account:String)=records.values.filter {it.account==account}
-                override suspend fun save(account:com.amc.persistence.room.learning.LearningAccount,rows:List<com.amc.persistence.room.learning.LearningRecord>) {rows.forEach {records[it.key]=it}}
+                override suspend fun save(account:com.amc.autopilot.database.room.learning.LearningAccount,rows:List<com.amc.autopilot.database.room.learning.LearningRecord>) {rows.forEach {records[it.key]=it}}
             }
             val store=object : CourseAnswerBankStore {override suspend fun load()=testBank("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")}
             val controller=PageController(FakeDesktop(),localBridge,MutableStateFlow(AppPreferences()),backgroundScope,

@@ -144,10 +144,10 @@ fun Routine.toDraft(): RoutineDraft = when (this) {
         rounds = rounds.toString(),
         watchVideos = watchVideos,
     )
-    is DgsELearningRoutine -> RoutineDraft(kind=kind,name=name,requiredHours=requiredHours.toString(),creditedHours=creditedHours.toString(),pixelsPerSecond=pixelsPerSecond,playbackSpeed=playbackSpeed,waitAfterClickSeconds=(waitAfterClickMillis/1000).toString(),answerBank=com.amc.persistence.qa.QuestionAnswerBankNames.current(answerBank))
-    is CourseAutomationRoutine -> RoutineDraft(kind = RoutineKind.CourseAutomation, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.amc.persistence.qa.QuestionAnswerBankNames.current(answerBank), answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates, remoteAssist = remoteAssist, autoSubmit = submitsAutomatically)
-    is OceanTGRoutine -> RoutineDraft(kind = kind, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), answerQuizzes = answerPracticeQuestions, answerBank = com.amc.persistence.qa.QuestionAnswerBankNames.current(answerBank), oceanCourseCodes = courseCodes.joinToString(", "))
-    is MarineSamrajRoutine -> RoutineDraft(kind = kind, name = name, answerBank = com.amc.persistence.qa.QuestionAnswerBankNames.current(answerBank), marineSamrajMaxPages = maxPages.toString(), marineSamrajClickDelaySeconds = (clickDelayMillis / 1_000).toString(), marineSamrajContinueSavedCollection = continueSavedCollection, marineSamrajIncludeBookmarks = includeBookmarks)
+    is DgsELearningRoutine -> RoutineDraft(kind=kind,name=name,requiredHours=requiredHours.toString(),creditedHours=creditedHours.toString(),pixelsPerSecond=pixelsPerSecond,playbackSpeed=playbackSpeed,waitAfterClickSeconds=(waitAfterClickMillis/1000).toString(),answerBank=com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank))
+    is CourseAutomationRoutine -> RoutineDraft(kind = RoutineKind.CourseAutomation, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank), answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates, remoteAssist = remoteAssist, autoSubmit = submitsAutomatically)
+    is OceanTGRoutine -> RoutineDraft(kind = kind, name = name, waitAfterClickSeconds = (waitAfterClickMillis / 1000).toString(), answerQuizzes = answerPracticeQuestions, answerBank = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank), oceanCourseCodes = courseCodes.joinToString(", "))
+    is MarineSamrajRoutine -> RoutineDraft(kind = kind, name = name, answerBank = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank), marineSamrajMaxPages = maxPages.toString(), marineSamrajClickDelaySeconds = (clickDelayMillis / 1_000).toString(), marineSamrajContinueSavedCollection = continueSavedCollection, marineSamrajIncludeBookmarks = includeBookmarks)
 }
 
 fun ClickRoutine.toDraft(): RoutineDraft {
@@ -228,7 +228,7 @@ fun RoutineDraft.validate(): DraftErrors = when (kind) {
 
 /** A routine names its Q&A bank in the plain form (for example `sagarmeinyog-v1`), chosen from the Q&A databases. */
 private fun answerBankError(name: String): String? =
-    if (com.amc.persistence.qa.QuestionAnswerBankNames.isPlain(com.amc.persistence.qa.QuestionAnswerBankNames.current(name))) null else "Choose a Q&A bank from the list."
+    if (com.amc.autopilot.database.qa.QuestionAnswerBankNames.isPlain(com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(name))) null else "Choose a Q&A bank from the list."
 
 private fun RoutineDraft.nameError(): String? = when {
     name.isBlank() -> "Enter a name."
@@ -292,9 +292,9 @@ fun RoutineDraft.toRoutine(id: String): Routine = when (kind) {
         pixelsPerSecond = pixelsPerSecond.coerceIn(MIN_PIXELS_PER_SECOND, MAX_PIXELS_PER_SECOND),
         watchVideos = watchVideos,
     )
-    RoutineKind.DgsELearning -> DgsELearningRoutine(id,name.trim(),requiredHours.toDouble(),creditedHours.toDouble(),pixelsPerSecond.coerceIn(MIN_PIXELS_PER_SECOND,MAX_PIXELS_PER_SECOND),playbackSpeed,waitAfterClickSeconds.toLong()*1000,com.amc.persistence.qa.QuestionAnswerBankNames.current(answerBank))
+    RoutineKind.DgsELearning -> DgsELearningRoutine(id,name.trim(),requiredHours.toDouble(),creditedHours.toDouble(),pixelsPerSecond.coerceIn(MIN_PIXELS_PER_SECOND,MAX_PIXELS_PER_SECOND),playbackSpeed,waitAfterClickSeconds.toLong()*1000,com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank))
     RoutineKind.CourseAutomation -> CourseAutomationRoutine(id = id, name = name.trim(), waitAfterClickMillis = waitAfterClickSeconds.trim().toLong() * 1000, playbackSpeed = playbackSpeed, answerAssessments = answerAssessments, assessmentMode = assessmentMode, learningOrder = learningOrder, answerBank = com.amc.shared.answers.DEFAULT_ANSWER_BANK, answerQuizzes = answerQuizzes, autoDownloadCertificates = autoDownloadCertificates, remoteAssist = remoteAssist, autoSubmit = autoSubmit.takeIf { it != (assessmentMode == AssessmentMode.Automatic) })
-    RoutineKind.OceanTG -> OceanTGRoutine(id, name.trim(), waitAfterClickSeconds.trim().toLong() * 1000, answerQuizzes, com.amc.persistence.qa.QuestionAnswerBankNames.current(answerBank), oceanCodes())
+    RoutineKind.OceanTG -> OceanTGRoutine(id, name.trim(), waitAfterClickSeconds.trim().toLong() * 1000, answerQuizzes, com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank), oceanCodes())
     RoutineKind.MarineSamraj -> MarineSamrajRoutine(
         id = id,
         name = name.trim(),
@@ -302,7 +302,7 @@ fun RoutineDraft.toRoutine(id: String): Routine = when (kind) {
         clickDelayMillis = marineSamrajClickDelaySeconds.trim().toLong() * 1_000,
         continueSavedCollection = marineSamrajContinueSavedCollection,
         includeBookmarks = marineSamrajIncludeBookmarks,
-        answerBank = com.amc.persistence.qa.QuestionAnswerBankNames.current(answerBank),
+        answerBank = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(answerBank),
     )
 }
 

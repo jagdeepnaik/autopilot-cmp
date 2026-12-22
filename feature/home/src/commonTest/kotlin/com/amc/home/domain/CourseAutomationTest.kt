@@ -19,7 +19,7 @@ class CourseAutomationTest {
         val runner = CourseAutomationSession("session", learningOrder = LearningOrder.VideosFirst)
         val firstNine = SAGAR_MEIN_YOG_MODULES.take(9).mapIndexed { index, module ->
             val path = "/dashboard/courses/module-$index"
-            com.amc.persistence.room.learning.LearningRecord("user", "videos:$index", module, "module-videos", "Videos", "completed", details = path, observedAt = 0)
+            com.amc.autopilot.database.room.learning.LearningRecord("user", "videos:$index", module, "module-videos", "Videos", "completed", details = path, observedAt = 0)
         }
         runner.configureProgress(CourseProgressSummary("user", "User", 0, firstNine))
         val tenth = CourseElement("tenth", tag = "a", href = "/dashboard/courses/module-10", courseTitle = "Spiritual Wellness", context = "Open course")
@@ -32,7 +32,7 @@ class CourseAutomationTest {
 
     // The live dashboard, 2 December 2026: modules 1 to 8, then 9 and 10, and page one again after every module.
     private fun modulePath(index: Int) = "/dashboard/courses/module-$index"
-    private fun smyRecord(index: Int, kind: String, status: String) = com.amc.persistence.room.learning.LearningRecord(
+    private fun smyRecord(index: Int, kind: String, status: String) = com.amc.autopilot.database.room.learning.LearningRecord(
         "user", "$kind:$index", SAGAR_MEIN_YOG_MODULES[index], kind, kind, status, details = modulePath(index), observedAt = 0)
     private fun dashboard(first: Boolean): CourseSnapshot {
         val cards = (if (first) 0..7 else 8..9).map { CourseElement("card-$it", tag = "a", href = modulePath(it), courseTitle = SAGAR_MEIN_YOG_MODULES[it],
@@ -94,7 +94,7 @@ class CourseAutomationTest {
         val runner = CourseAutomationSession("session", learningOrder = LearningOrder.VideosFirst, answerAssessments = true)
         val firstNine = SAGAR_MEIN_YOG_MODULES.take(9).mapIndexed { index, module ->
             val path = "/dashboard/courses/module-$index"
-            com.amc.persistence.room.learning.LearningRecord("user", "videos:$index", module, "module-videos", "Videos", "completed", details = path, observedAt = 0)
+            com.amc.autopilot.database.room.learning.LearningRecord("user", "videos:$index", module, "module-videos", "Videos", "completed", details = path, observedAt = 0)
         }
         runner.configureProgress(CourseProgressSummary("user", "User", 0, firstNine))
         val cards = firstNine.mapIndexed { index, record ->
@@ -122,7 +122,7 @@ class CourseAutomationTest {
     @Test fun `saved individual video completion prevents replay while establishing module completion`() {
         val runner=CourseAutomationSession("session")
         runner.configureProgress(CourseProgressSummary("u","User",100,listOf(
-            com.amc.persistence.room.learning.LearningRecord("u","watched:$lesson","Wellness","lesson","Video","completed",details=lesson,observedAt=100))))
+            com.amc.autopilot.database.room.learning.LearningRecord("u","watched:$lesson","Wellness","lesson","Video","completed",details=lesson,observedAt=100))))
         val page=snapshot(course,CourseElement("watch",label="Watch video",href=lesson,context="Part:1 Not Started"),CourseElement("back",tag="a",href="/dashboard"))
         runner.read(page,0)
         assertNull(runner.action)
@@ -134,7 +134,7 @@ class CourseAutomationTest {
     @Test fun `a different course ID with the same title is not skipped by the video cache`() {
         val runner=CourseAutomationSession("session")
         runner.configureProgress(CourseProgressSummary("u","User",100,listOf(
-            com.amc.persistence.room.learning.LearningRecord("u","videos","Wellness","module-videos","Videos","completed",details=course,observedAt=100))))
+            com.amc.autopilot.database.room.learning.LearningRecord("u","videos","Wellness","module-videos","Videos","completed",details=course,observedAt=100))))
         runner.read(snapshot("/dashboard",CourseElement("new",tag="a",href="/dashboard/courses/new",courseTitle="Wellness",context="Wellness In Progress Min. Pass 75% Duration 20min")),0)
         assertEquals("new",runner.action?.element)
     }
@@ -142,8 +142,8 @@ class CourseAutomationTest {
     @Test fun `cached videos and passed assessment skip the module without opening it`() {
         val runner=CourseAutomationSession("session",answerAssessments=true)
         runner.configureProgress(CourseProgressSummary("u","User",100,listOf(
-            com.amc.persistence.room.learning.LearningRecord("u","videos","Wellness","module-videos","Videos","completed",details=course,observedAt=100),
-            com.amc.persistence.room.learning.LearningRecord("u","test","Wellness","assessment","Course Assessment","passed",observedAt=100))))
+            com.amc.autopilot.database.room.learning.LearningRecord("u","videos","Wellness","module-videos","Videos","completed",details=course,observedAt=100),
+            com.amc.autopilot.database.room.learning.LearningRecord("u","test","Wellness","assessment","Course Assessment","passed",observedAt=100))))
         val complete=CourseElement("complete",tag="a",href=course,courseTitle="Wellness",context="Wellness In Progress Min. Pass 75% Duration 20min")
         val next=CourseElement("next",tag="a",href="/dashboard/courses/next",courseTitle="Next",context="Next Min. Pass 75% Duration 20min")
         runner.read(snapshot("/dashboard",complete,next),0)
@@ -154,7 +154,7 @@ class CourseAutomationTest {
         val runner=CourseAutomationSession("session",answerAssessments=true,assessmentMode=AssessmentMode.Automatic)
         runner.configureAnswers(testBank("""{"Wellness":[{"question":"Q?","options":["A","B"],"answer":"A"}]}"""))
         runner.configureProgress(CourseProgressSummary("u","User",100,listOf(
-            com.amc.persistence.room.learning.LearningRecord("u","videos","Wellness","module-videos","Videos","completed",details=course,observedAt=100))))
+            com.amc.autopilot.database.room.learning.LearningRecord("u","videos","Wellness","module-videos","Videos","completed",details=course,observedAt=100))))
         runner.read(snapshot(course,CourseElement("module",tag="a",href=course,label="Wellness"),
             CourseElement("chapter",label="1. Chapter In Progress 1 Material",expanded=false),CourseElement("assessment",label="Assessment")),0)
         assertEquals("assessmentOpen",runner.action?.kind)
@@ -165,7 +165,7 @@ class CourseAutomationTest {
         val runner=CourseAutomationSession("session",answerAssessments=true,assessmentMode=AssessmentMode.Automatic)
         runner.configureAnswers(testBank("""{"Wellness":[{"question":"Q?","options":["A","B"],"answer":"A"}]}"""))
         runner.configureProgress(CourseProgressSummary("u","User",100,listOf(
-            com.amc.persistence.room.learning.LearningRecord("u","videos","Wellness","module-videos","Videos","completed",details=course,observedAt=100))))
+            com.amc.autopilot.database.room.learning.LearningRecord("u","videos","Wellness","module-videos","Videos","completed",details=course,observedAt=100))))
         var busy=true
         runner.assessmentTurnBusy={ busy }
         val page=snapshot(course,CourseElement("module",tag="a",href=course,label="Wellness"),
@@ -185,8 +185,8 @@ class CourseAutomationTest {
     fun `given saved assessment pass then still inspect module videos before considering completion`() {
         val runner = CourseAutomationSession("session")
         runner.configureProgress(CourseProgressSummary("user", "User", 1, listOf(
-            com.amc.persistence.room.learning.LearningRecord("user","old","Passed course","assessment","Course Assessment","passed",90.0,observedAt=1),
-            com.amc.persistence.room.learning.LearningRecord("user","new","Passed course","assessment","Course Assessment","unsubmitted",observedAt=2))))
+            com.amc.autopilot.database.room.learning.LearningRecord("user","old","Passed course","assessment","Course Assessment","passed",90.0,observedAt=1),
+            com.amc.autopilot.database.room.learning.LearningRecord("user","new","Passed course","assessment","Course Assessment","unsubmitted",observedAt=2))))
         val passed = CourseElement("passed", svg = true, context = "Passed course Min. Pass 75% Duration 20min", courseTitle = "Passed course")
         val next = CourseElement("next", svg = true, context = "Next course Min. Pass 75% Duration 20min", courseTitle = "Next course")
         runner.read(snapshot("/dashboard",passed,next),0)

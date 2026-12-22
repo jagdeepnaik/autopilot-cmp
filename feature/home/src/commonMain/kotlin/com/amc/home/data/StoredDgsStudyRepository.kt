@@ -1,8 +1,8 @@
 package com.amc.home.data
 
 import com.amc.home.domain.*
-import com.amc.persistence.room.learning.LearningAccount
-import com.amc.persistence.room.learning.LearningRecord
+import com.amc.autopilot.database.room.learning.LearningAccount
+import com.amc.autopilot.database.room.learning.LearningRecord
 import kotlinx.serialization.json.Json
 
 /** Reuses the existing learning database without changing its schema or Sagar records. */

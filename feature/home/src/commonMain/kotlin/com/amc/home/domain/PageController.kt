@@ -94,7 +94,7 @@ data class PageState(
     /** The label of the button highlighted in Chrome right now. */
     val foundLabel: String? = null,
     val activity: PageActivity? = null,
-    val progressAccounts: List<com.amc.persistence.room.learning.LearningAccount> = emptyList(),
+    val progressAccounts: List<com.amc.autopilot.database.room.learning.LearningAccount> = emptyList(),
     val savedProgress: CourseProgressSummary? = null,
     val savedProgressProfiles: List<CourseProgressSummary> = emptyList(),
     val progressHistoryError: String? = null,
@@ -844,7 +844,7 @@ class PageController(
                 null
             }
             is OceanTGRoutine -> {
-                val bankFile = com.amc.persistence.qa.QuestionAnswerBankNames.current(routine.answerBank)
+                val bankFile = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(routine.answerBank)
                 activeAnswerBankStore = answerBankStore.forName(bankFile)
                 activeBankName = bankFile
                 val runner = OceanTGSession("${newId()}:${now()}", routine.answerPracticeQuestions, routine.courseCodes, now)
@@ -858,7 +858,7 @@ class PageController(
                 null
             }
             is MarineSamrajRoutine -> {
-                val bankFile = com.amc.persistence.qa.QuestionAnswerBankNames.current(routine.answerBank)
+                val bankFile = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(routine.answerBank)
                 activeAnswerBankStore = answerBankStore.forName(bankFile)
                 activeBankName = bankFile
                 val runner = MarineSamrajSession("${newId()}:${now()}", routine.maxPages, routine.includeBookmarks, routine.continueSavedCollection)
@@ -1125,7 +1125,7 @@ class PageController(
         try {
             if (progressRepository.available) {
                 try {
-                    val bank = com.amc.persistence.qa.QuestionAnswerBankNames.current(routine.answerBank)
+                    val bank = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(routine.answerBank)
                     val saved = progressRepository.records("marinesamraj:public").firstOrNull { it.key == bank && it.kind == "marinesamraj-crawl" }
                     val checkpoint = saved?.let { json.decodeFromString(MarineSamrajCheckpoint.serializer(), it.details) } ?: MarineSamrajCheckpoint()
                     if (routine.continueSavedCollection) runner.restore(checkpoint)
@@ -1348,8 +1348,8 @@ class PageController(
             val encoded = json.encodeToString(MarineSamrajCheckpoint.serializer(), checkpoint)
             if (encoded != marineSamrajCheckpointJson) {
                 val timestamp = now()
-                val account = com.amc.persistence.room.learning.LearningAccount("marinesamraj:public", "MarineSamraj public collection", timestamp)
-                val row = com.amc.persistence.room.learning.LearningRecord(account.key, activeAnswerBankNameForMarineSamraj(), "MarineSamraj", "marinesamraj-crawl", "Public collection queue", "saved", details = encoded, observedAt = timestamp)
+                val account = com.amc.autopilot.database.room.learning.LearningAccount("marinesamraj:public", "MarineSamraj public collection", timestamp)
+                val row = com.amc.autopilot.database.room.learning.LearningRecord(account.key, activeAnswerBankNameForMarineSamraj(), "MarineSamraj", "marinesamraj-crawl", "Public collection queue", "saved", details = encoded, observedAt = timestamp)
                 try {
                     progressRepository.save(account, listOf(row))
                     marineSamrajCheckpointJson = encoded
@@ -1402,7 +1402,7 @@ class PageController(
             val account = runner.account
             if (account != null && runner.pendingRecords.isNotEmpty()) try {
                 val rows = runner.pendingRecords.values.map { value ->
-                    com.amc.persistence.room.learning.LearningRecord(account.key, value.key, value.course, "olp-chapter", value.chapter, "completed", details = "courseCode=${value.course.substringBefore(" · ")}", observedAt = now())
+                    com.amc.autopilot.database.room.learning.LearningRecord(account.key, value.key, value.course, "olp-chapter", value.chapter, "completed", details = "courseCode=${value.course.substringBefore(" · ")}", observedAt = now())
                 }
                 progressRepository.save(account.copy(checkedAt = now()), rows)
                 runner.pendingRecords.clear()

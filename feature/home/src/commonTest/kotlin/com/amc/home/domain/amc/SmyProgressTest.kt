@@ -3,8 +3,8 @@ package com.amc.home.domain.amc
 import com.amc.home.domain.CourseProgressRepository
 import com.amc.home.domain.NoCourseCertificateStore
 import com.amc.persistence.preferences.SecurePreferencesStore
-import com.amc.persistence.room.learning.LearningAccount
-import com.amc.persistence.room.learning.LearningRecord
+import com.amc.autopilot.database.room.learning.LearningAccount
+import com.amc.autopilot.database.room.learning.LearningRecord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

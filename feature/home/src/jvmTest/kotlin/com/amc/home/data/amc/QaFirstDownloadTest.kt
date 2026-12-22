@@ -19,8 +19,8 @@ import com.amc.home.domain.amc.AmcSyncEngine
 import com.amc.home.domain.amc.AmcUser
 import com.amc.home.domain.amc.MachineIdentifierSource
 import com.amc.persistence.preferences.SecurePreferencesStore
-import com.amc.persistence.qa.LearnedQuestionAnswer
-import com.amc.persistence.qa.QuestionAnswerText
+import com.amc.autopilot.database.qa.LearnedQuestionAnswer
+import com.amc.autopilot.database.qa.QuestionAnswerText
 import com.amc.shared.answers.QA_DATABASES_NEEDED
 import com.amc.shared.amc.AmcSignInResult
 import com.amc.shared.amc.AmcSyncOutcome

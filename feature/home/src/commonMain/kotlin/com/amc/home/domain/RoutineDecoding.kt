@@ -20,12 +20,12 @@ internal fun decodeRoutine(element: JsonElement, json: Json): Routine? {
 internal fun hasLegacyBankName(element: JsonElement): Boolean {
     val saved = (element as? JsonObject)?.get(ANSWER_BANK_KEY) as? JsonPrimitive ?: return false
     val name = saved.contentOrNull ?: return false
-    return com.amc.persistence.qa.QuestionAnswerBankNames.current(name) != name
+    return com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(name) != name
 }
 
 private fun withCurrentBankName(saved: JsonObject): JsonObject {
     val name = (saved[ANSWER_BANK_KEY] as? JsonPrimitive)?.contentOrNull ?: return saved
-    val current = com.amc.persistence.qa.QuestionAnswerBankNames.current(name)
+    val current = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(name)
     return if (current == name) saved else JsonObject(saved + (ANSWER_BANK_KEY to JsonPrimitive(current)))
 }
 

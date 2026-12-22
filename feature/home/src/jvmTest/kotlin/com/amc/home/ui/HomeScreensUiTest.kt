@@ -208,13 +208,13 @@ class HomeScreensUiTest {
         val routine=com.amc.home.domain.CourseAutomationRoutine("course","Course")
         val library=FakeRoutineRepository(RoutineLibrary(listOf(routine),"course"))
         val page=FakePageRunner()
-        page.state.value=page.state.value.copy(progressAccounts=listOf(com.amc.persistence.room.learning.LearningAccount("user","Example User",1000)))
+        page.state.value=page.state.value.copy(progressAccounts=listOf(com.amc.autopilot.database.room.learning.LearningAccount("user","Example User",1000)))
         var loaded: String? = null
         val runner=object : com.amc.home.domain.PageRunner by page {
             override fun loadProgressHistory(account: String) {
                 loaded=account
                 page.state.value=page.state.value.copy(savedProgress=com.amc.home.domain.CourseProgressSummary(account,"Example User",1000,listOf(
-                    com.amc.persistence.room.learning.LearningRecord(account,"attempt","Wellness","assessment","Course Assessment","passed",90.0,observedAt=1000))))
+                    com.amc.autopilot.database.room.learning.LearningRecord(account,"attempt","Wellness","assessment","Course Assessment","passed",90.0,observedAt=1000))))
             }
         }
         val controller=ClickController(automation,library,MutableStateFlow(AppPreferences()),FakeRunHistory(),scope,{System.currentTimeMillis()},{"id"},page=runner)

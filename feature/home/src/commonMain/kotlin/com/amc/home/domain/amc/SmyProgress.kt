@@ -9,8 +9,8 @@ import com.amc.home.domain.NoCourseProgressRepository
 import com.amc.home.domain.SAGAR_MEIN_YOG_MODULES
 import com.amc.home.domain.SMY_MODULE_VIDEOS
 import com.amc.home.domain.Sha256
-import com.amc.persistence.room.learning.LearningAccount
-import com.amc.persistence.room.learning.LearningRecord
+import com.amc.autopilot.database.room.learning.LearningAccount
+import com.amc.autopilot.database.room.learning.LearningRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first

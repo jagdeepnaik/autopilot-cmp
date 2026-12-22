@@ -79,7 +79,7 @@ internal class OceanTGSession(
     private var request = 0L
     private var pending: OceanAction? = null
     private var answers: CourseAnswerBank? = null
-    private var profile: com.amc.persistence.room.learning.LearningAccount? = null
+    private var profile: com.amc.autopilot.database.room.learning.LearningAccount? = null
     private var currentCode: String? = null
     private var currentCourse: String = ""
     /** When a chapter player last reported; the course page underneath it is then left alone. */
@@ -97,7 +97,7 @@ internal class OceanTGSession(
     var onAnswerLookup: ((question: CourseQuestion, found: Boolean) -> Unit)? = null
     fun configureProfile(name: String?, saved: Collection<String>) {
         val value = name?.trim()?.takeIf { it.isNotEmpty() } ?: return
-        profile = com.amc.persistence.room.learning.LearningAccount("olp:" + CourseAnswerBank.normalize(value), value, 0)
+        profile = com.amc.autopilot.database.room.learning.LearningAccount("olp:" + CourseAnswerBank.normalize(value), value, 0)
         savedRecordKeys += saved
     }
     internal val account get() = profile

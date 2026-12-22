@@ -1,7 +1,7 @@
 package com.amc.home.ui.util
 
 import com.amc.home.domain.*
-import com.amc.persistence.room.learning.LearningRecord
+import com.amc.autopilot.database.room.learning.LearningRecord
 import kotlinx.serialization.json.Json
 
 internal fun dgsHistoryText(rows:List<LearningRecord>):String = runCatching {

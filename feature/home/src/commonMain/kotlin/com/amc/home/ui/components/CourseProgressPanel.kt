@@ -8,7 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.amc.home.domain.*
-import com.amc.persistence.room.learning.LearningAccount
+import com.amc.autopilot.database.room.learning.LearningAccount
 
 /** Sagar Mein Yog names without the avatar's letters; DGS names as they are. */
 private fun shownName(name: String, key: String) = if (key.startsWith("dgs:")) name else shownSmyName(name)

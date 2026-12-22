@@ -32,7 +32,7 @@ data class RoutineEditorUiState(
     /** True on Android: spots are picked with the floating target and its Pick button. */
     val floatingControls: Boolean = false,
     val isSaved: Boolean = false,
-    val progressAccounts: List<com.amc.persistence.room.learning.LearningAccount> = emptyList(),
+    val progressAccounts: List<com.amc.autopilot.database.room.learning.LearningAccount> = emptyList(),
     val savedProgress: CourseProgressSummary? = null,
     val savedProgressProfiles: List<CourseProgressSummary> = emptyList(),
     val progressHistoryError: String? = null,

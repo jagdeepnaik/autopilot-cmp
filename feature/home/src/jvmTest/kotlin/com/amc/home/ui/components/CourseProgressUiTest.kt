@@ -2,7 +2,7 @@ package com.amc.home.ui.components
 
 import androidx.compose.ui.test.*
 import com.amc.home.domain.ProgressProfileRequest
-import com.amc.persistence.room.learning.LearningAccount
+import com.amc.autopilot.database.room.learning.LearningAccount
 import com.amc.ui.themes.AppTheme
 import kotlin.test.*
 
