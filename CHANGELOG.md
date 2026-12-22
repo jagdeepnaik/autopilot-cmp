@@ -5,6 +5,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **DGS says how to get unstuck:** when the open DGS page stops answering for 20 seconds (usually after Chrome or
+  the extension restarted), the run now asks you to click a link inside the DGS page, such as E-BOOK, instead of
+  only waiting. It never asks you to reload the tab.
+
 ## [1.23.7] - 2026-12-07
 
 - **Monitoring notification you can close (phone):** "Monitoring assessments" now starts when you open Live, not as

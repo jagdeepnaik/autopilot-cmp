@@ -699,6 +699,11 @@ Signed out, not allowed to download, or failing, About shows why, with **Try aga
 - Course links and the e-book's Next button: the extension first makes a plain in-page click and waits up to 5 seconds for the page to change. Only if nothing changes does it use Chrome-native input through the `debugger` permission, attached only for that request, and keeps using it for that kind of click for the rest of the page (1.18.0, owner request, 3 December 2026: the plain click avoids Chrome's "debugging this browser" bar).
 - The run binds the DGS tab selected when it starts and then runs there in the background too.
 - Active study time is saved per DGS user and course in `autopilot.db`. It's an estimate, separate from DGS's official credit. Login, verification, unsupported videos and pages that don't change pause the run.
+- A DGS page that sends nothing for 4 seconds pauses the run ("Waiting for the DGS page"). After 20 seconds
+  (`DgsSession.SILENT_PAGE_MILLIS`) the run asks you to click a link inside the DGS page, such as E-BOOK. A tab
+  that was open while Chrome or the extension restarted keeps an old copy of `dgs-elearning.js` that can no longer
+  reach the extension; following a link loads a fresh copy. The message never suggests reloading the tab, which
+  upsets DGS (owner, 18 December 2026).
 
 ## 10. Scroll and click, step by step
 

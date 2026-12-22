@@ -151,7 +151,19 @@ internal class DgsSession(val session: String, private val routine: DgsELearning
         progress=progress.copy(detail=message,needsAttention=true)
     }
 
-    fun stale() { action = "pause"; lastAt = null; previousActive = false; lastUsable=false; progress = progress.copy(detail = "Waiting for the DGS page. Keep its tab open.", needsAttention = true) }
+    /**
+     * The DGS page sent nothing for a while. After [silentMillis] of [SILENT_PAGE_MILLIS] or more, its page script has
+     * most likely lost the extension (Chrome or the extension restarted with the tab open), so the person is asked to
+     * click a link inside the DGS page, which loads a fresh copy. Reloading the tab upsets DGS, so it isn't suggested
+     * (owner, 18 December 2026).
+     */
+    fun stale(silentMillis: Long = 0) {
+        action = "pause"; lastAt = null; previousActive = false; lastUsable=false
+        val detail = if (silentMillis >= SILENT_PAGE_MILLIS) "The DGS page isn't answering. Click a link inside the DGS page, such as E-BOOK, so it connects again. Don't reload the tab."
+            else "Waiting for the DGS page. Keep its tab open."
+        progress = progress.copy(detail = detail, needsAttention = true)
+    }
+
 
     fun read(value: DgsReading, now: Long) {
         if (value.session != session || completed) return
@@ -239,5 +251,10 @@ internal class DgsSession(val session: String, private val routine: DgsELearning
         pendingPage = value.page; pendingAt = now; pendingAction=action; pendingWaitMillis=0; clickRequest++
         issuedRequests.add("$session:$clickRequest:$action")
         progress = progress.copy(detail = if (progress.reviewing) "Reviewing pages for the remaining study time." else "Opening the next reading page.")
+    }
+
+    internal companion object {
+        /** How long the DGS page may stay silent before the run asks for a link click inside it. */
+        const val SILENT_PAGE_MILLIS = 20_000L
     }
 }

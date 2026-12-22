@@ -1025,7 +1025,7 @@ class PageController(
                 if(runner.completed) { outcome=RunOutcome.Completed; break }
                 if(dgsElapsedMillis()-dgsLastReading>4_000) {
                     if(!dgsStaleLogged) { dgsStaleLogged=true; runLog.event(RunLogSource.Page, "page.stale", mapOf("sinceReadingMs" to dgsElapsedMillis()-dgsLastReading), RunLogLevel.Warn) }
-                    runner.stale()
+                    runner.stale(dgsElapsedMillis()-dgsLastReading)
                     mutableState.update { it.copy(activity=PageActivity.Dgs(routine,runner.progress)) }; publish()
                 }
                 study?.checkpoint(now(),elapsed=dgsElapsedMillis())

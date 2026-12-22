@@ -85,6 +85,14 @@ class DgsELearningTest {
         s.read(reading().copy(session="old"),100_500)
         assertEquals(5000,s.progress.activeMillis)
     }
+    @Test fun `given a DGS page silent for a while when the run waits then it asks for a link click, never a reload`() {
+        val s=DgsSession("s",routine)
+        s.stale(5_000)
+        assertEquals("Waiting for the DGS page. Keep its tab open.",s.progress.detail)
+        s.stale(DgsSession.SILENT_PAGE_MILLIS)
+        assertTrue(s.progress.detail.startsWith("The DGS page isn't answering. Click a link inside the DGS page"))
+        assertTrue(s.progress.needsAttention)
+    }
     @Test fun `given short page when study time remains then dwell and wait for page transition exactly once`() {
         val s=DgsSession("s",routine)
         advance(s,0,29_500,reading())
