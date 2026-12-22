@@ -74,26 +74,47 @@ project(":core:ui") {
 }
 
 /**
- * Feature modules may use core modules, but never a concrete sibling feature.
- * The app shell is the only composition root.
+ * The module layers (docs: private/docs/foundation/01_MODULE_LAYERS.md). A module uses only the layers before it:
+ *
+ *     shells -> shared (composition) -> feature:* -> autopilot:* -> foundation:* -> core:*
+ *
+ * `core:*` modules use only the core modules the `coreAllowed` map lists, so core stays a set of leaves; a concrete
+ * feature never uses another concrete feature (`feature:shared` is the only shared one).
  */
+val coreAllowed: Map<String, Set<String>> = mapOf(
+    ":core:logger" to setOf(":core:common"),
+    ":core:network" to setOf(":core:common"),
+    ":core:notifications" to setOf(":core:common"),
+    ":core:persistence" to setOf(":core:common", ":core:logger"),
+    ":core:ui" to setOf(":core:common"),
+)
+
 tasks.register("verifyFeatureModuleBoundaries") {
     group = "verification"
-    description = "Rejects dependencies between concrete feature modules (feature:shared is allowed)."
-    notCompatibleWithConfigurationCache("Scans feature build scripts when the task executes.")
+    description = "Rejects module dependencies that go against the layers: core, foundation, autopilot, feature."
+    notCompatibleWithConfigurationCache("Scans module build scripts when the task executes.")
     doLast {
-        val featureDependency = Regex("""project\("(:feature:[^"]+)"\)""")
-        val violations = fileTree("feature") {
-            include("**/build.gradle.kts")
-        }.files.flatMap { file ->
-            featureDependency.findAll(file.readText())
-                .map { match -> match.groupValues[1] }
-                .filter { dependency -> dependency != ":feature:shared" }
-                .map { dependency -> "${file.relativeTo(projectDir)} depends on $dependency" }
-                .toList()
+        val dependency = Regex("""project\("(:[^"]+)"\)""")
+        fun layer(path: String) = path.removePrefix(":").substringBefore(':')
+        val violations = mutableListOf<String>()
+        fileTree(projectDir) {
+            include("core/*/build.gradle.kts", "foundation/*/build.gradle.kts", "autopilot/*/build.gradle.kts", "feature/*/build.gradle.kts")
+        }.files.forEach { file ->
+            val module = ":" + file.parentFile.relativeTo(projectDir).path.replace('/', ':')
+            dependency.findAll(file.readText()).map { it.groupValues[1] }.forEach { target ->
+                val from = layer(module)
+                val to = layer(target)
+                val bad = when (from) {
+                    "core" -> to != "core" || target !in coreAllowed[module].orEmpty()
+                    "foundation" -> to !in setOf("core", "foundation")
+                    "autopilot" -> to !in setOf("core", "foundation", "autopilot")
+                    "feature" -> to !in setOf("core", "foundation", "autopilot", "feature") ||
+                        (to == "feature" && target != ":feature:shared")
+                    else -> false
+                }
+                if (bad) violations += "$module must not depend on $target"
+            }
         }
-        check(violations.isEmpty()) {
-            "Concrete feature modules must not depend on each other.\n${violations.joinToString("\n")}"
-        }
+        check(violations.isEmpty()) { "Module layer violations:\n${violations.joinToString("\n")}" }
     }
 }

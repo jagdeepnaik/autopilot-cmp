@@ -5,6 +5,9 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Platform layout (no change to the app):** `platform.settings.gradle.kts` lists the reusable modules, `core/VERSION`
+  and `CHANGELOG_PLATFORM.md` give the platform its own version (1.0.0), the module-layer check now covers core,
+  `autopilot/*` and features, and `./dev check` runs it with the product-word check for `core/`.
 - **AutoPilot's database is its own module (no change to the app):** the Room database, its learning-progress tables
   and the question-and-answer SQLite files move from `core/persistence` to `autopilot/database`
   (`com.amc.autopilot.database.room` and `.qa`). Table definitions, file names and both schema identity hashes are

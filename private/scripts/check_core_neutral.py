@@ -7,6 +7,7 @@ private/scripts/core_neutral_baseline.json. A file may only stay the same or imp
 
     check_core_neutral.py            fails when any file counts more than its baseline (or is new and not zero)
     check_core_neutral.py --update   lowers the baseline to today's counts; it refuses to raise any number
+    check_core_neutral.py --init     writes the first baseline (only when none exists yet)
 
 Run from anywhere; paths are relative to the project root. Standard library only.
 """
@@ -44,6 +45,13 @@ def main() -> int:
     today = count()
     saved = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
     worse = {path: (saved.get(path, 0), hits) for path, hits in today.items() if hits > saved.get(path, 0)}
+    if "--init" in sys.argv:
+        if BASELINE.exists():
+            print("a baseline exists already: use --update")
+            return 1
+        BASELINE.write_text(json.dumps(dict(sorted(today.items())), indent=2) + "\n")
+        print(f"baseline written: {sum(today.values())} product words in {len(today)} files")
+        return 0
     if "--update" in sys.argv:
         if worse:
             for path, (before, hits) in sorted(worse.items()):

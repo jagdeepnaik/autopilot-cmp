@@ -23,13 +23,9 @@ plugins {
 include(":shared")
 include(":androidApp")
 include(":desktopApp")
-include(":core:common")
-include(":core:ui")
-include(":core:logger")
-include(":core:network")
-include(":core:persistence")
-include(":core:notifications")
-include(":core:transfer")
+// The reusable platform: core modules (and foundation modules, when an app needs them).
+apply(from = "platform.settings.gradle.kts")
+
 include(":autopilot:automation")
 include(":autopilot:localbridge")
 include(":autopilot:database")

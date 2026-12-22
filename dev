@@ -95,6 +95,9 @@ GIT
   ./dev git branches           Show branches and tracking state.
   ./dev git push-all [message] Commit all non-ignored changes and push main.
 
+CHECKS
+  ./dev check                  Module layers, product words in core/, the platform version.
+
 VERSION RELEASE AND PUBLISH
   ./dev version patch          Increment the bug-fix version, tag, push, then publish.
   ./dev version minor          Increment the feature version, tag, push, then publish.
@@ -1660,6 +1663,12 @@ case "$command" in
     publish)
         shift
         publish_main "$@"
+        ;;
+    check)
+        # The structure checks: module layers, product words in core/, the platform version and the docs.
+        ./gradlew verifyFeatureModuleBoundaries --console=plain -q
+        python3 private/scripts/check_core_neutral.py
+        python3 private/scripts/check_platform_version.py
         ;;
     home-server)
         shift

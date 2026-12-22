@@ -1,0 +1,29 @@
+# Platform changelog
+
+**Type:** reference · **Layer:** common · **Checked:** 2026-12-22
+
+## Overview
+
+This file lists the changes to the reusable platform part of the project: the `core/` modules, `foundation/` (none
+yet), `build-logic/` and `platform.settings.gradle.kts`. The platform has its own version, in `core/VERSION`. A release
+is an annotated Git tag `platform-vX.Y.Z`. The platform version and the app version never follow each other. A MAJOR
+number means an app that uses the platform must change too.
+
+## Technical
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), Semantic Versioning. `private/scripts/check_platform_version.py`
+checks that `core/VERSION` has a heading here.
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-22
+
+First platform release, made by restructuring AutoPilot onto the CMP platform layout.
+
+- `build-logic/`: convention plugins `amc.kmp-base`, `amc.kmp-library`, `amc.feature`, `amc.android-app` and
+  `amc.desktop-app`.
+- `core/common`, `core/logger`, `core/ui`, `core/persistence` (preference stores only), `core/network`,
+  `core/notifications` and `core/transfer`, all under `com.amc.<concern>`.
+- `platform.settings.gradle.kts`: the one list of platform modules.
+- The module-layer check `verifyFeatureModuleBoundaries` with its `coreAllowed` map, and the neutral-words check
+  `private/scripts/check_core_neutral.py` with a baseline that only shrinks.
