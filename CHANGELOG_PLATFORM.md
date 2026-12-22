@@ -16,14 +16,16 @@ checks that `core/VERSION` has a heading here.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-22
+
+MAJOR: `core:ui` no longer declares an app's routes (see below), so an app using it must change.
+
 - New `core/shell` (explicit API mode on): `AppDefinition`, `AppBrand`, `AppNavigation`, `LocalAppDefinition`.
 - `core/ui`: `layout/LayoutClass` (Phone, Tablet, Desktop, `layoutClassFor`, `ProvideLayoutClass`, window-size
   constants); navigation keeps only marker types (`RouteTopLevel`, new `RouteStart`, `RouteFlow` now empty). **Breaking
   for apps:** an app declares its own top-level routes and registers them for saved state; `AppBarTop` shows Back
   unless the route is a `RouteStart`; `topLevelSavedStateSerializer` and the template routes are gone.
-
 - `core/common`: `com.amc.common.hash.Sha256`, a small SHA-256 for common code (fingerprints and keys, not secrets).
-
 - New `core/testing-ui`: the picture-test harness (`captureWindow`, `savePicture`, `SavedPictures`), JVM only. Every
   `amc.feature` module gets it as a test dependency.
 
