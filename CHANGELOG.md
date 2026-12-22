@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-12-22
+
 - **MarineSamraj is removed (owner decision, 22 December 2026):** the MarineSamraj public Q&A routine, its page in the
   editor and the run screen, its Chrome extension scripts (the extension is now 1.20.0: reload it in every browser) and
   its bank are gone from the app. A MarineSamraj routine saved by an older version is skipped when routines load and the
