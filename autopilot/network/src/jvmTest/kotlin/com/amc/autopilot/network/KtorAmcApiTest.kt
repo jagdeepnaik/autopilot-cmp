@@ -1,12 +1,5 @@
-package com.amc.home.data.amc
+package com.amc.autopilot.network
 
-import com.amc.home.domain.amc.AmcAnswer
-import com.amc.home.domain.amc.AmcApiException
-import com.amc.home.domain.amc.AmcSubmission
-import com.amc.home.domain.amc.AmcOption
-import com.amc.home.domain.amc.AmcOrigin
-import com.amc.home.domain.amc.AmcSmyModule
-import com.amc.home.domain.amc.AmcSmyProfile
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -137,11 +130,11 @@ class KtorAmcApiTest {
         }
         assertEquals("Asha", api.adminAccounts("test-access", "active", "asha", 1, 50).accounts.single().name)
         assertEquals("https://amc.test/api/apps/autopilot/v1/admin/accounts?status=active&q=asha&page=1&pageSize=50", requests.last().url.toString())
-        val created = api.adminCreateAccount("test-access", com.amc.home.domain.amc.AmcCreateAccountRequest("Asha", "asha@example.com", 2))
+        val created = api.adminCreateAccount("test-access", AmcCreateAccountRequest("Asha", "asha@example.com", 2))
         assertEquals("temp-pass-123", created.temporaryPassword)
         assertFalse(created.toString().contains("temp-pass-123"))
         assertEquals(setOf("name", "email", "machineLimit"), Json.parseToJsonElement(requests.last().bodyText()).jsonObject.keys)
-        api.adminUpdateAccount("test-access", "a_1", com.amc.home.domain.amc.AmcUpdateAccountRequest(status = "disabled"))
+        api.adminUpdateAccount("test-access", "a_1", AmcUpdateAccountRequest(status = "disabled"))
         assertEquals(HttpMethod.Patch, requests.last().method)
         assertEquals(setOf("status"), Json.parseToJsonElement(requests.last().bodyText()).jsonObject.keys)
         assertEquals("temp-pass-456", api.adminResetPassword("test-access", "a_1"))
@@ -272,7 +265,7 @@ class KtorAmcApiTest {
 
     @Test fun given_the_update_check_when_called_then_it_asks_without_a_token_and_404_means_nothing_published() = runBlocking {
         val latest = api { json("""{"platform":"macos","version":"1.1.1","build":171,"commit":"abc1234","releasedAt":"2026-11-28T12:00:00.000Z","downloadUrl":"https://amc.test/downloads"}""") }.latestBuild("macos")
-        assertEquals(com.amc.shared.update.LatestBuild("1.1.1", 171, "https://amc.test/downloads"), latest)
+        assertEquals(LatestBuild("1.1.1", 171, "https://amc.test/downloads"), latest)
         assertEquals("https://amc.test/api/apps/autopilot/v1/update/macos", requests.last().url.toString())
         assertEquals(null, requests.last().headers[HttpHeaders.Authorization])
         assertEquals(null, api { json("""{"error":"Not found"}""", HttpStatusCode.NotFound) }.latestBuild("linux"))

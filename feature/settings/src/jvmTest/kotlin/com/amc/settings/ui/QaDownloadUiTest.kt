@@ -18,7 +18,7 @@ import com.amc.shared.amc.AmcSignInResult
 import com.amc.shared.amc.AmcSync
 import com.amc.shared.amc.AmcSyncState
 import com.amc.shared.amc.QaBankFile
-import com.amc.shared.amc.QaBankStatus
+import com.amc.autopilot.network.QaBankStatus
 import com.amc.shared.amc.QaDatabasesState
 import com.amc.shared.preferences.AppPreferences
 import com.amc.ui.themes.AppTheme

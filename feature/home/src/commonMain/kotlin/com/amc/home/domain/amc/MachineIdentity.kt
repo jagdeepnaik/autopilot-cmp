@@ -1,6 +1,6 @@
 package com.amc.home.domain.amc
 
-import com.amc.home.domain.Sha256
+import com.amc.common.hash.Sha256
 
 /**
  * Where this computer's own identifier comes from (macOS `IOPlatformUUID`, Windows `MachineGuid`,

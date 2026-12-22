@@ -5,6 +5,9 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **The AMC client is its own module (no change to the app):** `AmcApi`, its wire models, `KtorAmcApi` and the update
+  check result move from `feature:home` and `feature:shared` to `autopilot/network` (`com.amc.autopilot.network`);
+  `Sha256` moves to `core:common`. Paths, headers and bodies are unchanged (`KtorAmcApiTest` moved with the client).
 - **Picture tests (no change to the app):** `./dev shots` draws Home, Activity, Settings, Help and the AMC sync page at
   a phone, a tablet and a desktop size in light and dark colours (60 pictures) and compares them with the saved ones;
   `./dev shots --record` saves new ones after a wanted UI change. They were recorded before the UI-touching steps of

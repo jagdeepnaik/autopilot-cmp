@@ -2,10 +2,10 @@ package com.amc.autopilot.platform
 
 import com.amc.home.data.SqliteCourseAnswerBanks
 import com.amc.home.data.amc.FileSmyProgressSentStore
-import com.amc.home.data.amc.KtorAmcApi
+import com.amc.autopilot.network.KtorAmcApi
 import com.amc.home.data.amc.SqliteAmcQaStore
 import com.amc.home.domain.CourseAnswerBankStore
-import com.amc.home.domain.amc.AmcCredentials
+import com.amc.autopilot.network.AmcCredentials
 import com.amc.home.domain.amc.AMC_CHECK_EVERY_MILLIS
 import com.amc.home.domain.amc.AmcSyncEngine
 import com.amc.home.domain.amc.RepositorySmyProgressOutbox

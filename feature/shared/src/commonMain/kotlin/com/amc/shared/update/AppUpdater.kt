@@ -4,7 +4,7 @@ import com.amc.shared.amc.AmcAdminResult
 import com.amc.shared.amc.AmcMethod
 import com.amc.shared.amc.AmcProblem
 import com.amc.shared.amc.AmcRequests
-import com.amc.shared.amc.DownloadWriteException
+import com.amc.autopilot.network.DownloadWriteException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

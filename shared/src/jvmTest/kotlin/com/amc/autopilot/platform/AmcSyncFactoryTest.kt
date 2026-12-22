@@ -1,6 +1,6 @@
 package com.amc.autopilot.platform
 
-import com.amc.home.data.amc.KtorAmcApi
+import com.amc.autopilot.network.KtorAmcApi
 import com.amc.home.domain.NoCourseAnswerBankStore
 import com.amc.shared.amc.NoAmcSync
 import kotlin.test.Test

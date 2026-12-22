@@ -79,6 +79,7 @@ core/network/               # connectivity/, discovery/, speed/, util/
 core/persistence/           # preferences/ (the reusable stores)
 autopilot/automation/       # com.amc.autopilot.automation: mouse, keyboard, front app
 autopilot/localbridge/      # com.amc.autopilot.localbridge: loopback link to the Chrome extension
+autopilot/network/          # com.amc.autopilot.network: the AMC HTTP contract, wire models and Ktor client (KtorAmcApi)
 autopilot/database/         # com.amc.autopilot.database: Room (room/) and the routine Q&A files (qa/)
 core/notifications/         # system notifications
 core/transfer/              # socket transfer runtime (unused by AutoPilot, kept; C02)
@@ -277,7 +278,7 @@ private/
   - The same connection carries **accounts and machines** (contract: [accounts and machines](private/docs/shared/03_ACCOUNTS_AND_MACHINES_API.md)). Sign-in also sends `machineId`, the SHA-256 of `"autopilot-machine-v1:"` plus the computer's own identifier (macOS IOPlatformUUID, Windows MachineGuid, Linux `/etc/machine-id`, Android ANDROID_ID), and `platform`; only the hash leaves the computer, and neither is ever logged or shown. **Open AMC** fetches a one-time browser link and opens it only in the default browser, only on the AMC site itself; it is never logged, shown or kept. Temporary passwords (a must-change sign-in, or the admin's create and reset) are never stored or logged; a temporary password the admin creates is shown once. The admin pages (Accounts, Machines) appear only for the `admin` role, live in `feature:settings` and reach AMC only through the `AmcAdmin` contract in `feature:shared`; admin writes are never retried automatically.
 - **Modules in use:**
   - `autopilot:automation` is the only code that touches the mouse, keyboard state, the front app and the Accessibility permission.
-  - `autopilot:localbridge`, `autopilot:database`, `core:common`, `core:logger`, `core:persistence` and `core:ui` are also used.
+  - `autopilot:localbridge`, `autopilot:network`, `autopilot:database`, `core:common`, `core:logger`, `core:persistence` and `core:ui` are also used.
   - `feature:home` holds the Routines page, the routine editor, the runners and course automation. `feature:activity` holds history and the live log, `feature:settings` holds settings, and `feature:shared` holds the cross-feature contracts.
 
   `core:network`, `core:notifications` and `core:transfer` are inherited template modules that AutoPilot doesn't use; don't wire them into features. The shared core modules are reused across projects: change them only with explicit approval, and keep them product-neutral.

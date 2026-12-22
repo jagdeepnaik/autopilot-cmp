@@ -1,5 +1,6 @@
-package com.amc.home.domain.amc
+package com.amc.autopilot.network
 
+import com.amc.common.hash.Sha256
 import kotlinx.serialization.Serializable
 
 /**
@@ -43,7 +44,7 @@ interface AmcApi {
     suspend fun adminRevokeMachine(accessToken: String, id: String): AmcMachineWire = throw AmcApiException.NotFound()
 
     /** Server-sent events of a signed-in route ([path] relative to the namespace), until the connection ends. */
-    fun stream(accessToken: String, path: List<String>): kotlinx.coroutines.flow.Flow<com.amc.shared.amc.AmcStreamEvent> =
+    fun stream(accessToken: String, path: List<String>): kotlinx.coroutines.flow.Flow<AmcStreamEvent> =
         kotlinx.coroutines.flow.flow { throw AmcApiException.NotFound() }
 
     /**
@@ -247,7 +248,7 @@ interface AmcQaStore {
      */
     suspend fun apply(bank: String, entries: List<AmcEntry>, nextAfter: Long, complete: Boolean): Boolean = apply(bank, entries, nextAfter)
     /** Whether [bank]'s file is on this computer and complete; sync touches only [QaBankStatus.Ready] files. */
-    suspend fun status(bank: String): com.amc.shared.amc.QaBankStatus = com.amc.shared.amc.QaBankStatus.Ready
+    suspend fun status(bank: String): QaBankStatus = QaBankStatus.Ready
     /** Creates [bank]'s empty file for the first download (an existing file is kept); false when it couldn't. */
     suspend fun create(bank: String): Boolean = true
     /** Confirmed answers not yet sent, oldest first; null when the file is unavailable. */
@@ -267,7 +268,7 @@ object NoAmcQaStore : AmcQaStore {
     override val banks: List<String> = emptyList()
     override suspend fun lastRevision(bank: String): Long? = null
     override suspend fun apply(bank: String, entries: List<AmcEntry>, nextAfter: Long) = false
-    override suspend fun status(bank: String) = com.amc.shared.amc.QaBankStatus.Missing
+    override suspend fun status(bank: String) = QaBankStatus.Missing
     override suspend fun create(bank: String) = false
     override suspend fun pending(bank: String, limit: Int): List<AmcSubmission>? = null
     override suspend fun markSubmitted(bank: String, statuses: Map<String, String>) = false
@@ -322,3 +323,54 @@ object NoAmcQaStore : AmcQaStore {
 )
 
 @Serializable data class AmcMachinesPage(val machines: List<AmcMachineWire>, val page: Int = 1, val pageSize: Int = 0, val total: Int = 0)
+
+/** A routine Q&A database file: not there yet, partly downloaded, or ready for course routines. */
+enum class QaBankStatus { Missing, Partial, Ready }
+
+/** Thrown by a download's writer to stop it: the file is larger than published, or it can't be saved. */
+class DownloadWriteException(message: String) : Exception(message)
+
+/** One server-sent event: its name and its JSON. */
+data class AmcStreamEvent(val event: String, val data: String)
+
+/**
+ * Sagar Mein Yog progress for AMC (private/docs/shared/08_SMY_PROGRESS_API.md; owner decision, 1 December 2026):
+ * a summary per module of each SMY profile, nothing else. Never sent: page text, attempt details, certificate files,
+ * time spent, the course site's sign-in, or any other routine's records (DGS included).
+ */
+@Serializable data class AmcSmyModule(
+    val module: String,
+    val videosCompleted: Int,
+    val videosTotal: Int,
+    val quizzesCompleted: Int,
+    val quizzesTotal: Int,
+    val assessmentPassed: Boolean,
+    val assessmentBestScore: Double?,
+    val certificateSaved: Boolean,
+    /** Quiz answers this module's quizzes taught or corrected (owner decision, 2 December 2026). */
+    val quizAnswersLearned: Int = 0,
+    /** Assessment attempts whose result page this computer saw. */
+    val assessmentAttempts: Int = 0,
+)
+
+/** [profileKey] is this app's key for the profile (`sagarmeinyog:<normalised name>`); AMC keeps only its hash. */
+@Serializable data class AmcSmyProfile(
+    val profileKey: String,
+    val displayName: String,
+    val checkedAt: String,
+    val modules: List<AmcSmyModule>,
+) {
+    /** What decides whether it must be sent again: everything but nothing secret (there is nothing secret in it). */
+    val fingerprint: String get() = Sha256.hex(
+        (listOf(profileKey, displayName, checkedAt) + modules.map {
+            "${it.module}|${it.videosCompleted}/${it.videosTotal}|${it.quizzesCompleted}/${it.quizzesTotal}|" +
+                "${it.assessmentPassed}|${it.assessmentBestScore}|${it.certificateSaved}|${it.quizAnswersLearned}|${it.assessmentAttempts}"
+        }).joinToString("\n").encodeToByteArray(),
+    )
+}
+
+/** The contract's largest request. */
+const val SMY_PROFILES_PER_REQUEST = 20
+
+/** What AMC's public `GET /api/app/:platform` says is the newest build for this platform. */
+data class LatestBuild(val version: String, val build: Int?, val downloadUrl: String?)

@@ -1,6 +1,6 @@
 package com.amc.autopilot.platform
 
-import com.amc.home.data.amc.KtorAmcApi
+import com.amc.autopilot.network.KtorAmcApi
 import com.amc.shared.update.NoUpdateCheck
 import com.amc.shared.update.UpdateCheck
 import com.amc.shared.update.UpdateChecker

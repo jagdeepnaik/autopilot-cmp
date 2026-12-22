@@ -1,5 +1,7 @@
 package com.amc.home.domain.amc
 
+import com.amc.autopilot.network.AmcSmyModule
+import com.amc.autopilot.network.AmcSmyProfile
 import com.amc.home.domain.CourseAnswerBank
 import com.amc.home.domain.CourseCertificateStore
 import com.amc.home.domain.CourseCertificateTarget
@@ -8,52 +10,13 @@ import com.amc.home.domain.NoCourseCertificateStore
 import com.amc.home.domain.NoCourseProgressRepository
 import com.amc.home.domain.SAGAR_MEIN_YOG_MODULES
 import com.amc.home.domain.SMY_MODULE_VIDEOS
-import com.amc.home.domain.Sha256
+import com.amc.common.hash.Sha256
 import com.amc.autopilot.database.room.learning.LearningAccount
 import com.amc.autopilot.database.room.learning.LearningRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
-
-/**
- * Sagar Mein Yog progress for AMC (private/docs/shared/08_SMY_PROGRESS_API.md; owner decision, 1 December 2026):
- * a summary per module of each SMY profile, nothing else. Never sent: page text, attempt details, certificate files,
- * time spent, the course site's sign-in, or any other routine's records (DGS included).
- */
-@Serializable data class AmcSmyModule(
-    val module: String,
-    val videosCompleted: Int,
-    val videosTotal: Int,
-    val quizzesCompleted: Int,
-    val quizzesTotal: Int,
-    val assessmentPassed: Boolean,
-    val assessmentBestScore: Double?,
-    val certificateSaved: Boolean,
-    /** Quiz answers this module's quizzes taught or corrected (owner decision, 2 December 2026). */
-    val quizAnswersLearned: Int = 0,
-    /** Assessment attempts whose result page this computer saw. */
-    val assessmentAttempts: Int = 0,
-)
-
-/** [profileKey] is this app's key for the profile (`sagarmeinyog:<normalised name>`); AMC keeps only its hash. */
-@Serializable data class AmcSmyProfile(
-    val profileKey: String,
-    val displayName: String,
-    val checkedAt: String,
-    val modules: List<AmcSmyModule>,
-) {
-    /** What decides whether it must be sent again: everything but nothing secret (there is nothing secret in it). */
-    val fingerprint: String get() = Sha256.hex(
-        (listOf(profileKey, displayName, checkedAt) + modules.map {
-            "${it.module}|${it.videosCompleted}/${it.videosTotal}|${it.quizzesCompleted}/${it.quizzesTotal}|" +
-                "${it.assessmentPassed}|${it.assessmentBestScore}|${it.certificateSaved}|${it.quizAnswersLearned}|${it.assessmentAttempts}"
-        }).joinToString("\n").encodeToByteArray(),
-    )
-}
-
-/** The contract's largest request. */
-const val SMY_PROFILES_PER_REQUEST = 20
 
 /** The contract's limit for counts; more is never sent. */
 private const val COUNT_MAX = 500

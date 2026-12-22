@@ -138,7 +138,7 @@ private data class ModuleOverview(
     val videos: Boolean,
     val assessment: Boolean,
     val durationMillis: Long,
-    val counts: com.amc.home.domain.amc.AmcSmyModule? = null,
+    val counts: com.amc.autopilot.network.AmcSmyModule? = null,
 )
 
 private fun formatDuration(millis: Long): String {

@@ -46,7 +46,7 @@ class AppUpdaterTest {
             return try {
                 body.toList().chunked(4).forEach { piece -> val bytes = piece.toByteArray(); write(bytes, bytes.size) }
                 AmcAdminResult.Done(Unit)
-            } catch (_: com.amc.shared.amc.DownloadWriteException) { AmcAdminResult.Failed(AmcProblem.Invalid) }
+            } catch (_: com.amc.autopilot.network.DownloadWriteException) { AmcAdminResult.Failed(AmcProblem.Invalid) }
         }
     }
 

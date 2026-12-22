@@ -8,7 +8,7 @@ import com.amc.shared.amc.AmcAccount
 import com.amc.shared.amc.AmcAdminResult
 import com.amc.shared.amc.AmcMethod
 import com.amc.shared.amc.AmcRequests
-import com.amc.shared.amc.AmcStreamEvent
+import com.amc.autopilot.network.AmcStreamEvent
 import com.amc.shared.amc.AmcSync
 import com.amc.shared.amc.AmcSyncState
 import com.amc.shared.amc.NoAmcSync

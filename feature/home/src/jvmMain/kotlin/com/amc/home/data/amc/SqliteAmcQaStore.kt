@@ -1,19 +1,19 @@
 package com.amc.home.data.amc
 
 import com.amc.home.data.SqliteCourseAnswerBanks
-import com.amc.home.domain.amc.COPY_MAX_PARTS
-import com.amc.home.domain.amc.COPY_PART_SIZE
-import com.amc.home.domain.amc.AmcAnswer
-import com.amc.home.domain.amc.AmcCopyDifference
-import com.amc.home.domain.amc.AmcEntry
-import com.amc.home.domain.amc.AmcOption
-import com.amc.home.domain.amc.AmcQaStore
-import com.amc.home.domain.amc.AmcSubmission
+import com.amc.autopilot.network.COPY_MAX_PARTS
+import com.amc.autopilot.network.COPY_PART_SIZE
+import com.amc.autopilot.network.AmcAnswer
+import com.amc.autopilot.network.AmcCopyDifference
+import com.amc.autopilot.network.AmcEntry
+import com.amc.autopilot.network.AmcOption
+import com.amc.autopilot.network.AmcQaStore
+import com.amc.autopilot.network.AmcSubmission
 import com.amc.autopilot.database.qa.KeyedAnswer
 import com.amc.autopilot.database.qa.PendingQuestionAnswer
 import com.amc.autopilot.database.qa.QuestionAnswerBankNames
 import com.amc.autopilot.database.qa.QuestionAnswerOrigin
-import com.amc.shared.amc.QaBankStatus
+import com.amc.autopilot.network.QaBankStatus
 import com.amc.autopilot.database.qa.RemoteQuestionAnswer
 
 /**
@@ -105,7 +105,7 @@ class SqliteAmcQaStore(
             answer = AmcAnswer(value.answer, value.answerKey),
             learnedAt = (value.learnedAt ?: value.reviewedAt)?.let { java.time.Instant.ofEpochMilli(it).toString() },
             reviewedAt = value.reviewedAt?.let { java.time.Instant.ofEpochMilli(it).toString() },
-            origin = com.amc.home.domain.amc.AmcOrigin.of(value.originKind, value.originName),
+            origin = com.amc.autopilot.network.AmcOrigin.of(value.originKind, value.originName),
         )
     }
 }

@@ -4,7 +4,7 @@ import com.amc.home.domain.CourseStallRecovery
 import com.amc.shared.amc.AmcAdminResult
 import com.amc.shared.amc.AmcMethod
 import com.amc.shared.amc.AmcRequests
-import com.amc.shared.amc.AmcStreamEvent
+import com.amc.autopilot.network.AmcStreamEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

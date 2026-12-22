@@ -1,5 +1,8 @@
 package com.amc.shared.amc
 
+import com.amc.autopilot.network.AmcStreamEvent
+import com.amc.autopilot.network.DownloadWriteException
+import com.amc.autopilot.network.QaBankStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -159,9 +162,6 @@ data class AmcSyncState(
     val history: List<AmcSyncEvent> = emptyList(),
 )
 
-/** A routine Q&A database file: not there yet, partly downloaded, or ready for course routines. */
-enum class QaBankStatus { Missing, Partial, Ready }
-
 /** One AMC bank (the contract's key, for example `smy`) and its file on this computer. */
 data class QaBankFile(val bank: String, val status: QaBankStatus) {
     val label: String get() = QaBanks.label(bank)
@@ -258,12 +258,6 @@ interface AmcRequests {
     suspend fun download(path: List<String>, write: suspend (ByteArray, Int) -> Unit): AmcAdminResult<Unit> =
         AmcAdminResult.Failed(AmcProblem.Unavailable)
 }
-
-/** Thrown by a download's writer to stop it: the file is larger than published, or it can't be saved. */
-class DownloadWriteException(message: String) : Exception(message)
-
-/** One server-sent event: its name and its JSON. */
-data class AmcStreamEvent(val event: String, val data: String)
 
 object NoAmcRequests : AmcRequests {
     override suspend fun send(method: AmcMethod, path: List<String>, query: Map<String, String>, body: String?) =

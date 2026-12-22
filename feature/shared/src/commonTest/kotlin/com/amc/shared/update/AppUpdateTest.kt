@@ -1,5 +1,6 @@
 package com.amc.shared.update
 
+import com.amc.autopilot.network.LatestBuild
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

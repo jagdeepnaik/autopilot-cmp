@@ -4,9 +4,9 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.amc.home.data.SqliteCourseAnswerBanks
 import com.amc.home.domain.CourseAnswer
 import com.amc.home.domain.ReviewedAnswer
-import com.amc.home.domain.amc.AmcAnswer
-import com.amc.home.domain.amc.AmcEntry
-import com.amc.home.domain.amc.AmcOption
+import com.amc.autopilot.network.AmcAnswer
+import com.amc.autopilot.network.AmcEntry
+import com.amc.autopilot.network.AmcOption
 import com.amc.autopilot.database.qa.QuestionAnswerText
 import com.amc.shared.answers.DEFAULT_ANSWER_BANK
 import java.io.File
@@ -125,7 +125,7 @@ class SqliteAmcQaStoreTest {
         assertTrue(pending.keysFitContract())
         assertNotNull(pending.reviewedAt)
         // Where it was learned goes with it (owner request, 5 December 2026).
-        assertEquals(com.amc.home.domain.amc.AmcOrigin("phone", "Module 1 assessment"), pending.origin)
+        assertEquals(com.amc.autopilot.network.AmcOrigin("phone", "Module 1 assessment"), pending.origin)
         assertEquals(1, store.pendingCount())
         assertTrue(store.markSubmitted("smy", mapOf(pending.clientId to "pending")))
         assertEquals(0, store.pendingCount())

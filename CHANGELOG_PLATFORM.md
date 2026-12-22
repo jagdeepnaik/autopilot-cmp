@@ -16,6 +16,8 @@ checks that `core/VERSION` has a heading here.
 
 ## [Unreleased]
 
+- `core/common`: `com.amc.common.hash.Sha256`, a small SHA-256 for common code (fingerprints and keys, not secrets).
+
 - New `core/testing-ui`: the picture-test harness (`captureWindow`, `savePicture`, `SavedPictures`), JVM only. Every
   `amc.feature` module gets it as a test dependency.
 

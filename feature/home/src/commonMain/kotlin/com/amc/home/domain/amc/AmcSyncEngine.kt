@@ -1,6 +1,23 @@
 package com.amc.home.domain.amc
 
-import com.amc.home.domain.Sha256
+import com.amc.autopilot.network.AmcAccountWire
+import com.amc.autopilot.network.AmcApi
+import com.amc.autopilot.network.AmcApiException
+import com.amc.autopilot.network.AmcCopyDifference
+import com.amc.autopilot.network.AmcCopyPart
+import com.amc.autopilot.network.AmcCreateAccountRequest
+import com.amc.autopilot.network.AmcCredentials
+import com.amc.autopilot.network.AmcKeptAccounts
+import com.amc.autopilot.network.AmcMachineWire
+import com.amc.autopilot.network.AmcQaStore
+import com.amc.autopilot.network.AmcSession
+import com.amc.autopilot.network.AmcSubmission
+import com.amc.autopilot.network.AmcSubmissionResult
+import com.amc.autopilot.network.AmcUpdateAccountRequest
+import com.amc.autopilot.network.COPY_MAX_PARTS
+import com.amc.autopilot.network.COPY_PART_SIZE
+import com.amc.autopilot.network.SMY_PROFILES_PER_REQUEST
+import com.amc.common.hash.Sha256
 
 import com.amc.persistence.preferences.SecurePreferencesStore
 import com.amc.shared.amc.AmcAccount
@@ -28,7 +45,7 @@ import com.amc.shared.amc.AmcSyncOutcome
 import com.amc.shared.amc.AmcSyncState
 import com.amc.shared.amc.AmcTemporaryPassword
 import com.amc.shared.amc.QaBankFile
-import com.amc.shared.amc.QaBankStatus
+import com.amc.autopilot.network.QaBankStatus
 import com.amc.shared.amc.QaDatabasesState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -345,7 +362,7 @@ class AmcSyncEngine(
         is AmcApiException.RateLimited -> AmcProblem.RateLimited
         is AmcApiException.NotFound -> AmcProblem.NotFound
         is AmcApiException.Conflict -> AmcProblem.Conflict
-        is AmcApiException.Rejected, is com.amc.shared.amc.DownloadWriteException -> AmcProblem.Invalid
+        is AmcApiException.Rejected, is com.amc.autopilot.network.DownloadWriteException -> AmcProblem.Invalid
         else -> AmcProblem.ServerTrouble
     }
 

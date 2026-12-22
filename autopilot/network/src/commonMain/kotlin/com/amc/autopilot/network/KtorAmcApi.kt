@@ -1,25 +1,5 @@
-package com.amc.home.data.amc
+package com.amc.autopilot.network
 
-import com.amc.home.domain.amc.AmcAccountWire
-import com.amc.home.domain.amc.AmcAccountsPage
-import com.amc.home.domain.amc.AmcApi
-import com.amc.home.domain.amc.AmcApiException
-import com.amc.home.domain.amc.AmcBrowserLink
-import com.amc.home.domain.amc.AmcCreateAccountRequest
-import com.amc.home.domain.amc.AmcCreatedAccountResponse
-import com.amc.home.domain.amc.AmcBankSummary
-import com.amc.home.domain.amc.AmcCopyPart
-import com.amc.home.domain.amc.AmcCopyReceipt
-import com.amc.home.domain.amc.AmcBanksResponse
-import com.amc.home.domain.amc.AmcEntriesPage
-import com.amc.home.domain.amc.AmcMachineWire
-import com.amc.home.domain.amc.AmcMachinesPage
-import com.amc.home.domain.amc.AmcUpdateAccountRequest
-import com.amc.home.domain.amc.AmcSession
-import com.amc.home.domain.amc.AmcSmyProfile
-import com.amc.home.domain.amc.SMY_PROFILES_PER_REQUEST
-import com.amc.home.domain.amc.AmcSubmission
-import com.amc.home.domain.amc.AmcSubmissionResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
@@ -34,7 +14,6 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.utils.io.readUTF8Line
-import com.amc.shared.amc.AmcStreamEvent
 import kotlinx.coroutines.withTimeoutOrNull
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -45,7 +24,6 @@ import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.TextContent
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
-import com.amc.shared.amc.DownloadWriteException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -298,11 +276,11 @@ class KtorAmcApi(
      * The public update check, `GET …/update/:platform` (no sign-in); null when nothing is published
      * for [platform] (404). Other failures throw, and the caller shows nothing.
      */
-    suspend fun latestBuild(platform: String): com.amc.shared.update.LatestBuild? {
+    suspend fun latestBuild(platform: String): LatestBuild? {
         require(platform in setOf("windows", "macos", "linux", "android"))
         return try {
             call(HttpMethod.Get, listOf("update", platform)) { decode(LatestBuildResponse.serializer(), it) }
-                .let { com.amc.shared.update.LatestBuild(it.version, it.build, it.downloadUrl) }
+                .let { LatestBuild(it.version, it.build, it.downloadUrl) }
         } catch (_: AmcApiException.NotFound) { null }
     }
 

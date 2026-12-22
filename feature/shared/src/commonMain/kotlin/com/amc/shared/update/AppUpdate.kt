@@ -1,5 +1,6 @@
 package com.amc.shared.update
 
+import com.amc.autopilot.network.LatestBuild
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -7,9 +8,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-
-/** What AMC's public `GET /api/app/:platform` says is the newest build for this platform. */
-data class LatestBuild(val version: String, val build: Int?, val downloadUrl: String?)
 
 /** A newer build than the one running, to offer in Settings → About. */
 data class AppUpdate(val version: String, val build: Int, val downloadUrl: String)

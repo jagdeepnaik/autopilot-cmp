@@ -1,6 +1,6 @@
 package com.amc.autopilot.platform
 
-import com.amc.shared.update.LatestBuild
+import com.amc.autopilot.network.LatestBuild
 import com.amc.shared.update.NoUpdateCheck
 import com.amc.shared.update.UpdateCheck
 import com.amc.shared.update.UpdateChecker
