@@ -96,7 +96,10 @@ GIT
   ./dev git push-all [message] Commit all non-ignored changes and push main.
 
 CHECKS
-  ./dev check                  Module layers, product words in core/, the platform version, the docs standard, links, indexes and word baseline.
+  ./dev check                  Module layers, product words in core/, the platform version, Android component names, layout class,
+                               feature packages, Room schema hashes, and the docs standard, links, indexes and word baseline.
+  ./dev shots [--record]       Picture tests (phone, tablet, desktop; light, dark); --record saves new pictures.
+  ./dev security [code]        Secrets (gitleaks) and Semgrep Kotlin/secrets rules over the code.
 
 VERSION RELEASE AND PUBLISH
   ./dev version patch          Increment the bug-fix version, tag, push, then publish.
@@ -1665,11 +1668,15 @@ case "$command" in
         publish_main "$@"
         ;;
     check)
-        # The structure checks: module layers, product words in core/, the platform version and the docs.
+        # The structure checks: module layers, product words in core/, the platform version, shipped Android component names,
+        # layout class, feature packages, Room schema hashes and the docs.
         ./gradlew verifyFeatureModuleBoundaries --console=plain -q
         python3 private/scripts/check_core_neutral.py
         python3 private/scripts/check_platform_version.py
         python3 private/scripts/check_android_components.py
+        python3 private/scripts/check_layout_class.py
+        python3 private/scripts/check_feature_packages.py
+        python3 private/scripts/check_room_schemas.py
         python3 private/scripts/check_doc_standard.py
         python3 private/scripts/check_doc_links.py
         python3 private/scripts/check_doc_neutral.py
@@ -1692,6 +1699,25 @@ case "$command" in
         else
             echo "Pictures match (differences would be in each module's build/picture-diffs)."
         fi
+        ;;
+    security)
+        # Code security checks: secrets in history and in uncommitted changes (gitleaks, .gitleaks.toml) and Semgrep's
+        # Kotlin and secrets rules over the code. Rules are fetched from Semgrep's registry; no code is sent
+        # (--metrics=off). detekt is not used in this project.
+        command -v gitleaks >/dev/null 2>&1 || { echo "gitleaks is not installed: brew install gitleaks" >&2; exit 1; }
+        command -v semgrep >/dev/null 2>&1 || { echo "semgrep is not installed: brew install semgrep" >&2; exit 1; }
+        case "${2:-code}" in
+            code) ;;
+            *) echo "Use: ./dev security [code]" >&2; exit 2 ;;
+        esac
+        problems=0
+        gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts="main --tags" . || problems=1
+        gitleaks git --redact --no-banner --config .gitleaks.toml --pre-commit . || problems=1
+        gitleaks git --redact --no-banner --config .gitleaks.toml --staged . || problems=1
+        semgrep scan --metrics=off --error --quiet --config p/kotlin --config p/secrets \
+            core autopilot feature shared androidApp desktopApp || problems=1
+        [ "$problems" = 0 ] || { echo "security code found problems (above)." >&2; exit 1; }
+        echo "Code security checks passed."
         ;;
     home-server)
         shift

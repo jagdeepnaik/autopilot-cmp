@@ -258,6 +258,7 @@ private/
 
 # Part B — Platform layers, checks and docs
 
+- **Checks** (`./dev check`): layers, product words in `core/`, platform version, shipped Android component names, layout class, feature packages, Room schema hashes and the docs standard. `./dev shots` runs the picture tests and `./dev security code` the secret and code scans ([C07](private/docs/decisions/C07_STRUCTURE_CHECKS_AND_CODE_SECURITY.md)).
 - **Layers** ([guide](private/docs/foundation/01_MODULE_LAYERS.md)): `shells -> shared -> feature:* -> autopilot:* -> foundation:* -> core:*`. `core/` never names the product; `autopilot/` holds the app's own reusable-by-no-one code (`automation`, `localbridge`, `database`); there is no `foundation/` yet ([C01](private/docs/decisions/C01_PLATFORM_LAYOUT_WITHOUT_FOUNDATION.md)). Pieces deliberately not moved yet are listed in [C03](private/docs/decisions/C03_APP_LAYER_AND_DEFERRED_PIECES.md).
 - **Build set-up** lives in `build-logic/` (`amc.kmp-base`, `amc.kmp-library`, `amc.feature`, `amc.android-app`, `amc.desktop-app`); a module's build file keeps only its namespace, framework name and own dependencies.
 - **Code packages** are `com.amc.*`; shipped identifiers keep their values ([C04](private/docs/decisions/C04_CODE_PACKAGES_AND_SHIPPED_IDENTIFIERS.md)).

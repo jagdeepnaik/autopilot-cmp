@@ -8,6 +8,9 @@ plugins {
 // It knows no product and no feature. The shells that use it stay in the apps for now (decision C06).
 
 kotlin {
+    // Every public name of the platform's definition is written out on purpose.
+    explicitApi()
+
     androidLibrary {
         namespace = "com.amc.shell"
     }

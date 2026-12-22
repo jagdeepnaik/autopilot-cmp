@@ -16,7 +16,7 @@ checks that `core/VERSION` has a heading here.
 
 ## [Unreleased]
 
-- New `core/shell`: `AppDefinition`, `AppBrand`, `AppNavigation`, `LocalAppDefinition`.
+- New `core/shell` (explicit API mode on): `AppDefinition`, `AppBrand`, `AppNavigation`, `LocalAppDefinition`.
 - `core/ui`: `layout/LayoutClass` (Phone, Tablet, Desktop, `layoutClassFor`, `ProvideLayoutClass`, window-size
   constants); navigation keeps only marker types (`RouteTopLevel`, new `RouteStart`, `RouteFlow` now empty). **Breaking
   for apps:** an app declares its own top-level routes and registers them for saved state; `AppBarTop` shows Back

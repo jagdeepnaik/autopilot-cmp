@@ -17,4 +17,5 @@ These records say why AutoPilot's big choices were made. They are never rewritte
 | [C04](C04_CODE_PACKAGES_AND_SHIPPED_IDENTIFIERS.md) | Code packages are com.amc; shipped identifiers keep their values | autopilot | accepted | 2026-12-22 |
 | [C05](C05_AMC_CLIENT_IN_AUTOPILOT_NETWORK.md) | The AMC client is its own module, `autopilot/network` | autopilot | accepted | 2026-12-22 |
 | [C06](C06_NAVIGATION_SHELL_DEFINITION_AND_LAYOUT_CLASS.md) | Navigation routes, the app definition and the layout class | AutoPilot | accepted | 2026-12-22 |
+| [C07](C07_STRUCTURE_CHECKS_AND_CODE_SECURITY.md) | Structure checks, explicit API and code security scans | AutoPilot | accepted | 2026-12-22 |
 <!-- docs-index:end -->
