@@ -1,30 +1,13 @@
 plugins {
-    alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidKotlinMultiplatformLibrary)
-    alias(libs.plugins.androidLint)
+    id("amc.kmp-library")
 }
 
 kotlin {
     androidLibrary {
         namespace = "com.jagdeep.automation"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
-        minSdk = libs.versions.android.minSdk.get().toInt()
     }
 
-    val xcfName = "coreAutomationKit"
-    iosArm64 {
-        binaries.framework {
-            baseName = xcfName
-        }
-    }
-
-    iosSimulatorArm64 {
-        binaries.framework {
-            baseName = xcfName
-        }
-    }
-
-    jvm()
+    iosFramework("coreAutomationKit")
 
     sourceSets {
         commonMain {

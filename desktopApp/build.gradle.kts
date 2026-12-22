@@ -3,10 +3,7 @@ import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
-    alias(libs.plugins.kotlinJvm)
-    alias(libs.plugins.composeMultiplatform)
-    alias(libs.plugins.composeCompiler)
-    alias(libs.plugins.composeHotReload)
+    id("amc.desktop-app")
 }
 
 // The desktop app shell: main() and the macOS, Windows and Linux packages. Everything the app
@@ -14,8 +11,6 @@ plugins {
 
 dependencies {
     implementation(project(":shared"))
-    implementation(compose.desktop.currentOs)
-    implementation(libs.kotlinx.coroutinesSwing)
 }
 
 val desktopVersion = rootProject.extra["desktopVersion"] as String
@@ -30,13 +25,7 @@ compose.desktop {
         jvmArgs += "-Dautopilot.version=$desktopVersion"
         jvmArgs += "-Dautopilot.buildIdentity=$desktopBuildIdentity"
 
-        buildTypes.release.proguard {
-            // Matches the template: shrinking is off until the dependency graph is known to survive it.
-            isEnabled.set(false)
-        }
-
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "AutoPilot"
             // MSI/DMG/DEB package metadata must remain numeric; the app itself shows desktopVersion.
             packageVersion = desktopPackageVersion

@@ -1,30 +1,13 @@
 plugins {
-    alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidKotlinMultiplatformLibrary)
-    alias(libs.plugins.androidLint)
+    id("amc.kmp-library")
 }
 
 kotlin {
     androidLibrary {
         namespace = "com.jagdeep.localbridge"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
-        minSdk = libs.versions.android.minSdk.get().toInt()
     }
 
-    val xcfName = "coreLocalBridgeKit"
-    iosArm64 {
-        binaries.framework {
-            baseName = xcfName
-        }
-    }
-
-    iosSimulatorArm64 {
-        binaries.framework {
-            baseName = xcfName
-        }
-    }
-
-    jvm()
+    iosFramework("coreLocalBridgeKit")
 
     sourceSets {
         commonMain {

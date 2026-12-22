@@ -5,6 +5,9 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Build (no change to the app):** the Gradle set-up every module repeated now lives in `build-logic/` as convention
+  plugins (`amc.kmp-base`, `amc.kmp-library`, `amc.feature`, `amc.android-app`, `amc.desktop-app`); module build files
+  keep only their own lines. Tests (995), the Android package identity and the desktop build are unchanged.
 - **DGS says how to get unstuck:** when the open DGS page stops answering for 20 seconds (usually after Chrome or
   the extension restarted), the run now asks you to click a link inside the DGS page, such as E-BOOK, instead of
   only waiting. It never asks you to reload the tab.

@@ -1,6 +1,5 @@
 plugins {
-    alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidKotlinMultiplatformLibrary)
+    id("amc.kmp-base")
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.serialization)
@@ -45,26 +44,19 @@ val generateMobileBuildInfo by tasks.registering {
 kotlin {
     androidLibrary {
         namespace = "com.jagdeep.autopilot.shared"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
-        minSdk = libs.versions.android.minSdk.get().toInt()
         // Package the Compose resources (the app logo) into the Android app.
         androidResources {
             enable = true
         }
     }
 
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { iosTarget ->
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
             binaryOption("bundleId", "com.jagdeep.autopilot.shared")
         }
     }
-
-    jvm()
 
     sourceSets {
         commonMain.dependencies {
