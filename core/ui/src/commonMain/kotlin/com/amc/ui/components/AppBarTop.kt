@@ -41,7 +41,7 @@ fun AppBarTop(
 ) {
     TopAppBar(
         title = { Text(title) },
-        // Back on every screen except the start destination (Home in AutoPilot), which shows [titleIcon] there.
+        // Back on every screen except the start destination, which shows [titleIcon] there.
         navigationIcon = {
             if (selectedRoute !is RouteStart) {
                 BackButton(onBackButtonClicked)
