@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/02_DIAGNOSTICS_AND_DOWNLOADS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 28 November 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+Last checked: 22 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
 Two more connections between AutoPilot and AMC, both using the app sign-in from
 [01_QA_SYNC_API.md](01_QA_SYNC_API.md#signing-in):
@@ -10,9 +10,9 @@ Two more connections between AutoPilot and AMC, both using the app sign-in from
 - **Routine diagnostics:** AutoPilot writes a detailed log of every routine run to a local file and, when signed in,
   uploads finished runs to AMC, where admins read them to fix stuck routines (Chrome needing a refresh, a video
   that never plays).
-- **Downloads:** AMC serves the installers of two products: every AutoPilot release, for the admin and the accounts
-  the admin allowed. Accounts download them from the AMC
-  website.
+- **Downloads:** AMC serves the installers of two products: every AutoPilot release, and SeaQ Studio's
+  ([10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md)), each for the admin and the accounts the admin
+  allowed. Accounts download them from the AMC website.
 
 On this page:
 
@@ -95,8 +95,10 @@ filterable list and, for one run, a timeline with level and source filters, high
 
 ## Downloads
 
-One product today, **AutoPilot** (`autopilot`). Each product has its own releases and folder, so a new app's downloads are
-added beside it.
+Two products: **AutoPilot** (`autopilot`, described here) and **SeaQ Studio** (`seaqstudio`, Android only, with its own
+allowed-accounts flag and its own update check; see [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md)).
+Each product has its own releases, folder and deletions, and its routes are the same with the product key in place of
+`autopilot`, so a new app's downloads are added beside them. The rest of this section is AutoPilot's.
 
 **Who may download:**
 
@@ -199,8 +201,8 @@ Downloads page:
 
 ## Publishing a release
 
-- **Where files live on the server:** one folder per product under `/srv/sites/amc/downloads/`: `autopilot/`,
-  with `<version>/` folders and one `manifest.json` (the shape of the `GET` response above). The
+- **Where files live on the server:** one folder per product under `/srv/sites/amc/downloads/`: `autopilot/` and `seaqstudio/`,
+  each with `<version>/` folders and one `manifest.json` (the shape of the `GET` response above). The
   app container mounts `/srv/sites/amc/downloads` read-only; the app never writes there (only the host prune
   job below does, for releases the admin deleted).
 - **Who builds what:** the Mac builds the DMG and the Android APK; **Legion** builds

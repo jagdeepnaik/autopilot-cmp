@@ -41,6 +41,9 @@ On this page:
 - **Can download AutoPilot** (`canDownloadAutoPilot`, owner decision 30 November 2026): off for every new and existing
   account until the admin turns it on per account (in create or edit). The admin can always download AutoPilot,
   whatever is stored. What it controls: [02_DIAGNOSTICS_AND_DOWNLOADS_API.md](02_DIAGNOSTICS_AND_DOWNLOADS_API.md#downloads).
+- **Can download SeaQ Studio** (`canDownloadSeaqStudio`, owner decision 22 December 2026): the same for SeaQ Studio, and
+  separate from the AutoPilot flag. Off for every new and existing account; the admin can always download it. What it
+  controls: [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md).
 - **AutoPilot reviewer** (`canReviewQa`, owner decision 1 December 2026): off by default; the admin turns it on for at
   most three accounts. A reviewer may review submissions and correct the Q&A database on the website, and nothing else
   of the admin's. What it controls: [06_QA_COPIES_AND_REVIEW_API.md](06_QA_COPIES_AND_REVIEW_API.md).
@@ -48,10 +51,11 @@ On this page:
   the permissions above, grouped by the service it is for. AMC owns the list; the website shows
   it from `GET /api/admin/account-types`, so a new service's types need no change in either. For now:
 
-    | `key` | Name | `canDownloadAutoPilot` | `canReviewQa` |
-    | --- | --- | --- | --- |
-    | `autopilot-user` | AutoPilot User | `true` | `false` |
-    | `autopilot-reviewer` | AutoPilot Reviewer | `true` | `true` (at most three) |
+    | `key` | Name | `canDownloadAutoPilot` | `canDownloadSeaqStudio` | `canReviewQa` |
+    | --- | --- | --- | --- | --- |
+    | `autopilot-user` | AutoPilot User | `true` | `false` | `false` |
+    | `autopilot-reviewer` | AutoPilot Reviewer | `true` | `false` | `true` (at most three) |
+    | `seaqstudio-user` | SeaQ Studio User | `false` | `true` | `false` |
 
     An account's `accountType` is the type whose permissions match it exactly, or `null` (the admin, or a mix no type
     has). Changing the permissions later in edit changes the type shown.
@@ -150,9 +154,9 @@ Responses never include password hashes or tokens.
 | --- | --- |
 | `GET /api/admin/accounts?status=&q=&page=&pageSize=` | `{ "accounts": [Account], "page", "pageSize", "total" }` |
 | `GET /api/admin/accounts/:id` | `{ "account": Account }` (the same `Account` as a list item); `404` when unknown |
-| `GET /api/admin/account-types` | `{ "accountTypes": [{ "key", "name", "service", "description", "canDownloadAutoPilot", "canReviewQa", "available" }] }`; `available` is `false` while the type cannot go to one more account (all reviewer places taken) |
-| `POST /api/admin/accounts` | `{ "name", "email", "machineLimit", "accountType"?, "password"?, "canDownloadAutoPilot"?, "canReviewQa"? }` → `201 { "account": Account, "temporaryPassword"? }`. `accountType` sets both permissions and is never sent with them (`400`); without it both default `false`. `password` (12 to 1,024 characters) is the first password; without it AMC makes one up and returns it once as `temporaryPassword`. A fourth reviewer is `409 REVIEWER_LIMIT_REACHED` |
-| `PATCH /api/admin/accounts/:id` | `{ "name"?, "machineLimit"?, "status"?, "canDownloadAutoPilot"?, "canReviewQa"? }` (at least one; a fourth reviewer is `409 REVIEWER_LIMIT_REACHED`) → `{ "account": Account }` |
+| `GET /api/admin/account-types` | `{ "accountTypes": [{ "key", "name", "service", "description", "canDownloadAutoPilot", "canDownloadSeaqStudio", "canReviewQa", "available" }] }`; `available` is `false` while the type cannot go to one more account (all reviewer places taken) |
+| `POST /api/admin/accounts` | `{ "name", "email", "machineLimit", "accountType"?, "password"?, "canDownloadAutoPilot"?, "canDownloadSeaqStudio"?, "canReviewQa"? }` → `201 { "account": Account, "temporaryPassword"? }`. `accountType` sets both permissions and is never sent with them (`400`); without it both default `false`. `password` (12 to 1,024 characters) is the first password; without it AMC makes one up and returns it once as `temporaryPassword`. A fourth reviewer is `409 REVIEWER_LIMIT_REACHED` |
+| `PATCH /api/admin/accounts/:id` | `{ "name"?, "machineLimit"?, "status"?, "canDownloadAutoPilot"?, "canDownloadSeaqStudio"?, "canReviewQa"? }` (at least one; a fourth reviewer is `409 REVIEWER_LIMIT_REACHED`) → `{ "account": Account }` |
 | `POST /api/admin/accounts/:id/reset-password` | `{ "temporaryPassword" }` (shown once; ends the account's sessions) |
 | `GET /api/admin/machines?status=pending&page=&pageSize=` | `{ "machines": [Machine & { "account": { "id", "name", "email" } }], "page", "pageSize", "total" }` |
 | `POST /api/admin/machines/:id/approve` | `{ "machine": Machine }`; `409` beyond the account's limit |
@@ -164,9 +168,9 @@ Responses never include password hashes or tokens.
 - A revoked machine can be approved again (subject to the limit).
 
 `Account`: `{ "id", "name", "email", "role", "status", "machineLimit", "approvedMachines", "pendingMachines",
-"mustChangePassword", "canDownloadAutoPilot", "canReviewQa", "accountType", "createdAt", "lastSignInAt" }`
-(`canDownloadAutoPilot` and `canReviewQa` are always `true` for the admin; `accountType` is a type's `key` or `null`;
-older clients ignore `canReviewQa` and `accountType`). `Machine`: the record above.
+"mustChangePassword", "canDownloadAutoPilot", "canDownloadSeaqStudio", "canReviewQa", "accountType", "createdAt", "lastSignInAt" }`
+(`canDownloadAutoPilot`, `canDownloadSeaqStudio` and `canReviewQa` are always `true` for the admin; `accountType` is a type's `key` or `null`;
+older clients ignore `canDownloadSeaqStudio`, `canReviewQa` and `accountType`). `Machine`: the record above.
 
 ## Errors
 
