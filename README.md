@@ -186,7 +186,7 @@ Features depend only on core modules and `feature:shared`, never on each other. 
 
 ## AutoPilot identity
 
-The application namespace is `com.jagdeep.autopilot`; desktop data and the unpacked extension live in `~/.autopilot/`. Routine exports use `.autopilot.json` and the `autopilot-routines` format. This identity is separate from earlier installations, including mobile app sandboxes and OS permissions.
+The code packages are `com.amc.*` (the Android application ID stays `com.jagdeep.autopilot`); desktop data and the unpacked extension live in `~/.autopilot/`. Routine exports use `.autopilot.json` and the `autopilot-routines` format. This identity is separate from earlier installations, including mobile app sandboxes and OS permissions.
 
 ## Saved DGS progress and desktop files
 

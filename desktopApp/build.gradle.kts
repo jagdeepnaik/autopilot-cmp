@@ -19,7 +19,7 @@ val desktopPackageVersion = rootProject.extra["desktopPackageVersion"] as String
 
 compose.desktop {
     application {
-        mainClass = "com.jagdeep.autopilot.MainKt"
+        mainClass = "com.amc.autopilot.MainKt"
         // The compact version appears in About and the status bar; the full SemVer identity stays
         // available to diagnostics without making the normal UI noisy.
         jvmArgs += "-Dautopilot.version=$desktopVersion"

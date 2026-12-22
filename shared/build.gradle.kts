@@ -34,16 +34,16 @@ val generateMobileBuildInfo by tasks.registering {
     inputs.property("amcUrl", url)
     outputs.dir(output)
     doLast {
-        output.get().file("com/jagdeep/autopilot/platform/MobileBuildInfo.kt").asFile.apply {
+        output.get().file("com/amc/autopilot/platform/MobileBuildInfo.kt").asFile.apply {
             parentFile.mkdirs()
-            writeText("package com.jagdeep.autopilot.platform\n\ninternal object MobileBuildInfo {\n    const val BUILD_IDENTITY = \"$identity\"\n    const val AMC_URL = \"${url.get()}\"\n}\n")
+            writeText("package com.amc.autopilot.platform\n\ninternal object MobileBuildInfo {\n    const val BUILD_IDENTITY = \"$identity\"\n    const val AMC_URL = \"${url.get()}\"\n}\n")
         }
     }
 }
 
 kotlin {
     androidLibrary {
-        namespace = "com.jagdeep.autopilot.shared"
+        namespace = "com.amc.autopilot.shared"
         // Package the Compose resources (the app logo) into the Android app.
         androidResources {
             enable = true

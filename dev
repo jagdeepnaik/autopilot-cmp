@@ -359,7 +359,7 @@ linux_sync() {
 }
 
 # --- Mac ----------------------------------------------------------------------------------------
-mac_app_running() { pgrep -f '/AutoPilot.app/Contents/MacOS/AutoPilot' >/dev/null 2>&1 || pgrep -f 'com.jagdeep.autopilot.MainKt' >/dev/null 2>&1; }
+mac_app_running() { pgrep -f '/AutoPilot.app/Contents/MacOS/AutoPilot' >/dev/null 2>&1 || pgrep -f 'com.amc.autopilot.MainKt' >/dev/null 2>&1; }
 
 mac_sync() {
     step "Mac: local build"

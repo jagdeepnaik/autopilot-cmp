@@ -3,7 +3,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary { namespace = "com.jagdeep.monitor" }
+    androidLibrary { namespace = "com.amc.monitor" }
     iosFramework("featureMonitorKit")
     sourceSets {
         commonMain.dependencies {

@@ -3,7 +3,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary { namespace = "com.jagdeep.activity" }
+    androidLibrary { namespace = "com.amc.activity" }
     iosFramework("featureActivityKit")
     sourceSets {
         commonMain.dependencies {

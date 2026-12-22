@@ -5,7 +5,7 @@ plugins {
 kotlin {
 
     androidLibrary {
-        namespace = "com.jagdeep.common"
+        namespace = "com.amc.common"
 
         hostTests()
 
@@ -84,14 +84,14 @@ abstract class GenerateAppConfigTask : DefaultTask() {
         // Get the directory (e.g. build/generated/source/appConfig)
         val outDir = outputDir.get().asFile
 
-        // Create the package path: com/jagdeep/common/config
-        val pkgDir = File(outDir, "com/jagdeep/common/config")
+        // Create the package path: com/amc/common/config
+        val pkgDir = File(outDir, "com/amc/common/config")
         pkgDir.mkdirs()
 
         // Write the file content
         File(pkgDir, "AppConfig.kt").writeText(
             """
-            package com.jagdeep.common.config
+            package com.amc.common.config
 
             object AppConfig {
                 const val APP_NAME = "$appNameValue"

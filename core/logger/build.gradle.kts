@@ -9,7 +9,7 @@ kotlin {
     // which platforms this KMP module supports.
     // See: https://kotlinlang.org/docs/multiplatform-discover-project.html#targets
     androidLibrary {
-        namespace = "com.jagdeep.logger"
+        namespace = "com.amc.logger"
 
         hostTests()
 
@@ -79,7 +79,7 @@ abstract class GenerateLogConfigTask : DefaultTask() {
 
     @TaskAction
     fun generate() {
-        val pkgDir = File(outputDir.get().asFile, "com/jagdeep/logger")
+        val pkgDir = File(outputDir.get().asFile, "com/amc/logger")
         pkgDir.mkdirs()
 
         val toml = versionCatalogFile.get().asFile.readText()
@@ -92,7 +92,7 @@ abstract class GenerateLogConfigTask : DefaultTask() {
 
         File(pkgDir, "LogConfig.kt").writeText(
             """
-            package com.jagdeep.logger
+            package com.amc.logger
 
             data class LogConfig(
                 val consoleLoggingEnabled: Boolean = ${selectedConfig.consoleLoggingEnabled},

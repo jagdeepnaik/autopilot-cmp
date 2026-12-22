@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     androidLibrary {
-        namespace = "com.jagdeep.localbridge"
+        namespace = "com.amc.localbridge"
     }
 
     iosFramework("coreLocalBridgeKit")

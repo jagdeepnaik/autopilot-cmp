@@ -1,4 +1,4 @@
-package = com.jagdeep.network.speed.cinterop
+package = com.amc.network.speed.cinterop
 headers = ifaddrs.h net/if.h net/if_var.h sys/socket.h string.h
 ---
 #include <stdint.h>

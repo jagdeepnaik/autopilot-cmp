@@ -11,7 +11,7 @@ plugins {
 kotlin {
 
     androidLibrary {
-        namespace = "com.jagdeep.ui"
+        namespace = "com.amc.ui"
         // Package Compose resources (e.g. the app logo) into apps that use this library.
         androidResources {
             enable = true

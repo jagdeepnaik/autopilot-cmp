@@ -3,7 +3,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary { namespace = "com.jagdeep.home" }
+    androidLibrary { namespace = "com.amc.home" }
     iosFramework("featureHomeKit")
     sourceSets {
         commonMain.dependencies {

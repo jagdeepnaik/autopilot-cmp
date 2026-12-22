@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     androidLibrary {
-        namespace = "com.jagdeep.automation"
+        namespace = "com.amc.automation"
     }
 
     iosFramework("coreAutomationKit")

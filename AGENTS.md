@@ -56,7 +56,7 @@ The app is split the way the current Android Studio Compose Multiplatform templa
 
 ```text
 shared/                     # shared app and composition root (KMP library, all targets)
-  com.jagdeep.<app>/        # App.kt (all platforms); MainViewController.kt (iosMain)
+  com.amc.<app>/        # App.kt (all platforms); MainViewController.kt (iosMain)
     di/                     # AppServices: app-scoped dependency wiring (composition root)
     data/                   # app-level implementations
     platform/               # each expect (Xxx.kt) with its actuals (Xxx.android/ios/jvm.kt); AndroidPlatform
@@ -66,9 +66,9 @@ shared/                     # shared app and composition root (KMP library, all 
 androidApp/                 # Android shell: MainActivity, MainApplication, manifest, res, signing
 desktopApp/                 # desktop shell: main(), MSI/DMG/DEB packaging, app-icons/
 iosApp/                     # Xcode project linking the Shared framework
-core/common/                # com.jagdeep.common: platform/, time/
-core/logger/                # com.jagdeep.logger
-core/ui/                    # com.jagdeep.ui
+core/common/                # com.amc.common: platform/, time/
+core/logger/                # com.amc.logger
+core/ui/                    # com.amc.ui
   components/               # reusable composables only (app bars, scaffold, list rows, toast/snackbar)
   navigation/               # routes, NavigationState, Navigator, TopLevelPager
   platform/                 # form factor and display helpers (expect/actual)
@@ -77,7 +77,7 @@ core/ui/                    # com.jagdeep.ui
 core/network/               # connectivity/, discovery/, speed/, util/
 core/persistence/           # preferences/, room/ (dao/, entity/, per-domain stores)
 core/notifications/         # system notifications
-feature/shared/             # com.jagdeep.shared.<capability>: cross-feature contracts
+feature/shared/             # com.amc.shared.<capability>: cross-feature contracts
 feature/<name>/             # one concrete feature each (layout below)
 private/                    # docs/, scripts/, reports/, data folders, plans/, signing/, secrets/, misc/ (see "Private folder")
 ```
@@ -85,7 +85,7 @@ private/                    # docs/, scripts/, reports/, data folders, plans/, s
 - New package layout inside a concrete feature is:
 
 ```text
-com.jagdeep.<feature>/
+com.amc.<feature>/
   data/          # repository implementations, mappers; no Compose
   domain/        # models, repository interfaces, use cases, ViewModels
   ui/screens/    # composable screens only
@@ -94,9 +94,9 @@ com.jagdeep.<feature>/
   ui/util/       # optional: feature-private non-composable UI helpers
 ```
 
-- `components` packages hold composables only. Put formatters, text mappers, and other non-composable helpers in `util` (`com.jagdeep.ui.util` when reused, the feature's `ui/util` otherwise), never beside composables.
+- `components` packages hold composables only. Put formatters, text mappers, and other non-composable helpers in `util` (`com.amc.ui.util` when reused, the feature's `ui/util` otherwise), never beside composables.
 
-- Keep existing package names where moving them is unrelated work. New shared contracts follow `com.jagdeep.shared.<capability>`.
+- Keep existing package names where moving them is unrelated work. New shared contracts follow `com.amc.shared.<capability>`.
 - Platform code belongs in `androidMain`, `iosMain`, or `jvmMain`, behind a common interface/`expect` declaration only where a common API is required. Keep platform implementations out of `commonMain`.
 
 ## Template-project cleanup and rename rules

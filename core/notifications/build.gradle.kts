@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     androidLibrary {
-        namespace = "com.jagdeep.notifications"
+        namespace = "com.amc.notifications"
 
         hostTests()
 

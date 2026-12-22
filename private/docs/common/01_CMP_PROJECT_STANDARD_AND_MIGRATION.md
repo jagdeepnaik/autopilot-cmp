@@ -116,17 +116,17 @@ AutoPilot's modules. A new project keeps the template core modules even if it do
 
 | Module | Package | Concern | Kind |
 | --- | --- | --- | --- |
-| `core:common` | `com.jagdeep.common` (`platform/`, `time/`) | Platform name, clock | Template |
-| `core:logger` | `com.jagdeep.logger` | Napier logging setup | Template |
-| `core:ui` | `com.jagdeep.ui` (`components/`, `navigation/`, `platform/`, `themes/`, `util/`) | Design system, navigation infrastructure, adaptive scaffold (section 4) | Template |
-| `core:persistence` | `com.jagdeep.persistence` (`preferences/`, `room/<domain>/`) | DataStore preference stores, the Room database, DAOs, entities, schemas | Template |
-| `core:network` | `com.jagdeep.network` (`connectivity/`, `discovery/`, `speed/`, `util/`) | Connectivity, mDNS discovery | Template |
-| `core:notifications` | `com.jagdeep.notifications` | System notifications | Template |
-| `core:transfer` | `com.jagdeep.transfer` (`protocol/`, `runtime/`) | Socket transfer runtime | Template |
-| `core:automation` | `com.jagdeep.automation` | Mouse, keyboard state, front app, Accessibility | Product |
-| `core:localbridge` | `com.jagdeep.localbridge` | Loopback link to the browser extension | Product |
-| `feature:shared` | `com.jagdeep.shared.<capability>` | Contracts used by two or more features | Template |
-| `feature:home`, `feature:activity`, `feature:settings` | `com.jagdeep.<feature>` | One feature each | Template skeleton, product content |
+| `core:common` | `com.amc.common` (`platform/`, `time/`) | Platform name, clock | Template |
+| `core:logger` | `com.amc.logger` | Napier logging setup | Template |
+| `core:ui` | `com.amc.ui` (`components/`, `navigation/`, `platform/`, `themes/`, `util/`) | Design system, navigation infrastructure, adaptive scaffold (section 4) | Template |
+| `core:persistence` | `com.amc.persistence` (`preferences/`, `room/<domain>/`) | DataStore preference stores, the Room database, DAOs, entities, schemas | Template |
+| `core:network` | `com.amc.network` (`connectivity/`, `discovery/`, `speed/`, `util/`) | Connectivity, mDNS discovery | Template |
+| `core:notifications` | `com.amc.notifications` | System notifications | Template |
+| `core:transfer` | `com.amc.transfer` (`protocol/`, `runtime/`) | Socket transfer runtime | Template |
+| `core:automation` | `com.amc.automation` | Mouse, keyboard state, front app, Accessibility | Product |
+| `core:localbridge` | `com.amc.localbridge` | Loopback link to the browser extension | Product |
+| `feature:shared` | `com.amc.shared.<capability>` | Contracts used by two or more features | Template |
+| `feature:home`, `feature:activity`, `feature:settings` | `com.amc.<feature>` | One feature each | Template skeleton, product content |
 
 ## 2. Module roles and rules
 
@@ -164,7 +164,7 @@ The shells hold only what the operating system needs to start and package the ap
 ### 3.1 `shared` (the same packages in every source set)
 
 ```text
-com.jagdeep.<app>/
+com.amc.<app>/
   App.kt                      # root composable, used by every platform
   MainViewController.kt       # iosMain only: the iOS entry point
   di/                         # AppServices: app-scoped dependency wiring (the composition root)
@@ -181,7 +181,7 @@ Tests use the same packages. End-to-end browser or live tests go in `integration
 ### 3.2 `feature:<name>`
 
 ```text
-com.jagdeep.<feature>/
+com.amc.<feature>/
   data/            # repository implementations, mappers; no Compose
   domain/          # models, repository interfaces, use cases, ViewModels
   ui/screens/      # composable screens only
@@ -395,7 +395,7 @@ plugins { alias(libs.plugins.kotlinMultiplatform); alias(libs.plugins.androidKot
           alias(libs.plugins.composeMultiplatform); alias(libs.plugins.composeCompiler); alias(libs.plugins.serialization) }
 kotlin {
     androidLibrary {
-        namespace = "com.jagdeep.<app>.shared"
+        namespace = "com.amc.<app>.shared"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
         androidResources { enable = true }   // package the Compose resources into the Android app
@@ -441,7 +441,7 @@ plugins { alias(libs.plugins.kotlinJvm); alias(libs.plugins.composeMultiplatform
 dependencies { implementation(project(":shared")); implementation(compose.desktop.currentOs); implementation(libs.kotlinx.coroutinesSwing) }
 compose.desktop {
     application {
-        mainClass = "com.jagdeep.<app>.MainKt"
+        mainClass = "com.amc.<app>.MainKt"
         jvmArgs += "-D<app>.version=${rootProject.extra["desktopVersion"]}"
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
@@ -463,7 +463,7 @@ Keep `packageName`, `bundleID`, `upgradeUuid` and the icons unchanged, so instal
 ```kotlin
 plugins { alias(libs.plugins.kotlinMultiplatform); alias(libs.plugins.androidKotlinMultiplatformLibrary); alias(libs.plugins.androidLint) }
 kotlin {
-    androidLibrary { namespace = "com.jagdeep.<name>"; compileSdk = …; minSdk = …; withHostTestBuilder {} }
+    androidLibrary { namespace = "com.amc.<name>"; compileSdk = …; minSdk = …; withHostTestBuilder {} }
     iosArm64 { binaries.framework { baseName = "<name>Kit" } }
     iosSimulatorArm64 { binaries.framework { baseName = "<name>Kit" } }
     jvm()
@@ -547,7 +547,7 @@ Target names (for example `mac`, `legion`, `all`) are project configuration; doc
 | `androidApp` | `.run/androidApp.run.xml` | Android App, module `<Project>.androidApp` | Installs and starts the debug app on the chosen emulator or device |
 | `iosApp` | `.run/iosApp.run.xml` | Xcode Application, scheme `iosApp` | Builds the Xcode project (which builds `Shared`) and runs it on the chosen simulator or device |
 | `desktopApp` | `.run/desktopApp.run.xml` | Gradle `:desktopApp:run` | Runs the desktop app; Debug attaches automatically |
-| `desktopApp [hot] 🔥` | `.run/desktopApp-hot.run.xml` | Gradle `:desktopApp:hotRun --mainClass "com.jagdeep.<app>.MainKt"` with Compose Hot Reload | Desktop with live UI reload |
+| `desktopApp [hot] 🔥` | `.run/desktopApp-hot.run.xml` | Gradle `:desktopApp:hotRun --mainClass "com.amc.<app>.MainKt"` with Compose Hot Reload | Desktop with live UI reload |
 | `desktopApp [attach :5005]` | `.run/desktopApp-attach-debugger.run.xml` | Remote JVM Debug, `127.0.0.1:5005`, module `<Project>.shared.jvmMain` | Only if the project has `./dev debug`: attaches to a debug run on the Mac, or to a remote one through `dev`'s SSH tunnel |
 
 The first four match what the Android Studio CMP template creates, so every project looks the same. Also track the Xcode scheme `iosApp.xcodeproj/xcshareddata/xcschemes/iosApp.xcscheme`.
@@ -751,7 +751,7 @@ private/docs/common/01_CMP_PROJECT_STANDARD_AND_MIGRATION.md. Read the whole gui
 changing anything. Reference template: a fresh Android Studio CMP project at <path to template>
 (read-only). The code must not break: this is a restructure, not a rewrite.
 
-Project values: app name <App>, base package com.jagdeep.<app>, Android application ID
+Project values: app name <App>, base package com.amc.<app>, Android application ID
 <application id>, macOS bundle ID <bundle id>, MSI upgrade UUID <uuid or "none yet">.
 Keep every one of these, and every data location and storage key, unchanged.
 
@@ -793,7 +793,7 @@ Work in this order. Stop and report after each numbered step.
 5. Run configurations (section 7, step 8). Keep ONLY these, checked in under .run/:
    androidApp (module <Project>.androidApp), iosApp (scheme iosApp), desktopApp
    (:desktopApp:run), "desktopApp [hot] 🔥" (:desktopApp:hotRun --mainClass
-   "com.jagdeep.<app>.MainKt"), and, only if the project has ./dev debug,
+   "com.amc.<app>.MainKt"), and, only if the project has ./dev debug,
    "desktopApp [attach :5005]" (Remote JVM Debug, 127.0.0.1:5005, module <Project>.shared.jvmMain).
    Delete every other configuration: per-machine copies, duplicates, test, packaging and script
    configurations, anything in .idea/runConfigurations/, and the named configurations in

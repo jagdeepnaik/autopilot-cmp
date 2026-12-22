@@ -7,7 +7,7 @@
 
     <application>
         <service
-            android:name="com.jagdeep.notifications.OngoingProgressService"
+            android:name="com.amc.notifications.OngoingProgressService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
     </application>

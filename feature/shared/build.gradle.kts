@@ -5,7 +5,7 @@ plugins {
 
 kotlin {
     androidLibrary {
-        namespace = "com.jagdeep.shared"
+        namespace = "com.amc.shared"
     }
     iosFramework("featureSharedKit")
 

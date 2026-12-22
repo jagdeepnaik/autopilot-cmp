@@ -160,13 +160,13 @@ jdb -attach 127.0.0.1:5005
 **Inside jdb, not a shell:**
 
 ```text
-stop in com.jagdeep.autopilot.MainKt.main(java.lang.String[])
+stop in com.amc.autopilot.MainKt.main(java.lang.String[])
 cont
-stop in com.jagdeep.autopilot.MainKt.main()
+stop in com.amc.autopilot.MainKt.main()
 cont
 where
-clear com.jagdeep.autopilot.MainKt.main()
-clear com.jagdeep.autopilot.MainKt.main(java.lang.String[])
+clear com.amc.autopilot.MainKt.main()
+clear com.amc.autopilot.MainKt.main(java.lang.String[])
 cont
 exit
 ```

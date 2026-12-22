@@ -49,12 +49,12 @@
 
         <!-- Android's installer reports the in-app update here (it shows its confirmation or a failure). -->
         <receiver
-            android:name="com.jagdeep.autopilot.platform.UpdateInstallReceiver"
+            android:name="com.amc.autopilot.platform.UpdateInstallReceiver"
             android:exported="false" />
 
         <!-- Taps in other apps for click routines; the user turns it on in Settings → Accessibility. -->
         <service
-            android:name="com.jagdeep.autopilot.platform.AppAccessibilityService"
+            android:name="com.amc.autopilot.platform.AppAccessibilityService"
             android:exported="false"
             android:label="@string/accessibility_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -68,7 +68,7 @@
 
         <!-- Keeps the live connection for assessments; only while the person turned monitoring on. -->
         <service
-            android:name="com.jagdeep.autopilot.platform.LiveMonitorService"
+            android:name="com.amc.autopilot.platform.LiveMonitorService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -78,7 +78,7 @@
 
         <!-- Checks SMY progress for notifications while the app is closed. -->
         <service
-            android:name="com.jagdeep.autopilot.platform.ProgressCheckJob"
+            android:name="com.amc.autopilot.platform.ProgressCheckJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>

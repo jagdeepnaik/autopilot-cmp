@@ -5,7 +5,7 @@ plugins {
 
 kotlin {
     androidLibrary {
-        namespace = "com.jagdeep.transfer"
+        namespace = "com.amc.transfer"
     }
     iosFramework("transferKit")
 

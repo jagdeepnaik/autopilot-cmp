@@ -5,6 +5,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Code packages renamed (no change to the app):** `com.jagdeep.*` is now `com.amc.*`, like the other apps on the shared
+  platform. The Android application ID, the macOS bundle ID, the iOS identifiers, Keychain services, the desktop window
+  preferences node, saved data and the Room schemas keep their values (identity hashes unchanged). Android components
+  such as the accessibility service now have `com.amc.autopilot.*` class names.
 - **Build (no change to the app):** the Gradle set-up every module repeated now lives in `build-logic/` as convention
   plugins (`amc.kmp-base`, `amc.kmp-library`, `amc.feature`, `amc.android-app`, `amc.desktop-app`); module build files
   keep only their own lines. Tests (995), the Android package identity and the desktop build are unchanged.

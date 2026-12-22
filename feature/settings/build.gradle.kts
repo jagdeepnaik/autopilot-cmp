@@ -3,7 +3,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary { namespace = "com.jagdeep.settings" }
+    androidLibrary { namespace = "com.amc.settings" }
     iosFramework("featureSettingsKit")
     sourceSets {
         commonMain.dependencies {
