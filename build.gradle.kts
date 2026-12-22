@@ -87,6 +87,7 @@ val coreAllowed: Map<String, Set<String>> = mapOf(
     ":core:notifications" to setOf(":core:common"),
     ":core:persistence" to setOf(":core:common", ":core:logger"),
     ":core:ui" to setOf(":core:common"),
+    ":core:testing-ui" to emptySet(),
 )
 
 tasks.register("verifyFeatureModuleBoundaries") {

@@ -1163,3 +1163,15 @@ connects when a module assessment is first on the page and stays connected until
 - Practice quizzes are never sent.
 
 No assessment is started merely by opening AutoPilot. Run the saved routine to apply its options.
+
+## Picture tests
+
+**Overview:** a picture test draws a screen with made-up data and compares it with a saved picture. If a change alters a
+screen it did not mean to alter, the test fails and shows the difference. Run `./dev shots` before and after a UI change;
+use `./dev shots --record` only after a change you wanted, and look at the new pictures before committing.
+
+**Technical:** `HomePicturesTest`, `ActivityPicturesTest` and `SettingsPicturesTest` (in each feature's `jvmTest`) use
+`com.amc.testing.ui.SavedPictures` from `core:testing-ui`. Each scene is drawn at 412×915, 800×1280 and 1440×900 pixels
+(density 1) in light and dark colours; pictures are in `feature/<name>/src/jvmTest/resources/pictures` and differences
+are written to `feature/<name>/build/picture-diffs`. `AUTOPILOT_SHOTS_RECORD=1` records instead of comparing. The
+pictures are recorded on macOS; a changed share of pixels above 0.2 % (tolerance 24 per colour channel) fails.

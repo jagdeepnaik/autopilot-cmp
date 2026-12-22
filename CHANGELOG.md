@@ -5,6 +5,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Picture tests (no change to the app):** `./dev shots` draws Home, Activity, Settings, Help and the AMC sync page at
+  a phone, a tablet and a desktop size in light and dark colours (60 pictures) and compares them with the saved ones;
+  `./dev shots --record` saves new ones after a wanted UI change. They were recorded before the UI-touching steps of
+  the restructure, so later steps must leave them unchanged.
 - **Documentation split by layer (no change to the app):** `private/docs/` now has `common/`, `foundation/`, `autopilot/`
   (was `project/`) and `decisions/`; every guide has a type line with its layer, an Overview and a Technical section;
   indexes are generated and `./dev check` checks the standard, links, indexes and a shrink-only word baseline.

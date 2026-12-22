@@ -16,6 +16,9 @@ checks that `core/VERSION` has a heading here.
 
 ## [Unreleased]
 
+- New `core/testing-ui`: the picture-test harness (`captureWindow`, `savePicture`, `SavedPictures`), JVM only. Every
+  `amc.feature` module gets it as a test dependency.
+
 ## [1.0.0] - 2026-12-22
 
 First platform release, made by restructuring AutoPilot onto the CMP platform layout.

@@ -38,6 +38,7 @@ kotlin {
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation(lib("kotlinx-coroutinesSwing"))
+                implementation(project(":core:testing-ui"))
             }
         }
     }

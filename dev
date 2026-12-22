@@ -1675,6 +1675,24 @@ case "$command" in
         python3 private/scripts/check_doc_neutral.py
         python3 private/scripts/generate_doc_indexes.py --check
         ;;
+    shots)
+        # Picture tests: compare the screens with the saved pictures in each module's src/jvmTest/resources/pictures
+        # (phone, tablet and desktop sizes, light and dark). `--record` saves new pictures after a wanted UI change.
+        # `cleanJvmTest` makes Gradle run the tests again, because it does not see the
+        # environment variable.
+        case "${2:-}" in
+            '') ;;
+            --record) export AUTOPILOT_SHOTS_RECORD=1 ;;
+            *) echo "Use: ./dev shots [--record]" >&2; exit 2 ;;
+        esac
+        ./gradlew :feature:settings:cleanJvmTest :feature:activity:cleanJvmTest :feature:home:cleanJvmTest --console=plain -q
+        ./gradlew :feature:settings:jvmTest :feature:activity:jvmTest :feature:home:jvmTest --tests '*PicturesTest*' --console=plain
+        if [ -n "${AUTOPILOT_SHOTS_RECORD:-}" ]; then
+            echo "Pictures recorded: look at them in each module's src/jvmTest/resources/pictures, then commit."
+        else
+            echo "Pictures match (differences would be in each module's build/picture-diffs)."
+        fi
+        ;;
     home-server)
         shift
         home_server_main "$@"
