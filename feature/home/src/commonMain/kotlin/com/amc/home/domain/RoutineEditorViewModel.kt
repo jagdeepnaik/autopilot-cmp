@@ -2,8 +2,8 @@ package com.amc.home.domain
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.amc.automation.HotKey
-import com.amc.automation.ScreenPoint
+import com.amc.autopilot.automation.HotKey
+import com.amc.autopilot.automation.ScreenPoint
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

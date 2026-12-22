@@ -1,7 +1,7 @@
 package com.amc.settings.domain
 
-import com.amc.automation.InputAccess
-import com.amc.automation.InputAccessGate
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.InputAccessGate
 import com.amc.persistence.preferences.InMemoryPreferencesStore
 import com.amc.settings.ui.util.amcPendingText
 import com.amc.settings.ui.util.amcStatusText

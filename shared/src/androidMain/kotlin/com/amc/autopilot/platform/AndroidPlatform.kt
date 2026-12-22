@@ -7,7 +7,7 @@ import android.os.Bundle
 import java.lang.ref.WeakReference
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import com.amc.automation.AndroidAutomation
+import com.amc.autopilot.automation.AndroidAutomation
 import com.amc.logger.Log
 import com.amc.logger.initLoggerAndroid
 

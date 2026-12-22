@@ -123,8 +123,8 @@ AutoPilot's modules. A new project keeps the template core modules even if it do
 | `core:network` | `com.amc.network` (`connectivity/`, `discovery/`, `speed/`, `util/`) | Connectivity, mDNS discovery | Template |
 | `core:notifications` | `com.amc.notifications` | System notifications | Template |
 | `core:transfer` | `com.amc.transfer` (`protocol/`, `runtime/`) | Socket transfer runtime | Template |
-| `core:automation` | `com.amc.automation` | Mouse, keyboard state, front app, Accessibility | Product |
-| `core:localbridge` | `com.amc.localbridge` | Loopback link to the browser extension | Product |
+| `core:automation` | `com.amc.autopilot.automation` | Mouse, keyboard state, front app, Accessibility | Product |
+| `core:localbridge` | `com.amc.autopilot.localbridge` | Loopback link to the browser extension | Product |
 | `feature:shared` | `com.amc.shared.<capability>` | Contracts used by two or more features | Template |
 | `feature:home`, `feature:activity`, `feature:settings` | `com.amc.<feature>` | One feature each | Template skeleton, product content |
 

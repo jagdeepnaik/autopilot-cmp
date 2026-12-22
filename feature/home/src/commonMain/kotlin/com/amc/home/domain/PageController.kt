@@ -1,9 +1,9 @@
 package com.amc.home.domain
 
-import com.amc.automation.DesktopAutomation
-import com.amc.automation.InputAccess
-import com.amc.automation.ScreenPoint
-import com.amc.localbridge.LocalBridge
+import com.amc.autopilot.automation.DesktopAutomation
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.ScreenPoint
+import com.amc.autopilot.localbridge.LocalBridge
 import com.amc.logger.Log
 import com.amc.shared.diagnostics.NoRunLog
 import com.amc.shared.diagnostics.RunLog
@@ -1211,7 +1211,7 @@ class PageController(
                 if(event.x !in -100_000..100_000 || event.y !in -100_000..100_000 || !runner.claimNativeClick(event)) return
                 val point=ScreenPoint(event.x,event.y)
                 val safe=state.value.isConnected && automation.access.access()==InputAccess.Granted && automation.apps.frontmost()==BROWSER_APP_NAME && !automation.pointer.isOverOwnFocusedWindow(point)
-                val clicked = safe && automation.pointer.click(point,com.amc.automation.PointerButton.Left,1)
+                val clicked = safe && automation.pointer.click(point,com.amc.autopilot.automation.PointerButton.Left,1)
                 runLog.event(RunLogSource.Click, "click.native", mapOf("action" to event.action, "safe" to safe, "clicked" to clicked), if (clicked) RunLogLevel.Info else RunLogLevel.Warn)
                 if(!clicked) runner.nativeClickFailed("Couldn't click DGS. Bring Chrome to the front and check Accessibility access.")
                 else {runner.nativeClickSucceeded(); live.log(LiveSource.Click) { "DGS native click: ${event.action}" }}

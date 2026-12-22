@@ -71,7 +71,7 @@ class PreferencesRoutineRepositoryTest {
     private val full = ClickRoutine(
         id = "r",
         name = "Full",
-        target = ClickTarget.AtPoints(listOf(ClickPoint(1, 2), ClickPoint(3, 4, delayMillis = 250, button = com.amc.automation.PointerButton.Middle))),
+        target = ClickTarget.AtPoints(listOf(ClickPoint(1, 2), ClickPoint(3, 4, delayMillis = 250, button = com.amc.autopilot.automation.PointerButton.Middle))),
         limit = RunLimit.Passes(3),
         onlyInApp = "Google Chrome",
     )

@@ -1,6 +1,6 @@
 package com.amc.autopilot.platform
 
-import com.amc.automation.InputAccessibilityService
+import com.amc.autopilot.automation.InputAccessibilityService
 
 /**
  * The app's Accessibility service, declared in androidApp's manifest. All of its behaviour is in

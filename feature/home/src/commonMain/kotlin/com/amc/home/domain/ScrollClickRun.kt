@@ -1,10 +1,10 @@
 package com.amc.home.domain
 
-import com.amc.automation.InputAccess
-import com.amc.automation.InputAccessGate
-import com.amc.automation.PointerButton
-import com.amc.automation.PointerDevice
-import com.amc.automation.ScreenPoint
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.InputAccessGate
+import com.amc.autopilot.automation.PointerButton
+import com.amc.autopilot.automation.PointerDevice
+import com.amc.autopilot.automation.ScreenPoint
 import com.amc.shared.history.RunOutcome
 import kotlin.math.abs
 import kotlinx.coroutines.delay

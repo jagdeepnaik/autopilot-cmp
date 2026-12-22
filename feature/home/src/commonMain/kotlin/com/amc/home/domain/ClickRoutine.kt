@@ -1,6 +1,6 @@
 package com.amc.home.domain
 
-import com.amc.automation.PointerButton
+import com.amc.autopilot.automation.PointerButton
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

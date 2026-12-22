@@ -1,6 +1,6 @@
 package com.amc.autopilot.presentation.shell
 
-import com.amc.automation.HotKey
+import com.amc.autopilot.automation.HotKey
 import com.amc.home.domain.ClickController
 import com.amc.home.domain.PageActivity
 import com.amc.home.domain.PageState

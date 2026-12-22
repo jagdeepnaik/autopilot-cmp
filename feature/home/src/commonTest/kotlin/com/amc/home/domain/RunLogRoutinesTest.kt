@@ -1,6 +1,6 @@
 package com.amc.home.domain
 
-import com.amc.localbridge.LocalBridge
+import com.amc.autopilot.localbridge.LocalBridge
 import com.amc.shared.diagnostics.RunLogSource
 import com.amc.shared.preferences.AppPreferences
 import kotlin.test.Test

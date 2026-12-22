@@ -12,16 +12,16 @@ import com.amc.autopilot.platform.createDocumentStore
 import com.amc.autopilot.platform.withAlertSound
 
 import com.amc.activity.data.PreferencesRunHistoryStore
-import com.amc.automation.DesktopAutomation
-import com.amc.automation.createDesktopAutomation
+import com.amc.autopilot.automation.DesktopAutomation
+import com.amc.autopilot.automation.createDesktopAutomation
 import com.amc.common.time.AppClock
 import com.amc.home.data.PreferencesRoutineRepository
 import com.amc.home.domain.ClickController
 import com.amc.home.domain.PageController
 import com.amc.home.domain.RoutineRepository
 import com.amc.home.domain.RunState
-import com.amc.localbridge.LocalBridge
-import com.amc.localbridge.createLocalBridge
+import com.amc.autopilot.localbridge.LocalBridge
+import com.amc.autopilot.localbridge.createLocalBridge
 import com.amc.persistence.preferences.PreferencesStore
 import com.amc.shared.history.RunHistoryStore
 import com.amc.shared.preferences.AppPreferences

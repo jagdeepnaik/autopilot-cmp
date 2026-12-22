@@ -1,16 +1,16 @@
 package com.amc.home.domain
 
-import com.amc.automation.DesktopAutomation
-import com.amc.automation.ForegroundApps
-import com.amc.automation.HotKey
-import com.amc.automation.HotKeyMonitor
-import com.amc.automation.InputAccess
-import com.amc.automation.InputAccessGate
-import com.amc.automation.PointerButton
-import com.amc.automation.PointerDevice
-import com.amc.automation.ScreenPoint
-import com.amc.automation.UnsupportedDesktopAutomation
-import com.amc.localbridge.LocalBridge
+import com.amc.autopilot.automation.DesktopAutomation
+import com.amc.autopilot.automation.ForegroundApps
+import com.amc.autopilot.automation.HotKey
+import com.amc.autopilot.automation.HotKeyMonitor
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.InputAccessGate
+import com.amc.autopilot.automation.PointerButton
+import com.amc.autopilot.automation.PointerDevice
+import com.amc.autopilot.automation.ScreenPoint
+import com.amc.autopilot.automation.UnsupportedDesktopAutomation
+import com.amc.autopilot.localbridge.LocalBridge
 import com.amc.shared.history.RunOutcome
 import com.amc.shared.preferences.AppPreferences
 import kotlin.test.Test

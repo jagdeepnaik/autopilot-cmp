@@ -1,6 +1,6 @@
 package com.amc.autopilot.presentation.shell
 
-import com.amc.automation.UnsupportedDesktopAutomation
+import com.amc.autopilot.automation.UnsupportedDesktopAutomation
 import com.amc.home.domain.ClickController
 import com.amc.home.domain.ClickRoutine
 import com.amc.home.domain.PageActivity

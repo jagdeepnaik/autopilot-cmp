@@ -7,8 +7,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import com.amc.automation.InputAccess
-import com.amc.automation.InputAccessGate
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.InputAccessGate
 import com.amc.persistence.preferences.InMemoryPreferencesStore
 import com.amc.settings.domain.SettingsViewModel
 import com.amc.settings.ui.screens.AmcSyncScreen

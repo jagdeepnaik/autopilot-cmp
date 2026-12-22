@@ -1,13 +1,13 @@
 package com.amc.autopilot.integration
 import com.amc.autopilot.platform.BROWSER_LINK_PORT
 
-import com.amc.automation.UnsupportedDesktopAutomation
+import com.amc.autopilot.automation.UnsupportedDesktopAutomation
 import com.amc.home.domain.CourseAutomationRoutine
 import com.amc.home.domain.CourseAnswer
 import com.amc.home.domain.CourseAnswerBank
 import com.amc.home.domain.CourseAnswerBankStore
 import com.amc.home.domain.PageController
-import com.amc.localbridge.createLocalBridge
+import com.amc.autopilot.localbridge.createLocalBridge
 import com.amc.shared.history.RunHistoryStore
 import com.amc.shared.history.RunRecord
 import com.amc.shared.history.RunOutcome
@@ -237,7 +237,7 @@ class LiveCourseAutomationTest {
             override suspend fun load() = CourseAnswerBank.of(mapOf("Wellness" to listOf(CourseAnswer(if (unknownAnswer) "A different question?" else "Which option is correct?", listOf("1. First", "2. Second"), "2. Second"))))
         }
         val alerts = java.util.concurrent.atomic.AtomicInteger()
-        val automation = object : com.amc.automation.DesktopAutomation by UnsupportedDesktopAutomation {
+        val automation = object : com.amc.autopilot.automation.DesktopAutomation by UnsupportedDesktopAutomation {
             override fun playAlert() { alerts.incrementAndGet() }
         }
         val controller = PageController(automation, bridge, MutableStateFlow(AppPreferences()), scope, history, System::currentTimeMillis, { "test" }, answerBankStore = bankStore)

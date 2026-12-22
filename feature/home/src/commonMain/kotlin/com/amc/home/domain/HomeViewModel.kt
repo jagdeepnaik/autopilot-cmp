@@ -2,8 +2,8 @@ package com.amc.home.domain
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.amc.automation.HotKey
-import com.amc.automation.InputAccess
+import com.amc.autopilot.automation.HotKey
+import com.amc.autopilot.automation.InputAccess
 import com.amc.shared.history.RunRecord
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay

@@ -1,8 +1,8 @@
 package com.amc.home.domain
 
-import com.amc.automation.DesktopAutomation
-import com.amc.automation.UnsupportedDesktopAutomation
-import com.amc.localbridge.LocalBridge
+import com.amc.autopilot.automation.DesktopAutomation
+import com.amc.autopilot.automation.UnsupportedDesktopAutomation
+import com.amc.autopilot.localbridge.LocalBridge
 import com.amc.shared.preferences.AppPreferences
 import kotlin.test.Test
 import kotlin.test.assertEquals

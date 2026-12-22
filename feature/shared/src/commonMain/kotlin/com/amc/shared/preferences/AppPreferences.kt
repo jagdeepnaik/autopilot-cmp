@@ -1,6 +1,6 @@
 package com.amc.shared.preferences
 
-import com.amc.automation.HotKey
+import com.amc.autopilot.automation.HotKey
 
 /** Non-sensitive app preferences intentionally shared by feature modules. */
 data class AppPreferences(

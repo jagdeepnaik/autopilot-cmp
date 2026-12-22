@@ -10,8 +10,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import com.amc.automation.InputAccess
-import com.amc.automation.InputAccessGate
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.InputAccessGate
 import com.amc.persistence.preferences.InMemoryPreferencesStore
 import com.amc.settings.domain.AmcAccountsViewModel
 import com.amc.settings.domain.AmcMachinesViewModel

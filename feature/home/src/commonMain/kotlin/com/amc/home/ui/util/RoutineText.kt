@@ -1,6 +1,6 @@
 package com.amc.home.ui.util
 
-import com.amc.automation.PointerButton
+import com.amc.autopilot.automation.PointerButton
 import com.amc.home.domain.ClickRoutine
 import com.amc.home.domain.ClickTarget
 import com.amc.home.domain.CourseAutomationRoutine

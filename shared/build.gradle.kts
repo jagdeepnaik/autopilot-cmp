@@ -78,9 +78,9 @@ kotlin {
             implementation(libs.material.icons.extended)
 
             // Local Core
-            implementation(project(":core:automation"))
+            implementation(project(":autopilot:automation"))
             implementation(project(":core:common"))
-            implementation(project(":core:localbridge"))
+            implementation(project(":autopilot:localbridge"))
             implementation(project(":core:logger"))
             implementation(project(":core:persistence"))
             implementation(project(":core:ui"))

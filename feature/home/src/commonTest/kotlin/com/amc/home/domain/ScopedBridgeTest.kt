@@ -1,6 +1,6 @@
 package com.amc.home.domain
 
-import com.amc.localbridge.LocalBridge
+import com.amc.autopilot.localbridge.LocalBridge
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

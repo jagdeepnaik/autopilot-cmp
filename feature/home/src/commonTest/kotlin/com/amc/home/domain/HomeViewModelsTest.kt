@@ -1,8 +1,8 @@
 package com.amc.home.domain
 
-import com.amc.automation.InputAccess
-import com.amc.automation.ScreenPoint
-import com.amc.automation.HotKey
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.ScreenPoint
+import com.amc.autopilot.automation.HotKey
 import com.amc.shared.preferences.AppPreferences
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -212,7 +212,7 @@ class HomeViewModelsTest {
         viewModel.save()
         runCurrent()
         val saved = repository.library.value!!.routines.single() as ScrollClickRoutine
-        assertEquals(listOf(ClickPoint(10, 20, 0, com.amc.automation.PointerButton.Left, "Point 1"), ClickPoint(11, 20, 1_000, com.amc.automation.PointerButton.Left, "Point 2")), saved.steps)
+        assertEquals(listOf(ClickPoint(10, 20, 0, com.amc.autopilot.automation.PointerButton.Left, "Point 1"), ClickPoint(11, 20, 1_000, com.amc.autopilot.automation.PointerButton.Left, "Point 2")), saved.steps)
     }
 
     @Test
@@ -264,9 +264,9 @@ class HomeViewModelsTest {
     fun `given a routine with a 2 s interval and right button when a point is added then it starts with those`() = test {
         val viewModel = editor(FakeRoutineRepository(RoutineLibrary()))
         runCurrent()
-        viewModel.updateDraft { it.copy(interval = "2", intervalUnit = IntervalUnit.Seconds, button = com.amc.automation.PointerButton.Right) }
+        viewModel.updateDraft { it.copy(interval = "2", intervalUnit = IntervalUnit.Seconds, button = com.amc.autopilot.automation.PointerButton.Right) }
         viewModel.addEmptyPoint()
-        assertEquals(PointDraft("", "", "2", IntervalUnit.Seconds, com.amc.automation.PointerButton.Right, "Point 1"), viewModel.state.value.draft.points.single())
+        assertEquals(PointDraft("", "", "2", IntervalUnit.Seconds, com.amc.autopilot.automation.PointerButton.Right, "Point 1"), viewModel.state.value.draft.points.single())
     }
 
     @Test

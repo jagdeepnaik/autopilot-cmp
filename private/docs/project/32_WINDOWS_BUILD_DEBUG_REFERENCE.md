@@ -21,7 +21,7 @@ The laptop has Git and a full JDK 21. The repository was cloned into the Windows
 ```powershell
 Set-Location (Join-Path $env:USERPROFILE 'Projects\autopilot-cmp')
 .\gradlew.bat --no-daemon --console=plain `
-  :core:automation:jvmTest `
+  :autopilot:automation:jvmTest `
   :feature:home:jvmTest --tests '*DgsStudy*' `
   :shared:jvmTest --tests '*DesktopDataPathsTest*' `
   :desktopApp:packageReleaseMsi

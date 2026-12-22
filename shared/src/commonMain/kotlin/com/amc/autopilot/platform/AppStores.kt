@@ -4,7 +4,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.amc.automation.HotKey
+import com.amc.autopilot.automation.HotKey
 import com.amc.persistence.preferences.PreferencesStore
 import com.amc.shared.preferences.AppPreferences
 import com.amc.shared.preferences.ColorPalette

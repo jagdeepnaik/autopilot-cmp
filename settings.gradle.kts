@@ -1,5 +1,4 @@
 rootProject.name = "AutoPilot"
-enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
     includeBuild("build-logic")
@@ -31,8 +30,8 @@ include(":core:network")
 include(":core:persistence")
 include(":core:notifications")
 include(":core:transfer")
-include(":core:automation")
-include(":core:localbridge")
+include(":autopilot:automation")
+include(":autopilot:localbridge")
 include(":feature:shared")
 include(":feature:home")
 include(":feature:activity")

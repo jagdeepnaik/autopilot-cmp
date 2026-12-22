@@ -99,7 +99,7 @@ The Kotlin runner then publishes the next command. This repeats until the routin
 
 ## The local bridge
 
-The bridge is defined by [`LocalBridge.kt`](../../../core/localbridge/src/commonMain/kotlin/com/jagdeep/localbridge/LocalBridge.kt) and implemented for desktop by [`LocalBridge.jvm.kt`](../../../core/localbridge/src/jvmMain/kotlin/com/jagdeep/localbridge/LocalBridge.jvm.kt).
+The bridge is defined by [`LocalBridge.kt`](../../../autopilot/localbridge/src/commonMain/kotlin/com/jagdeep/localbridge/LocalBridge.kt) and implemented for desktop by [`LocalBridge.jvm.kt`](../../../autopilot/localbridge/src/jvmMain/kotlin/com/jagdeep/localbridge/LocalBridge.jvm.kt).
 
 ### Long polling
 
@@ -441,8 +441,8 @@ The version comes from [`manifest.json`](../../../shared/src/jvmMain/resources/c
 | [`dgs-elearning.js`](../../../shared/src/jvmMain/resources/chrome-extension/dgs-elearning.js) | DGS course/e-book/video inventory and playback. |
 | [`dgs-elearning-background.js`](../../../shared/src/jvmMain/resources/chrome-extension/dgs-elearning-background.js) | DGS command authorization and reports. |
 | [`dgs-browser-clicks.js`](../../../shared/src/jvmMain/resources/chrome-extension/dgs-browser-clicks.js) | Restricted DGS browser/native click fallback. |
-| [`LocalBridge.kt`](../../../core/localbridge/src/commonMain/kotlin/com/jagdeep/localbridge/LocalBridge.kt) | Platform-neutral bridge contract. |
-| [`LocalBridge.jvm.kt`](../../../core/localbridge/src/jvmMain/kotlin/com/jagdeep/localbridge/LocalBridge.jvm.kt) | Loopback HTTP server and long-polling implementation. |
+| [`LocalBridge.kt`](../../../autopilot/localbridge/src/commonMain/kotlin/com/jagdeep/localbridge/LocalBridge.kt) | Platform-neutral bridge contract. |
+| [`LocalBridge.jvm.kt`](../../../autopilot/localbridge/src/jvmMain/kotlin/com/jagdeep/localbridge/LocalBridge.jvm.kt) | Loopback HTTP server and long-polling implementation. |
 | [`BrowserExtension.jvm.kt`](../../../shared/src/jvmMain/kotlin/com/jagdeep/autopilot/platform/BrowserExtension.jvm.kt) | Bundled extension version, copying and update logic. |
 | [`PageController.kt`](../../../feature/home/src/commonMain/kotlin/com/jagdeep/home/domain/PageController.kt) | Publishes commands, consumes events and owns the Chrome routine lifecycle. |
 | [`CourseAutomation.kt`](../../../feature/home/src/commonMain/kotlin/com/jagdeep/home/domain/CourseAutomation.kt) | Sagar decision/state machine and course policies. |
@@ -455,7 +455,7 @@ The version comes from [`manifest.json`](../../../shared/src/jvmMain/resources/c
 The most relevant tests are:
 
 - [`BrowserExtensionTest.kt`](../../../shared/src/jvmTest/kotlin/com/jagdeep/autopilot/platform/BrowserExtensionTest.kt) — bundled files, manifest host permission and sync behavior.
-- [`JvmLocalBridgeTest.kt`](../../../core/localbridge/src/jvmTest/kotlin/com/jagdeep/localbridge/JvmLocalBridgeTest.kt) — loopback endpoints, long polling, request rejection and event size limits.
+- [`JvmLocalBridgeTest.kt`](../../../autopilot/localbridge/src/jvmTest/kotlin/com/jagdeep/localbridge/JvmLocalBridgeTest.kt) — loopback endpoints, long polling, request rejection and event size limits.
 - [`CourseAutomationTest.kt`](../../../feature/home/src/commonTest/kotlin/com/jagdeep/home/domain/CourseAutomationTest.kt) — course decisions, answer handling and assessment states.
 - [`PageControllerTest.kt`](../../../feature/home/src/commonTest/kotlin/com/jagdeep/home/domain/PageControllerTest.kt) — command/event protocol, approvals, progress and stale-action protection.
 - [`CourseAutomationTest.kt` integration resources](../../../shared/src/jvmTest/resources/course-automation-background.test.cjs) — service-worker authorization and action correlation.
@@ -465,7 +465,7 @@ The most relevant tests are:
 Run focused checks from the project root with:
 
 ```sh
-./gradlew :core:localbridge:jvmTest :shared:jvmTest :feature:home:jvmTest
+./gradlew :autopilot:localbridge:jvmTest :shared:jvmTest :feature:home:jvmTest
 ```
 
 Live site tests should only be run when explicitly requested and require the user's signed-in Chrome session.

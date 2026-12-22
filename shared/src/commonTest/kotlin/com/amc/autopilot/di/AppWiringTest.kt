@@ -4,7 +4,7 @@ import com.amc.autopilot.platform.readAppPreferences
 import com.amc.autopilot.platform.writeAppPreferences
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
-import com.amc.automation.HotKey
+import com.amc.autopilot.automation.HotKey
 import com.amc.shared.preferences.AppPreferences
 import com.amc.shared.preferences.ColorPalette
 import com.amc.shared.preferences.ThemeMode

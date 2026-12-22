@@ -5,7 +5,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import com.amc.automation.InputAccessGate
+import com.amc.autopilot.automation.InputAccessGate
 import com.amc.persistence.preferences.PreferencesStore
 import com.amc.settings.domain.AmcAccountsViewModel
 import com.amc.settings.domain.AmcMachinesViewModel

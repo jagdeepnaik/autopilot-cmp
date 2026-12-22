@@ -13,9 +13,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import com.amc.automation.InputAccess
-import com.amc.automation.ScreenPoint
-import com.amc.automation.HotKey
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.ScreenPoint
+import com.amc.autopilot.automation.HotKey
 import com.amc.home.domain.ClickController
 import com.amc.home.domain.ClickPoint
 import com.amc.home.domain.ClickRoutine
@@ -353,7 +353,7 @@ class HomeScreensUiTest {
         onNodeWithText("Left click at 300, 400 · waits 1 min").assertExists()
         onNodeWithText("Point 2").performClick()
         onNodeWithText("Right").performClick()
-        waitUntil(timeoutMillis = 5_000) { viewModel.state.value.draft.points[1].button == com.amc.automation.PointerButton.Right }
+        waitUntil(timeoutMillis = 5_000) { viewModel.state.value.draft.points[1].button == com.amc.autopilot.automation.PointerButton.Right }
         onNodeWithText("Right click at 300, 400 · waits 1 min").assertExists()
         assertEquals("1" to com.amc.home.domain.IntervalUnit.Minutes, viewModel.state.value.draft.points[1].let { it.delay to it.delayUnit })
         saveShot("editor-steps")
@@ -365,7 +365,7 @@ class HomeScreensUiTest {
         automation.keyPresses.tryEmit(HotKey.F7)
         waitUntil(timeoutMillis = 5_000) { viewModel.state.value.draft.points[1].x == "7" }
         assertEquals(2, viewModel.state.value.draft.points.size, "Picking again replaces the spot")
-        assertEquals(com.amc.automation.PointerButton.Right, viewModel.state.value.draft.points[1].button)
+        assertEquals(com.amc.autopilot.automation.PointerButton.Right, viewModel.state.value.draft.points[1].button)
     }
 
     @Test

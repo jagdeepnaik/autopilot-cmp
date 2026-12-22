@@ -2,7 +2,7 @@ package com.amc.autopilot.integration
 import com.amc.autopilot.platform.createAssessmentAlerts
 import com.amc.autopilot.platform.withAlertSound
 
-import com.amc.automation.UnsupportedDesktopAutomation
+import com.amc.autopilot.automation.UnsupportedDesktopAutomation
 import com.amc.home.domain.AssessmentAlertKind
 import javax.sound.sampled.AudioSystem
 import kotlin.test.Test

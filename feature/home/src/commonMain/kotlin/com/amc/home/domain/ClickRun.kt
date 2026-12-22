@@ -1,11 +1,11 @@
 package com.amc.home.domain
 
-import com.amc.automation.ForegroundApps
-import com.amc.automation.InputAccess
-import com.amc.automation.InputAccessGate
-import com.amc.automation.PointerDevice
-import com.amc.automation.ScreenPoint
-import com.amc.automation.isSameApp
+import com.amc.autopilot.automation.ForegroundApps
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.InputAccessGate
+import com.amc.autopilot.automation.PointerDevice
+import com.amc.autopilot.automation.ScreenPoint
+import com.amc.autopilot.automation.isSameApp
 import com.amc.shared.diagnostics.NoRunLog
 import com.amc.shared.diagnostics.RunLog
 import com.amc.shared.diagnostics.RunLogLevel

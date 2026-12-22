@@ -6,7 +6,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.amc.activity.ui.navigation.activityEntryProvider
-import com.amc.automation.InputAccessGate
+import com.amc.autopilot.automation.InputAccessGate
 import com.amc.home.domain.ClickController
 import com.amc.home.domain.RoutineRepository
 import com.amc.home.ui.navigation.homeEntryProvider

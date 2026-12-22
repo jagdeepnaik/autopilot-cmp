@@ -245,7 +245,7 @@ LOW_MEMORY=(--no-daemon --console=plain --max-workers=2 '-Dorg.gradle.jvmargs=-X
 # The Mac-local Linux VM has a 2 GB allocation. Keep Gradle and the Kotlin compiler daemon within
 # a 768 MB envelope so its runtime-image packaging stage does not exhaust the guest's RAM/swap.
 LOCAL_LINUX_MEMORY=(--no-daemon --console=plain --max-workers=1 '-Dorg.gradle.jvmargs=-Xmx768m -Dfile.encoding=UTF-8' '-Pkotlin.compiler.execution.strategy=in-process' '-Dkotlin.daemon.jvm.options=-Xmx256m')
-FOCUSED_TESTS=(:core:automation:jvmTest :feature:home:jvmTest --tests '*DgsStudy*' :shared:jvmTest --tests '*DesktopDataPathsTest*' --tests '*AppVersionTest*')
+FOCUSED_TESTS=(:autopilot:automation:jvmTest :feature:home:jvmTest --tests '*DgsStudy*' :shared:jvmTest --tests '*DesktopDataPathsTest*' --tests '*AppVersionTest*')
 
 
 # The help text is the comment block at the top of this file, up to the first line of code.

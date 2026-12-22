@@ -9,9 +9,9 @@ kotlin {
         commonMain.dependencies {
             // The AMC HTTP client (KtorAmcApi); each app supplies the engine.
             implementation(libs.ktor.client.core)
-            implementation(project(":core:automation"))
+            implementation(project(":autopilot:automation"))
             implementation(project(":core:common"))
-            implementation(project(":core:localbridge"))
+            implementation(project(":autopilot:localbridge"))
             implementation(project(":core:logger"))
             implementation(project(":core:persistence"))
         }

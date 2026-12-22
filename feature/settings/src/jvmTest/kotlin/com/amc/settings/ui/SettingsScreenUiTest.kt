@@ -9,8 +9,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import com.amc.automation.InputAccess
-import com.amc.automation.InputAccessGate
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.InputAccessGate
 import com.amc.persistence.preferences.InMemoryPreferencesStore
 import com.amc.settings.domain.SettingsViewModel
 import com.amc.settings.ui.screens.SettingsScreen

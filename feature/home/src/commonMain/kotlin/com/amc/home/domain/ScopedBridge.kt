@@ -1,6 +1,6 @@
 package com.amc.home.domain
 
-import com.amc.localbridge.LocalBridge
+import com.amc.autopilot.localbridge.LocalBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

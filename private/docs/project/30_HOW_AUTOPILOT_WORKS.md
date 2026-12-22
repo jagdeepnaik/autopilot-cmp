@@ -989,7 +989,7 @@ AUTOPILOT_LIVE_CHROME_TEST="/Applications/Google Chrome.app/Contents/MacOS/Googl
   ./gradlew :shared:jvmTest --tests '*LiveChromeExtensionTest*' --rerun
 
 # Sends real clicks and a key press to its own window. Keep your hands off the mouse.
-AUTOPILOT_LIVE_INPUT_TEST=1 ./gradlew :core:automation:jvmTest --tests '*LiveInputTest*' --rerun
+AUTOPILOT_LIVE_INPUT_TEST=1 ./gradlew :autopilot:automation:jvmTest --tests '*LiveInputTest*' --rerun
 ```
 
 **Practice assessment** (`LiveAssessmentPracticeTest`, opt-in): the rehearsal for "Answer and monitor remotely". A page

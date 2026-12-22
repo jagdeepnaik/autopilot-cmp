@@ -1,8 +1,8 @@
 package com.amc.settings.domain
 
-import com.amc.automation.HotKey
-import com.amc.automation.InputAccess
-import com.amc.automation.InputAccessGate
+import com.amc.autopilot.automation.HotKey
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.InputAccessGate
 import com.amc.persistence.preferences.InMemoryPreferencesStore
 import com.amc.shared.preferences.AppPreferences
 import com.amc.shared.preferences.ColorPalette

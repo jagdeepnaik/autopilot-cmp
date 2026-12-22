@@ -134,7 +134,7 @@ The standard set and how to fix a greyed-out Play button are in
 Three extras are opt-in:
 
 - `UI_TEST_SHOT_DIR=/some/dir` saves what each UI test rendered.
-- `AUTOPILOT_LIVE_INPUT_TEST=1 ./gradlew :core:automation:jvmTest --tests '*LiveInputTest*' --rerun` sends real clicks and a key press to its own window. It moves your pointer, so keep your hands off while it runs.
+- `AUTOPILOT_LIVE_INPUT_TEST=1 ./gradlew :autopilot:automation:jvmTest --tests '*LiveInputTest*' --rerun` sends real clicks and a key press to its own window. It moves your pointer, so keep your hands off while it runs.
 - `AUTOPILOT_LIVE_CHROME_TEST="<path to Chrome>" ./gradlew :shared:jvmTest --tests '*LiveChromeExtensionTest*' --rerun` runs the extension's scripts in headless Chrome with a throwaway profile.
 
 For the new routine, use `AUTOPILOT_LIVE_CHROME_TEST="<path to Chrome>" ./gradlew :shared:jvmTest --tests '*LiveCourseAutomationTest*' --rerun`. Its protocol tests also run with `node --test shared/src/jvmTest/resources/course-automation-background.test.cjs`.

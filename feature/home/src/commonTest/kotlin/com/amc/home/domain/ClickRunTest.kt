@@ -1,8 +1,8 @@
 package com.amc.home.domain
 
-import com.amc.automation.PointerButton
-import com.amc.automation.ScreenPoint
-import com.amc.automation.InputAccess
+import com.amc.autopilot.automation.PointerButton
+import com.amc.autopilot.automation.ScreenPoint
+import com.amc.autopilot.automation.InputAccess
 import com.amc.shared.history.RunOutcome
 import kotlin.random.Random
 import kotlin.test.Test

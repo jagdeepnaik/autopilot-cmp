@@ -16,7 +16,7 @@ kotlin {
             api(libs.kotlinx.serialization.core)
             // The in-app update reads AMC's answer about the file (update/AppUpdater.kt).
             implementation(libs.kotlinx.serialization.json)
-            api(project(":core:automation"))
+            api(project(":autopilot:automation"))
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

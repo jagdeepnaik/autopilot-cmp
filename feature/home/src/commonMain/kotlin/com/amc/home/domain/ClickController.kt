@@ -1,9 +1,9 @@
 package com.amc.home.domain
 
-import com.amc.automation.ControlPress
-import com.amc.automation.DesktopAutomation
-import com.amc.automation.InputAccess
-import com.amc.automation.ScreenPoint
+import com.amc.autopilot.automation.ControlPress
+import com.amc.autopilot.automation.DesktopAutomation
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.ScreenPoint
 import com.amc.logger.Log
 import com.amc.shared.diagnostics.NoRunLog
 import com.amc.shared.diagnostics.RunLog

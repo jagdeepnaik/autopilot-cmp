@@ -1,9 +1,9 @@
 package com.amc.home.domain
 
-import com.amc.automation.ControlPress
-import com.amc.automation.HotKey
-import com.amc.automation.InputAccess
-import com.amc.automation.ScreenPoint
+import com.amc.autopilot.automation.ControlPress
+import com.amc.autopilot.automation.HotKey
+import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.automation.ScreenPoint
 import com.amc.shared.history.RunOutcome
 import com.amc.shared.preferences.AppPreferences
 import kotlin.test.Test

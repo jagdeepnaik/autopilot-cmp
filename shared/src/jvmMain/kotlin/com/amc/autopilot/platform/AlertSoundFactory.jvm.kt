@@ -1,6 +1,6 @@
 package com.amc.autopilot.platform
 
-import com.amc.automation.DesktopAutomation
+import com.amc.autopilot.automation.DesktopAutomation
 import com.amc.home.domain.AssessmentAlerts
 import com.amc.home.domain.AssessmentAlertKind
 import javax.sound.sampled.AudioFormat

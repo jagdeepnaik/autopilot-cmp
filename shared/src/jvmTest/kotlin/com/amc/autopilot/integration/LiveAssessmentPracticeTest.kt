@@ -1,7 +1,7 @@
 package com.amc.autopilot.integration
 
 import com.amc.autopilot.platform.BROWSER_LINK_PORT
-import com.amc.automation.UnsupportedDesktopAutomation
+import com.amc.autopilot.automation.UnsupportedDesktopAutomation
 import com.amc.home.data.amc.KtorAmcApi
 import com.amc.home.domain.AnswerBankSaveResult
 import com.amc.home.domain.AssessmentMode
@@ -14,7 +14,7 @@ import com.amc.home.domain.PageController
 import com.amc.home.domain.ReviewedAnswer
 import com.amc.home.domain.amc.AmcApiException
 import com.amc.home.domain.amc.AmcLiveAssessment
-import com.amc.localbridge.createLocalBridge
+import com.amc.autopilot.localbridge.createLocalBridge
 import com.amc.monitor.live.domain.LiveMonitor
 import com.amc.monitor.live.domain.LiveQuestion
 import com.amc.shared.amc.AmcAccount

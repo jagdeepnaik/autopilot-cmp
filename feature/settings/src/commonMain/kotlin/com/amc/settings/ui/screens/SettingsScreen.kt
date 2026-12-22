@@ -53,8 +53,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.amc.automation.HotKey
-import com.amc.automation.InputAccess
+import com.amc.autopilot.automation.HotKey
+import com.amc.autopilot.automation.InputAccess
 import com.amc.settings.domain.SettingsViewModel
 import com.amc.shared.preferences.ColorPalette
 import com.amc.shared.notifications.NoProgressAlerts

@@ -5,6 +5,9 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Product code leaves `core/` (no change to the app):** the mouse, keyboard and front-app code and the link to the
+  Chrome extension are now the app's own layer, `autopilot/automation` and `autopilot/localbridge`
+  (`com.amc.autopilot.automation`, `com.amc.autopilot.localbridge`). `core/` is meant to be reused by other apps.
 - **Code packages renamed (no change to the app):** `com.jagdeep.*` is now `com.amc.*`, like the other apps on the shared
   platform. The Android application ID, the macOS bundle ID, the iOS identifiers, Keychain services, the desktop window
   preferences node, saved data and the Room schemas keep their values (identity hashes unchanged). Android components

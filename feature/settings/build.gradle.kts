@@ -8,7 +8,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.ui.tooling.preview)
-            implementation(project(":core:automation"))
+            implementation(project(":autopilot:automation"))
             implementation(project(":core:persistence"))
         }
         jvmTest.dependencies {

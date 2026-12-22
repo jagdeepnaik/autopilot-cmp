@@ -1,6 +1,6 @@
 package com.amc.home.domain
 
-import com.amc.automation.PointerButton
+import com.amc.autopilot.automation.PointerButton
 import kotlin.math.roundToLong
 
 enum class IntervalUnit(val label: String, val millis: Long) {

@@ -1,7 +1,7 @@
 package com.amc.autopilot.integration
 import com.amc.autopilot.platform.BROWSER_LINK_PORT
 
-import com.amc.localbridge.createLocalBridge
+import com.amc.autopilot.localbridge.createLocalBridge
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.io.File
