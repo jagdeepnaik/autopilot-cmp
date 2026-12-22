@@ -539,11 +539,9 @@ class PageControllerTest {
                 answerAssessments=true,assessmentMode=mode,learningOrder=LearningOrder.VideosFirst)))
             runCurrent()
             fun command()=Json.decodeFromString(HelperCommand.serializer(),localBridge.published.last())
-            val request=(controller.state.value.activity as PageActivity.Automation).progressProfile!!
-            assertEquals(account,request.profiles.single(),"Show picker before receiving any page")
-            assertNull(command().courseAutomation!!.action)
-            controller.confirmProgressProfile(request.token,account.key);runCurrent()
             val session=command().courseAutomation!!.session
+            assertNull((controller.state.value.activity as PageActivity.Automation).progressProfile,"The picker waits for the SMY page")
+            assertNull(command().courseAutomation!!.action)
             var index=0
             suspend fun send(snapshot:CourseSnapshot) {
                 val chunks=json.encodeToString(CourseSnapshot.serializer(),snapshot).chunked(1000)
@@ -554,6 +552,11 @@ class PageControllerTest {
                 val action=command().courseAutomation!!.action!!
                 localBridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(),CourseWireEvent("courseAction",session,request=action.request,success=true)));runCurrent()
             }
+            send(CourseSnapshot(session,"doc","/dashboard"))
+            val request=(controller.state.value.activity as PageActivity.Automation).progressProfile!!
+            assertEquals(account,request.profiles.single(),"Show picker once the SMY page is found")
+            assertNull(command().courseAutomation!!.action)
+            controller.confirmProgressProfile(request.token,account.key);runCurrent()
             val question=CourseQuestion("q0","Known?",listOf(CourseOption("a","A"),CourseOption("b","B")))
             val snapshot=CourseSnapshot(session,"doc","/dashboard/courses/module/test/active",
                 elements=listOf(CourseElement("submit",label="Submit Assessment"),CourseElement("confirm",label="End Test"),CourseElement("home",href="/dashboard")),
@@ -712,8 +715,8 @@ class PageControllerTest {
         val session = lastCommand().courseAutomation!!.session
         advanceTimeBy(5100)
         runCurrent()
-        assertEquals("Waiting for the course page.", (controller.state.value.activity as PageActivity.Automation).detail)
-        assertEquals(2.0, lastCommand().courseAutomation!!.playbackSpeed)
+        assertEquals("Looking for the Sagar Mein Yog page. Open it in Chrome.", (controller.state.value.activity as PageActivity.Automation).detail)
+        assertEquals(1.0, lastCommand().courseAutomation!!.playbackSpeed)
         assertFalse(lastCommand().course)
         assertFalse(lastCommand().autoRun)
         val snapshot = CourseSnapshot(session, "doc", "/dashboard/courses/abc", elements = listOf(CourseElement("watch", label = "Watch video", context = "Part 1 Not started")))

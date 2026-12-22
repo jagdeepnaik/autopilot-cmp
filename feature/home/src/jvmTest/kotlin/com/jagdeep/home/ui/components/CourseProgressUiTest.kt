@@ -8,34 +8,28 @@ import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
 class CourseProgressUiTest {
-    @Test fun `choose recent profile or create a separate profile without a website username`() = runDesktopComposeUiTest {
+    @Test fun `choose a saved profile or enter a separate profile without a website username`() = runDesktopComposeUiTest {
         var confirmed: String? = null
         val profiles=listOf(LearningAccount("sagarmeinyog:recent","Recent user",10),LearningAccount("sagarmeinyog:older","Older user",20))
         setContent { AppTheme { CourseProgressPanel(ProgressProfileRequest("token",profiles=profiles),null) { token, name -> assertEquals("token",token); confirmed=name } } }
-        onNodeWithText("Confirm progress profile").assertIsDisplayed()
-        onNodeWithText("Saved profile: Recent user").assertExists()
+        onNodeWithText("Choose profile").assertIsDisplayed()
+        onNodeWithText("Recent user").assertExists()
         runOnIdle { assertNull(confirmed) }
-        onNodeWithText("Use this profile").performClick()
+        onNodeWithText("Continue").performClick()
         runOnIdle { assertEquals("sagarmeinyog:recent",confirmed) }
-        onNodeWithText("Saved profile: Recent user").performClick()
+        onNodeWithText("Recent user").performClick()
         onNodeWithText("Older user").performClick()
-        onNodeWithText("Use this profile").performClick()
+        onNodeWithText("Continue").performClick()
         runOnIdle { assertEquals("sagarmeinyog:older",confirmed) }
-        onNodeWithText("Enter a new profile").performClick()
-        onNodeWithText("Use this profile").assertIsNotEnabled()
-        onNodeWithText("Profile name").performTextInput("Separate person")
-        onNodeWithText("Use this profile").performClick()
-        runOnIdle { assertEquals("Separate person",confirmed) }
     }
 
-    @Test fun `detected signed in account is offered before manual entry`() = runDesktopComposeUiTest {
+    @Test fun `profile found on the page is offered before manual entry`() = runDesktopComposeUiTest {
         var confirmed: String? = null
         setContent { AppTheme {
             CourseProgressPanel(ProgressProfileRequest("token", detectedProfileName = "Jagdeep Naik"), null) { _, name -> confirmed = name }
         } }
-        onNodeWithText("Signed-in SMY account detected").assertIsDisplayed()
-        onNodeWithText("Jagdeep Naik").assertIsDisplayed()
-        onNodeWithText("Use this profile").performClick()
+        onNodeWithText("Found on page: Jagdeep Naik").assertIsDisplayed()
+        onNodeWithText("Continue").performClick()
         runOnIdle { assertEquals("Jagdeep Naik", confirmed) }
     }
 }

@@ -95,7 +95,7 @@ class CourseProgressTest {
     @Test fun `confirmed video and assessment results are durable idempotent and account scoped`() = runTest {
         val store = Store().apply { profiles = listOf(LearningAccount("sagarmeinyog:person", "Person", 500)) }
         val tracking = CourseProgressSession(store, "run", 0)
-        tracking.process(snapshot(),0)
+        tracking.prepareProfiles()
         tracking.confirm(tracking.request!!.token,"person")
         assertFalse(tracking.process(snapshot(), 1000))
         val runner = CourseAutomationSession("run")
@@ -110,7 +110,7 @@ class CourseProgressTest {
         assertEquals(writes,store.writes)
         assertTrue(runner.pendingCompletions.isEmpty())
         val restarted = CourseProgressSession(store,"run",0)
-        restarted.process(snapshot(),3001)
+        restarted.prepareProfiles()
         restarted.confirm(restarted.request!!.token,"person")
         assertFalse(restarted.process(snapshot(),4000))
         assertEquals(2,restarted.summary!!.records.size)
@@ -119,7 +119,7 @@ class CourseProgressTest {
     @Test fun `failed local completion save prevents the next learning action`() = runTest {
         val store = Store().apply { profiles = listOf(LearningAccount("sagarmeinyog:person", "Person", 500)) }
         val tracking = CourseProgressSession(store,"run",0)
-        tracking.process(snapshot(),0)
+        tracking.prepareProfiles()
         tracking.confirm(tracking.request!!.token,"person")
         tracking.process(snapshot(),1000)
         val runner=CourseAutomationSession("run")
@@ -219,7 +219,7 @@ class CourseProgressTest {
 
     @Test fun `given storage fails then block course actions and keep previous saved history`() = runTest {
         val store=Store().apply { fails=true }; val runner=CourseProgressSession(store,"run",0)
-        runner.process(snapshot(),0); runner.confirm(runner.request!!.token,"Person")
+        runner.prepareProfiles(); runner.confirm(runner.request!!.token,"Person")
         runner.process(snapshot(ProgressTable(true,page=1,pages=1,total=1,rows=listOf(row()),unfiltered=true)),1000)
         assertNull(runner.summary); assertTrue(runner.blocksActions); assertNull(runner.action)
         assertTrue(runner.detail.startsWith("Couldn't save"))
@@ -256,7 +256,7 @@ class CourseProgressTest {
     @Test fun `explicit saved profile selection works independently of website display name`() = runTest {
         val store = Store().apply { profiles = listOf(LearningAccount("sagarmeinyog:existing","Another person",1)) }
         val runner = CourseProgressSession(store,"run",0)
-        runner.process(snapshot(),0); runner.confirm(runner.request!!.token,"existing")
+        runner.prepareProfiles(); runner.confirm(runner.request!!.token,"existing")
         runner.process(snapshot(),1000)
         assertEquals(0,store.writes); assertNull(runner.action)
         assertEquals("Another person",runner.summary!!.displayName)
