@@ -47,60 +47,58 @@ public actual fun startupDiagnosticInfoLines(onLines: (List<String>) -> Unit) {
     }.start()
 }
 
-private fun collectAndroidStartupDiagnosticInfoLines(context: Context?): List<String> =
-    buildList {
-        add("app.name=${com.amc.common.config.AppConfig.APP_NAME}")
-        add("app.versionName=${com.amc.common.config.AppConfig.APP_VERSION_NAME}")
-        add("app.versionCode=${com.amc.common.config.AppConfig.APP_VERSION_CODE}")
-        add("app.packageName=${context?.packageName ?: "unknown"}")
-        add("logger.consoleEnabled=${Log.isConsoleLoggingEnabled()}")
-        add("logger.fileEnabled=${Log.isFileLoggingEnabled()}")
-        add("logger.harEnabled=${Log.isHarLoggingEnabled()}")
-        add("logger.harCaptureEnabled=${Log.isHarCapturePluginEnabled()}")
-        add("logger.keepDisplayOnEnabled=${Log.isKeepDeviceDisplayOnEnabled()}")
-        add("android.sdk=${Build.VERSION.SDK_INT}")
-        add("android.release=${Build.VERSION.RELEASE}")
-        add("android.codename=${Build.VERSION.CODENAME}")
-        add("device.manufacturer=${Build.MANUFACTURER}")
-        add("device.brand=${Build.BRAND}")
-        add("device.model=${Build.MODEL}")
-        add("device.device=${Build.DEVICE}")
-        add("device.product=${Build.PRODUCT}")
-        add("device.hardware=${Build.HARDWARE}")
-        add("device.supportedAbis=${Build.SUPPORTED_ABIS.joinToString()}")
-        add("locale=${Locale.getDefault()}")
-        add("timeZone=${TimeZone.getDefault().id}")
-        addAll(context.networkDiagnosticInfoLines())
-        add("network.localAddresses=${localNetworkAddresses()}")
-    }
+private fun collectAndroidStartupDiagnosticInfoLines(context: Context?): List<String> = buildList {
+    add("app.name=${com.amc.common.config.AppConfig.APP_NAME}")
+    add("app.versionName=${com.amc.common.config.AppConfig.APP_VERSION_NAME}")
+    add("app.versionCode=${com.amc.common.config.AppConfig.APP_VERSION_CODE}")
+    add("app.packageName=${context?.packageName ?: "unknown"}")
+    add("logger.consoleEnabled=${Log.isConsoleLoggingEnabled()}")
+    add("logger.fileEnabled=${Log.isFileLoggingEnabled()}")
+    add("logger.harEnabled=${Log.isHarLoggingEnabled()}")
+    add("logger.harCaptureEnabled=${Log.isHarCapturePluginEnabled()}")
+    add("logger.keepDisplayOnEnabled=${Log.isKeepDeviceDisplayOnEnabled()}")
+    add("android.sdk=${Build.VERSION.SDK_INT}")
+    add("android.release=${Build.VERSION.RELEASE}")
+    add("android.codename=${Build.VERSION.CODENAME}")
+    add("device.manufacturer=${Build.MANUFACTURER}")
+    add("device.brand=${Build.BRAND}")
+    add("device.model=${Build.MODEL}")
+    add("device.device=${Build.DEVICE}")
+    add("device.product=${Build.PRODUCT}")
+    add("device.hardware=${Build.HARDWARE}")
+    add("device.supportedAbis=${Build.SUPPORTED_ABIS.joinToString()}")
+    add("locale=${Locale.getDefault()}")
+    add("timeZone=${TimeZone.getDefault().id}")
+    addAll(context.networkDiagnosticInfoLines())
+    add("network.localAddresses=${localNetworkAddresses()}")
+}
 
-private fun localNetworkAddresses(): String =
-    runCatching {
-        NetworkInterface.getNetworkInterfaces()
-            ?.toList()
-            .orEmpty()
-            .asSequence()
-            .filter { networkInterface ->
-                networkInterface.isUp &&
-                        !networkInterface.isLoopback &&
-                        !networkInterface.isVirtual
-            }
-            .flatMap { networkInterface ->
-                networkInterface.inetAddresses
-                    .toList()
-                    .asSequence()
-                    .filter { address ->
-                        !address.isAnyLocalAddress &&
-                                !address.isLoopbackAddress &&
-                                !address.isLinkLocalAddress
-                    }
-                    .map { address -> "${networkInterface.name}/${address.hostAddress}" }
-            }
-            .distinct()
-            .sorted()
-            .joinToString()
-            .ifBlank { "unknown" }
-    }.getOrDefault("unknown")
+private fun localNetworkAddresses(): String = runCatching {
+    NetworkInterface.getNetworkInterfaces()
+        ?.toList()
+        .orEmpty()
+        .asSequence()
+        .filter { networkInterface ->
+            networkInterface.isUp &&
+                !networkInterface.isLoopback &&
+                !networkInterface.isVirtual
+        }
+        .flatMap { networkInterface ->
+            networkInterface.inetAddresses
+                .toList()
+                .asSequence()
+                .filter { address ->
+                    !address.isAnyLocalAddress &&
+                        !address.isLoopbackAddress &&
+                        !address.isLinkLocalAddress
+                }
+                .map { address -> "${networkInterface.name}/${address.hostAddress}" }
+        }
+        .distinct()
+        .sorted()
+        .joinToString()
+        .ifBlank { "unknown" }
+}.getOrDefault("unknown")
 
 private fun Context?.networkDiagnosticInfoLines(): List<String> {
     val context = this ?: return listOf("network=unknown")
@@ -155,31 +153,29 @@ public actual fun listDiagnosticLogFiles(): List<DiagnosticLogFile> {
 }
 
 /** The Android side of [deleteDiagnosticLogFiles]; see the common declaration. */
-public actual fun deleteDiagnosticLogFiles(paths: List<String>): Int =
-    paths.count { path ->
-        runCatching {
-            val file = File(path)
-            file.isFile && file.delete()
-        }.getOrDefault(false)
-    }
+public actual fun deleteDiagnosticLogFiles(paths: List<String>): Int = paths.count { path ->
+    runCatching {
+        val file = File(path)
+        file.isFile && file.delete()
+    }.getOrDefault(false)
+}
 
 /** The Android side of [revealDiagnosticLogFile]; see the common declaration. */
 public actual fun revealDiagnosticLogFile(path: String): Boolean = false
 
-private fun File.diagnosticFiles(): List<DiagnosticLogFile> =
-    listFiles()
-        ?.asSequence()
-        ?.filter { file -> file.isFile && file.extension.lowercase() in setOf("log", "har") }
-        ?.map { file ->
-            DiagnosticLogFile(
-                name = file.name,
-                path = file.absolutePath,
-                sizeBytes = file.length(),
-                modifiedAtMillis = file.lastModified(),
-            )
-        }
-        ?.toList()
-        .orEmpty()
+private fun File.diagnosticFiles(): List<DiagnosticLogFile> = listFiles()
+    ?.asSequence()
+    ?.filter { file -> file.isFile && file.extension.lowercase() in setOf("log", "har") }
+    ?.map { file ->
+        DiagnosticLogFile(
+            name = file.name,
+            path = file.absolutePath,
+            sizeBytes = file.length(),
+            modifiedAtMillis = file.lastModified(),
+        )
+    }
+    ?.toList()
+    .orEmpty()
 
 private object AndroidCrashLogger {
     private var isInstalled = false
@@ -208,27 +204,26 @@ private object AndroidCrashLogger {
         file.writeText(
             DiagnosticRedactor.redact(
                 buildString {
-                appendLine("Zynk crash report")
-                appendLine("createdAtMillis=${System.currentTimeMillis()}")
-                appendLine("thread=${thread.name}")
-                appendLine()
-                appendLine("Diagnostics")
-                collectAndroidStartupDiagnosticInfoLines(context).forEach { line ->
-                    appendLine(line)
-                }
-                appendLine()
-                appendLine("Stack trace")
-                appendLine(throwable.stackTraceText())
-                }
-            )
+                    appendLine("Zynk crash report")
+                    appendLine("createdAtMillis=${System.currentTimeMillis()}")
+                    appendLine("thread=${thread.name}")
+                    appendLine()
+                    appendLine("Diagnostics")
+                    collectAndroidStartupDiagnosticInfoLines(context).forEach { line ->
+                        appendLine(line)
+                    }
+                    appendLine()
+                    appendLine("Stack trace")
+                    appendLine(throwable.stackTraceText())
+                },
+            ),
         )
     }
 
-    private fun Throwable.stackTraceText(): String =
-        StringWriter().use { writer ->
-            PrintWriter(writer).use { printWriter ->
-                printStackTrace(printWriter)
-                writer.toString()
-            }
+    private fun Throwable.stackTraceText(): String = StringWriter().use { writer ->
+        PrintWriter(writer).use { printWriter ->
+            printStackTrace(printWriter)
+            writer.toString()
         }
+    }
 }

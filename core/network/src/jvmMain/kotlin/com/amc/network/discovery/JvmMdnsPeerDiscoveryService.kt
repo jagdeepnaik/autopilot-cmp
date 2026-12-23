@@ -1,21 +1,21 @@
 package com.amc.network.discovery
 
-import java.net.Inet4Address
-import java.net.InetAddress
-import java.net.NetworkInterface
-import java.net.ServerSocket
-import java.util.UUID
-import kotlin.concurrent.thread
-import javax.jmdns.JmDNS
-import javax.jmdns.ServiceEvent
-import javax.jmdns.ServiceInfo
-import javax.jmdns.ServiceListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.util.UUID
+import javax.jmdns.JmDNS
+import javax.jmdns.ServiceEvent
+import javax.jmdns.ServiceInfo
+import javax.jmdns.ServiceListener
+import kotlin.concurrent.thread
 
 /** Desktop DNS-SD/mDNS implementation. It advertises presence but no transfer endpoint until the
  * authenticated listener supplies one, preventing discovery from exposing an insecure port. */
@@ -29,6 +29,7 @@ class JvmMdnsPeerDiscoveryService : PeerDiscoveryService {
     private val localNodeId = UUID.randomUUID().toString()
     private var localInstanceName: String? = null
     private var activeAnnouncement: LocalPeerAnnouncement? = null
+
     /** Kept across stop/start so stale self-advertisements stay filtered. */
     @Volatile private var localFingerprint: String? = null
 
@@ -79,7 +80,10 @@ class JvmMdnsPeerDiscoveryService : PeerDiscoveryService {
                 mutableStatus.value = PeerDiscoveryStatus.Active
             } catch (failure: Throwable) {
                 stopLocked()
-                mutableStatus.value = PeerDiscoveryStatus.Failed("Local network discovery is unavailable. Check your network and firewall.")
+                mutableStatus.value =
+                    PeerDiscoveryStatus.Failed(
+                        "Local network discovery is unavailable. Check your network and firewall.",
+                    )
             }
         }
     }
@@ -194,7 +198,15 @@ private fun selectLanAddress(): InetAddress? {
         }
     }
     return candidates
-        .sortedBy { (name, _) -> if (name.startsWith("en") || name.startsWith("eth") || name.startsWith("wlan")) 0 else 1 }
+        .sortedBy { (name, _) ->
+            if (name.startsWith("en") || name.startsWith("eth") ||
+                name.startsWith("wlan")
+            ) {
+                0
+            } else {
+                1
+            }
+        }
         .firstOrNull()
         ?.second
 }

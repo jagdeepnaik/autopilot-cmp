@@ -1,20 +1,20 @@
 package com.amc.home.data.amc
 
-import com.amc.home.data.SqliteCourseAnswerBanks
-import com.amc.autopilot.network.COPY_MAX_PARTS
-import com.amc.autopilot.network.COPY_PART_SIZE
+import com.amc.autopilot.database.qa.KeyedAnswer
+import com.amc.autopilot.database.qa.PendingQuestionAnswer
+import com.amc.autopilot.database.qa.QuestionAnswerBankNames
+import com.amc.autopilot.database.qa.QuestionAnswerOrigin
+import com.amc.autopilot.database.qa.RemoteQuestionAnswer
 import com.amc.autopilot.network.AmcAnswer
 import com.amc.autopilot.network.AmcCopyDifference
 import com.amc.autopilot.network.AmcEntry
 import com.amc.autopilot.network.AmcOption
 import com.amc.autopilot.network.AmcQaStore
 import com.amc.autopilot.network.AmcSubmission
-import com.amc.autopilot.database.qa.KeyedAnswer
-import com.amc.autopilot.database.qa.PendingQuestionAnswer
-import com.amc.autopilot.database.qa.QuestionAnswerBankNames
-import com.amc.autopilot.database.qa.QuestionAnswerOrigin
+import com.amc.autopilot.network.COPY_MAX_PARTS
+import com.amc.autopilot.network.COPY_PART_SIZE
 import com.amc.autopilot.network.QaBankStatus
-import com.amc.autopilot.database.qa.RemoteQuestionAnswer
+import com.amc.home.data.SqliteCourseAnswerBanks
 
 /**
  * Maps each AMC bank to its routine Q&A file. Entries are stored under their own `bankName`,
@@ -32,7 +32,8 @@ class SqliteAmcQaStore(
         return store.syncValue(REVISION_KEY)?.toLongOrNull() ?: if (store.pendingUploadCount() == null) null else 0L
     }
 
-    override suspend fun apply(bank: String, entries: List<AmcEntry>, nextAfter: Long): Boolean = apply(bank, entries, nextAfter, complete = false)
+    override suspend fun apply(bank: String, entries: List<AmcEntry>, nextAfter: Long): Boolean =
+        apply(bank, entries, nextAfter, complete = false)
 
     override suspend fun status(bank: String): QaBankStatus = when (files.routineOrigin(file(bank))) {
         QuestionAnswerOrigin.Missing -> QaBankStatus.Missing
@@ -67,7 +68,10 @@ class SqliteAmcQaStore(
     override suspend fun markSubmitted(bank: String, statuses: Map<String, String>): Boolean =
         statuses.isEmpty() || files.routineStore(file(bank)).markUploads(statuses, now())
 
-    override suspend fun pendingCount(): Int = BANK_FILES.values.sumOf { files.routineStore(it).pendingUploadCount() ?: 0 }
+    override suspend fun pendingCount(): Int = BANK_FILES.values.sumOf {
+        files.routineStore(it).pendingUploadCount()
+            ?: 0
+    }
 
     override suspend fun differences(bank: String): List<AmcCopyDifference>? =
         files.routineStore(file(bank)).differences(COPY_PART_SIZE * COPY_MAX_PARTS)?.map { value ->

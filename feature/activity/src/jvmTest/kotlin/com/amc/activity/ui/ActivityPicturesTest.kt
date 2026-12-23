@@ -1,30 +1,30 @@
 package com.amc.activity.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdsClick
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Settings
-import androidx.navigation3.runtime.NavKey
-import com.amc.autopilot.navigation.TopLevel
-import com.amc.testing.ui.TabletFrame
-import com.amc.ui.navigation.MainNavigationItem
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import com.amc.testing.ui.SavedPictures
-import com.amc.ui.themes.AppTheme
-import java.io.File
-import kotlin.test.Test
+import androidx.navigation3.runtime.NavKey
 import com.amc.activity.data.PreferencesRunHistoryStore
 import com.amc.activity.domain.ActivityViewModel
 import com.amc.activity.ui.screens.ActivityScreen
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.persistence.preferences.InMemoryPreferencesStore
 import com.amc.shared.history.RunOutcome
 import com.amc.shared.history.RunRecord
+import com.amc.testing.ui.SavedPictures
+import com.amc.testing.ui.TabletFrame
+import com.amc.ui.navigation.MainNavigationItem
+import com.amc.ui.themes.AppTheme
 import kotlinx.coroutines.runBlocking
+import java.io.File
+import kotlin.test.Test
 
 /**
  * Picture tests: the Activity page with no runs and with past runs, drawn at a phone, a tablet and a desktop size in light and dark colours and compared with the
@@ -86,7 +86,13 @@ class ActivityPicturesTest {
                     AppTheme(darkTheme = dark) {
                         Surface(Modifier.fillMaxSize()) {
                             // A tablet shows the screen inside its frame; the other sizes show the screen alone.
-                            if (size === tablet) TabletFrame(TopLevel.Activity, tabs) { scene.content() } else scene.content()
+                            if (size ===
+                                tablet
+                            ) {
+                                TabletFrame(TopLevel.Activity, tabs) { scene.content() }
+                            } else {
+                                scene.content()
+                            }
                         }
                     }
                 }

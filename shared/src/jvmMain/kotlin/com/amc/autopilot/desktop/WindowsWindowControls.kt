@@ -1,9 +1,9 @@
 package com.amc.autopilot.desktop
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -31,8 +31,11 @@ internal fun WindowsWindowControls(
             Icon(Icons.Default.Remove, "Minimize window", Modifier.size(16.dp))
         }
         IconButton(onMaximize, maximizeModifier.width(46.dp).height(38.dp)) {
-            Icon(if (maximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
-                if (maximized) "Restore window" else "Maximize window", Modifier.size(16.dp))
+            Icon(
+                if (maximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
+                if (maximized) "Restore window" else "Maximize window",
+                Modifier.size(16.dp),
+            )
         }
         IconButton(onClose, Modifier.width(46.dp).height(38.dp)) {
             Icon(Icons.Default.Close, "Close window", Modifier.size(16.dp))

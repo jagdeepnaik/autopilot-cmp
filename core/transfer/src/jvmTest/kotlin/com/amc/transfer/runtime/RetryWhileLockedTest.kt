@@ -22,7 +22,10 @@ class RetryWhileLockedTest {
     fun `given a real conflict when moved then it fails at once instead of retrying`() {
         var attempts = 0
         assertFailsWith<FileAlreadyExistsException> {
-            retryWhileLocked(initialDelayMillis = 1) { attempts++; throw FileAlreadyExistsException("target") }
+            retryWhileLocked(initialDelayMillis = 1) {
+                attempts++
+                throw FileAlreadyExistsException("target")
+            }
         }
         assertEquals(1, attempts)
     }
@@ -31,7 +34,10 @@ class RetryWhileLockedTest {
     fun `given a lock that never clears when moved then it gives up after the last attempt`() {
         var attempts = 0
         assertFailsWith<AccessDeniedException> {
-            retryWhileLocked(attempts = 4, initialDelayMillis = 1) { attempts++; throw AccessDeniedException("partial") }
+            retryWhileLocked(attempts = 4, initialDelayMillis = 1) {
+                attempts++
+                throw AccessDeniedException("partial")
+            }
         }
         assertEquals(4, attempts)
     }

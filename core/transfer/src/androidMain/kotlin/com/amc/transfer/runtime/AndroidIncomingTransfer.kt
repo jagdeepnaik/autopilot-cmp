@@ -31,19 +31,32 @@ class AndroidIncomingTransfer(private val localPeer: PeerIdentity) {
         // Receiving folder syncs needs replace-with-trash in MediaStore/SAF, which Android does not
         // support yet: decline without prompting so the sender gets a clear reason.
         val isSync = request.manifest.sync != null
-        val accepted = !isSync && approvals.awaitDecision(IncomingTransferRequest(request.requestId, remotePeer, request.manifest, destination)) &&
-            isDestinationAvailable()
+        val accepted =
+            !isSync &&
+                approvals.awaitDecision(
+                    IncomingTransferRequest(request.requestId, remotePeer, request.manifest, destination),
+                ) &&
+                isDestinationAvailable()
         connection.sendMessage(
             ControlMessage.TransferDecision(
                 TransferProtocol.CURRENT_VERSION,
                 request.requestId,
                 request.manifest.transferId,
                 accepted,
-                if (accepted) null else if (isSync) TransferApprovalMessages.SYNC_UNSUPPORTED else TransferApprovalMessages.NOT_ACCEPTED,
+                if (accepted) {
+                    null
+                } else if (isSync) {
+                    TransferApprovalMessages.SYNC_UNSUPPORTED
+                } else {
+                    TransferApprovalMessages.NOT_ACCEPTED
+                },
             ),
         )
         if (!accepted) {
-            val rejected = SingleFileTransferResult.Rejected(remotePeer, if (isSync) TransferApprovalMessages.SYNC_UNSUPPORTED else TransferApprovalMessages.NOT_ACCEPTED)
+            val rejected = SingleFileTransferResult.Rejected(
+                remotePeer,
+                if (isSync) TransferApprovalMessages.SYNC_UNSUPPORTED else TransferApprovalMessages.NOT_ACCEPTED,
+            )
             onFinished(rejected, request.manifest)
             return@withContext rejected
         }
@@ -77,15 +90,18 @@ class AndroidIncomingTransfer(private val localPeer: PeerIdentity) {
             if (completed) null else failure ?: "Completion metadata did not match the request.",
         )
         connection.sendMessage(result)
-        val transferResult = if (completed) SingleFileTransferResult.Completed(remotePeer, totalBytes)
-        else SingleFileTransferResult.Rejected(remotePeer, result.message.orEmpty())
+        val transferResult = if (completed) {
+            SingleFileTransferResult.Completed(remotePeer, totalBytes)
+        } else {
+            SingleFileTransferResult.Rejected(remotePeer, result.message.orEmpty())
+        }
         onFinished(transferResult, request.manifest)
         transferResult
     }
-
 }
 
-private class AndroidLimitedInputStream(private val delegate: InputStream, private var remaining: Long) : InputStream() {
+private class AndroidLimitedInputStream(private val delegate: InputStream, private var remaining: Long) :
+    InputStream() {
     override fun read(): Int {
         if (remaining == 0L) return -1
         return delegate.read().also { if (it >= 0) remaining-- }
@@ -93,7 +109,13 @@ private class AndroidLimitedInputStream(private val delegate: InputStream, priva
 
     override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
         if (remaining == 0L) return -1
-        return delegate.read(bytes, offset, minOf(length.toLong(), remaining).toInt()).also { if (it > 0) remaining -= it }
+        return delegate.read(bytes, offset, minOf(length.toLong(), remaining).toInt()).also {
+            if (it >
+                0
+            ) {
+                remaining -= it
+            }
+        }
     }
 
     fun drain() {

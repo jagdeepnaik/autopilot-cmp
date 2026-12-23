@@ -23,7 +23,11 @@ val LocalTabletBarScroll = staticCompositionLocalOf<TopAppBarScrollBehavior?> { 
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AppBarTablet(title: String, navigationIcon: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit) {
+internal fun AppBarTablet(
+    title: String,
+    navigationIcon: @Composable () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+) {
     val behavior = LocalTabletBarScroll.current
     LaunchedEffect(title) { behavior?.state?.heightOffset = 0f }
     MediumTopAppBar(

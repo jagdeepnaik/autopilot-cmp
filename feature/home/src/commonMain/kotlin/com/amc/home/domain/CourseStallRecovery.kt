@@ -59,7 +59,10 @@ internal class CourseStallRecovery(
 
     /** Called often while the run is active. [blocked] says a stall now would be a legitimate wait. */
     fun check(now: Long, blocked: Boolean): Step {
-        val lastProgress = progressAt ?: run { progressAt = now; return Step.None }
+        val lastProgress = progressAt ?: run {
+            progressAt = now
+            return Step.None
+        }
         val reloadedAt = reloadAt
         if (blocked && reloadedAt != null && pageFound) {
             // The reloaded page now waits for the user or a timer: that's a working run again.
@@ -71,7 +74,18 @@ internal class CourseStallRecovery(
         reloadedAt?.let { since ->
             if (now - since < reloadTimeoutMillis) return Step.None
             // The reload was sent, but the page didn't come back or didn't move: try again after another stall period.
-            return giveUp(if (pendingRequest != 0L) "noReloadReply" else if (pageFound) "stillStalled" else "pageNotFound", now)
+            return giveUp(
+                if (pendingRequest !=
+                    0L
+                ) {
+                    "noReloadReply"
+                } else if (pageFound) {
+                    "stillStalled"
+                } else {
+                    "pageNotFound"
+                },
+                now,
+            )
         }
         if (blocked) {
             progressAt = now

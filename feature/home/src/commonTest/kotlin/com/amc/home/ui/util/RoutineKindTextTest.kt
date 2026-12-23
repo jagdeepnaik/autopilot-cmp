@@ -15,6 +15,8 @@ class RoutineKindTextTest {
     @Test
     fun `given floating controls when choosing a new routine then only the tapping kinds are offered and say tap`() {
         assertEquals(listOf(RoutineKind.Click, RoutineKind.Sequence), availableKinds(floatingControls = true))
-        availableKinds(floatingControls = true).forEach { assertTrue(it.descriptionFor(floatingControls = true).startsWith("Taps")) }
+        availableKinds(floatingControls = true).forEach {
+            assertTrue(it.descriptionFor(floatingControls = true).startsWith("Taps"))
+        }
     }
 }

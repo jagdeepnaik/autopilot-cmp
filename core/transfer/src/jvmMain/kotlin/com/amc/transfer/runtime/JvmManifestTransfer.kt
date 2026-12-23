@@ -35,15 +35,23 @@ class JvmManifestTransfer(private val localPeer: PeerIdentity) {
         val totalBytes = manifest.entries.sumSizes()
         // A runtime that already exchanged Hello passes the verified peer; repeating it desynchronizes Android peers.
         val remotePeer = verifiedPeer ?: run {
-            connection.sendMessage(ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, "hello-${manifest.transferId}", localPeer))
+            connection.sendMessage(
+                ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, "hello-${manifest.transferId}", localPeer),
+            )
             connection.receiveHelloAndVerify()
         }
         val requestId = "request-${manifest.transferId}"
         connection.sendMessage(ControlMessage.TransferRequest(TransferProtocol.CURRENT_VERSION, requestId, manifest))
         val decision = connection.receiveMessage() as? ControlMessage.TransferDecision
-            ?: return@withContext SingleFileTransferResult.Rejected(remotePeer, "Peer sent an unexpected response to the transfer request.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                remotePeer,
+                "Peer sent an unexpected response to the transfer request.",
+            )
         if (!decision.accepted || decision.requestId != requestId || decision.transferId != manifest.transferId) {
-            return@withContext SingleFileTransferResult.Rejected(remotePeer, decision.reason ?: TransferApprovalMessages.NOT_ACCEPTED)
+            return@withContext SingleFileTransferResult.Rejected(
+                remotePeer,
+                decision.reason ?: TransferApprovalMessages.NOT_ACCEPTED,
+            )
         }
         val startNanos = System.nanoTime()
         var sent = 0L
@@ -56,12 +64,27 @@ class JvmManifestTransfer(private val localPeer: PeerIdentity) {
             }
             sent = Math.addExact(sent, entry.sizeBytes)
         }
-        connection.sendMessage(ControlMessage.TransferComplete(TransferProtocol.CURRENT_VERSION, "complete-${manifest.transferId}", manifest.transferId, sent))
+        connection.sendMessage(
+            ControlMessage.TransferComplete(
+                TransferProtocol.CURRENT_VERSION,
+                "complete-${manifest.transferId}",
+                manifest.transferId,
+                sent,
+            ),
+        )
         val result = connection.receiveMessage() as? ControlMessage.TransferResult
-            ?: return@withContext SingleFileTransferResult.Rejected(remotePeer, "Peer did not confirm transfer completion.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                remotePeer,
+                "Peer did not confirm transfer completion.",
+            )
         return@withContext if (result.transferId == manifest.transferId && result.completed) {
             SingleFileTransferResult.Completed(remotePeer, sent)
-        } else SingleFileTransferResult.Rejected(remotePeer, result.message ?: "Peer could not verify the received files.")
+        } else {
+            SingleFileTransferResult.Rejected(
+                remotePeer,
+                result.message ?: "Peer could not verify the received files.",
+            )
+        }
     }
 
     suspend fun receive(
@@ -82,15 +105,36 @@ class JvmManifestTransfer(private val localPeer: PeerIdentity) {
             ?: return@withContext SingleFileTransferResult.Rejected(remotePeer, "Peer did not send a transfer request.")
         val isSync = request.manifest.sync != null
         val accepted = (!isSync || syncRoot != null) && approver.approve(remotePeer, request.manifest)
-        val declineMessage = if (isSync && syncRoot == null) TransferApprovalMessages.SYNC_UNSUPPORTED else TransferApprovalMessages.NOT_ACCEPTED
-        connection.sendMessage(ControlMessage.TransferDecision(TransferProtocol.CURRENT_VERSION, request.requestId, request.manifest.transferId, accepted, if (accepted) null else declineMessage))
+        val declineMessage = if (isSync &&
+            syncRoot == null
+        ) {
+            TransferApprovalMessages.SYNC_UNSUPPORTED
+        } else {
+            TransferApprovalMessages.NOT_ACCEPTED
+        }
+        connection.sendMessage(
+            ControlMessage.TransferDecision(
+                TransferProtocol.CURRENT_VERSION,
+                request.requestId,
+                request.manifest.transferId,
+                accepted,
+                if (accepted) null else declineMessage,
+            ),
+        )
         if (!accepted) {
             val rejected = SingleFileTransferResult.Rejected(remotePeer, declineMessage)
             onFinished(rejected, request.manifest)
             return@withContext rejected
         }
         // A sync writes into its own folder, where replaced files were first moved to trash.
-        val finalizer = if (isSync) JvmFileFinalizer(JvmSyncDestination.prepare(requireNotNull(syncRoot), request.manifest), FileConflictPolicy.REJECT) else finalizer
+        val finalizer = if (isSync) {
+            JvmFileFinalizer(
+                JvmSyncDestination.prepare(requireNotNull(syncRoot), request.manifest),
+                FileConflictPolicy.REJECT,
+            )
+        } else {
+            finalizer
+        }
         val totalBytes = request.manifest.entries.sumSizes()
         val startNanos = System.nanoTime()
         var received = 0L
@@ -106,7 +150,9 @@ class JvmManifestTransfer(private val localPeer: PeerIdentity) {
             received = Math.addExact(received, entry.sizeBytes)
         }
         val completion = connection.receiveMessage() as? ControlMessage.TransferComplete
-        val completed = failure == null && completion?.transferId == request.manifest.transferId && completion.bytesTransferred == totalBytes
+        val completed =
+            failure == null && completion?.transferId == request.manifest.transferId &&
+                completion.bytesTransferred == totalBytes
         val outcome = ControlMessage.TransferResult(
             TransferProtocol.CURRENT_VERSION,
             "result-${request.manifest.transferId}",
@@ -116,12 +162,17 @@ class JvmManifestTransfer(private val localPeer: PeerIdentity) {
             if (completed) null else failure ?: "Completion metadata did not match the request.",
         )
         connection.sendMessage(outcome)
-        val transferResult = if (completed) SingleFileTransferResult.Completed(remotePeer, totalBytes)
-        else SingleFileTransferResult.Rejected(remotePeer, outcome.message.orEmpty())
+        val transferResult = if (completed) {
+            SingleFileTransferResult.Completed(remotePeer, totalBytes)
+        } else {
+            SingleFileTransferResult.Rejected(remotePeer, outcome.message.orEmpty())
+        }
         onFinished(transferResult, request.manifest)
         transferResult
     }
 }
 
-private fun List<com.amc.transfer.protocol.TransferManifestEntry>.sumSizes(): Long = fold(0L) { total, entry -> Math.addExact(total, entry.sizeBytes) }
+private fun List<com.amc.transfer.protocol.TransferManifestEntry>.sumSizes(): Long = fold(0L) { total, entry ->
+    Math.addExact(total, entry.sizeBytes)
+}
 private fun Long.elapsedMillis(): Long = ((System.nanoTime() - this) / 1_000_000L).coerceAtLeast(0)

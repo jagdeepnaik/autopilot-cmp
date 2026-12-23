@@ -17,12 +17,13 @@ import javax.net.ssl.SSLSocket
 
 /** Strict Android mutual-TLS transport. Its context must be built from verified trusted peers. */
 class AndroidTlsTransport(private val sslContext: SSLContext) {
-    suspend fun listen(port: Int = 0, requireClientAuthentication: Boolean = true): AndroidTlsListener = withContext(Dispatchers.IO) {
-        val server = sslContext.serverSocketFactory.createServerSocket(port) as SSLServerSocket
-        server.enabledProtocols = arrayOf(TLS_1_3)
-        server.needClientAuth = requireClientAuthentication
-        AndroidTlsListener(server)
-    }
+    suspend fun listen(port: Int = 0, requireClientAuthentication: Boolean = true): AndroidTlsListener =
+        withContext(Dispatchers.IO) {
+            val server = sslContext.serverSocketFactory.createServerSocket(port) as SSLServerSocket
+            server.enabledProtocols = arrayOf(TLS_1_3)
+            server.needClientAuth = requireClientAuthentication
+            AndroidTlsListener(server)
+        }
 
     suspend fun connect(endpoint: PeerEndpoint, timeoutMillis: Int = DEFAULT_TIMEOUT_MILLIS): AndroidTlsConnection =
         withContext(Dispatchers.IO) {
@@ -79,7 +80,9 @@ class AndroidTlsConnection internal constructor(private val socket: SSLSocket) :
     }.getOrNull()
 
     /** DER of the peer certificate as presented on this connection (used by nearby pairing). */
-    val peerCertificateDer: ByteArray? = runCatching { (socket.session.peerCertificates.first() as X509Certificate).encoded }.getOrNull()
+    val peerCertificateDer: ByteArray? = runCatching {
+        (socket.session.peerCertificates.first() as X509Certificate).encoded
+    }.getOrNull()
 
     /** Remote IP address, for per-address pairing rate limits. */
     val remoteAddress: String = socket.inetAddress?.hostAddress.orEmpty()
@@ -94,7 +97,13 @@ class AndroidTlsConnection internal constructor(private val socket: SSLSocket) :
      * the main thread (cancel buttons and UI-scoped coroutines call this), so hand it off there.
      */
     override fun close() {
-        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) closeExecutor.execute(::closeNow) else closeNow()
+        if (android.os.Looper.myLooper() ==
+            android.os.Looper.getMainLooper()
+        ) {
+            closeExecutor.execute(::closeNow)
+        } else {
+            closeNow()
+        }
     }
 
     private fun closeNow() {

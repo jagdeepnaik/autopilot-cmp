@@ -14,18 +14,23 @@ import com.amc.shared.amc.AmcAdminResult
 import com.amc.shared.amc.AmcMethod
 import com.amc.shared.amc.AmcProblem
 import com.amc.shared.amc.AmcRequests
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlinx.coroutines.test.runTest
 
 private class Sent(val method: AmcMethod, val path: List<String>, val query: Map<String, String>, val body: String?)
 
 private class FakeRequests(private val answer: (Sent) -> AmcAdminResult<String>) : AmcRequests {
     val sent = mutableListOf<Sent>()
-    override suspend fun send(method: AmcMethod, path: List<String>, query: Map<String, String>, body: String?): AmcAdminResult<String> {
+    override suspend fun send(
+        method: AmcMethod,
+        path: List<String>,
+        query: Map<String, String>,
+        body: String?,
+    ): AmcAdminResult<String> {
         val call = Sent(method, path, query, body)
         sent += call
         return answer(call)
@@ -83,7 +88,13 @@ class MonitorApiTest {
 
     @Test
     fun givenTheReviewerPermissionWhenListingTabsThenReviewShowsOnlyForReviewers() {
-        assertEquals(listOf(RouteMonitor.Progress, RouteMonitor.Review, RouteMonitor.Activity, RouteMonitor.Account), monitorTopLevelRoutes(true))
-        assertEquals(listOf(RouteMonitor.Progress, RouteMonitor.Activity, RouteMonitor.Account), monitorTopLevelRoutes(false))
+        assertEquals(
+            listOf(RouteMonitor.Progress, RouteMonitor.Review, RouteMonitor.Activity, RouteMonitor.Account),
+            monitorTopLevelRoutes(true),
+        )
+        assertEquals(
+            listOf(RouteMonitor.Progress, RouteMonitor.Activity, RouteMonitor.Account),
+            monitorTopLevelRoutes(false),
+        )
     }
 }

@@ -74,12 +74,11 @@ internal data class DesktopWindowSnapshot(
 ) {
     fun initialSize(): DpSize = DpSize(width.dp, height.dp)
 
-    fun initialPosition(): WindowPosition =
-        if (positionX != null && positionY != null) {
-            WindowPosition.Absolute(positionX.dp, positionY.dp)
-        } else {
-            WindowPosition.PlatformDefault
-        }
+    fun initialPosition(): WindowPosition = if (positionX != null && positionY != null) {
+        WindowPosition.Absolute(positionX.dp, positionY.dp)
+    } else {
+        WindowPosition.PlatformDefault
+    }
 
     companion object {
         fun from(state: WindowState): DesktopWindowSnapshot {

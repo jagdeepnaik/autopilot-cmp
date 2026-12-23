@@ -29,7 +29,15 @@ fun progressNotices(before: Map<String, SeenProgress>?, profiles: List<SmyProfil
             passed(now.assessments, now.assessments - last.assessments),
             saved(now.certificates, now.certificates - last.certificates),
         )
-        if (parts.isEmpty()) null else ProgressNotice(profile.id.hashCode(), profile.displayName, parts.joinToString(" · "))
+        if (parts.isEmpty()) {
+            null
+        } else {
+            ProgressNotice(
+                profile.id.hashCode(),
+                profile.displayName,
+                parts.joinToString(" · "),
+            )
+        }
     }
 }
 

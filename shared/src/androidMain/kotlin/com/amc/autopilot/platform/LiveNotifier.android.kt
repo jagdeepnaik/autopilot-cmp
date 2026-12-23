@@ -18,8 +18,8 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.provider.Settings
 import com.amc.autopilot.di.AppServices
-import com.jagdeep.autopilot.platform.LiveMonitorService
 import com.amc.monitor.live.domain.LiveQuestion
+import com.jagdeep.autopilot.platform.LiveMonitorService
 
 private const val ASK_CHANNEL = "live_question"
 private const val STATUS_CHANNEL = "live_monitor"
@@ -38,17 +38,22 @@ private class AndroidLiveNotifier(private val context: Context) : LiveNotifier {
     override val canRunInBackground = true
 
     private fun canPost() = manager.areNotificationsEnabled() &&
-        (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+        (
+            Build.VERSION.SDK_INT < 33 ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            )
 
     override fun ask(question: LiveQuestion, person: String) {
         if (!canPost()) return
         val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        manager.createNotificationChannel(NotificationChannel(ASK_CHANNEL, "Assessment questions", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "A question in a running assessment that needs your answer."
-            setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).build())
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0, 400, 200, 400)
-        })
+        manager.createNotificationChannel(
+            NotificationChannel(ASK_CHANNEL, "Assessment questions", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "A question in a running assessment that needs your answer."
+                setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).build())
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 400, 200, 400)
+            },
+        )
         val text = question.options.mapIndexed { index, option -> "${index + 1}. $option" }.joinToString("\n")
         val notification = Notification.Builder(context, ASK_CHANNEL)
             .setSmallIcon(AndroidPlatform.notificationIcon)
@@ -69,10 +74,12 @@ private class AndroidLiveNotifier(private val context: Context) : LiveNotifier {
 
     override fun runAlert(runId: String, title: String, text: String) {
         if (!canPost()) return
-        manager.createNotificationChannel(NotificationChannel(RUN_CHANNEL, "Routines that need you", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "A routine on your computer needs you, stopped moving or failed an assessment."
-            enableVibration(true)
-        })
+        manager.createNotificationChannel(
+            NotificationChannel(RUN_CHANNEL, "Routines that need you", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "A routine on your computer needs you, stopped moving or failed an assessment."
+                enableVibration(true)
+            },
+        )
         val notification = Notification.Builder(context, RUN_CHANNEL)
             .setSmallIcon(AndroidPlatform.notificationIcon)
             .setContentTitle(title)
@@ -86,11 +93,16 @@ private class AndroidLiveNotifier(private val context: Context) : LiveNotifier {
         manager.notify(RUN_CHANNEL, runId.hashCode(), notification)
     }
 
-    override fun clearAsks() = manager.activeNotifications.filter { it.tag == ASK_CHANNEL }.forEach { manager.cancel(it.tag, it.id) }
+    override fun clearAsks() = manager.activeNotifications.filter {
+        it.tag == ASK_CHANNEL
+    }.forEach { manager.cancel(it.tag, it.id) }
 
     override fun setRunning(running: Boolean, text: String): Boolean {
         val intent = Intent(context, LiveMonitorService::class.java).putExtra(EXTRA_TEXT, text)
-        if (!running) { context.stopService(intent); return true }
+        if (!running) {
+            context.stopService(intent)
+            return true
+        }
         if (LiveMonitorService.running) return true
         // Android refuses to start it while the app is in the background; the next time it is opened starts it.
         return runCatching { context.startForegroundService(intent) }.isSuccess
@@ -107,7 +119,8 @@ private class AndroidLiveNotifier(private val context: Context) : LiveNotifier {
         !context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
 
     override fun openBatterySettings() {
-        val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        val details =
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
         runCatching { context.startActivity(details.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }
@@ -116,13 +129,22 @@ private class AndroidLiveNotifier(private val context: Context) : LiveNotifier {
 private fun openLive(context: Context, request: Int): PendingIntent? =
     context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { launch ->
         val intent = Intent(AndroidPlatform.ACTION_OPEN_LIVE).setComponent(launch.component)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        PendingIntent.getActivity(context, request, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            .addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP,
+            )
+        PendingIntent.getActivity(
+            context,
+            request,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
     }
 
 /** Stops monitoring: the notification's Close button, or swiping it away (Android 14+ allows that). */
 private fun closeMonitoring(context: Context, request: Int): PendingIntent = PendingIntent.getService(
-    context, request, Intent(context, LiveMonitorService::class.java).setAction(ACTION_CLOSE),
+    context,
+    request,
+    Intent(context, LiveMonitorService::class.java).setAction(ACTION_CLOSE),
     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
 )
 

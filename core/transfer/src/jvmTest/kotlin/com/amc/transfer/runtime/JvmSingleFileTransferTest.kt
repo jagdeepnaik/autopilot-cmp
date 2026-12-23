@@ -25,8 +25,16 @@ class JvmSingleFileTransferTest {
             val receiverIdentity = JvmPeerIdentityStore(directory.resolve("receiver.p12")).create(password)
             val senderPeer = senderIdentity.asPeer("sender", "Sender")
             val receiverPeer = receiverIdentity.asPeer("receiver", "Receiver")
-            val senderContext = JvmTrustedTlsContext.create(senderIdentity, password, listOf(receiverIdentity.certificate))
-            val receiverContext = JvmTrustedTlsContext.create(receiverIdentity, password, listOf(senderIdentity.certificate))
+            val senderContext = JvmTrustedTlsContext.create(
+                senderIdentity,
+                password,
+                listOf(receiverIdentity.certificate),
+            )
+            val receiverContext = JvmTrustedTlsContext.create(
+                receiverIdentity,
+                password,
+                listOf(senderIdentity.certificate),
+            )
             val receiverDirectory = Files.createDirectory(directory.resolve("received"))
             val content = "verified peer-to-peer data".encodeToByteArray()
             val manifest = TransferManifest(

@@ -12,7 +12,9 @@ internal actual fun createUpdateCheck(scope: CoroutineScope): UpdateCheck {
     val url = amcBaseUrl()?.takeIf(KtorAmcApi::isAllowedBaseUrl) ?: return NoUpdateCheck
     val platform = desktopUpdatePlatform() ?: return NoUpdateCheck
     val api = KtorAmcApi(url, appBuildIdentity, CIO.create())
-    return UpdateChecker(scope, buildNumberOf(appBuildIdentity), System::currentTimeMillis) { api.latestBuild(platform) }
+    return UpdateChecker(scope, buildNumberOf(appBuildIdentity), System::currentTimeMillis) {
+        api.latestBuild(platform)
+    }
 }
 
 /** The contract's platform name for this desktop, or null where AMC publishes nothing for it. */
@@ -33,5 +35,14 @@ internal actual fun withInAppUpdate(
 ): UpdateCheck {
     if (check === NoUpdateCheck) return check
     val platform = desktopUpdatePlatform() ?: return check
-    return com.amc.shared.update.AppUpdater(check, requests, DesktopUpdatePlatform(platform), buildNumberOf(appBuildIdentity), scope, busy, autoDownload, autoInstall)
+    return com.amc.shared.update.AppUpdater(
+        check,
+        requests,
+        DesktopUpdatePlatform(platform),
+        buildNumberOf(appBuildIdentity),
+        scope,
+        busy,
+        autoDownload,
+        autoInstall,
+    )
 }

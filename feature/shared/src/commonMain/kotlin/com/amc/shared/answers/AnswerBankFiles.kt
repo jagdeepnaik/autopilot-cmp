@@ -11,8 +11,10 @@ const val DEFAULT_DGS_ANSWER_BANK = "dgs-elearning-v1"
  */
 interface AnswerBankFiles {
     val available: Boolean get() = false
+
     /** The Q&A database folder, shown to the user; null where there is none. */
     val folderPath: String? get() = null
+
     /** The bank names in the Q&A database that holds [routineBank], sorted. */
     suspend fun names(routineBank: String): List<String> = emptyList()
     suspend fun validate(name: String): String = "Q&A databases are available on desktop."

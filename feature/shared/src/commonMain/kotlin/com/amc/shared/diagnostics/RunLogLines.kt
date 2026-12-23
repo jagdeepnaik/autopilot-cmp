@@ -6,8 +6,16 @@ package com.amc.shared.diagnostics
  * [sanitizer] here, so nothing unsafe can reach the file.
  */
 class RunLogLines(private val sanitizer: RunLogSanitizer) {
-    fun header(runId: String, atMillis: Long, routineKind: String, routineName: String, appVersion: String, os: String, settings: Map<String, Any?>): String =
-        json(linkedMapOf(
+    fun header(
+        runId: String,
+        atMillis: Long,
+        routineKind: String,
+        routineName: String,
+        appVersion: String,
+        os: String,
+        settings: Map<String, Any?>,
+    ): String = json(
+        linkedMapOf(
             "type" to "run.start",
             "runId" to runId,
             "at" to isoMillis(atMillis),
@@ -16,10 +24,18 @@ class RunLogLines(private val sanitizer: RunLogSanitizer) {
             "appVersion" to sanitizer.text(appVersion, 80),
             "os" to sanitizer.text(os, 80),
             "settings" to sanitizer.data(settings),
-        ))
+        ),
+    )
 
-    fun event(atMillis: Long, seq: Long, level: RunLogLevel, source: RunLogSource, event: String, data: Map<String, Any?>): String =
-        json(linkedMapOf(
+    fun event(
+        atMillis: Long,
+        seq: Long,
+        level: RunLogLevel,
+        source: RunLogSource,
+        event: String,
+        data: Map<String, Any?>,
+    ): String = json(
+        linkedMapOf(
             "type" to "event",
             "at" to isoMillis(atMillis),
             "seq" to seq,
@@ -27,16 +43,18 @@ class RunLogLines(private val sanitizer: RunLogSanitizer) {
             "source" to source.wire,
             "event" to eventName(event),
             "data" to sanitizer.data(data),
-        ))
+        ),
+    )
 
-    fun end(atMillis: Long, outcome: String, events: Long, durationMillis: Long): String =
-        json(linkedMapOf(
+    fun end(atMillis: Long, outcome: String, events: Long, durationMillis: Long): String = json(
+        linkedMapOf(
             "type" to "run.end",
             "at" to isoMillis(atMillis),
             "outcome" to sanitizer.text(outcome, 60),
             "events" to events,
             "durationMs" to durationMillis.coerceAtLeast(0),
-        ))
+        ),
+    )
 
     companion object {
         private val EVENT_NAME = Regex("[a-z][A-Za-z0-9_.]{0,63}")
@@ -62,13 +80,23 @@ class RunLogLines(private val sanitizer: RunLogSanitizer) {
             val minutes = inDay / 60_000 % 60
             val seconds = inDay / 1_000 % 60
             val millis = inDay % 1_000
-            return "${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}T${pad(hours, 2)}:${pad(minutes, 2)}:${pad(seconds, 2)}.${pad(millis, 3)}Z"
+            return "${pad(
+                year,
+                4,
+            )}-${pad(
+                month,
+                2,
+            )}-${pad(day, 2)}T${pad(hours, 2)}:${pad(minutes, 2)}:${pad(seconds, 2)}.${pad(millis, 3)}Z"
         }
 
         /** The run's folder name: its UTC start date. */
         fun dateFolder(epochMillis: Long) = isoMillis(epochMillis).substring(0, 10)
 
-        private fun floorDiv(a: Long, b: Long): Long { val q = a / b; return if ((a % b != 0L) && ((a < 0) != (b < 0))) q - 1 else q }
+        private fun floorDiv(a: Long, b: Long): Long {
+            val q =
+                a / b
+            return if ((a % b != 0L) && ((a < 0) != (b < 0))) q - 1 else q
+        }
         private fun pad(value: Long, width: Int) = value.toString().padStart(width, '0')
 
         internal fun json(values: Map<String, Any?>): String = buildString { appendJson(values) }
@@ -76,10 +104,27 @@ class RunLogLines(private val sanitizer: RunLogSanitizer) {
         private fun StringBuilder.appendJson(value: Any?) {
             when (value) {
                 null -> append("null")
+
                 is String -> appendString(value)
+
                 is Boolean, is Int, is Long -> append(value.toString())
-                is Double -> if (value.isFinite()) append(if (value == value.toLong().toDouble() && kotlin.math.abs(value) < 1e15) value.toLong().toString() else value.toString()) else append("null")
+
+                is Double -> if (value.isFinite()) {
+                    append(
+                        if (value == value.toLong().toDouble() &&
+                            kotlin.math.abs(value) < 1e15
+                        ) {
+                            value.toLong().toString()
+                        } else {
+                            value.toString()
+                        },
+                    )
+                } else {
+                    append("null")
+                }
+
                 is Number -> appendJson(value.toDouble())
+
                 is Map<*, *> -> {
                     append('{')
                     var first = true
@@ -92,6 +137,7 @@ class RunLogLines(private val sanitizer: RunLogSanitizer) {
                     }
                     append('}')
                 }
+
                 else -> appendString(value.toString())
             }
         }
@@ -101,11 +147,19 @@ class RunLogLines(private val sanitizer: RunLogSanitizer) {
             for (char in text) {
                 when {
                     char == '"' -> append("\\\"")
+
                     char == '\\' -> append("\\\\")
+
                     char == '\n' -> append("\\n")
+
                     char == '\r' -> append("\\r")
+
                     char == '\t' -> append("\\t")
-                    char < ' ' || char == ' ' || char == ' ' -> append("\\u").append(char.code.toString(16).padStart(4, '0'))
+
+                    char < ' ' || char == ' ' || char == ' ' -> append(
+                        "\\u",
+                    ).append(char.code.toString(16).padStart(4, '0'))
+
                     else -> append(char)
                 }
             }

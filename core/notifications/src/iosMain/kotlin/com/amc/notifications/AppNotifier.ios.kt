@@ -23,11 +23,7 @@ actual class AppNotifier {
             foregroundNotificationDelegate
     }
 
-    actual fun show(
-        notificationId: Int,
-        title: String,
-        message: String,
-    ) {
+    actual fun show(notificationId: Int, title: String, message: String) {
         val content = UNMutableNotificationContent().apply {
             setTitle(title)
             setBody(message)
@@ -58,7 +54,8 @@ actual class AppNotifier {
 actual fun createAppNotifier(): AppNotifier = AppNotifier()
 
 private class AppForegroundNotificationDelegate :
-    NSObject(), UNUserNotificationCenterDelegateProtocol {
+    NSObject(),
+    UNUserNotificationCenterDelegateProtocol {
 
     override fun userNotificationCenter(
         center: UNUserNotificationCenter,
@@ -67,7 +64,7 @@ private class AppForegroundNotificationDelegate :
     ) {
         withCompletionHandler(
             UNNotificationPresentationOptionAlert or
-                    UNNotificationPresentationOptionSound,
+                UNNotificationPresentationOptionSound,
         )
     }
 }

@@ -1,14 +1,14 @@
 package com.amc.shared.update
 
 import com.amc.autopilot.network.LatestBuild
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppUpdateTest {
@@ -40,14 +40,22 @@ class AppUpdateTest {
         var calls = 0
         var clock = 0L
         var answer: LatestBuild? = null
-        val checker = UpdateChecker(CoroutineScope(StandardTestDispatcher(testScheduler)), 170, { clock }) { calls++; answer ?: error("offline") }
-        checker.check(); advanceUntilIdle()
+        val checker =
+            UpdateChecker(CoroutineScope(StandardTestDispatcher(testScheduler)), 170, { clock }) {
+                calls++
+                answer
+                    ?: error("offline")
+            }
+        checker.check()
+        advanceUntilIdle()
         assertNull(checker.update.value)
-        checker.check(); advanceUntilIdle()
+        checker.check()
+        advanceUntilIdle()
         assertEquals(1, calls)
         clock += 10 * 60_000
         answer = LatestBuild("1.1.1", 171, url)
-        checker.check(); advanceUntilIdle()
+        checker.check()
+        advanceUntilIdle()
         assertEquals(171, checker.update.value?.build)
     }
 }

@@ -3,13 +3,13 @@ package com.amc.transfer.runtime
 import com.amc.transfer.protocol.PeerIdentity
 import com.amc.transfer.protocol.TransferManifest
 import com.amc.transfer.protocol.TransferManifestEntry
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 
 class TransferAutoAcceptTest {
     private val request = IncomingTransferRequest(
@@ -19,15 +19,16 @@ class TransferAutoAcceptTest {
     )
 
     @Test
-    fun `given an allowed device when a request arrives then it is accepted without a prompt and announced`() = runTest {
-        val coordinator = TransferApprovalCoordinator(autoAccept = { true })
-        val announced = async { coordinator.autoAccepted.first() }
-        kotlinx.coroutines.yield()
+    fun `given an allowed device when a request arrives then it is accepted without a prompt and announced`() =
+        runTest {
+            val coordinator = TransferApprovalCoordinator(autoAccept = { true })
+            val announced = async { coordinator.autoAccepted.first() }
+            kotlinx.coroutines.yield()
 
-        assertTrue(coordinator.awaitDecision(request))
-        assertEquals(emptyList(), coordinator.pending.value)
-        assertEquals("r1", announced.await().requestId)
-    }
+            assertTrue(coordinator.awaitDecision(request))
+            assertEquals(emptyList(), coordinator.pending.value)
+            assertEquals("r1", announced.await().requestId)
+        }
 
     @Test
     fun `given a device that is not allowed when a request arrives then the user is asked`() = runTest {

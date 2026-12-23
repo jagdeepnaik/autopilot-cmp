@@ -13,6 +13,7 @@ sealed interface NearbyPairingUiState {
     val deviceName: String
     data class Connecting(override val deviceName: String) : NearbyPairingUiState
     data class CompareCode(override val deviceName: String, val code: String) : NearbyPairingUiState
+
     /** This user confirmed; waiting for the other device's user. */
     data class WaitingForOther(override val deviceName: String, val code: String) : NearbyPairingUiState
 }

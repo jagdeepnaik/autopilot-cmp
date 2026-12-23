@@ -1,9 +1,6 @@
 package com.amc.transfer.runtime
 
 import com.amc.transfer.protocol.PeerIdentity
-import java.nio.file.Files
-import kotlin.test.Test
-import kotlin.test.assertIs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -11,6 +8,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.runTest
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertIs
 
 class JvmTransferRuntimeTest {
     @Test
@@ -21,9 +21,14 @@ class JvmTransferRuntimeTest {
         try {
             val identity = JvmPeerIdentityStore(directory.resolve("identity.p12")).create("test-password".toCharArray())
             val peer = TrustedPeer("peer", "Peer", identity.certificateFingerprint, identity.certificate.encoded)
-            runtime = JvmTransferRuntime(scope, identity,
+            runtime = JvmTransferRuntime(
+                scope,
+                identity,
                 PeerIdentity("local", "Local", identity.certificateFingerprint),
-                FakeTrustedPeerRepository(peer), TransferApprovalCoordinator(), receiveDirectory = { null })
+                FakeTrustedPeerRepository(peer),
+                TransferApprovalCoordinator(),
+                receiveDirectory = { null },
+            )
             assertIs<JvmTransferRuntimeState.Listening>(runtime.start())
         } finally {
             runtime?.close()
@@ -37,9 +42,19 @@ class JvmTransferRuntimeTest {
         val directory = Files.createTempDirectory("zynk-runtime")
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
-            val localIdentity = JvmPeerIdentityStore(directory.resolve("local.p12")).create("local-password".toCharArray())
-            val remoteIdentity = JvmPeerIdentityStore(directory.resolve("remote.p12")).create("remote-password".toCharArray())
-            val peer = TrustedPeer("desktop-remote", "Remote Mac", remoteIdentity.certificateFingerprint, remoteIdentity.certificate.encoded)
+            val localIdentity = JvmPeerIdentityStore(
+                directory.resolve("local.p12"),
+            ).create("local-password".toCharArray())
+            val remoteIdentity = JvmPeerIdentityStore(
+                directory.resolve("remote.p12"),
+            ).create("remote-password".toCharArray())
+            val peer =
+                TrustedPeer(
+                    "desktop-remote",
+                    "Remote Mac",
+                    remoteIdentity.certificateFingerprint,
+                    remoteIdentity.certificate.encoded,
+                )
             val runtime = JvmTransferRuntime(
                 scope = scope,
                 identity = localIdentity,

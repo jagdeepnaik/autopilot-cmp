@@ -10,8 +10,10 @@ class Sha256Test {
         assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", Sha256.hex(ByteArray(0)))
 
     @Test
-    fun `given abc then it gives the standard digest`() =
-        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Sha256.hex("abc".encodeToByteArray()))
+    fun `given abc then it gives the standard digest`() = assertEquals(
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        Sha256.hex("abc".encodeToByteArray()),
+    )
 
     @Test
     fun `given input longer than one block then it gives the standard digest`() = assertEquals(

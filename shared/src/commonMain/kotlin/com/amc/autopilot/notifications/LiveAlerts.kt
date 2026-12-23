@@ -11,8 +11,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -54,7 +54,21 @@ internal class LiveAlerts(
             val signedIn = amc.state.map { state -> state.account?.let { !it.isAdmin } == true }.distinctUntilChanged()
             launch {
                 // Coming on screen tries again when the phone refused to start it in the background.
-                combine(signedIn, state.map { it.enabled }.distinctUntilChanged(), liveOpened, closed, notifier.onScreen) { account, wanted, opened, closedNow, _ ->
+                combine(
+                    signedIn,
+                    state.map {
+                        it.enabled
+                    }.distinctUntilChanged(),
+                    liveOpened,
+                    closed,
+                    notifier.onScreen,
+                ) {
+                        account,
+                        wanted,
+                        opened,
+                        closedNow,
+                        _,
+                    ->
                     account && wanted && opened && !closedNow
                 }.collect(::run)
             }
@@ -63,7 +77,9 @@ internal class LiveAlerts(
                 notifier.closes.collect { count -> if (count != before) closed.value = true }
             }
             launch {
-                monitor.state.map { it.summary() to it.sessions.any { session -> session.inAssessment } }.distinctUntilChanged()
+                monitor.state.map {
+                    it.summary() to it.sessions.any { session -> session.inAssessment }
+                }.distinctUntilChanged()
                     .collect { (text, running) -> if (monitorRunning) notifier.showStatus(text, running) }
             }
             launch {
@@ -82,14 +98,29 @@ internal class LiveAlerts(
         val running = notifier.setRunning(wanted, monitor.state.value.summary()) && wanted
         monitorRunning = running
         monitor.setBackground(running)
-        mutableState.update { it.copy(problem = if (wanted && !running) "The phone didn't let AutoPilot keep running. Open the app and try again." else null) }
+        mutableState.update {
+            it.copy(
+                problem = if (wanted &&
+                    !running
+                ) {
+                    "The phone didn't let AutoPilot keep running. Open the app and try again."
+                } else {
+                    null
+                },
+            )
+        }
         if (!wanted) notifier.clearAsks()
     }
 
     /** Every waiting question, again every [RING_EVERY_MILLIS]. */
     private suspend fun ring() {
         var shown = emptySet<String>()
-        monitor.state.map { state -> state.asking.map { it to state.sessions.firstOrNull { session -> session.id == it.sessionId }?.profileName.orEmpty() } }
+        monitor.state.map { state ->
+            state.asking.map {
+                it to
+                    state.sessions.firstOrNull { session -> session.id == it.sessionId }?.profileName.orEmpty()
+            }
+        }
             .distinctUntilChanged()
             .collectLatest { waiting ->
                 (shown - waiting.map { it.first.id }.toSet()).forEach(notifier::answered)
@@ -107,13 +138,21 @@ internal class LiveAlerts(
         monitor.state.map { state -> state.runs.filter { it.needsAttention } }.distinctUntilChanged().collect { runs ->
             for (run in runs) {
                 if (!shown.add("${run.id}:${run.phase}")) continue
-                val who = listOf(run.profileName, run.browser.orEmpty(), run.computer).filter { it.isNotBlank() }.joinToString(" · ")
+                val who = listOf(run.profileName, run.browser.orEmpty(), run.computer).filter {
+                    it.isNotBlank()
+                }.joinToString(" · ")
                 val title = when (run.phase) {
                     "stalled" -> "A routine stopped moving"
                     "failed" -> "Assessment not cleared"
                     else -> "A routine needs you"
                 }
-                notifier.runAlert(run.id, title, listOf(who, run.module, run.detail).filter { it.isNotBlank() }.joinToString("\n"))
+                notifier.runAlert(
+                    run.id,
+                    title,
+                    listOf(who, run.module, run.detail).filter {
+                        it.isNotBlank()
+                    }.joinToString("\n"),
+                )
             }
         }
     }
@@ -126,7 +165,9 @@ internal class LiveAlerts(
         if (enabled) requestPermission()
     }
 
-    override fun liveShown() { liveOpened.value = true }
+    override fun liveShown() {
+        liveOpened.value = true
+    }
 
     override fun openBatterySettings() = notifier.openBatterySettings()
 

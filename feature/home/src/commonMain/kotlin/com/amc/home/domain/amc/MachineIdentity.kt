@@ -18,7 +18,8 @@ interface MachineIdentifierSource {
 /** This computer as AMC knows it. [toString] never prints the ID. */
 class MachineIdentity(val machineId: String, val platform: String) {
     override fun toString() = "MachineIdentity(platform=$platform)"
-    override fun equals(other: Any?) = other is MachineIdentity && other.machineId == machineId && other.platform == platform
+    override fun equals(other: Any?) =
+        other is MachineIdentity && other.machineId == machineId && other.platform == platform
     override fun hashCode() = machineId.hashCode() * 31 + platform.hashCode()
 
     companion object {
@@ -31,7 +32,8 @@ class MachineIdentity(val machineId: String, val platform: String) {
         /** Null when the platform isn't one AMC knows, or the identifier is missing or blank. */
         fun of(source: MachineIdentifierSource): MachineIdentity? {
             val platform = source.platform?.takeIf { it in PLATFORMS } ?: return null
-            val raw = runCatching { source.rawIdentifier() }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            val raw =
+                runCatching { source.rawIdentifier() }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
             return MachineIdentity(hash(raw), platform)
         }
     }

@@ -13,8 +13,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import com.jagdeep.autopilot.platform.ProgressCheckJob
 import com.amc.monitor.smy.domain.ProgressNotice
+import com.jagdeep.autopilot.platform.ProgressCheckJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,13 +34,18 @@ private class AndroidProgressNotifier(private val context: Context) : ProgressNo
     override suspend fun allowed(): Boolean = canPost()
 
     private fun canPost(): Boolean = manager.areNotificationsEnabled() &&
-        (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+        (
+            Build.VERSION.SDK_INT < 33 ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            )
 
     override fun requestPermission(onAnswered: () -> Unit) {
         // The prompt pauses the activity, so its answer is also read when the app resumes (watchPermission).
         val activity = AndroidPlatform.activity
         if (Build.VERSION.SDK_INT >= 33 && activity != null && !canPost()) {
-            activity.runOnUiThread { activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), PERMISSION_REQUEST) }
+            activity.runOnUiThread {
+                activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), PERMISSION_REQUEST)
+            }
         } else {
             onAnswered()
         }
@@ -52,9 +57,11 @@ private class AndroidProgressNotifier(private val context: Context) : ProgressNo
 
     override fun show(notice: ProgressNotice) {
         if (!canPost()) return
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "SMY progress", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Assessments passed, certificates saved and courses finished."
-        })
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL, "SMY progress", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Assessments passed, certificates saved and courses finished."
+            },
+        )
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
             PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }

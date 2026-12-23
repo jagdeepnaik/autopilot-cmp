@@ -108,7 +108,13 @@ fun scoreLabel(score: Double?): String =
 
 interface SmyRepository {
     /** [computer]: a [SmyComputer.id] to show only what it sent, or null for all. */
-    suspend fun profiles(query: String?, status: SmyStatus, sort: SmySort, computer: String?, page: Int): AppResult<SmyProfilePage>
+    suspend fun profiles(
+        query: String?,
+        status: SmyStatus,
+        sort: SmySort,
+        computer: String?,
+        page: Int,
+    ): AppResult<SmyProfilePage>
 
     /** A profile already listed this session, so its screen shows the heading at once. */
     fun known(id: String): SmyProfile?

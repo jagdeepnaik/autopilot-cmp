@@ -28,36 +28,67 @@ internal fun attentionMoment(
     val suffix = who?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
     val module = runner.currentModule?.takeIf { it.isNotBlank() }
     runner.failure?.let { failure ->
-        return AttentionMoment("failure:${failure.token}", "Assessment not cleared$suffix",
-            "${failure.module}: review the answers in AutoPilot" + if (failure.canRetry) ", then retry." else ".")
+        return AttentionMoment(
+            "failure:${failure.token}",
+            "Assessment not cleared$suffix",
+            "${failure.module}: review the answers in AutoPilot" + if (failure.canRetry) ", then retry." else ".",
+        )
     }
     runner.manualAnswer?.let { request ->
-        return AttentionMoment("manual:${request.token}", "Confirm an answer$suffix",
-            "${request.question.take(160)} → ${request.answer.take(120)}")
+        return AttentionMoment(
+            "manual:${request.token}",
+            "Confirm an answer$suffix",
+            "${request.question.take(160)} → ${request.answer.take(120)}",
+        )
     }
     runner.attention?.let { key ->
         val question = runner.attentionQuestion?.take(200) ?: runner.detail
         return when {
-            runner.remoteQuestion != null && noPhone != null -> AttentionMoment("nophone:$key", "No phone is answering$suffix",
-                "$question\nAnswer in Chrome, or $noPhone.")
-            runner.remoteQuestion != null -> AttentionMoment("asked:$key", "Question sent to your phone$suffix",
-                "$question\nAnswer on your phone or in Chrome.")
+            runner.remoteQuestion != null && noPhone != null -> AttentionMoment(
+                "nophone:$key",
+                "No phone is answering$suffix",
+                "$question\nAnswer in Chrome, or $noPhone.",
+            )
+
+            runner.remoteQuestion != null -> AttentionMoment(
+                "asked:$key",
+                "Question sent to your phone$suffix",
+                "$question\nAnswer on your phone or in Chrome.",
+            )
+
             remoteAssist -> AttentionMoment("unknown:$key", "Answer needed$suffix", "$question\nAnswer it in Chrome.")
-            else -> AttentionMoment("unknown:$key", "Answer needed$suffix",
-                "$question\nAnswer it in Chrome. Turn on \"Answer and monitor remotely\" to answer from your phone.")
+
+            else -> AttentionMoment(
+                "unknown:$key",
+                "Answer needed$suffix",
+                "$question\nAnswer it in Chrome. Turn on \"Answer and monitor remotely\" to answer from your phone.",
+            )
         }
     }
     runner.approval?.let { approval ->
         val (title, message) = when (approval.kind) {
             CourseApprovalKind.StartAssessment -> "Start the assessment?" to "${approval.module}: approve in AutoPilot."
-            CourseApprovalKind.StartAssessmentPass -> "Start the assessments?" to "All videos are done. Approve in AutoPilot."
-            CourseApprovalKind.SubmitAssessment -> "Submit the assessment?" to "${approval.module}: check and approve in AutoPilot."
-            CourseApprovalKind.CertificateDownloaded -> "Save the certificate" to
-                "${approval.module}: download it in Chrome, then confirm in AutoPilot."
+
+            CourseApprovalKind.StartAssessmentPass ->
+                "Start the assessments?" to
+                    "All videos are done. Approve in AutoPilot."
+
+            CourseApprovalKind.SubmitAssessment ->
+                "Submit the assessment?" to
+                    "${approval.module}: check and approve in AutoPilot."
+
+            CourseApprovalKind.CertificateDownloaded ->
+                "Save the certificate" to
+                    "${approval.module}: download it in Chrome, then confirm in AutoPilot."
         }
         return AttentionMoment("approval:${approval.token}", title + suffix, message)
     }
-    if (profileChoice) return AttentionMoment("profile:${module.orEmpty()}", "Choose the course profile$suffix",
-        "Pick the Sagar Mein Yog profile in AutoPilot so progress is saved.")
+    if (profileChoice) {
+        return AttentionMoment(
+            "profile:${module.orEmpty()}",
+            "Choose the course profile$suffix",
+            "Pick the Sagar Mein Yog profile in AutoPilot so progress is saved.",
+        )
+    }
     return null
 }

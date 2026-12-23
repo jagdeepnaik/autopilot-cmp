@@ -20,10 +20,18 @@ class DownloadsCourseCertificateStoreTest {
             assertFalse(store.collectDownloaded(target), "The first observation waits for Chrome to finish writing")
             assertTrue(store.collectDownloaded(target))
             assertTrue(store.hasCertificate(target))
-            assertTrue(downloads.resolve("AutoPilot/Profile/Jagdeep Shivdas Naik/10. Spiritual Wellness.pdf").readBytes().contentEquals(pdf.readBytes()))
+            assertTrue(
+                downloads.resolve(
+                    "AutoPilot/Profile/Jagdeep Shivdas Naik/10. Spiritual Wellness.pdf",
+                ).readBytes().contentEquals(pdf.readBytes()),
+            )
             assertTrue(pdf.isFile, "Chrome's own file stays")
             store.recordResultUrl(target, "https://sagarmeinyog.com/dashboard/courses/module/assessment/result/result")
-            assertTrue(downloads.resolve("AutoPilot/Profile/Jagdeep Shivdas Naik/passed-result-urls.txt").readText().contains("Spiritual Wellness"))
+            assertTrue(
+                downloads.resolve(
+                    "AutoPilot/Profile/Jagdeep Shivdas Naik/passed-result-urls.txt",
+                ).readText().contains("Spiritual Wellness"),
+            )
         } finally {
             downloads.deleteRecursively()
         }
@@ -58,7 +66,11 @@ class DownloadsCourseCertificateStoreTest {
             late.writeBytes(wholePdf("Spiritual"))
             store.collectDownloaded(tenth)
             assertTrue(store.collectDownloaded(tenth))
-            assertTrue(downloads.resolve("AutoPilot/Profile/Asha").listFiles().orEmpty().none { it.name.endsWith(".part") })
+            assertTrue(
+                downloads.resolve("AutoPilot/Profile/Asha").listFiles().orEmpty().none {
+                    it.name.endsWith(".part")
+                },
+            )
         } finally {
             downloads.deleteRecursively()
         }
@@ -74,7 +86,11 @@ class DownloadsCourseCertificateStoreTest {
             store.confirmDownloaded(target)
 
             assertTrue(store.hasCertificate(target))
-            assertTrue(downloads.resolve("AutoPilot/Profile/Jagdeep Shivdas Naik/certificate-completions.txt").readText().contains("Emotional Wellness"))
+            assertTrue(
+                downloads.resolve(
+                    "AutoPilot/Profile/Jagdeep Shivdas Naik/certificate-completions.txt",
+                ).readText().contains("Emotional Wellness"),
+            )
         } finally {
             downloads.deleteRecursively()
         }

@@ -3,11 +3,6 @@ package com.amc.autopilot.localbridge
 import com.amc.logger.Log
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import java.io.IOException
-import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,6 +16,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 actual fun createLocalBridge(port: Int, allowedOrigin: String): LocalBridge = JvmLocalBridge(port, allowedOrigin)
 
@@ -39,6 +39,7 @@ internal class JvmLocalBridge(
     private var closed = false
     private var waitingPolls = 0
     private var lastSeenMillis = 0L
+
     /** When each named browser last checked in, and the state published for it. */
     private val browserSeen = mutableMapOf<String, Long>()
     private val browserWaiting = mutableMapOf<String, Int>()
@@ -50,7 +51,9 @@ internal class JvmLocalBridge(
     private val mutableProblem = MutableStateFlow<String?>(null)
     private val mutableIncoming = MutableSharedFlow<String>(extraBufferCapacity = 64)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val executor = Executors.newCachedThreadPool { task -> Thread(task, "local-bridge").apply { isDaemon = true } }
+    private val executor = Executors.newCachedThreadPool { task ->
+        Thread(task, "local-bridge").apply { isDaemon = true }
+    }
     private val server: HttpServer? = startServer(port)
 
     override val connected: StateFlow<Boolean> = mutableConnected.asStateFlow()
@@ -65,7 +68,10 @@ internal class JvmLocalBridge(
                     waitingPolls > 0 || now - lastSeenMillis < CONNECTED_GRACE_MILLIS
                 }
                 mutableBrowsers.value = synchronized(lock) {
-                    browserSeen.filter { (id, seen) -> (browserWaiting[id] ?: 0) > 0 || now - seen < CONNECTED_GRACE_MILLIS }.keys.toSet()
+                    browserSeen.filter { (id, seen) ->
+                        (browserWaiting[id] ?: 0) > 0 ||
+                            now - seen < CONNECTED_GRACE_MILLIS
+                    }.keys.toSet()
                 }
                 delay(CONNECTED_CHECK_MILLIS)
             }
@@ -115,14 +121,23 @@ internal class JvmLocalBridge(
         val query = exchange.requestURI.query.orEmpty().split('&')
         val after = query.firstOrNull { it.startsWith("after=") }?.substringAfter('=')?.toLongOrNull() ?: -1L
         // A browser's id: letters, digits and dashes only (a UUID), else the client is treated as unnamed.
-        val browser = query.firstOrNull { it.startsWith("browser=") }?.substringAfter('=')?.takeIf { BROWSER_ID.matches(it) }
+        val browser = query.firstOrNull {
+            it.startsWith("browser=")
+        }?.substringAfter('=')?.takeIf { BROWSER_ID.matches(it) }
         val body = synchronized(lock) {
             waitingPolls++
             lastSeenMillis = System.currentTimeMillis()
             if (browser != null) {
                 browserSeen[browser] = lastSeenMillis
                 browserWaiting[browser] = (browserWaiting[browser] ?: 0) + 1
-                if (browserSeen.size > MAX_BROWSERS) browserSeen.minByOrNull { it.value }?.key?.let { browserSeen.remove(it); browserStates.remove(it) }
+                if (browserSeen.size >
+                    MAX_BROWSERS
+                ) {
+                    browserSeen.minByOrNull { it.value }?.key?.let {
+                        browserSeen.remove(it)
+                        browserStates.remove(it)
+                    }
+                }
             }
             try {
                 val deadline = System.currentTimeMillis() + pollHoldMillis
@@ -159,7 +174,9 @@ internal class JvmLocalBridge(
      */
     private fun isAllowed(exchange: HttpExchange): Boolean {
         val headers = exchange.requestHeaders
-        val origin = headers.getFirst("Origin") ?: return headers.getFirst("Sec-Fetch-Site") == "none" && headers.getFirst("Sec-Fetch-Mode") == "cors"
+        val origin =
+            headers.getFirst("Origin")
+                ?: return headers.getFirst("Sec-Fetch-Site") == "none" && headers.getFirst("Sec-Fetch-Mode") == "cors"
         return origin == allowedOrigin
     }
 

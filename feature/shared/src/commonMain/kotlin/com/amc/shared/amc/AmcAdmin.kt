@@ -8,10 +8,17 @@ package com.amc.shared.amc
 interface AmcAdmin {
     suspend fun accounts(query: AmcAccountQuery): AmcAdminResult<AmcPage<AmcAdminAccount>>
     suspend fun createAccount(name: String, email: String, machineLimit: Int): AmcAdminResult<AmcCreatedAccount>
+
     /** Null fields stay as they are. */
-    suspend fun updateAccount(id: String, name: String? = null, machineLimit: Int? = null, status: AmcAccountStatus? = null): AmcAdminResult<AmcAdminAccount>
+    suspend fun updateAccount(
+        id: String,
+        name: String? = null,
+        machineLimit: Int? = null,
+        status: AmcAccountStatus? = null,
+    ): AmcAdminResult<AmcAdminAccount>
     suspend fun resetPassword(id: String): AmcAdminResult<AmcTemporaryPassword>
     suspend fun machines(status: AmcMachineStatus?, page: Int, pageSize: Int): AmcAdminResult<AmcPage<AmcAdminMachine>>
+
     /** [AmcProblem.Conflict] means the account already has its limit of approved machines. */
     suspend fun approveMachine(id: String): AmcAdminResult<AmcAdminMachine>
     suspend fun revokeMachine(id: String): AmcAdminResult<AmcAdminMachine>
@@ -29,14 +36,32 @@ sealed interface AmcAdminResult<out T> {
 
 data class AmcPage<T>(val items: List<T>, val page: Int, val pageSize: Int, val total: Int)
 
-data class AmcAccountQuery(val status: AmcAccountStatus? = null, val search: String = "", val page: Int = 1, val pageSize: Int = 50)
+data class AmcAccountQuery(
+    val status: AmcAccountStatus? = null,
+    val search: String = "",
+    val page: Int = 1,
+    val pageSize: Int = 50,
+)
 
-enum class AmcAccountStatus(val wire: String) { Active("active"), Disabled("disabled");
-    companion object { fun of(wire: String?) = entries.firstOrNull { it.wire == wire } }
+enum class AmcAccountStatus(val wire: String) {
+    Active("active"),
+    Disabled("disabled"),
+    ;
+
+    companion object {
+        fun of(wire: String?) = entries.firstOrNull { it.wire == wire }
+    }
 }
 
-enum class AmcMachineStatus(val wire: String) { Pending("pending"), Approved("approved"), Revoked("revoked");
-    companion object { fun of(wire: String?) = entries.firstOrNull { it.wire == wire } }
+enum class AmcMachineStatus(val wire: String) {
+    Pending("pending"),
+    Approved("approved"),
+    Revoked("revoked"),
+    ;
+
+    companion object {
+        fun of(wire: String?) = entries.firstOrNull { it.wire == wire }
+    }
 }
 
 data class AmcAdminAccount(
@@ -72,7 +97,9 @@ data class AmcAdminMachine(
 )
 
 /** Shown once to the admin; [toString] never prints the password. */
-class AmcTemporaryPassword(val value: String) { override fun toString() = "AmcTemporaryPassword(…)" }
+class AmcTemporaryPassword(val value: String) {
+    override fun toString() = "AmcTemporaryPassword(…)"
+}
 
 data class AmcCreatedAccount(val account: AmcAdminAccount, val temporaryPassword: AmcTemporaryPassword)
 
@@ -80,7 +107,8 @@ object NoAmcAdmin : AmcAdmin {
     private val unavailable = AmcAdminResult.Failed(AmcProblem.Unavailable)
     override suspend fun accounts(query: AmcAccountQuery) = unavailable
     override suspend fun createAccount(name: String, email: String, machineLimit: Int) = unavailable
-    override suspend fun updateAccount(id: String, name: String?, machineLimit: Int?, status: AmcAccountStatus?) = unavailable
+    override suspend fun updateAccount(id: String, name: String?, machineLimit: Int?, status: AmcAccountStatus?) =
+        unavailable
     override suspend fun resetPassword(id: String) = unavailable
     override suspend fun machines(status: AmcMachineStatus?, page: Int, pageSize: Int) = unavailable
     override suspend fun approveMachine(id: String) = unavailable

@@ -40,7 +40,8 @@ class AnnouncingAnswerBanks(
     private val run: String,
     private val bank: String? = null,
 ) : CourseAnswerBankStore by inner {
-    override fun forName(name: String): CourseAnswerBankStore = AnnouncingAnswerBanks(inner.forName(name), changes, run, name)
+    override fun forName(name: String): CourseAnswerBankStore =
+        AnnouncingAnswerBanks(inner.forName(name), changes, run, name)
 
     private fun <T> announced(result: T, saved: Boolean): T {
         if (saved) changes.announce(bank, run)

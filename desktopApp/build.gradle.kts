@@ -92,7 +92,10 @@ tasks.withType<AbstractJLinkTask>().configureEach {
             .filter { it.isFile && (it.extension.equals("dll", true) || it.extension.equals("exe", true)) }
             .forEach { file ->
                 val signed = File(jdkBin, file.relativeTo(imageBin).path)
-                if (signed.isFile) { signed.copyTo(file, overwrite = true); replaced++ }
+                if (signed.isFile) {
+                    signed.copyTo(file, overwrite = true)
+                    replaced++
+                }
             }
         val javaw = File(jdkBin, "javaw.exe")
         check(javaw.isFile) { "No javaw.exe in the packaging JDK at $jdkBin." }
@@ -115,7 +118,15 @@ tasks.withType<AbstractJPackageTask>()
         doLast {
             fun powershell(script: File, vararg args: String) {
                 val process = ProcessBuilder(
-                    listOf("powershell.exe", "-NoProfile", "-ExecutionPolicy", "RemoteSigned", "-File", script.absolutePath) + args,
+                    listOf(
+                        "powershell.exe",
+                        "-NoProfile",
+                        "-ExecutionPolicy",
+                        "RemoteSigned",
+                        "-File",
+                        script.absolutePath,
+                    ) +
+                        args,
                 ).redirectErrorStream(true).start()
                 val output = process.inputStream.bufferedReader().readText().trim()
                 if (output.isNotEmpty()) println(output)
@@ -127,7 +138,8 @@ tasks.withType<AbstractJPackageTask>()
             val launcher = launcherFile.get().asFile
             launcher.parentFile.mkdirs()
             // jpackage adds these two to its launcher itself, so they're not in launcherJvmArgs.
-            val packagerArgs = listOf("-Dcompose.application.resources.dir=\$APPDIR\\resources", "-Dskiko.library.path=\$APPDIR")
+            val packagerArgs =
+                listOf("-Dcompose.application.resources.dir=\$APPDIR\\resources", "-Dskiko.library.path=\$APPDIR")
             launcher.writeText((listOf(mainClass.get()) + jvmArgs.get() + packagerArgs).joinToString("\n"))
             powershell(
                 signedLauncher, "-Path", msi, "-Launcher", launcher.absolutePath,

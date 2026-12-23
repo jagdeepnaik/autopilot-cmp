@@ -74,7 +74,8 @@ class KeychainSecurePreferencesStore<T>(
     private suspend fun load() = mutex.withLock {
         if (current.value != null) return@withLock
         val stored = runCatching { read() }.getOrNull()
-        current.value = Holder(stored?.let { text -> runCatching { json.decodeFromString(serializer, text) }.getOrNull() })
+        current.value =
+            Holder(stored?.let { text -> runCatching { json.decodeFromString(serializer, text) }.getOrNull() })
     }
 
     private fun read(): String? = memScoped {

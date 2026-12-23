@@ -22,9 +22,7 @@ fun interface IncomingTransferApprover {
  * One transfer per TLS connection. Control messages are length-framed JSON; the declared file
  * bytes are streamed raw between the approval and completion control messages.
  */
-class JvmSingleFileTransfer(
-    private val localPeer: PeerIdentity,
-) {
+class JvmSingleFileTransfer(private val localPeer: PeerIdentity) {
     /** Opens and streams a selected desktop file after computing its manifest hash. */
     suspend fun sendFile(
         connection: JvmTlsConnection,
@@ -59,18 +57,29 @@ class JvmSingleFileTransfer(
     ): SingleFileTransferResult = withContext(Dispatchers.IO) {
         val entry = manifest.requireOneEntry()
         val verifiedPeer = remotePeer ?: run {
-            connection.sendMessage(ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, helloRequestId(manifest), localPeer))
+            connection.sendMessage(
+                ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, helloRequestId(manifest), localPeer),
+            )
             connection.receiveHelloAndVerify(authorizer)
         }
         val requestId = "request-${manifest.transferId}"
         connection.sendMessage(ControlMessage.TransferRequest(TransferProtocol.CURRENT_VERSION, requestId, manifest))
         val decision = connection.receiveMessage() as? ControlMessage.TransferDecision
-            ?: return@withContext SingleFileTransferResult.Rejected(verifiedPeer, "Peer sent an unexpected response to the transfer request.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                "Peer sent an unexpected response to the transfer request.",
+            )
         if (decision.requestId != requestId || decision.transferId != manifest.transferId) {
-            return@withContext SingleFileTransferResult.Rejected(verifiedPeer, "Peer response did not match the transfer request.")
+            return@withContext SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                "Peer response did not match the transfer request.",
+            )
         }
         if (!decision.accepted) {
-            return@withContext SingleFileTransferResult.Rejected(verifiedPeer, decision.reason ?: TransferApprovalMessages.NOT_ACCEPTED)
+            return@withContext SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                decision.reason ?: TransferApprovalMessages.NOT_ACCEPTED,
+            )
         }
 
         val startNanos = System.nanoTime()
@@ -87,9 +96,15 @@ class JvmSingleFileTransfer(
             ),
         )
         val result = connection.receiveMessage() as? ControlMessage.TransferResult
-            ?: return@withContext SingleFileTransferResult.Rejected(verifiedPeer, "Peer did not confirm transfer completion.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                "Peer did not confirm transfer completion.",
+            )
         if (result.transferId != manifest.transferId || !result.completed) {
-            return@withContext SingleFileTransferResult.Rejected(verifiedPeer, result.message ?: "Peer could not verify the received file.")
+            return@withContext SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                result.message ?: "Peer could not verify the received file.",
+            )
         }
         SingleFileTransferResult.Completed(verifiedPeer, bytesTransferred)
     }
@@ -108,7 +123,10 @@ class JvmSingleFileTransfer(
             connection.receiveHelloAndVerify(authorizer)
         }
         val request = connection.receiveMessage() as? ControlMessage.TransferRequest
-            ?: return@withContext SingleFileTransferResult.Rejected(verifiedPeer, "Peer did not send a transfer request.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                "Peer did not send a transfer request.",
+            )
         val entry = try {
             request.manifest.requireOneEntry()
         } catch (failure: IllegalArgumentException) {
@@ -164,12 +182,17 @@ class JvmSingleFileTransfer(
                 request.manifest.transferId,
                 completed = false,
                 errorCode = TransferErrorCode.INTEGRITY_MISMATCH,
-                message = (finalized as? FileFinalizationResult.Rejected)?.message ?: "Completion metadata did not match the request.",
+                message =
+                (finalized as? FileFinalizationResult.Rejected)?.message
+                    ?: "Completion metadata did not match the request.",
             )
         }
         connection.sendMessage(outcome)
-        val transferResult = if (outcome.completed) SingleFileTransferResult.Completed(verifiedPeer, entry.sizeBytes)
-        else SingleFileTransferResult.Rejected(verifiedPeer, outcome.message.orEmpty())
+        val transferResult = if (outcome.completed) {
+            SingleFileTransferResult.Completed(verifiedPeer, entry.sizeBytes)
+        } else {
+            SingleFileTransferResult.Rejected(verifiedPeer, outcome.message.orEmpty())
+        }
         onFinished(transferResult, request.manifest)
         transferResult
     }

@@ -8,10 +8,6 @@ import com.amc.shared.preferences.AppPreferences
 import com.amc.shared.preferences.ColorPalette
 import com.amc.shared.preferences.DEFAULT_COLOR_PALETTE
 import com.amc.shared.preferences.ThemeMode
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -19,13 +15,18 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
-    private class FakeGate(var current: InputAccess = InputAccess.Granted, var opens: Boolean = true) : InputAccessGate {
+    private class FakeGate(var current: InputAccess = InputAccess.Granted, var opens: Boolean = true) :
+        InputAccessGate {
         var requests = 0
         override fun access() = current
         override fun requestAccess(): Boolean {
@@ -38,9 +39,15 @@ class SettingsViewModelTest {
 
     @Test
     fun `extension version status updates and sound test respects the enabled setting`() = test {
-        val extension = kotlinx.coroutines.flow.MutableStateFlow(com.amc.shared.browser.BrowserExtensionStatus("1.14.1", "1.14.0"))
+        val extension = kotlinx.coroutines.flow.MutableStateFlow(
+            com.amc.shared.browser.BrowserExtensionStatus("1.14.1", "1.14.0"),
+        )
         var sounds = 0
-        val viewModel = SettingsViewModel(store, FakeGate(), extensionStatus = extension, testSound = { sounds++; null })
+        val viewModel =
+            SettingsViewModel(store, FakeGate(), extensionStatus = extension, testSound = {
+                sounds++
+                null
+            })
         advanceUntilIdle()
         assertEquals("1.14.1", viewModel.state.value.extension.latestVersion)
         assertTrue(viewModel.state.value.extension.warning!!.contains("out of date"))

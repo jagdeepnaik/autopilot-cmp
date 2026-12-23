@@ -24,7 +24,10 @@ class JvmPairingIdentityProofTest {
 
     private fun withIdentity(block: (JvmTlsIdentity) -> Unit) {
         val directory = Files.createTempDirectory("zynk-pairing-proof")
-        try { block(JvmPeerIdentityStore(directory.resolve("identity.p12")).create("test-password".toCharArray())) }
-        finally { directory.toFile().deleteRecursively() }
+        try {
+            block(JvmPeerIdentityStore(directory.resolve("identity.p12")).create("test-password".toCharArray()))
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
     }
 }

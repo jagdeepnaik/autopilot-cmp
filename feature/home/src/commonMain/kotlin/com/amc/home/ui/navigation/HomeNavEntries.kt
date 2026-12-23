@@ -1,6 +1,5 @@
 package com.amc.home.ui.navigation
 
-import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -10,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.home.domain.ClickController
 import com.amc.home.domain.HomeViewModel
 import com.amc.home.domain.RoutineEditorViewModel
@@ -38,9 +38,11 @@ fun EntryProviderScope<NavKey>.homeEntryProvider(
     homeTopBarActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     entry<TopLevel.Home> {
-        val viewModel: HomeViewModel = viewModel(factory = viewModelFactory {
-            initializer { HomeViewModel(controller, repository, newRoutineId) }
-        })
+        val viewModel: HomeViewModel = viewModel(
+            factory = viewModelFactory {
+                initializer { HomeViewModel(controller, repository, newRoutineId) }
+            },
+        )
         HomeScreen(
             viewModel,
             appIcon = appIcon,
@@ -51,16 +53,22 @@ fun EntryProviderScope<NavKey>.homeEntryProvider(
         )
     }
     entry<RouteRunningRoutine> {
-        val viewModel: HomeViewModel = viewModel(factory = viewModelFactory {
-            initializer { HomeViewModel(controller, repository, newRoutineId) }
-        })
+        val viewModel: HomeViewModel = viewModel(
+            factory = viewModelFactory {
+                initializer { HomeViewModel(controller, repository, newRoutineId) }
+            },
+        )
         com.amc.home.ui.screens.RunningRoutineScreen(viewModel, onBack = navigator::goBack)
     }
     entry<RouteRoutineEditor> { route ->
-        val viewModel: RoutineEditorViewModel = viewModel(factory = viewModelFactory {
-            val kind = RoutineKind.entries.firstOrNull { it.name == route.kind } ?: RoutineKind.Click
-            initializer { RoutineEditorViewModel(route.routineId, controller, repository, newRoutineId, kind, answerBanks) }
-        })
+        val viewModel: RoutineEditorViewModel = viewModel(
+            factory = viewModelFactory {
+                val kind = RoutineKind.entries.firstOrNull { it.name == route.kind } ?: RoutineKind.Click
+                initializer {
+                    RoutineEditorViewModel(route.routineId, controller, repository, newRoutineId, kind, answerBanks)
+                }
+            },
+        )
         val state by viewModel.state.collectAsState()
         LaunchedEffect(state.isSaved) { if (state.isSaved) navigator.goBack() }
         RoutineEditorScreen(viewModel, onBack = navigator::goBack)

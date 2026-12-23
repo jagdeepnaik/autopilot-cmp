@@ -1,6 +1,5 @@
 package com.amc.autopilot.presentation.navigation
 
-import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,24 +8,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdsClick
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import com.amc.ui.navigation.NavigationState
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.FactCheck
-import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -34,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.autopilot.platform.openLiveRequests
 import com.amc.monitor.live.domain.LiveMonitor
 import com.amc.monitor.ui.MONITOR_ROUTES
@@ -47,6 +46,7 @@ import com.amc.shared.notifications.NoProgressAlerts
 import com.amc.shared.notifications.ProgressAlerts
 import com.amc.shell.SignedInFrame
 import com.amc.ui.navigation.MainNavigationItem
+import com.amc.ui.navigation.NavigationState
 import com.amc.ui.navigation.Navigator
 import com.amc.ui.navigation.TopLevelPager
 import kotlinx.coroutines.launch
@@ -57,7 +57,16 @@ import kotlinx.coroutines.launch
  * are in App). [account] is the signed-in account's id; [topBar] is the bar the current screen set.
  */
 @Composable
-fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Composable () -> Unit, modifier: Modifier = Modifier, alerts: ProgressAlerts = NoProgressAlerts, live: LiveMonitor? = null, background: BackgroundMonitoring = NoBackgroundMonitoring) {
+fun MonitorHost(
+    amc: AmcSync,
+    canReview: Boolean,
+    account: String,
+    topBar: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    alerts: ProgressAlerts = NoProgressAlerts,
+    live: LiveMonitor? = null,
+    background: BackgroundMonitoring = NoBackgroundMonitoring,
+) {
     val navigationState = rememberNavigationState(RouteMonitor.Progress, MONITOR_ROUTES)
     val navigator = remember(navigationState) { Navigator(navigationState) }
     val tabs = monitorTopLevelRoutes(canReview)
@@ -70,7 +79,11 @@ fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Comp
             put(RouteMonitor.Account, MainNavigationItem("Account", Icons.Outlined.AccountCircle))
         }
     }
-    val stacks = navigationState.rememberDecoratedStacks(entryProvider { monitorEntryProvider(navigator, amc, account, alerts = alerts, live = live, background = background) })
+    val stacks = navigationState.rememberDecoratedStacks(
+        entryProvider {
+            monitorEntryProvider(navigator, amc, account, alerts = alerts, live = live, background = background)
+        },
+    )
     if (live != null) OpenLiveWhenAsked(navigationState, navigator)
     SignedInFrame(
         selectedRoute = navigationState.topLevelRoute,
@@ -96,13 +109,14 @@ fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Comp
 fun androidTopLevelRoutes(canReview: Boolean): List<NavKey> =
     listOf(TopLevel.Home) + monitorTopLevelRoutes(canReview).filter { it != RouteMonitor.Account } + TopLevel.Settings
 
-fun androidNavigationItems(canReview: Boolean): Map<NavKey, MainNavigationItem> = linkedMapOf<NavKey, MainNavigationItem>().apply {
-    put(TopLevel.Home, MainNavigationItem("Home", Icons.Default.AdsClick))
-    put(RouteMonitor.Progress, MainNavigationItem("Progress", Icons.Outlined.School))
-    if (canReview) put(RouteMonitor.Review, MainNavigationItem("Review", Icons.Outlined.FactCheck))
-    put(RouteMonitor.Activity, MainNavigationItem("Live", Icons.Outlined.MonitorHeart))
-    put(TopLevel.Settings, MainNavigationItem("Settings", Icons.Outlined.Settings))
-}
+fun androidNavigationItems(canReview: Boolean): Map<NavKey, MainNavigationItem> =
+    linkedMapOf<NavKey, MainNavigationItem>().apply {
+        put(TopLevel.Home, MainNavigationItem("Home", Icons.Default.AdsClick))
+        put(RouteMonitor.Progress, MainNavigationItem("Progress", Icons.Outlined.School))
+        if (canReview) put(RouteMonitor.Review, MainNavigationItem("Review", Icons.Outlined.FactCheck))
+        put(RouteMonitor.Activity, MainNavigationItem("Live", Icons.Outlined.MonitorHeart))
+        put(TopLevel.Settings, MainNavigationItem("Settings", Icons.Outlined.Settings))
+    }
 
 /**
  * Switching accounts (or losing the reviewer permission) starts the monitor's tabs afresh, so nothing the previous
@@ -114,13 +128,23 @@ fun ResetOnAccountSwitch(navigationState: NavigationState, navigator: Navigator,
     LaunchedEffect(account) {
         if (account != shown) {
             MONITOR_ROUTES.forEach { route ->
-                navigationState.backStacks[route]?.let { stack -> while (stack.size > 1) stack.removeAt(stack.lastIndex) }
+                navigationState.backStacks[route]?.let { stack ->
+                    while (stack.size >
+                        1
+                    ) {
+                        stack.removeAt(stack.lastIndex)
+                    }
+                }
             }
             shown = account
         }
     }
     LaunchedEffect(canReview) {
-        if (!canReview && navigationState.topLevelRoute == RouteMonitor.Review) navigator.navigate(RouteMonitor.Progress)
+        if (!canReview &&
+            navigationState.topLevelRoute == RouteMonitor.Review
+        ) {
+            navigator.navigate(RouteMonitor.Progress)
+        }
     }
 }
 
@@ -133,7 +157,11 @@ internal fun OpenLiveWhenAsked(navigationState: NavigationState, navigator: Navi
         if (asked != opened) {
             opened = asked
             navigator.navigate(RouteMonitor.Progress)
-            if (navigationState.backStacks[RouteMonitor.Progress]?.lastOrNull() != RouteMonitor.Live) navigator.navigate(RouteMonitor.Live)
+            if (navigationState.backStacks[RouteMonitor.Progress]?.lastOrNull() !=
+                RouteMonitor.Live
+            ) {
+                navigator.navigate(RouteMonitor.Live)
+            }
         }
     }
 }

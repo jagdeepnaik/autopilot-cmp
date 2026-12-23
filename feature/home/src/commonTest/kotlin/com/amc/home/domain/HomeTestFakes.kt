@@ -76,7 +76,13 @@ internal class FakeRoutineRepository(initial: RoutineLibrary? = RoutineLibrary()
 
     override suspend fun save(routine: Routine) {
         val current = mutable.value ?: RoutineLibrary()
-        mutable.value = current.copy(routines = current.routines.filterNot { it.id == routine.id } + routine, selectedId = routine.id)
+        mutable.value =
+            current.copy(
+                routines = current.routines.filterNot {
+                    it.id == routine.id
+                } + routine,
+                selectedId = routine.id,
+            )
     }
 
     override suspend fun delete(id: String) {
@@ -116,10 +122,17 @@ internal class FakePageRunner : PageRunner {
         refusal?.let { return it }
         started += routine
         val activity = when (routine) {
-            is DgsELearningRoutine -> PageActivity.Dgs(routine,DgsProgress())
+            is DgsELearningRoutine -> PageActivity.Dgs(routine, DgsProgress())
+
             is CourseAutomationRoutine -> PageActivity.Automation(routine, "Waiting for Chrome")
+
             is OceanTGRoutine -> PageActivity.Ocean(routine, OceanProgress())
-            is ScrollClickRoutine -> PageActivity.ScrollClick(routine, ScrollClickProgress(1, routine.rounds, 0, ScrollClickPhase.ReadingPage))
+
+            is ScrollClickRoutine -> PageActivity.ScrollClick(
+                routine,
+                ScrollClickProgress(1, routine.rounds, 0, ScrollClickPhase.ReadingPage),
+            )
+
             is ClickRoutine -> return "not a page routine"
         }
         state.value = state.value.copy(activity = activity)

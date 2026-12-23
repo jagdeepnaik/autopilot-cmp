@@ -8,8 +8,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -51,7 +51,10 @@ class RoutineEditorViewModel(
     private val newKind: RoutineKind = RoutineKind.Click,
     private val answerBanks: com.amc.shared.answers.AnswerBankFiles = com.amc.shared.answers.NoAnswerBankFiles,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(RoutineEditorUiState(isNew = routineId == null, floatingControls = controller.usesFloatingControls))
+    private val mutableState =
+        MutableStateFlow(
+            RoutineEditorUiState(isNew = routineId == null, floatingControls = controller.usesFloatingControls),
+        )
     val state = mutableState.asStateFlow()
     private var captureJob: Job? = null
 
@@ -60,15 +63,30 @@ class RoutineEditorViewModel(
             val library = repository.library.filterNotNull().first()
             val existing = routineId?.let { id -> library.routines.firstOrNull { it.id == id } }
             mutableState.update {
-                it.copy(isLoading = false, draft = existing?.toDraft() ?: newDraft(newKind, defaultRoutineName(newKind, library.routines)))
+                it.copy(
+                    isLoading = false,
+                    draft =
+                    existing?.toDraft() ?: newDraft(newKind, defaultRoutineName(newKind, library.routines)),
+                )
             }
             // The picker lists the banks of the routine's own Q&A database, so it needs the loaded draft.
             refreshAnswerBanks()
         }
-        viewModelScope.launch { controller.preferences.collect { prefs -> mutableState.update { it.copy(captureHotKey = prefs.captureHotKey) } } }
+        viewModelScope.launch {
+            controller.preferences.collect { prefs ->
+                mutableState.update { it.copy(captureHotKey = prefs.captureHotKey) }
+            }
+        }
         viewModelScope.launch {
             controller.page.state.collect { page ->
-                mutableState.update { it.copy(progressAccounts = page.progressAccounts, savedProgress = page.savedProgress, savedProgressProfiles = page.savedProgressProfiles, progressHistoryError = page.progressHistoryError) }
+                mutableState.update {
+                    it.copy(
+                        progressAccounts = page.progressAccounts,
+                        savedProgress = page.savedProgress,
+                        savedProgressProfiles = page.savedProgressProfiles,
+                        progressHistoryError = page.progressHistoryError,
+                    )
+                }
             }
         }
         refreshApps()
@@ -79,21 +97,30 @@ class RoutineEditorViewModel(
     fun refreshAnswerBanks() = bankAction { null }
     fun validateAnswerBank() = bankAction { answerBanks.validate(state.value.draft.answerBank) }
     fun openAnswerBankFolder() = bankAction { answerBanks.openFolder() }
+
     /** Chooses one of [RoutineEditorUiState.answerBankNames], the banks in the routine's Q&A database. */
     fun chooseAnswerBank(name: String) {
         if (name in state.value.answerBankNames) updateDraft { it.copy(answerBank = name) }
     }
     private fun bankAction(action: suspend () -> String?) {
         if (!answerBanks.available || state.value.answerBankBusy) return
-        mutableState.update { it.copy(answerBankBusy=true,answerBankFolder=answerBanks.folderPath) }
+        mutableState.update { it.copy(answerBankBusy = true, answerBankFolder = answerBanks.folderPath) }
         viewModelScope.launch {
             try {
                 val message = action()
                 val names = answerBanks.names(state.value.draft.answerBank)
-                mutableState.update { it.copy(answerBankNames=names,answerBankMessage=message) }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { mutableState.update { it.copy(answerBankMessage="Couldn't open the Q&A databases. Try again.") } }
-            finally { mutableState.update { it.copy(answerBankBusy=false) } }
+                mutableState.update { it.copy(answerBankNames = names, answerBankMessage = message) }
+            } catch (
+                cancelled: kotlinx.coroutines.CancellationException,
+            ) {
+                throw cancelled
+            } catch (
+                _: Exception,
+            ) {
+                mutableState.update { it.copy(answerBankMessage = "Couldn't open the Q&A databases. Try again.") }
+            } finally {
+                mutableState.update { it.copy(answerBankBusy = false) }
+            }
         }
     }
 
@@ -103,7 +130,14 @@ class RoutineEditorViewModel(
 
     fun refreshApps() = mutableState.update { it.copy(runningApps = controller.runningApps().sorted()) }
 
-    fun removePoint(index: Int) = updateDraft { draft -> draft.copy(points = draft.points.filterIndexed { i, _ -> i != index }) }
+    fun removePoint(index: Int) = updateDraft { draft ->
+        draft.copy(
+            points = draft.points.filterIndexed { i, _ ->
+                i !=
+                    index
+            },
+        )
+    }
 
     fun addEmptyPoint() = updateDraft { draft -> draft.copy(points = draft.points + newPoint(draft, "", "")) }
 
@@ -118,15 +152,27 @@ class RoutineEditorViewModel(
 
     /** A new step starts with the routine's own timing and button, and a name to change, such as "Point 3". */
     private fun newPoint(draft: RoutineDraft, x: String, y: String): PointDraft {
-        val interval = draft.interval.trim().toLongOrNull()?.let { it * draft.intervalUnit.millis } ?: DEFAULT_POINT_DELAY_MILLIS
+        val interval =
+            draft.interval.trim().toLongOrNull()?.let { it * draft.intervalUnit.millis } ?: DEFAULT_POINT_DELAY_MILLIS
         // In a scroll and click, the first step clicks once the page has settled at the bottom.
         val wait = if (draft.kind == RoutineKind.ScrollClick && draft.points.isEmpty()) 0L else interval
         val (delay, unit) = delayDraft(wait)
         return PointDraft(x, y, delay, unit, draft.button, defaultStepName(draft.points.size))
     }
 
-    fun updatePoint(index: Int, point: PointDraft) =
-        updateDraft { draft -> draft.copy(points = draft.points.mapIndexed { i, old -> if (i == index) point else old }) }
+    fun updatePoint(index: Int, point: PointDraft) = updateDraft { draft ->
+        draft.copy(
+            points = draft.points.mapIndexed { i, old ->
+                if (i ==
+                    index
+                ) {
+                    point
+                } else {
+                    old
+                }
+            },
+        )
+    }
 
     /**
      * Each press of the capture key adds a point, so several can be picked without coming back. A
@@ -134,14 +180,26 @@ class RoutineEditorViewModel(
      */
     fun startCapture(replacing: Int? = null) {
         if (captureJob != null) return
-        mutableState.update { it.copy(capture = PointCapture(pointer = controller.pointerPosition(), replacing = replacing)) }
+        mutableState.update {
+            it.copy(capture = PointCapture(pointer = controller.pointerPosition(), replacing = replacing))
+        }
         captureJob = viewModelScope.launch {
             launch {
                 controller.captures.collect { point ->
                     if (replacing != null) {
                         // A step keeps its wait and button; only where it clicks changes.
                         updateDraft { draft ->
-                            draft.copy(points = draft.points.mapIndexed { i, old -> if (i == replacing) old.copy(x = point.x.toString(), y = point.y.toString()) else old })
+                            draft.copy(
+                                points = draft.points.mapIndexed { i, old ->
+                                    if (i ==
+                                        replacing
+                                    ) {
+                                        old.copy(x = point.x.toString(), y = point.y.toString())
+                                    } else {
+                                        old
+                                    }
+                                },
+                            )
                         }
                         finishCapture()
                         return@collect
@@ -181,9 +239,23 @@ class RoutineEditorViewModel(
 
     /** A new multi-point click runs its list once until told otherwise. */
     private fun newDraft(kind: RoutineKind, name: String): RoutineDraft = when (kind) {
-        RoutineKind.DgsELearning -> RoutineDraft(kind=kind,name=name,answerBank=DGS_ANSWER_BANK,requiredHours="")
-        RoutineKind.OceanTG -> RoutineDraft(kind=kind,name=name,answerBank=OCEANTG_ANSWER_BANK)
-        RoutineKind.Sequence -> RoutineDraft(kind = kind, name = name, targetMode = TargetMode.AtPoints, limitMode = LimitMode.Passes, limitPasses = "1")
+        RoutineKind.DgsELearning -> RoutineDraft(
+            kind = kind,
+            name = name,
+            answerBank = DGS_ANSWER_BANK,
+            requiredHours = "",
+        )
+
+        RoutineKind.OceanTG -> RoutineDraft(kind = kind, name = name, answerBank = OCEANTG_ANSWER_BANK)
+
+        RoutineKind.Sequence -> RoutineDraft(
+            kind = kind,
+            name = name,
+            targetMode = TargetMode.AtPoints,
+            limitMode = LimitMode.Passes,
+            limitPasses = "1",
+        )
+
         else -> RoutineDraft(kind = kind, name = name)
     }
 

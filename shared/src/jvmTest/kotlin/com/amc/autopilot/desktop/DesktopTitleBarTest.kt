@@ -13,7 +13,10 @@ class DesktopTitleBarTest {
     @Test
     fun `given Windows 10 20H1 or Windows 11 when dark mode is set then attribute 20 alone is used`() {
         val calls = mutableListOf<Pair<Int, Int>>()
-        val applied = DesktopTitleBar.applyDarkMode(dark = true) { attribute, value -> calls += attribute to value; ok }
+        val applied = DesktopTitleBar.applyDarkMode(dark = true) { attribute, value ->
+            calls += attribute to value
+            ok
+        }
         assertTrue(applied)
         assertEquals(listOf(20 to 1), calls)
     }

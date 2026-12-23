@@ -20,11 +20,16 @@ fun detectDesktopPlatform(osName: String, architecture: String): DesktopPlatform
 
     return when {
         os.contains("mac") && isArm64 -> DesktopPlatform.MACOS_ARM64
+
         os.contains("mac") && isX64 -> DesktopPlatform.MACOS_X64
+
         os.contains("win") && isX64 -> DesktopPlatform.WINDOWS_X64
+
         os.contains("linux") && isX64 -> DesktopPlatform.LINUX_X64
+
         os.contains("mac") || os.contains("win") || os.contains("linux") ->
             error("Unsupported desktop architecture: $osName ($architecture).")
+
         else -> error("Unsupported desktop platform: $osName ($architecture).")
     }
 }

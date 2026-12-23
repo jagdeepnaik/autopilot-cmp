@@ -1,11 +1,10 @@
 package com.amc.autopilot.di
-import com.amc.autopilot.navigation.TopLevel
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import com.amc.autopilot.TOP_LEVEL_ROUTES
+import com.amc.autopilot.automation.HotKey
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.autopilot.platform.readAppPreferences
 import com.amc.autopilot.platform.writeAppPreferences
-
-import androidx.datastore.preferences.core.mutablePreferencesOf
-import com.amc.autopilot.automation.HotKey
 import com.amc.shared.preferences.AppPreferences
 import com.amc.shared.preferences.ColorPalette
 import com.amc.shared.preferences.ThemeMode
@@ -17,7 +16,10 @@ import kotlin.test.assertTrue
 class AppWiringTest {
     @Test
     fun `given the app shell when listing destinations then routines come first`() {
-        assertEquals(listOf(TopLevel.Home, TopLevel.Activity, TopLevel.Sync, TopLevel.Help, TopLevel.Settings), TOP_LEVEL_ROUTES)
+        assertEquals(
+            listOf(TopLevel.Home, TopLevel.Activity, TopLevel.Sync, TopLevel.Help, TopLevel.Settings),
+            TOP_LEVEL_ROUTES,
+        )
     }
 
     @Test
@@ -47,12 +49,58 @@ class AppWiringTest {
 
     @Test
     fun `given the display setting when something runs then the display stays on and otherwise it sleeps as usual`() {
-        assertTrue(shouldKeepDisplayAwake(routineEnabled = true, appEnabled = false, routineActive = true, pageHelperActive = false))
-        assertTrue(shouldKeepDisplayAwake(routineEnabled = true, appEnabled = false, routineActive = false, pageHelperActive = true))
-        assertFalse(shouldKeepDisplayAwake(routineEnabled = true, appEnabled = false, routineActive = false, pageHelperActive = false), "Idle")
-        assertFalse(shouldKeepDisplayAwake(routineEnabled = false, appEnabled = false, routineActive = true, pageHelperActive = true), "Both off")
-        assertTrue(shouldKeepDisplayAwake(routineEnabled = false, appEnabled = true, routineActive = false, pageHelperActive = false), "App open")
-        assertTrue(shouldKeepDisplayAwake(routineEnabled = true, appEnabled = true, routineActive = true, pageHelperActive = false), "Both on")
+        assertTrue(
+            shouldKeepDisplayAwake(
+                routineEnabled = true,
+                appEnabled = false,
+                routineActive = true,
+                pageHelperActive = false,
+            ),
+        )
+        assertTrue(
+            shouldKeepDisplayAwake(
+                routineEnabled = true,
+                appEnabled = false,
+                routineActive = false,
+                pageHelperActive = true,
+            ),
+        )
+        assertFalse(
+            shouldKeepDisplayAwake(
+                routineEnabled = true,
+                appEnabled = false,
+                routineActive = false,
+                pageHelperActive = false,
+            ),
+            "Idle",
+        )
+        assertFalse(
+            shouldKeepDisplayAwake(
+                routineEnabled = false,
+                appEnabled = false,
+                routineActive = true,
+                pageHelperActive = true,
+            ),
+            "Both off",
+        )
+        assertTrue(
+            shouldKeepDisplayAwake(
+                routineEnabled = false,
+                appEnabled = true,
+                routineActive = false,
+                pageHelperActive = false,
+            ),
+            "App open",
+        )
+        assertTrue(
+            shouldKeepDisplayAwake(
+                routineEnabled = true,
+                appEnabled = true,
+                routineActive = true,
+                pageHelperActive = false,
+            ),
+            "Both on",
+        )
     }
 
     @Test

@@ -46,8 +46,11 @@ internal class FloatingControls(
     private val cornerSize = dp(24)
 
     @Volatile private var screenWidth = 0
+
     @Volatile private var screenHeight = 0
+
     @Volatile private var active = false
+
     @Volatile private var shown = false
 
     /** Where taps land when a routine clicks "at the pointer". */
@@ -56,6 +59,7 @@ internal class FloatingControls(
         private set
 
     @Volatile private var handleRect = Rect()
+
     @Volatile private var panelRect = Rect()
 
     private val targetView = TargetView(service)
@@ -74,14 +78,22 @@ internal class FloatingControls(
         orientation = LinearLayout.VERTICAL
         setPadding(dp(6), dp(2), dp(6), dp(8))
         background = rounded(PANEL_COLOR, dp(16).toFloat())
-        addView(grip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        addView(
+            grip,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+        )
         addView(toggleButton, buttonParams())
         addView(pickButton, buttonParams())
     }
 
     private val targetParams = overlayParams(targetSize, targetSize, touchable = false)
     private val handleParams = overlayParams(handleSize, handleSize, touchable = true)
-    private val panelParams = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, touchable = true)
+    private val panelParams =
+        overlayParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            touchable = true,
+        )
 
     init {
         toggleButton.setOnClickListener { onPress(ControlPress.Toggle) }
@@ -94,13 +106,19 @@ internal class FloatingControls(
         toggleButton.contentDescription = "Start or stop the selected routine"
         pickButton.contentDescription = "Pick the spot under the target"
         handleView.contentDescription = "Drag to move the target"
-        handleView.setOnTouchListener(DragListener { dx, dy, start -> moveTo(ScreenPoint(start.x + dx, start.y + dy)) }.from { target })
-        grip.setOnTouchListener(DragListener { dx, dy, start ->
-            panelParams.x = (start.x + dx).coerceIn(0, (screenWidth - panel.width).coerceAtLeast(0))
-            panelParams.y = (start.y + dy).coerceIn(0, (screenHeight - panel.height).coerceAtLeast(0))
-            update(panel, panelParams)
-            rememberPanelRect()
-        }.from { ScreenPoint(panelParams.x, panelParams.y) })
+        handleView.setOnTouchListener(
+            DragListener { dx, dy, start ->
+                moveTo(ScreenPoint(start.x + dx, start.y + dy))
+            }.from { target },
+        )
+        grip.setOnTouchListener(
+            DragListener { dx, dy, start ->
+                panelParams.x = (start.x + dx).coerceIn(0, (screenWidth - panel.width).coerceAtLeast(0))
+                panelParams.y = (start.y + dy).coerceIn(0, (screenHeight - panel.height).coerceAtLeast(0))
+                update(panel, panelParams)
+                rememberPanelRect()
+            }.from { ScreenPoint(panelParams.x, panelParams.y) },
+        )
         panel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> rememberPanelRect() }
     }
 
@@ -141,15 +159,21 @@ internal class FloatingControls(
         pickButton.visibility = if (isActive) View.GONE else View.VISIBLE
         handleView.visibility = if (isActive) View.GONE else View.VISIBLE
         // A hidden view still leaves its window in the way of taps, so the window lets them through.
-        handleParams.flags = if (isActive) handleParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        else handleParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        handleParams.flags = if (isActive) {
+            handleParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        } else {
+            handleParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        }
         layoutTarget()
         update(handleView, handleParams)
     }
 
     fun setKeepAwake(awake: Boolean) {
-        panelParams.flags = if (awake) panelParams.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-        else panelParams.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
+        panelParams.flags = if (awake) {
+            panelParams.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        } else {
+            panelParams.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
+        }
         update(panel, panelParams)
     }
 
@@ -199,7 +223,17 @@ internal class FloatingControls(
         val below = point.y + offset + handleSize <= screenHeight
         handleParams.x = if (right) point.x + offset else point.x - offset - handleSize
         handleParams.y = if (below) point.y + offset else point.y - offset - handleSize
-        handleRect = if (active) Rect() else Rect(handleParams.x, handleParams.y, handleParams.x + handleSize, handleParams.y + handleSize)
+        handleRect =
+            if (active) {
+                Rect()
+            } else {
+                Rect(
+                    handleParams.x,
+                    handleParams.y,
+                    handleParams.x + handleSize,
+                    handleParams.y + handleSize,
+                )
+            }
     }
 
     private fun rememberPanelRect() {
@@ -235,7 +269,8 @@ internal class FloatingControls(
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         if (!touchable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         return WindowManager.LayoutParams(
-            width, height,
+            width,
+            height,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             flags,
             PixelFormat.TRANSLUCENT,
@@ -262,7 +297,10 @@ internal class FloatingControls(
         isFocusable = true
     }
 
-    private fun buttonParams() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+    private fun buttonParams() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+    ).apply {
         topMargin = dp(6)
     }
 
@@ -274,7 +312,8 @@ internal class FloatingControls(
     private fun dp(value: Int): Int = (value * density).roundToInt()
 
     /** Reports how far a finger has moved since it went down, from where the dragged thing started. */
-    private class DragListener(private val onDrag: (dx: Int, dy: Int, start: ScreenPoint) -> Unit) : View.OnTouchListener {
+    private class DragListener(private val onDrag: (dx: Int, dy: Int, start: ScreenPoint) -> Unit) :
+        View.OnTouchListener {
         private var startPosition: () -> ScreenPoint = { ScreenPoint(0, 0) }
         private var downX = 0f
         private var downY = 0f
@@ -289,6 +328,7 @@ internal class FloatingControls(
                     downY = event.rawY
                     start = startPosition()
                 }
+
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - downX).roundToInt()
                     val dy = (event.rawY - downY).roundToInt()

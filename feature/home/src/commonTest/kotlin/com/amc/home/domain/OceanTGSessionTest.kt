@@ -7,13 +7,30 @@ import kotlin.test.assertNull
 /** The OLP routine's decisions (owner report, 4 December 2026: it went back and forth and re-opened chapters). */
 class OceanTGSessionTest {
     private var clock = 0L
-    private val session = OceanTGSession("s", answerPracticeQuestions = true, courseCodes = listOf("1234"), now = { clock })
+    private val session =
+        OceanTGSession("s", answerPracticeQuestions = true, courseCodes = listOf("1234"), now = { clock })
 
-    private fun course(code: String? = "1234", chapters: List<OceanChapter> = listOf(OceanChapter("7", "Chapter 1", "Not attempted"))) =
-        OceanReading(session = "s", document = "course", top = true, path = "/OLP/elearning/details/42", courseTitle = "Course", courseCode = code, chapters = chapters)
+    private fun course(
+        code: String? = "1234",
+        chapters: List<OceanChapter> = listOf(OceanChapter("7", "Chapter 1", "Not attempted")),
+    ) = OceanReading(
+        session = "s",
+        document = "course",
+        top = true,
+        path = "/OLP/elearning/details/42",
+        courseTitle = "Course",
+        courseCode = code,
+        chapters = chapters,
+    )
 
-    private fun player(hasNext: Boolean = true, media: String = "none") =
-        OceanReading(session = "s", document = "player", top = false, chapterTitle = "Chapter 1", media = media, hasNext = hasNext)
+    private fun player(hasNext: Boolean = true, media: String = "none") = OceanReading(
+        session = "s",
+        document = "player",
+        top = false,
+        chapterTitle = "Chapter 1",
+        media = media,
+        hasNext = hasNext,
+    )
 
     @Test
     fun aCoursePageStillLoadingIsWaitedForNotSearchedAwayFrom() {

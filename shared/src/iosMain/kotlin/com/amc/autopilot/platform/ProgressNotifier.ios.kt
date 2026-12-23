@@ -2,7 +2,6 @@ package com.amc.autopilot.platform
 
 import com.amc.autopilot.di.AppServices
 import com.amc.monitor.smy.domain.ProgressNotice
-import kotlin.coroutines.resume
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,9 +11,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.BackgroundTasks.BGAppRefreshTaskRequest
 import platform.BackgroundTasks.BGTaskScheduler
 import platform.Foundation.NSDate
-import platform.Foundation.dateWithTimeIntervalSinceNow
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
+import platform.Foundation.dateWithTimeIntervalSinceNow
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UserNotifications.UNAuthorizationOptionAlert
@@ -33,6 +32,7 @@ import platform.UserNotifications.UNNotificationSound
 import platform.UserNotifications.UNUserNotificationCenter
 import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
 import platform.darwin.NSObject
+import kotlin.coroutines.resume
 
 /** Also in Info.plist (BGTaskSchedulerPermittedIdentifiers). */
 private const val TASK_ID = "com.jagdeep.autopilot.progress-check"
@@ -54,11 +54,19 @@ private object IosProgressNotifier : ProgressNotifier {
     }
 
     override fun requestPermission(onAnswered: () -> Unit) {
-        center.requestAuthorizationWithOptions(UNAuthorizationOptionAlert or UNAuthorizationOptionSound) { _, _ -> onAnswered() }
+        center.requestAuthorizationWithOptions(UNAuthorizationOptionAlert or UNAuthorizationOptionSound) { _, _ ->
+            onAnswered()
+        }
     }
 
     override fun watchPermission(onChange: () -> Unit) {
-        NSNotificationCenter.defaultCenter.addObserverForName(UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue) { onChange() }
+        NSNotificationCenter.defaultCenter.addObserverForName(
+            UIApplicationDidBecomeActiveNotification,
+            null,
+            NSOperationQueue.mainQueue,
+        ) {
+            onChange()
+        }
     }
 
     override fun show(notice: ProgressNotice) {
@@ -68,7 +76,10 @@ private object IosProgressNotifier : ProgressNotifier {
             setSound(UNNotificationSound.defaultSound)
         }
         // The same identifier replaces the person's earlier notice.
-        center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(PROGRESS_NOTICE_PREFIX + notice.id, content, null), null)
+        center.addNotificationRequest(
+            UNNotificationRequest.requestWithIdentifier(PROGRESS_NOTICE_PREFIX + notice.id, content, null),
+            null,
+        )
     }
 
     override fun clear() {
@@ -85,13 +96,17 @@ private object IosProgressNotifier : ProgressNotifier {
     }
 }
 
-internal fun List<*>?.identifiers(): List<String> = orEmpty().filterIsInstance<UNNotification>().map { it.request.identifier }
+internal fun List<*>?.identifiers(): List<String> = orEmpty().filterIsInstance<UNNotification>().map {
+    it.request.identifier
+}
 
 // Held here: the center keeps only a weak reference.
 private val notificationDelegate = ForegroundDelegate()
 
 /** Shows a notice as a banner while the app is open too, ringing for a question; a tap on a question opens it. */
-private class ForegroundDelegate : NSObject(), UNUserNotificationCenterDelegateProtocol {
+private class ForegroundDelegate :
+    NSObject(),
+    UNUserNotificationCenterDelegateProtocol {
     override fun userNotificationCenter(
         center: UNUserNotificationCenter,
         willPresentNotification: UNNotification,
@@ -139,5 +154,11 @@ fun registerProgressChecks() {
         }
         task.setExpirationHandler { job.cancel() }
     }
-    NSNotificationCenter.defaultCenter.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, NSOperationQueue.mainQueue) { submitProgressCheck() }
+    NSNotificationCenter.defaultCenter.addObserverForName(
+        UIApplicationDidEnterBackgroundNotification,
+        null,
+        NSOperationQueue.mainQueue,
+    ) {
+        submitProgressCheck()
+    }
 }

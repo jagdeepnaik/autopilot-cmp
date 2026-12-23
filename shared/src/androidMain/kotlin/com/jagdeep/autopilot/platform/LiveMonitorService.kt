@@ -33,11 +33,19 @@ class LiveMonitorService : Service() {
         }
         val notification = statusNotification(this, intent?.getStringExtra(EXTRA_TEXT) ?: "Connecting to AMC…")
         val started = runCatching {
-            if (Build.VERSION.SDK_INT >= 34) startForeground(STATUS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-            else startForeground(STATUS_ID, notification)
+            if (Build.VERSION.SDK_INT >=
+                34
+            ) {
+                startForeground(STATUS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(STATUS_ID, notification)
+            }
         }.isSuccess
         running = started
-        if (!started) { stopSelf(); return START_NOT_STICKY }
+        if (!started) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         // The system restarted the process: the app's services connect again as the saved setting says.
         AppServices.get()
         return START_STICKY
@@ -61,8 +69,17 @@ class LiveMonitorService : Service() {
         @Synchronized
         internal fun holdAwake(context: Context, hold: Boolean) {
             val lock = wakeLock ?: context.applicationContext.getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoPilot:live").apply { setReferenceCounted(false) }.also { wakeLock = it }
-            if (hold) lock.acquire(MAX_AWAKE_MILLIS) else if (lock.isHeld) lock.release()
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoPilot:live").apply {
+                    setReferenceCounted(false)
+                }.also {
+                    wakeLock =
+                        it
+                }
+            if (hold) {
+                lock.acquire(MAX_AWAKE_MILLIS)
+            } else if (lock.isHeld) {
+                lock.release()
+            }
         }
 
         private const val MAX_AWAKE_MILLIS = 4 * 60 * 60_000L

@@ -1,7 +1,7 @@
 package com.amc.transfer.runtime
 
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /** Platform-backed pairing boundary consumed by feature UI; it never exposes a private key. */
 interface PairingService {
@@ -18,7 +18,11 @@ interface PairingService {
     suspend fun decideIncomingPairing(sessionId: String, accepted: Boolean): Boolean
     suspend fun createConnectionInvitation(displayName: String, host: String): PairingConnectionInvitationResult =
         PairingConnectionInvitationResult.Unavailable("Reciprocal pairing is not available on this platform.")
-    suspend fun connectToInvitation(payload: String, displayName: String, localCodeConfirmed: Boolean): PairingConnectionResult =
+    suspend fun connectToInvitation(
+        payload: String,
+        displayName: String,
+        localCodeConfirmed: Boolean,
+    ): PairingConnectionResult =
         PairingConnectionResult.Rejected("Reciprocal pairing is not available on this platform.")
     fun prepareConnectionInvitation(payload: String): PairingConnectionPreparation =
         PairingConnectionPreparation.Rejected("Reciprocal pairing is not available on this platform.")
@@ -45,7 +49,8 @@ interface PairingService {
         port: Int,
         displayName: String,
         confirmCode: suspend (peerName: String, code: String) -> Boolean,
-    ): PairingConnectionResult = PairingConnectionResult.Rejected("Pairing from the nearby list is not available on this device.")
+    ): PairingConnectionResult =
+        PairingConnectionResult.Rejected("Pairing from the nearby list is not available on this device.")
 }
 
 sealed interface PairingConnectionInvitationResult {
@@ -72,8 +77,10 @@ class UnavailablePairingService(private val message: String) : PairingService {
     override val pendingIncomingPairings: StateFlow<List<IncomingPairingRequest>> = MutableStateFlow(emptyList())
     override fun createInvitation(displayName: String): String = error(message)
     override fun prepareInvitation(payload: String): PairingPreparation = PairingPreparation.Rejected(message)
-    override suspend fun confirm(prepared: PairingPreparation.ReadyForConfirmation, userConfirmed: Boolean): PairingCommitResult =
-        PairingCommitResult.Cancelled
+    override suspend fun confirm(
+        prepared: PairingPreparation.ReadyForConfirmation,
+        userConfirmed: Boolean,
+    ): PairingCommitResult = PairingCommitResult.Cancelled
     override suspend fun decideIncomingPairing(sessionId: String, accepted: Boolean): Boolean = false
     override suspend fun pairWithNearby(
         host: String,
@@ -81,6 +88,9 @@ class UnavailablePairingService(private val message: String) : PairingService {
         displayName: String,
         confirmCode: suspend (peerName: String, code: String) -> Boolean,
     ): PairingConnectionResult = PairingConnectionResult.Rejected(message)
-    override suspend fun connectToInvitation(payload: String, displayName: String, localCodeConfirmed: Boolean): PairingConnectionResult =
-        PairingConnectionResult.Rejected(message)
+    override suspend fun connectToInvitation(
+        payload: String,
+        displayName: String,
+        localCodeConfirmed: Boolean,
+    ): PairingConnectionResult = PairingConnectionResult.Rejected(message)
 }

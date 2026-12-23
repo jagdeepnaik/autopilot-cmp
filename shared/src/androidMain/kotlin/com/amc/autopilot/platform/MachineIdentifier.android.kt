@@ -15,7 +15,9 @@ internal actual fun createMachineIdentifierSource(): MachineIdentifierSource = o
 }
 
 internal actual suspend fun openInBrowser(url: String): Boolean = withContext(Dispatchers.Main) {
-    val uri = runCatching { Uri.parse(url) }.getOrNull()?.takeIf { it.scheme == "https" || it.scheme == "http" } ?: return@withContext false
+    val uri =
+        runCatching { Uri.parse(url) }.getOrNull()?.takeIf { it.scheme == "https" || it.scheme == "http" }
+            ?: return@withContext false
     runCatching {
         AndroidPlatform.context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess

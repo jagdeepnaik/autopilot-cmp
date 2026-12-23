@@ -45,7 +45,12 @@ class AndroidKeystoreSecretBackend(private val file: File, private val alias: St
             file.parentFile?.mkdirs()
             val temporary = File(file.parentFile, ".${file.name}.tmp")
             temporary.writeBytes(sealed)
-            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            Files.move(
+                temporary.toPath(),
+                file.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
         } catch (error: IOException) {
             throw error
         } catch (error: Exception) {

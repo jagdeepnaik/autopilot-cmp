@@ -1,8 +1,8 @@
 package com.amc.transfer.runtime
 
 import com.amc.transfer.protocol.PeerIdentity
-import com.amc.transfer.protocol.TransferManifest
 import com.amc.transfer.protocol.ResumeEntry
+import com.amc.transfer.protocol.TransferManifest
 import kotlin.time.TimeSource
 
 enum class TransferState {
@@ -21,11 +21,21 @@ enum class TransferState {
 object TransferStateMachine {
     fun canTransition(from: TransferState, to: TransferState): Boolean = when (from) {
         TransferState.DRAFT -> to == TransferState.REQUESTED || to == TransferState.CANCELLED
-        TransferState.REQUESTED -> to in setOf(TransferState.ACCEPTED, TransferState.REJECTED, TransferState.CANCELLED, TransferState.FAILED)
+
+        TransferState.REQUESTED ->
+            to in
+                setOf(TransferState.ACCEPTED, TransferState.REJECTED, TransferState.CANCELLED, TransferState.FAILED)
+
         TransferState.ACCEPTED -> to in setOf(TransferState.TRANSFERRING, TransferState.CANCELLED, TransferState.FAILED)
-        TransferState.TRANSFERRING -> to in setOf(TransferState.PAUSED, TransferState.VERIFYING, TransferState.CANCELLED, TransferState.FAILED)
+
+        TransferState.TRANSFERRING ->
+            to in
+                setOf(TransferState.PAUSED, TransferState.VERIFYING, TransferState.CANCELLED, TransferState.FAILED)
+
         TransferState.PAUSED -> to in setOf(TransferState.TRANSFERRING, TransferState.CANCELLED, TransferState.FAILED)
+
         TransferState.VERIFYING -> to in setOf(TransferState.COMPLETED, TransferState.FAILED, TransferState.CANCELLED)
+
         TransferState.REJECTED, TransferState.COMPLETED, TransferState.CANCELLED, TransferState.FAILED -> false
     }
 }
@@ -42,16 +52,15 @@ data class TransferSession(
  * link. UI layers publish at most one update per [intervalMillis] of transfer time per activity;
  * the first and final updates always pass so bars start and finish exactly.
  */
-fun shouldPublishProgress(lastPublishedElapsedMillis: Long?, progress: TransferProgress, intervalMillis: Long = 100): Boolean =
-    lastPublishedElapsedMillis == null ||
-        progress.transferredBytes >= progress.totalBytes ||
-        progress.elapsedMillis - lastPublishedElapsedMillis >= intervalMillis
+fun shouldPublishProgress(
+    lastPublishedElapsedMillis: Long?,
+    progress: TransferProgress,
+    intervalMillis: Long = 100,
+): Boolean = lastPublishedElapsedMillis == null ||
+    progress.transferredBytes >= progress.totalBytes ||
+    progress.elapsedMillis - lastPublishedElapsedMillis >= intervalMillis
 
-data class TransferProgress(
-    val transferredBytes: Long,
-    val totalBytes: Long,
-    val elapsedMillis: Long,
-) {
+data class TransferProgress(val transferredBytes: Long, val totalBytes: Long, val elapsedMillis: Long) {
     init {
         require(transferredBytes in 0..totalBytes)
         require(totalBytes >= 0)
@@ -86,7 +95,9 @@ interface PeerTransport {
 }
 
 data class ListeningEndpoint(val port: Int) {
-    init { require(port in 1..MAX_NETWORK_PORT) }
+    init {
+        require(port in 1..MAX_NETWORK_PORT)
+    }
 }
 
 data class PeerEndpoint(val host: String, val port: Int) {
@@ -136,8 +147,19 @@ object ManualPeerEndpointParser {
 
     private fun isValidHost(host: String): Boolean {
         if (host.isBlank() || host.length > MAX_HOST_LENGTH || host.any(Char::isWhitespace)) return false
-        if (':' in host) return host.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' || it == ':' || it == '%' || it == '.' || it == '-' }
-        if (host.all { it.isDigit() || it == '.' }) return host.split('.').size == 4 && host.split('.').all { it.toIntOrNull() in 0..255 }
+        if (':' in
+            host
+        ) {
+            return host.all {
+                it.isDigit() || it.lowercaseChar() in 'a'..'f' || it == ':' || it == '%' ||
+                    it == '.' ||
+                    it == '-'
+            }
+        }
+        if (host.all { it.isDigit() || it == '.' }) {
+            return host.split('.').size == 4 &&
+                host.split('.').all { it.toIntOrNull() in 0..255 }
+        }
         return host.split('.').all { label ->
             label.isNotEmpty() && label.length <= 63 &&
                 label.first().isLetterOrDigit() && label.last().isLetterOrDigit() &&
@@ -156,7 +178,9 @@ interface PeerConnection : AutoCloseable {
 
 /** Deterministic, allocation-bounded source for benchmark harnesses. */
 class DeterministicByteSource(private val totalBytes: Long) {
-    init { require(totalBytes >= 0) }
+    init {
+        require(totalBytes >= 0)
+    }
 
     private var position = 0L
 

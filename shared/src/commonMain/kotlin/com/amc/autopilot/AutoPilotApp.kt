@@ -7,6 +7,8 @@ import androidx.compose.material.icons.filled.AdsClick
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
+import autopilot.shared.generated.resources.Res
+import autopilot.shared.generated.resources.autopilot_logo
 import com.amc.autopilot.navigation.TopLevel
 import com.amc.common.config.AppConfig
 import com.amc.shell.AppBrand
@@ -15,8 +17,6 @@ import com.amc.shell.AppNavigation
 import com.amc.ui.navigation.MainNavigationItem
 import com.amc.ui.themes.Palette
 import org.jetbrains.compose.resources.painterResource
-import autopilot.shared.generated.resources.Res
-import autopilot.shared.generated.resources.autopilot_logo
 
 /**
  * AutoPilot's definition: its names and identifiers, its look (the default palette, which the person's own choice

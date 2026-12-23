@@ -19,10 +19,7 @@ sealed interface PairingWireMessage {
 
     @Serializable
     @SerialName("identity_proof")
-    data class IdentityProof(
-        override val version: Int,
-        val proof: PairingIdentityProof,
-    ) : PairingWireMessage {
+    data class IdentityProof(override val version: Int, val proof: PairingIdentityProof) : PairingWireMessage {
         override val sessionId: String get() = proof.sessionId
     }
 
@@ -34,17 +31,18 @@ sealed interface PairingWireMessage {
         val transcriptHash: String,
         val accepted: Boolean,
     ) : PairingWireMessage {
-        init { validateSessionAndTranscript(sessionId, transcriptHash) }
+        init {
+            validateSessionAndTranscript(sessionId, transcriptHash)
+        }
     }
 
     @Serializable
     @SerialName("acknowledgement")
-    data class Acknowledgement(
-        override val version: Int,
-        override val sessionId: String,
-        val transcriptHash: String,
-    ) : PairingWireMessage {
-        init { validateSessionAndTranscript(sessionId, transcriptHash) }
+    data class Acknowledgement(override val version: Int, override val sessionId: String, val transcriptHash: String) :
+        PairingWireMessage {
+        init {
+            validateSessionAndTranscript(sessionId, transcriptHash)
+        }
     }
 
     /** Nearby pairing: initiator introduces itself and commits to its nonce before seeing the responder's. */
@@ -82,21 +80,17 @@ sealed interface PairingWireMessage {
     /** Nearby pairing: initiator opens its commitment. */
     @Serializable
     @SerialName("sas_reveal")
-    data class SasReveal(
-        override val version: Int,
-        override val sessionId: String,
-        val nonce: String,
-    ) : PairingWireMessage {
-        init { require(nonce.isLowerHex(64)) }
+    data class SasReveal(override val version: Int, override val sessionId: String, val nonce: String) :
+        PairingWireMessage {
+        init {
+            require(nonce.isLowerHex(64))
+        }
     }
 
     @Serializable
     @SerialName("rejection")
-    data class Rejection(
-        override val version: Int,
-        override val sessionId: String,
-        val reason: String,
-    ) : PairingWireMessage {
+    data class Rejection(override val version: Int, override val sessionId: String, val reason: String) :
+        PairingWireMessage {
         init {
             require(sessionId.isNotBlank() && sessionId.length <= 128)
             require(reason.isNotBlank() && reason.length <= 160)
@@ -105,7 +99,11 @@ sealed interface PairingWireMessage {
 }
 
 object PairingWireMessageCodec {
-    private val json = Json { classDiscriminator = "type"; encodeDefaults = true; ignoreUnknownKeys = false }
+    private val json = Json {
+        classDiscriminator = "type"
+        encodeDefaults = true
+        ignoreUnknownKeys = false
+    }
 
     fun encode(message: PairingWireMessage): ByteArray {
         validate(message)

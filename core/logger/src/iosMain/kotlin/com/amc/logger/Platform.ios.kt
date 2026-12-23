@@ -19,6 +19,9 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileSize
 import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIDevice
+import platform.darwin.freeifaddrs
+import platform.darwin.getifaddrs
+import platform.darwin.ifaddrs
 import platform.posix.AF_INET
 import platform.posix.AF_INET6
 import platform.posix.IFF_LOOPBACK
@@ -26,15 +29,12 @@ import platform.posix.IFF_UP
 import platform.posix.NI_MAXHOST
 import platform.posix.NI_NUMERICHOST
 import platform.posix.fclose
-import platform.darwin.freeifaddrs
-import platform.darwin.getifaddrs
+import platform.posix.fopen
+import platform.posix.fputs
 import platform.posix.getnameinfo
-import platform.darwin.ifaddrs
 import platform.posix.sockaddr_in
 import platform.posix.sockaddr_in6
 import platform.posix.socklen_t
-import platform.posix.fopen
-import platform.posix.fputs
 
 /** The iOS side of [initLogger]; see the common declaration. */
 public actual fun initLogger(logConfig: LogConfig, context: Any?) {
@@ -69,7 +69,7 @@ public actual fun startupDiagnosticInfoLines(onLines: (List<String>) -> Unit) {
             "ios.localizedModel=${device.localizedModel}",
             "ios.identifierForVendorAvailable=${device.identifierForVendor != null}",
             "network.localAddresses=${localNetworkAddresses()}",
-        )
+        ),
     )
 }
 
@@ -180,7 +180,7 @@ public actual fun deleteDiagnosticLogFiles(paths: List<String>): Int {
     val fileManager = NSFileManager.defaultManager
     return paths.count { path ->
         fileManager.fileExistsAtPath(path) &&
-                fileManager.removeItemAtPath(path, error = null)
+            fileManager.removeItemAtPath(path, error = null)
     }
 }
 
@@ -188,11 +188,10 @@ public actual fun deleteDiagnosticLogFiles(paths: List<String>): Int {
 public actual fun revealDiagnosticLogFile(path: String): Boolean = false
 
 @OptIn(ExperimentalForeignApi::class)
-private fun documentsDirectoryPath(): String =
-    NSFileManager.defaultManager.URLForDirectory(
-        directory = NSDocumentDirectory,
-        inDomain = NSUserDomainMask,
-        appropriateForURL = null,
-        create = true,
-        error = null,
-    )?.path ?: "."
+private fun documentsDirectoryPath(): String = NSFileManager.defaultManager.URLForDirectory(
+    directory = NSDocumentDirectory,
+    inDomain = NSUserDomainMask,
+    appropriateForURL = null,
+    create = true,
+    error = null,
+)?.path ?: "."

@@ -15,15 +15,28 @@ class UpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                val confirm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-                else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                val confirm = if (Build.VERSION.SDK_INT >=
+                    Build.VERSION_CODES.TIRAMISU
+                ) {
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                }
                 confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { runCatching { context.startActivity(it) } }
             }
+
             PackageInstaller.STATUS_SUCCESS -> Unit
+
             PackageInstaller.STATUS_FAILURE_ABORTED -> lastProblem = "The update was cancelled."
+
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
                 lastProblem = "Android refused the update: it isn't signed like the installed app."
-            PackageInstaller.STATUS_FAILURE_STORAGE -> lastProblem = "There isn't enough space on this phone for the update."
+
+            PackageInstaller.STATUS_FAILURE_STORAGE ->
+                lastProblem =
+                    "There isn't enough space on this phone for the update."
+
             else -> lastProblem = "Android couldn't install the update (status $status)."
         }
     }

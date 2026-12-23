@@ -22,15 +22,19 @@ internal fun Modifier.captionDoubleClick(onDoubleClick: () -> Unit): Modifier = 
         do {
             val event = awaitPointerEvent(PointerEventPass.Final)
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
-            valid = valid && !change.isConsumed && (change.position - down.position).getDistance() <= viewConfiguration.touchSlop
+            valid =
+                valid && !change.isConsumed &&
+                (change.position - down.position).getDistance() <= viewConfiguration.touchSlop
             up = change
         } while (up.pressed)
         if (!valid || up.pressed) {
             previousUp = null
         } else {
             val elapsed = previousUp?.let { down.uptimeMillis - it }
-            if (elapsed != null && elapsed in viewConfiguration.doubleTapMinTimeMillis..viewConfiguration.doubleTapTimeoutMillis &&
-                (down.position - previousPosition).getDistance() <= viewConfiguration.touchSlop) {
+            if (elapsed != null &&
+                elapsed in viewConfiguration.doubleTapMinTimeMillis..viewConfiguration.doubleTapTimeoutMillis &&
+                (down.position - previousPosition).getDistance() <= viewConfiguration.touchSlop
+            ) {
                 previousUp = null
                 onDoubleClick()
             } else {

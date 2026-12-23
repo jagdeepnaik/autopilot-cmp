@@ -2,9 +2,7 @@ package com.amc.transfer.runtime
 
 import java.security.Signature
 
-class JvmPairingIdentityProof(
-    private val identity: JvmTlsIdentity,
-) : PairingIdentityProofVerifier {
+class JvmPairingIdentityProof(private val identity: JvmTlsIdentity) : PairingIdentityProofVerifier {
     fun create(sessionId: String, transcriptHash: String, displayName: String): PairingIdentityProof {
         val invitation = PairingInvitation(
             deviceId = "desktop-${identity.certificateFingerprint.take(24)}",
@@ -38,5 +36,7 @@ class JvmPairingIdentityProof(
         onFailure = { PairingIdentityProofResult.Rejected("The pairing identity proof could not be verified.") },
     )
 
-    private companion object { const val SIGNATURE_ALGORITHM = "SHA256withECDSA" }
+    private companion object {
+        const val SIGNATURE_ALGORITHM = "SHA256withECDSA"
+    }
 }

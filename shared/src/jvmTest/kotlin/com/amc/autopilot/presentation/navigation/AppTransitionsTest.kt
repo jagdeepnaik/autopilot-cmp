@@ -1,8 +1,8 @@
 package com.amc.autopilot.presentation.navigation
 
-import com.amc.autopilot.navigation.TopLevel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.ui.navigation.RouteFlow
 import kotlinx.serialization.Serializable
 import kotlin.test.Test

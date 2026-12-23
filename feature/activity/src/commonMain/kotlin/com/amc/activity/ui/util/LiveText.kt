@@ -1,9 +1,9 @@
 package com.amc.activity.ui.util
 
 import com.amc.shared.live.LiveEntry
-import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /** "14:05:09.042": precise enough to see how fast messages follow each other. */
 internal fun liveTimeLabel(millis: Long, timeZone: TimeZone): String {

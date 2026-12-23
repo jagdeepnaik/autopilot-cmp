@@ -57,7 +57,9 @@ internal class AndroidUdpPresenceBeacon(
                                     packet.address.hostAddress?.let { host -> DiscoveryEndpoint(host, port) }
                                 },
                                 publicKeyFingerprint = presence.fingerprint,
-                                pairingEndpoint = presence.pairingPort?.let { DiscoveryEndpoint(packet.address.hostAddress, it) },
+                                pairingEndpoint = presence.pairingPort?.let {
+                                    DiscoveryEndpoint(packet.address.hostAddress, it)
+                                },
                             ),
                         )
                     }

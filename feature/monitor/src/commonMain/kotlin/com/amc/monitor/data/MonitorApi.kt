@@ -19,7 +19,14 @@ import kotlinx.serialization.json.put
 
 // A null where the phone has a default (AMC sends `"profileName": null` for a start set for later) reads as that
 // default; without it the whole snapshot failed to read and the phone stayed Offline (owner report, 5 December 2026).
-internal val monitorJson = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true; coerceInputValues = true }
+internal val monitorJson =
+    Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        encodeDefaults = true
+        coerceInputValues =
+            true
+    }
 
 /** AMC's problem, in the monitor's words. The server's own text never reaches the phone. */
 internal fun AmcProblem.toAppError(): AppError = when (this) {
@@ -45,6 +52,7 @@ internal suspend fun <T> AmcRequests.call(
     val sent = send(method, path, query.filterValues { it != null }.mapValues { it.value!! }, body)
     return when (sent) {
         is AmcAdminResult.Failed -> AppResult.Failure(sent.problem.toAppError())
+
         is AmcAdminResult.Done -> try {
             AppResult.Success(monitorJson.decodeFromString(serializer, sent.value.ifBlank { "{}" }))
         } catch (_: Exception) {
@@ -52,7 +60,6 @@ internal suspend fun <T> AmcRequests.call(
         }
     }
 }
-
 
 private suspend fun AmcRequests.change(method: AmcMethod, path: List<String>, body: String): AppResult<Unit> =
     when (val sent = send(method, path, emptyMap(), body)) {
@@ -63,59 +70,90 @@ private suspend fun AmcRequests.change(method: AmcMethod, path: List<String>, bo
 /** Q&A review and the Q&A database (contract 01) and the copies (contract 06), for the admin and reviewers. */
 class QaApi(private val requests: AmcRequests) {
 
-    suspend fun banks(): AppResult<ApiBanks> = requests.call(AmcMethod.Get, listOf("qa", "banks"), ApiBanks.serializer())
+    suspend fun banks(): AppResult<ApiBanks> =
+        requests.call(AmcMethod.Get, listOf("qa", "banks"), ApiBanks.serializer())
 
     /** [status]: `pending`, `conflict`, `approved`, `rejected` or `already_known`. */
-    suspend fun submissions(status: String, bank: String?, page: Int, pageSize: Int = PAGE_SIZE): AppResult<ApiSubmissionPage> =
-        requests.call(
-            AmcMethod.Get, listOf("qa", "submissions"), ApiSubmissionPage.serializer(),
-            mapOf("status" to status, "bank" to bank, "page" to "$page", "pageSize" to "$pageSize"),
-        )
+    suspend fun submissions(
+        status: String,
+        bank: String?,
+        page: Int,
+        pageSize: Int = PAGE_SIZE,
+    ): AppResult<ApiSubmissionPage> = requests.call(
+        AmcMethod.Get,
+        listOf("qa", "submissions"),
+        ApiSubmissionPage.serializer(),
+        mapOf("status" to status, "bank" to bank, "page" to "$page", "pageSize" to "$pageSize"),
+    )
 
-    suspend fun approve(id: String): AppResult<Unit> = requests.change(AmcMethod.Post, listOf("qa", "submissions", id, "approve"), "{}")
+    suspend fun approve(id: String): AppResult<Unit> =
+        requests.change(AmcMethod.Post, listOf("qa", "submissions", id, "approve"), "{}")
 
     suspend fun reject(id: String, reason: String?): AppResult<Unit> = requests.change(
-        AmcMethod.Post, listOf("qa", "submissions", id, "reject"),
+        AmcMethod.Post,
+        listOf("qa", "submissions", id, "reject"),
         monitorJson.encodeToString(ApiRejectRequest.serializer(), ApiRejectRequest(reason.clean())),
     )
 
     suspend fun entries(search: EntrySearch): AppResult<ApiEntryPage> = requests.call(
-        AmcMethod.Get, listOf("qa", "entries"), ApiEntryPage.serializer(),
+        AmcMethod.Get,
+        listOf("qa", "entries"),
+        ApiEntryPage.serializer(),
         mapOf(
-            "bank" to search.bank, "q" to search.query.clean(), "problem" to search.problem, "status" to search.status,
-            "page" to "${search.page}", "pageSize" to "${search.pageSize}",
+            "bank" to search.bank,
+            "q" to search.query.clean(),
+            "problem" to search.problem,
+            "status" to search.status,
+            "page" to "${search.page}",
+            "pageSize" to "${search.pageSize}",
         ),
     )
 
-    suspend fun problems(bank: String?, kind: String?, page: Int, pageSize: Int = PAGE_SIZE): AppResult<ApiProblemPage> =
-        requests.call(
-            AmcMethod.Get, listOf("qa", "problems"), ApiProblemPage.serializer(),
-            mapOf("bank" to bank, "kind" to kind, "page" to "$page", "pageSize" to "$pageSize"),
-        )
+    suspend fun problems(
+        bank: String?,
+        kind: String?,
+        page: Int,
+        pageSize: Int = PAGE_SIZE,
+    ): AppResult<ApiProblemPage> = requests.call(
+        AmcMethod.Get,
+        listOf("qa", "problems"),
+        ApiProblemPage.serializer(),
+        mapOf("bank" to bank, "kind" to kind, "page" to "$page", "pageSize" to "$pageSize"),
+    )
 
     suspend fun entry(id: String): AppResult<ApiEntryDetail> =
         requests.call(AmcMethod.Get, listOf("qa", "entries", id), ApiEntryDetail.serializer())
 
     /** The correct answers, by option position; answers the updated entry. */
-    suspend fun correct(id: String, answerPositions: List<Int>, note: String?): AppResult<ApiEntryDetail> = requests.call(
-        AmcMethod.Patch, listOf("qa", "entries", id), ApiEntryDetail.serializer(),
-        body = monitorJson.encodeToString(ApiCorrectionRequest.serializer(), ApiCorrectionRequest(answerPositions, note.clean())),
-    )
+    suspend fun correct(id: String, answerPositions: List<Int>, note: String?): AppResult<ApiEntryDetail> =
+        requests.call(
+            AmcMethod.Patch,
+            listOf("qa", "entries", id),
+            ApiEntryDetail.serializer(),
+            body = monitorJson.encodeToString(
+                ApiCorrectionRequest.serializer(),
+                ApiCorrectionRequest(answerPositions, note.clean()),
+            ),
+        )
 
     suspend fun retire(id: String, note: String?): AppResult<Unit> = requests.change(
-        AmcMethod.Post, listOf("qa", "entries", id, "retire"),
+        AmcMethod.Post,
+        listOf("qa", "entries", id, "retire"),
         monitorJson.encodeToString(ApiNoteRequest.serializer(), ApiNoteRequest(note.clean())),
     )
 
     suspend fun restore(id: String, note: String?): AppResult<Unit> = requests.change(
-        AmcMethod.Post, listOf("qa", "entries", id, "restore"),
+        AmcMethod.Post,
+        listOf("qa", "entries", id, "restore"),
         monitorJson.encodeToString(ApiNoteRequest.serializer(), ApiNoteRequest(note.clean())),
     )
 
     /** Where AutoPilot apps' copies differ from AMC (contract 06). [kind]: `missing`, `differs` or null. */
     suspend fun copies(bank: String?, kind: String?, page: Int, pageSize: Int = PAGE_SIZE): AppResult<ApiCopyPage> =
         requests.call(
-            AmcMethod.Get, listOf("qa", "copies"), ApiCopyPage.serializer(),
+            AmcMethod.Get,
+            listOf("qa", "copies"),
+            ApiCopyPage.serializer(),
             mapOf("bank" to bank, "kind" to kind, "page" to "$page", "pageSize" to "$pageSize"),
         )
 
@@ -129,7 +167,12 @@ class QaApi(private val requests: AmcRequests) {
             if (answerKey == null) put("answerKey", JsonNull) else put("answerKey", answerKey)
             note.clean()?.let { put("note", it) }
         }
-        return requests.call(AmcMethod.Post, listOf("qa", "copies", "decide"), ApiCopyDecided.serializer(), body = body.toString())
+        return requests.call(
+            AmcMethod.Post,
+            listOf("qa", "copies", "decide"),
+            ApiCopyDecided.serializer(),
+            body = body.toString(),
+        )
     }
 
     companion object {
@@ -140,11 +183,26 @@ class QaApi(private val requests: AmcRequests) {
 /** SMY progress (contract 08, "Reading progress in AutoPilot"): every profile for a reviewer, else the account's own. */
 class SmyApi(private val requests: AmcRequests) {
 
-    suspend fun profiles(query: String?, status: String?, sort: String, machine: String?, page: Int, pageSize: Int = PAGE_SIZE): AppResult<ApiSmyProfilePage> =
-        requests.call(
-            AmcMethod.Get, listOf("smy", "profiles"), ApiSmyProfilePage.serializer(),
-            mapOf("q" to query.clean(), "status" to status, "sort" to sort, "machine" to machine, "page" to "$page", "pageSize" to "$pageSize"),
-        )
+    suspend fun profiles(
+        query: String?,
+        status: String?,
+        sort: String,
+        machine: String?,
+        page: Int,
+        pageSize: Int = PAGE_SIZE,
+    ): AppResult<ApiSmyProfilePage> = requests.call(
+        AmcMethod.Get,
+        listOf("smy", "profiles"),
+        ApiSmyProfilePage.serializer(),
+        mapOf(
+            "q" to query.clean(),
+            "status" to status,
+            "sort" to sort,
+            "machine" to machine,
+            "page" to "$page",
+            "pageSize" to "$pageSize",
+        ),
+    )
 
     suspend fun profile(id: String): AppResult<ApiSmyProfileEnvelope> =
         requests.call(AmcMethod.Get, listOf("smy", "profiles", id), ApiSmyProfileEnvelope.serializer())

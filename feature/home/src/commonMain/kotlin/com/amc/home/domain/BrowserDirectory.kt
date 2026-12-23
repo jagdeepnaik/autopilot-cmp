@@ -34,8 +34,28 @@ class BrowserDirectory(
     private val versions = MutableStateFlow(emptyMap<String, String>())
     private val lock = Mutex()
 
-    val browsers: StateFlow<List<KnownBrowser>> = combine(combine(connected, names, users, ::Triple), delays, versions, picked) { (online, saved, seen), delay, version, ticked ->
-        saved.map { (id, name) -> KnownBrowser(id, name, id in online, seen[id], delay[id] ?: 0, version[id], id in ticked) }
+    val browsers: StateFlow<List<KnownBrowser>> = combine(
+        combine(connected, names, users, ::Triple),
+        delays,
+        versions,
+        picked,
+    ) {
+            (online, saved, seen),
+            delay,
+            version,
+            ticked,
+        ->
+        saved.map { (id, name) ->
+            KnownBrowser(
+                id,
+                name,
+                id in online,
+                seen[id],
+                delay[id] ?: 0,
+                version[id],
+                id in ticked,
+            )
+        }
             .sortedWith(compareByDescending<KnownBrowser> { it.connected }.thenBy { it.name.lowercase() })
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -56,19 +76,34 @@ class BrowserDirectory(
         val profile = profileName(id)?.trim()?.take(MAX_NAME)?.takeIf { it.isNotEmpty() }?.let { base ->
             generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base $it" }.first { it !in others }
         }
-        val chosen = profile ?: current ?: generateSequence(1) { it + 1 }.map { "Browser $it" }.first { it !in saved.values }
+        val chosen =
+            profile ?: current ?: generateSequence(1) { it + 1 }.map { "Browser $it" }.first { it !in saved.values }
         if (chosen != current) saveNames(saved + (id to chosen))
         chosen
     }
 
     fun rename(id: String, name: String) {
         val clean = name.trim().take(MAX_NAME).ifEmpty { return }
-        scope.launch { lock.withLock { val saved = names.first(); if (id in saved) saveNames(saved + (id to clean)) } }
+        scope.launch {
+            lock.withLock {
+                val saved = names.first()
+                if (id in saved) saveNames(saved + (id to clean))
+            }
+        }
     }
 
     /** Remembers [minutes] as the start delay for [id], offered again next time. */
     fun rememberDelay(id: String, minutes: Int) {
-        scope.launch { lock.withLock { val saved = delays.first(); if (saved[id] != minutes) saveDelays(saved + (id to minutes)) } }
+        scope.launch {
+            lock.withLock {
+                val saved = delays.first()
+                if (saved[id] !=
+                    minutes
+                ) {
+                    saveDelays(saved + (id to minutes))
+                }
+            }
+        }
     }
 
     /** Remembers which browsers were ticked when a routine was last started in several. */

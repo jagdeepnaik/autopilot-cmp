@@ -27,7 +27,7 @@ private fun getAppDataDirectory(): File {
         os.contains("mac") ->
             File(
                 System.getProperty("user.home"),
-                "Library/Application Support/" + AppConfig.APP_NAME
+                "Library/Application Support/" + AppConfig.APP_NAME,
             )
 
         os.contains("win") ->

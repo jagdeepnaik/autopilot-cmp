@@ -13,7 +13,10 @@ class MemoryLiveLogTest {
     @Test
     fun `given developer mode off when something happens then nothing is kept and the text isn't even built`() {
         var built = false
-        log.log(LiveSource.App) { built = true; "hidden" }
+        log.log(LiveSource.App) {
+            built = true
+            "hidden"
+        }
         assertTrue(log.entries.value.isEmpty())
         assertEquals(false, built)
     }

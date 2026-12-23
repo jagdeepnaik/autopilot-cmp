@@ -79,12 +79,17 @@ data class LiveRun(
     val startedAt: String? = null,
 ) {
     val ended: Boolean get() = endedAt != null || phase == "finished"
+
     /** The run needs the person, stopped moving or failed: worth a notification. A waiting start never is. */
     val needsAttention: Boolean get() = !ended && phase in setOf("needsYou", "stalled", "failed")
+
     /** A start set for later, waiting for its time on the computer. */
     val waiting: Boolean get() = !ended && phase == WAITING
+
     /** [startsAt] in epoch milliseconds, or null when absent or unreadable. */
-    val startsAtMillis: Long? get() = startsAt?.let { runCatching { kotlin.time.Instant.parse(it).toEpochMilliseconds() }.getOrNull() }
+    val startsAtMillis: Long? get() = startsAt?.let {
+        runCatching { kotlin.time.Instant.parse(it).toEpochMilliseconds() }.getOrNull()
+    }
 
     companion object {
         /** The phase of a start set for later. */
@@ -93,8 +98,13 @@ data class LiveRun(
 }
 
 @Serializable
-data class LiveRunApproval(val token: String, val kind: String = "", val module: String? = null, val text: String = "",
-    val choices: List<LiveRunChoice> = emptyList())
+data class LiveRunApproval(
+    val token: String,
+    val kind: String = "",
+    val module: String? = null,
+    val text: String = "",
+    val choices: List<LiveRunChoice> = emptyList(),
+)
 
 @Serializable
 data class LiveRunChoice(val id: String, val label: String = "")
@@ -104,7 +114,13 @@ data class LiveRunAnswers(val assessment: LiveRunAssessment? = null, val learned
 
 /** The open assessment's answers so far: from the bank, a phone, or picked in the browser. */
 @Serializable
-data class LiveRunAssessment(val module: String? = null, val total: Int? = null, val bank: Int = 0, val phone: Int = 0, val browser: Int = 0) {
+data class LiveRunAssessment(
+    val module: String? = null,
+    val total: Int? = null,
+    val bank: Int = 0,
+    val phone: Int = 0,
+    val browser: Int = 0,
+) {
     val answered: Int get() = bank + phone + browser
 }
 
@@ -114,8 +130,15 @@ data class LiveRunLearned(val source: String = "", val from: String = "", val co
 
 /** A refresh or an approval asked from a phone, and what the computer did with it. */
 @Serializable
-data class LiveCommand(val id: String, val runId: String, val kind: String = "refresh", val status: String = "pending", val reason: String? = null,
-    val token: String? = null, val choice: String? = null)
+data class LiveCommand(
+    val id: String,
+    val runId: String,
+    val kind: String = "refresh",
+    val status: String = "pending",
+    val reason: String? = null,
+    val token: String? = null,
+    val choice: String? = null,
+)
 
 /** One line of the phone's live log: when (epoch ms), what, and whether it needs the person. */
 data class LiveLogLine(val at: Long, val text: String, val attention: Boolean = false)
@@ -146,10 +169,16 @@ data class LiveMonitorState(
     val log: List<LiveLogLine> = emptyList(),
 ) {
     /** The open run of [profileName], matched like AMC's profiles (case and spacing ignored). */
-    fun runOf(profileName: String): LiveRun? = runs.firstOrNull { !it.ended && it.profileName.trim().lowercase() == profileName.trim().lowercase() }
+    fun runOf(profileName: String): LiveRun? = runs.firstOrNull {
+        !it.ended &&
+            it.profileName.trim().lowercase() == profileName.trim().lowercase()
+    }
 
     /** Questions waiting for an answer, the oldest first. */
-    val asking: List<LiveQuestion> get() = questions.filter { it.open && sessions.any { session -> session.id == it.sessionId && !session.ended } }
+    val asking: List<LiveQuestion> get() = questions.filter {
+        it.open &&
+            sessions.any { session -> session.id == it.sessionId && !session.ended }
+    }
 }
 
 /**
@@ -167,12 +196,18 @@ class LiveMonitor(
     private val background = MutableStateFlow(false)
     private var started: Job? = null
 
-    fun setOnScreen(value: Boolean) { onScreen.value = value }
-    fun setBackground(value: Boolean) { background.value = value }
+    fun setOnScreen(value: Boolean) {
+        onScreen.value = value
+    }
+    fun setBackground(value: Boolean) {
+        background.value = value
+    }
 
     fun start() {
         if (started != null) return
-        val account = amc.state.map { state -> state.account?.takeIf { !it.isAdmin && !state.passwordChangeRequired }?.id }
+        val account = amc.state.map { state ->
+            state.account?.takeIf { !it.isAdmin && !state.passwordChangeRequired }?.id
+        }
         started = scope.launch {
             combine(account, onScreen, background) { id, shown, kept -> id.takeIf { shown || kept } }
                 .distinctUntilChanged()
@@ -192,30 +227,65 @@ class LiveMonitor(
                     wait = FIRST_RETRY_MILLIS
                     when (event.event) {
                         "check" -> decode(Check.serializer(), event.data)?.let { check ->
-                            launch { amc.requests.send(AmcMethod.Post, listOf("live", "checks", check.nonce), body = "{}") }
+                            launch {
+                                amc.requests.send(AmcMethod.Post, listOf("live", "checks", check.nonce), body = "{}")
+                            }
                         }
+
                         "snapshot" -> decode(Snapshot.serializer(), event.data)?.let { snapshot ->
                             val open = snapshot.runs.count { !it.ended && !it.waiting }
-                            mutableState.update { it.copy(connected = true, sessions = snapshot.sessions, questions = snapshot.questions, runs = snapshot.runs) }
-                            note("Connected. ${if (open == 0) "No routine is running." else "$open ${if (open == 1) "routine" else "routines"} running."}")
+                            mutableState.update {
+                                it.copy(
+                                    connected = true,
+                                    sessions = snapshot.sessions,
+                                    questions = snapshot.questions,
+                                    runs = snapshot.runs,
+                                )
+                            }
+                            note(
+                                "Connected. ${if (open == 0) "No routine is running." else "$open ${if (open == 1) "routine" else "routines"} running."}",
+                            )
                         }
+
                         "session" -> decode(SessionEvent.serializer(), event.data)?.let { showSession(it.session) }
+
                         "ask", "question" -> decode(QuestionEvent.serializer(), event.data)?.let {
-                            if (event.event == "ask") note("Question: ${it.question.question.take(120)}", attention = true)
+                            if (event.event ==
+                                "ask"
+                            ) {
+                                note("Question: ${it.question.question.take(120)}", attention = true)
+                            }
                             showQuestion(it.question)
                         }
+
                         "run" -> decode(RunEvent.serializer(), event.data)?.let { showRun(it.run) }
+
                         "command" -> decode(CommandEvent.serializer(), event.data)?.let { reply ->
                             val command = reply.command
-                            val who = state.value.runs.firstOrNull { it.id == command.runId }?.let(::runName) ?: "A routine"
-                            if (command.status != "pending") note("$who: " + if (command.kind == "approve") (command.approvalText() ?: "Decision used") else command.resultText(),
-                                attention = command.status != "done")
+                            val who =
+                                state.value.runs.firstOrNull { it.id == command.runId }?.let(::runName) ?: "A routine"
+                            if (command.status !=
+                                "pending"
+                            ) {
+                                note(
+                                    "$who: " +
+                                        if (command.kind ==
+                                            "approve"
+                                        ) {
+                                            (command.approvalText() ?: "Decision used")
+                                        } else {
+                                            command.resultText()
+                                        },
+                                    attention = command.status != "done",
+                                )
+                            }
                             showCommand(command)
                         }
                     }
                 }
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) { }
             if (state.value.connected) note("Connection lost. Reconnecting…", attention = true)
             mutableState.update { it.copy(connected = false) }
             delay(wait)
@@ -231,7 +301,15 @@ class LiveMonitor(
         state.copy(
             sessions = sessions,
             questions = state.questions.filter { question -> sessions.any { it.id == question.sessionId } }
-                .map { if (session.ended && it.sessionId == session.id && it.status in setOf("open", "answered")) it.copy(status = "withdrawn") else it },
+                .map {
+                    if (session.ended && it.sessionId == session.id &&
+                        it.status in setOf("open", "answered")
+                    ) {
+                        it.copy(status = "withdrawn")
+                    } else {
+                        it
+                    }
+                },
         )
     }
 
@@ -240,24 +318,49 @@ class LiveMonitor(
         it.copy(log = (listOf(LiveLogLine(now(), text, attention)) + it.log).take(LOG_LINES))
     }
 
-    private fun runName(run: LiveRun) = listOf(run.profileName, run.browser.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { run.computer }
+    private fun runName(run: LiveRun) = listOf(run.profileName, run.browser.orEmpty()).filter {
+        it.isNotBlank()
+    }.joinToString(" · ").ifBlank { run.computer }
 
     /** A line for what changed in a run: its phase, module, step or decision. */
     private fun logRun(before: LiveRun?, run: LiveRun) {
         val who = runName(run)
         when {
             run.ended && before?.ended != true -> note("$who: finished")
-            before == null -> note("$who: ${run.phaseText()}${run.module.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()}")
-            run.approval != null && run.approval.token != before.approval?.token -> note("$who: ${run.approval.text}", attention = true)
-            run.phase != before.phase -> note("$who: ${run.phaseText()}${run.detail.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()}", run.needsAttention)
+
+            before == null -> note(
+                "$who: ${run.phaseText()}${run.module.takeIf {
+                    it.isNotBlank()
+                }?.let { " · $it" }.orEmpty()}",
+            )
+
+            run.approval != null && run.approval.token != before.approval?.token -> note(
+                "$who: ${run.approval.text}",
+                attention = true,
+            )
+
+            run.phase != before.phase -> note(
+                "$who: ${run.phaseText()}${run.detail.takeIf {
+                    it.isNotBlank()
+                }?.let { " · $it" }.orEmpty()}",
+                run.needsAttention,
+            )
+
             run.module != before.module && run.module.isNotBlank() -> note("$who: ${run.module}")
+
             run.detail != before.detail && run.detail.isNotBlank() -> note("$who: ${run.detail}")
         }
     }
 
     private fun showQuestion(question: LiveQuestion) = mutableState.update { state ->
         val index = state.questions.indexOfFirst { it.id == question.id }
-        val questions = if (index < 0) state.questions + question else state.questions.toMutableList().also { it[index] = question }
+        val questions = if (index <
+            0
+        ) {
+            state.questions + question
+        } else {
+            state.questions.toMutableList().also { it[index] = question }
+        }
         state.copy(questions = questions, sending = if (question.open) state.sending else state.sending - question.id)
     }
 
@@ -272,8 +375,21 @@ class LiveMonitor(
     }
 
     private fun showCommand(command: LiveCommand) = mutableState.update { state ->
-        if (command.kind == "approve") state.copy(approvals = state.approvals + (command.runId to command), approvalProblems = state.approvalProblems - command.runId)
-        else state.copy(commands = state.commands + (command.runId to command), refreshProblems = state.refreshProblems - command.runId)
+        if (command.kind ==
+            "approve"
+        ) {
+            state.copy(
+                approvals = state.approvals + (command.runId to command),
+                approvalProblems =
+                state.approvalProblems - command.runId,
+            )
+        } else {
+            state.copy(
+                commands = state.commands + (command.runId to command),
+                refreshProblems =
+                state.refreshProblems - command.runId,
+            )
+        }
     }
 
     /**
@@ -285,16 +401,30 @@ class LiveMonitor(
         mutableState.update { it.copy(approvalProblems = it.approvalProblems - runId) }
         scope.launch {
             val body = kotlinx.serialization.json.buildJsonObject {
-                put("token", kotlinx.serialization.json.JsonPrimitive(token)); put("choice", kotlinx.serialization.json.JsonPrimitive(choice))
+                put("token", kotlinx.serialization.json.JsonPrimitive(token))
+                put("choice", kotlinx.serialization.json.JsonPrimitive(choice))
             }.toString()
-            when (val result = amc.requests.send(AmcMethod.Post, listOf("live", "runs", runId, "approve"), body = body)) {
-                is AmcAdminResult.Done -> decode(CommandEvent.serializer(), result.value)?.let { showCommand(it.command) }
+            when (
+                val result = amc.requests.send(
+                    AmcMethod.Post,
+                    listOf("live", "runs", runId, "approve"),
+                    body = body,
+                )
+            ) {
+                is AmcAdminResult.Done -> decode(CommandEvent.serializer(), result.value)?.let {
+                    showCommand(it.command)
+                }
+
                 is AmcAdminResult.Failed -> mutableState.update {
-                    it.copy(approvalProblems = it.approvalProblems + (runId to when (result.problem) {
-                        AmcProblem.Conflict -> "Already decided, or the run has ended."
-                        AmcProblem.Offline -> "Couldn't reach AMC. Try again."
-                        else -> "AMC didn't accept it."
-                    }))
+                    it.copy(
+                        approvalProblems = it.approvalProblems + (
+                            runId to when (result.problem) {
+                                AmcProblem.Conflict -> "Already decided, or the run has ended."
+                                AmcProblem.Offline -> "Couldn't reach AMC. Try again."
+                                else -> "AMC didn't accept it."
+                            }
+                            ),
+                    )
                 }
             }
         }
@@ -308,15 +438,28 @@ class LiveMonitor(
         if (state.value.commands[runId]?.status == "pending") return
         mutableState.update { it.copy(refreshProblems = it.refreshProblems - runId) }
         scope.launch {
-            when (val result = amc.requests.send(AmcMethod.Post, listOf("live", "runs", runId, "refresh"), body = "{}")) {
-                is AmcAdminResult.Done -> decode(CommandEvent.serializer(), result.value)?.let { showCommand(it.command) }
+            when (
+                val result = amc.requests.send(
+                    AmcMethod.Post,
+                    listOf("live", "runs", runId, "refresh"),
+                    body = "{}",
+                )
+            ) {
+                is AmcAdminResult.Done -> decode(CommandEvent.serializer(), result.value)?.let {
+                    showCommand(it.command)
+                }
+
                 is AmcAdminResult.Failed -> mutableState.update {
-                    it.copy(refreshProblems = it.refreshProblems + (runId to when (result.problem) {
-                        AmcProblem.Conflict -> "Not now: the run is in an assessment or has ended."
-                        AmcProblem.RateLimited -> "Refreshed less than a minute ago."
-                        AmcProblem.Offline -> "Couldn't reach AMC. Try again."
-                        else -> "AMC didn't accept the refresh."
-                    }))
+                    it.copy(
+                        refreshProblems = it.refreshProblems + (
+                            runId to when (result.problem) {
+                                AmcProblem.Conflict -> "Not now: the run is in an assessment or has ended."
+                                AmcProblem.RateLimited -> "Refreshed less than a minute ago."
+                                AmcProblem.Offline -> "Couldn't reach AMC. Try again."
+                                else -> "AMC didn't accept the refresh."
+                            }
+                            ),
+                    )
                 }
             }
         }
@@ -328,17 +471,33 @@ class LiveMonitor(
         mutableState.update { it.copy(sending = it.sending + (questionId to LiveSend.Sending)) }
         scope.launch {
             repeat(SEND_ATTEMPTS) { attempt ->
-                val result = amc.requests.send(AmcMethod.Post, listOf("live", "questions", questionId, "answer"), body = """{"option":$option}""")
+                val result = amc.requests.send(
+                    AmcMethod.Post,
+                    listOf("live", "questions", questionId, "answer"),
+                    body = """{"option":$option}""",
+                )
                 when (result) {
                     is AmcAdminResult.Done -> {
                         decode(QuestionEvent.serializer(), result.value)?.let { showQuestion(it.question) }
                         return@launch finish(questionId, null)
                     }
+
                     is AmcAdminResult.Failed -> when (result.problem) {
                         // The same phone sending the same answer again is accepted, so a lost reply is simply repeated.
-                        AmcProblem.Offline, AmcProblem.ServerTrouble, AmcProblem.RateLimited -> if (attempt < SEND_ATTEMPTS - 1) delay(RETRY_SEND_MILLIS)
-                        AmcProblem.Conflict -> return@launch finish(questionId, "Already answered, or the assessment has ended.")
+                        AmcProblem.Offline, AmcProblem.ServerTrouble, AmcProblem.RateLimited ->
+                            if (attempt <
+                                SEND_ATTEMPTS - 1
+                            ) {
+                                delay(RETRY_SEND_MILLIS)
+                            }
+
+                        AmcProblem.Conflict -> return@launch finish(
+                            questionId,
+                            "Already answered, or the assessment has ended.",
+                        )
+
                         AmcProblem.NotFound -> return@launch finish(questionId, "This question is no longer there.")
+
                         else -> return@launch finish(questionId, "AMC didn't accept the answer.")
                     }
                 }
@@ -348,18 +507,34 @@ class LiveMonitor(
     }
 
     private fun finish(questionId: String, problem: String?) = mutableState.update {
-        it.copy(sending = if (problem == null) it.sending - questionId else it.sending + (questionId to LiveSend.Failed(problem)))
+        it.copy(
+            sending = if (problem ==
+                null
+            ) {
+                it.sending - questionId
+            } else {
+                it.sending + (questionId to LiveSend.Failed(problem))
+            },
+        )
     }
 
     private fun <T> decode(serializer: kotlinx.serialization.KSerializer<T>, text: String): T? =
         runCatching { monitorJson.decodeFromString(serializer, text) }.getOrNull()
 
     @Serializable private class Check(val nonce: String)
-    @Serializable private class Snapshot(val sessions: List<LiveSession> = emptyList(), val questions: List<LiveQuestion> = emptyList(),
-        val runs: List<LiveRun> = emptyList())
+
+    @Serializable private class Snapshot(
+        val sessions: List<LiveSession> = emptyList(),
+        val questions: List<LiveQuestion> = emptyList(),
+        val runs: List<LiveRun> = emptyList(),
+    )
+
     @Serializable private class RunEvent(val run: LiveRun)
+
     @Serializable private class CommandEvent(val command: LiveCommand)
+
     @Serializable private class SessionEvent(val session: LiveSession)
+
     @Serializable private class QuestionEvent(val question: LiveQuestion)
 
     internal companion object {
@@ -377,12 +552,17 @@ fun LiveMonitorState.summary(): String {
     val latest = session?.let { current -> questions.lastOrNull { it.sessionId == current.id } }
     return when {
         !connected -> "Connecting to AMC…"
+
         asking.isNotEmpty() -> "Waiting for your answer"
+
         session == null -> "Connected. No assessment is running."
+
         session.inAssessment -> listOfNotNull(
-            session.profileName, session.module,
+            session.profileName,
+            session.module,
             latest?.number?.let { number -> "question $number" + (latest.total?.let { " of $it" } ?: "") },
         ).joinToString(" · ")
+
         else -> "${session.profileName} · ready for ${session.module}"
     }
 }
@@ -409,7 +589,9 @@ fun LiveCommand.approvalText(): String? = when (status) {
 
 /** Where answers came from, in a few words: "18 bank · 1 phone · 1 browser". */
 fun LiveRunAssessment.sourcesText(): String = listOfNotNull(
-    "$bank bank", phone.takeIf { it > 0 }?.let { "$it phone" }, browser.takeIf { it > 0 }?.let { "$it browser" },
+    "$bank bank",
+    phone.takeIf { it > 0 }?.let { "$it phone" },
+    browser.takeIf { it > 0 }?.let { "$it browser" },
 ).joinToString(" · ")
 
 /** One learned row in words: "3 · Emotional Wellness quiz". */

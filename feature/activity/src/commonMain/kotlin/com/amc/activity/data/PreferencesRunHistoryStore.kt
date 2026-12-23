@@ -28,8 +28,13 @@ class PreferencesRunHistoryStore(
 
     private fun encode(records: List<RunRecord>): String = json.encodeToString(serializer, records)
 
-    private fun decode(raw: String): List<RunRecord> =
-        if (raw.isBlank()) emptyList() else runCatching { json.decodeFromString(serializer, raw) }.getOrDefault(emptyList())
+    private fun decode(raw: String): List<RunRecord> = if (raw.isBlank()) {
+        emptyList()
+    } else {
+        runCatching {
+            json.decodeFromString(serializer, raw)
+        }.getOrDefault(emptyList())
+    }
 
     private companion object {
         const val MAX_RECORDS = 200

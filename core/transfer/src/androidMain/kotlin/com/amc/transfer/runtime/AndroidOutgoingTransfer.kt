@@ -1,9 +1,9 @@
 package com.amc.transfer.runtime
 
-import com.amc.transfer.protocol.SyncTarget
 import com.amc.transfer.protocol.ControlMessage
 import com.amc.transfer.protocol.PeerIdentity
 import com.amc.transfer.protocol.ProtocolValidation
+import com.amc.transfer.protocol.SyncTarget
 import com.amc.transfer.protocol.TransferManifest
 import com.amc.transfer.protocol.TransferManifestEntry
 import com.amc.transfer.protocol.TransferProtocol
@@ -12,10 +12,7 @@ import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 
 /** Builds a manifest and streams a user-selected Android SAF file without retaining it in memory. */
-class AndroidOutgoingTransfer(
-    private val localPeer: PeerIdentity,
-    private val contentAccess: TransferContentAccess,
-) {
+class AndroidOutgoingTransfer(private val localPeer: PeerIdentity, private val contentAccess: TransferContentAccess) {
     /** Streams a complete selection over one authenticated connection after one approval. */
     suspend fun sendFiles(
         connection: AndroidTlsConnection,
@@ -27,7 +24,14 @@ class AndroidOutgoingTransfer(
         sync: SyncTarget? = null,
     ): SingleFileTransferResult = withContext(Dispatchers.IO) {
         require(files.isNotEmpty() || sync?.remove?.isNotEmpty() == true) { "Select at least one file." }
-        val manifest = TransferManifest(transferId, files.map { buildManifest(transferId, it.sourceReference, it.relativePath).entries.single() }, sync)
+        val manifest =
+            TransferManifest(
+                transferId,
+                files.map {
+                    buildManifest(transferId, it.sourceReference, it.relativePath).entries.single()
+                },
+                sync,
+            )
         val totalBytes = manifest.entries.fold(0L) { total, entry -> Math.addExact(total, entry.sizeBytes) }
         connection.sendMessage(ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, "hello-$transferId", localPeer))
         val remotePeer = connection.receiveHelloAndAuthorize(trustedPeers)
@@ -35,9 +39,15 @@ class AndroidOutgoingTransfer(
         val requestId = "request-$transferId"
         connection.sendMessage(ControlMessage.TransferRequest(TransferProtocol.CURRENT_VERSION, requestId, manifest))
         val decision = connection.receiveMessage() as? ControlMessage.TransferDecision
-            ?: return@withContext SingleFileTransferResult.Rejected(remotePeer, "Peer sent an unexpected response to the transfer request.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                remotePeer,
+                "Peer sent an unexpected response to the transfer request.",
+            )
         if (decision.requestId != requestId || decision.transferId != transferId || !decision.accepted) {
-            return@withContext SingleFileTransferResult.Rejected(remotePeer, decision.reason ?: TransferApprovalMessages.NOT_ACCEPTED)
+            return@withContext SingleFileTransferResult.Rejected(
+                remotePeer,
+                decision.reason ?: TransferApprovalMessages.NOT_ACCEPTED,
+            )
         }
         val startNanos = System.nanoTime()
         var completedBytes = 0L
@@ -48,14 +58,31 @@ class AndroidOutgoingTransfer(
                 content.source.copyExactlyTo(connection.dataOutput(), entry.sizeBytes) { copied ->
                     onProgress(TransferProgress(completedBytes + copied, totalBytes, startNanos.elapsedMillis()))
                 }
-            } finally { content.source.close() }
+            } finally {
+                content.source.close()
+            }
             completedBytes = Math.addExact(completedBytes, entry.sizeBytes)
         }
-        connection.sendMessage(ControlMessage.TransferComplete(TransferProtocol.CURRENT_VERSION, "complete-$transferId", transferId, completedBytes))
+        connection.sendMessage(
+            ControlMessage.TransferComplete(
+                TransferProtocol.CURRENT_VERSION,
+                "complete-$transferId",
+                transferId,
+                completedBytes,
+            ),
+        )
         val result = connection.receiveMessage() as? ControlMessage.TransferResult
-            ?: return@withContext SingleFileTransferResult.Rejected(remotePeer, "Peer did not confirm transfer completion.")
-        if (result.transferId == transferId && result.completed) SingleFileTransferResult.Completed(remotePeer, completedBytes)
-        else SingleFileTransferResult.Rejected(remotePeer, result.message ?: "Peer could not verify the transfer.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                remotePeer,
+                "Peer did not confirm transfer completion.",
+            )
+        if (result.transferId == transferId &&
+            result.completed
+        ) {
+            SingleFileTransferResult.Completed(remotePeer, completedBytes)
+        } else {
+            SingleFileTransferResult.Rejected(remotePeer, result.message ?: "Peer could not verify the transfer.")
+        }
     }
 
     suspend fun sendFile(
@@ -75,9 +102,15 @@ class AndroidOutgoingTransfer(
         val requestId = "request-$transferId"
         connection.sendMessage(ControlMessage.TransferRequest(TransferProtocol.CURRENT_VERSION, requestId, manifest))
         val decision = connection.receiveMessage() as? ControlMessage.TransferDecision
-            ?: return@withContext SingleFileTransferResult.Rejected(remotePeer, "Peer sent an unexpected response to the transfer request.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                remotePeer,
+                "Peer sent an unexpected response to the transfer request.",
+            )
         if (decision.requestId != requestId || decision.transferId != transferId || !decision.accepted) {
-            return@withContext SingleFileTransferResult.Rejected(remotePeer, decision.reason ?: TransferApprovalMessages.NOT_ACCEPTED)
+            return@withContext SingleFileTransferResult.Rejected(
+                remotePeer,
+                decision.reason ?: TransferApprovalMessages.NOT_ACCEPTED,
+            )
         }
 
         val startNanos = System.nanoTime()
@@ -99,7 +132,10 @@ class AndroidOutgoingTransfer(
             ),
         )
         val result = connection.receiveMessage() as? ControlMessage.TransferResult
-            ?: return@withContext SingleFileTransferResult.Rejected(remotePeer, "Peer did not confirm transfer completion.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                remotePeer,
+                "Peer did not confirm transfer completion.",
+            )
         if (result.transferId != transferId || !result.completed) {
             SingleFileTransferResult.Rejected(remotePeer, result.message ?: "Peer could not verify the received file.")
         } else {
@@ -107,7 +143,11 @@ class AndroidOutgoingTransfer(
         }
     }
 
-    private suspend fun buildManifest(transferId: String, sourceReference: String, relativePath: String): TransferManifest {
+    private suspend fun buildManifest(
+        transferId: String,
+        sourceReference: String,
+        relativePath: String,
+    ): TransferManifest {
         val content = openContent(sourceReference)
         try {
             require(ProtocolValidation.isSafeRelativePath(relativePath)) { "The selected file path is not supported." }

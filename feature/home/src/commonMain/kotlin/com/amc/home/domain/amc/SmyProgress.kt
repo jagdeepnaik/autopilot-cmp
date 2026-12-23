@@ -1,7 +1,10 @@
 package com.amc.home.domain.amc
 
+import com.amc.autopilot.database.room.learning.LearningAccount
+import com.amc.autopilot.database.room.learning.LearningRecord
 import com.amc.autopilot.network.AmcSmyModule
 import com.amc.autopilot.network.AmcSmyProfile
+import com.amc.common.hash.Sha256
 import com.amc.home.domain.CourseAnswerBank
 import com.amc.home.domain.CourseCertificateStore
 import com.amc.home.domain.CourseCertificateTarget
@@ -10,9 +13,6 @@ import com.amc.home.domain.NoCourseCertificateStore
 import com.amc.home.domain.NoCourseProgressRepository
 import com.amc.home.domain.SAGAR_MEIN_YOG_MODULES
 import com.amc.home.domain.SMY_MODULE_VIDEOS
-import com.amc.common.hash.Sha256
-import com.amc.autopilot.database.room.learning.LearningAccount
-import com.amc.autopilot.database.room.learning.LearningRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -78,7 +78,9 @@ fun smyModules(records: List<LearningRecord>, hasCertificate: (String) -> Boolea
             quizzesCompleted = quizzesCompleted.coerceAtMost(COUNT_MAX),
             quizzesTotal = maxOf(detailCount(counts, "quizzesTotal"), quizzes.size).coerceAtMost(COUNT_MAX),
             assessmentPassed = passed,
-            assessmentBestScore = assessments.mapNotNull { it.score }.filter { it.isFinite() }.maxOrNull()?.coerceIn(0.0, 100.0),
+            assessmentBestScore = assessments.mapNotNull {
+                it.score
+            }.filter { it.isFinite() }.maxOrNull()?.coerceIn(0.0, 100.0),
             certificateSaved = passed && hasCertificate(module),
             quizAnswersLearned = own.count { it.kind == "quiz-learned" }.coerceAtMost(COUNT_MAX),
             assessmentAttempts = assessments.size.coerceAtMost(COUNT_MAX),
@@ -126,7 +128,9 @@ interface SmyProgressSentStore {
 class MemorySmyProgressSentStore : SmyProgressSentStore {
     private var saved = emptyMap<String, String>()
     override suspend fun read() = saved
-    override suspend fun write(fingerprints: Map<String, String>) { saved = fingerprints }
+    override suspend fun write(fingerprints: Map<String, String>) {
+        saved = fingerprints
+    }
 }
 
 /** Reads the profiles from the course progress store and the certificates from this computer. */
@@ -140,7 +144,9 @@ class RepositorySmyProgressOutbox(
         return repository.accounts().first()
             .filter { it.key.startsWith(SMY_ACCOUNT_PREFIX) }
             .sortedBy { it.key }
-            .mapNotNull { account -> smyProfileSummary(account, repository.records(account.key), certificates::hasCertificate) }
+            .mapNotNull { account ->
+                smyProfileSummary(account, repository.records(account.key), certificates::hasCertificate)
+            }
     }
 
     override suspend fun sentFingerprints() = sent.read()
@@ -161,7 +167,8 @@ class SmyProgressSource(
 }
 
 /** The course progress store, telling [smySaved] after each save of an SMY profile (a check or refresh finished). */
-class NotifyingCourseProgressRepository(private val inner: CourseProgressRepository) : CourseProgressRepository by inner {
+class NotifyingCourseProgressRepository(private val inner: CourseProgressRepository) :
+    CourseProgressRepository by inner {
     private val saves = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val smySaved: Flow<Unit> = saves
 

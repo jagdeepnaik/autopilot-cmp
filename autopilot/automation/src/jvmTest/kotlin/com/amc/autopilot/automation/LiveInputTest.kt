@@ -1,5 +1,9 @@
 package com.amc.autopilot.automation
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.awt.Dimension
 import java.awt.EventQueue
 import java.awt.Robot
@@ -11,10 +15,6 @@ import javax.swing.JFrame
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * Sends real input, so it moves the pointer and only runs when asked for:

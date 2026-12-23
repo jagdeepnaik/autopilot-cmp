@@ -99,6 +99,7 @@ internal fun Palette.scheme(dark: Boolean): ColorScheme = when (this) {
 internal fun Palette.liveColor(scheme: ColorScheme): Color = when (this) {
     // Default and Classic use their primary for live states, so they need no extra hue.
     Palette.Default, Palette.Classic -> scheme.primary
+
     // Every palette except Classic keeps its tertiary colour for live states.
     else -> scheme.tertiary
 }

@@ -32,12 +32,13 @@ class TrustedPeerAuthorizerTest {
     }
 
     @Test
-    fun `given a control identity that differs from its tls certificate when authorized then peer is rejected`() = runTest {
-        val result = TrustedPeerAuthorizer(InMemoryTrustedPeers(peer("device-1", "a")))
-            .authorize("a".repeat(64), identity("device-1", "b"))
+    fun `given a control identity that differs from its tls certificate when authorized then peer is rejected`() =
+        runTest {
+            val result = TrustedPeerAuthorizer(InMemoryTrustedPeers(peer("device-1", "a")))
+                .authorize("a".repeat(64), identity("device-1", "b"))
 
-        assertIs<TrustedPeerAuthorization.Rejected>(result)
-    }
+            assertIs<TrustedPeerAuthorization.Rejected>(result)
+        }
 
     private fun peer(deviceId: String, fingerprintCharacter: String) = TrustedPeer(
         deviceId = deviceId,

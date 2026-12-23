@@ -20,7 +20,11 @@ object QuestionAnswerBankNames {
         // Defaults saved in routines before the names had versions.
         "sagarmeinyog.json" to "sagarmeinyog-v1",
         "dgs-elearning.json" to "dgs-elearning-v1",
-    ) + (1..6).associate { "olp-apk-${it.toString().padStart(2, '0')}-ver-1.0.json" to "olp-apk-${it.toString().padStart(2, '0')}-v1" }
+    ) +
+        (1..6).associate {
+            "olp-apk-${it.toString().padStart(2, '0')}-ver-1.0.json" to
+                "olp-apk-${it.toString().padStart(2, '0')}-v1"
+        }
 
     private val VERSIONED = Regex("-ver-([0-9]+)\\.[0-9]+$")
     private val FILE_SUFFIX = Regex("\\.(json|db)$", RegexOption.IGNORE_CASE)

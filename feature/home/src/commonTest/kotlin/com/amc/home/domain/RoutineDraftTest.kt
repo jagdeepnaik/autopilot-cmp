@@ -17,7 +17,10 @@ class RoutineDraftTest {
             id = "r",
             name = "Refresh",
             target = ClickTarget.AtPoints(
-                listOf(ClickPoint(-20, 400, 750, PointerButton.Middle, "Play"), ClickPoint(5, 6, 120_000, PointerButton.Right, "Point 2")),
+                listOf(
+                    ClickPoint(-20, 400, 750, PointerButton.Middle, "Play"),
+                    ClickPoint(5, 6, 120_000, PointerButton.Right, "Point 2"),
+                ),
             ),
             button = PointerButton.Right,
             clicksPerAction = 2,
@@ -32,8 +35,18 @@ class RoutineDraftTest {
 
     @Test
     fun `given points saved before they had their own wait and button when edited then they show the routine's`() {
-        val routine = ClickRoutine("r", "Old", target = ClickTarget.AtPoints(listOf(ClickPoint(1, 2))), button = PointerButton.Right, intervalMillis = 2_000)
-        assertEquals(listOf(PointDraft("1", "2", "2", IntervalUnit.Seconds, PointerButton.Right, "Point 1")), routine.toDraft().points)
+        val routine =
+            ClickRoutine(
+                "r",
+                "Old",
+                target = ClickTarget.AtPoints(listOf(ClickPoint(1, 2))),
+                button = PointerButton.Right,
+                intervalMillis = 2_000,
+            )
+        assertEquals(
+            listOf(PointDraft("1", "2", "2", IntervalUnit.Seconds, PointerButton.Right, "Point 1")),
+            routine.toDraft().points,
+        )
     }
 
     @Test
@@ -49,7 +62,10 @@ class RoutineDraftTest {
 
     @Test
     fun `given steps with blank or long names when saved then blanks get their default and long ones are refused`() {
-        val draft = valid.copy(targetMode = TargetMode.AtPoints, points = listOf(PointDraft("1", "2", name = " "), PointDraft("3", "4", name = "Play button")))
+        val draft = valid.copy(
+            targetMode = TargetMode.AtPoints,
+            points = listOf(PointDraft("1", "2", name = " "), PointDraft("3", "4", name = "Play button")),
+        )
         val saved = (draft.toRoutine("r") as ClickRoutine).target as ClickTarget.AtPoints
         assertEquals(listOf("Point 1", "Play button"), saved.points.map { it.name })
         assertTrue(draft.copy(points = listOf(PointDraft("1", "2", name = "x".repeat(41)))).validate().points != null)
@@ -57,19 +73,47 @@ class RoutineDraftTest {
 
     @Test
     fun `given passes when checked then they need specific points and a count in range`() {
-        val points = valid.copy(targetMode = TargetMode.AtPoints, points = listOf(PointDraft("1", "2")), limitMode = LimitMode.Passes)
+        val points = valid.copy(
+            targetMode = TargetMode.AtPoints,
+            points = listOf(PointDraft("1", "2")),
+            limitMode = LimitMode.Passes,
+        )
         assertFalse(points.validate().hasAny)
         assertEquals(RunLimit.Passes(1), (points.toRoutine("r") as ClickRoutine).limit)
         assertTrue(points.copy(limitPasses = "0").validate().limit != null)
         assertTrue(points.copy(targetMode = TargetMode.AtPointer).validate().limit != null)
-        assertTrue(points.copy(points = listOf(PointDraft("1", "2", delay = "5", delayUnit = IntervalUnit.Milliseconds))).validate().points != null, "Wait under 10 ms")
+        assertTrue(
+            points.copy(
+                points = listOf(PointDraft("1", "2", delay = "5", delayUnit = IntervalUnit.Milliseconds)),
+            ).validate().points !=
+                null,
+            "Wait under 10 ms",
+        )
     }
 
     @Test
     fun `given an interval when shown then it uses the largest unit that keeps it whole`() {
-        assertEquals("2" to IntervalUnit.Minutes, ClickRoutine("r", "n", intervalMillis = 120_000).toDraft().let { it.interval to it.intervalUnit })
-        assertEquals("90" to IntervalUnit.Seconds, ClickRoutine("r", "n", intervalMillis = 90_000).toDraft().let { it.interval to it.intervalUnit })
-        assertEquals("1500" to IntervalUnit.Milliseconds, ClickRoutine("r", "n", intervalMillis = 1_500).toDraft().let { it.interval to it.intervalUnit })
+        assertEquals(
+            "2" to IntervalUnit.Minutes,
+            ClickRoutine("r", "n", intervalMillis = 120_000).toDraft().let {
+                it.interval to
+                    it.intervalUnit
+            },
+        )
+        assertEquals(
+            "90" to IntervalUnit.Seconds,
+            ClickRoutine("r", "n", intervalMillis = 90_000).toDraft().let {
+                it.interval to
+                    it.intervalUnit
+            },
+        )
+        assertEquals(
+            "1500" to IntervalUnit.Milliseconds,
+            ClickRoutine("r", "n", intervalMillis = 1_500).toDraft().let {
+                it.interval to
+                    it.intervalUnit
+            },
+        )
     }
 
     @Test
@@ -94,8 +138,12 @@ class RoutineDraftTest {
     @Test
     fun `given specific points when none are added or one is incomplete then points are flagged`() {
         assertNotNull(valid.copy(targetMode = TargetMode.AtPoints).validate().points)
-        assertNotNull(valid.copy(targetMode = TargetMode.AtPoints, points = listOf(PointDraft("1", ""))).validate().points)
-        assertNull(valid.copy(targetMode = TargetMode.AtPoints, points = listOf(PointDraft("-1", " 2 "))).validate().points)
+        assertNotNull(
+            valid.copy(targetMode = TargetMode.AtPoints, points = listOf(PointDraft("1", ""))).validate().points,
+        )
+        assertNull(
+            valid.copy(targetMode = TargetMode.AtPoints, points = listOf(PointDraft("-1", " 2 "))).validate().points,
+        )
     }
 
     @Test
@@ -131,32 +179,61 @@ class RoutineDraftTest {
     @Test
     fun `given a scroll and click saved with one spot when edited then it becomes one step that clicks at once`() {
         val old = ScrollClickRoutine("s", "Pages", ClickPoint(640, 880))
-        assertEquals(listOf(PointDraft("640", "880", "0", IntervalUnit.Milliseconds, PointerButton.Left, "Point 1")), old.toDraft().points)
+        assertEquals(
+            listOf(PointDraft("640", "880", "0", IntervalUnit.Milliseconds, PointerButton.Left, "Point 1")),
+            old.toDraft().points,
+        )
         val saved = old.toDraft().toRoutine("s") as ScrollClickRoutine
         assertEquals(listOf(ClickPoint(640, 880, 0, PointerButton.Left, "Point 1")), saved.steps)
     }
 
     @Test
     fun `given a scroll and click button step when checked and saved then it needs text and keeps it`() {
-        val draft = RoutineDraft(kind = RoutineKind.ScrollClick, name = "Lessons", points = listOf(PointDraft(byText = true, text = " ", name = "Back")))
+        val draft =
+            RoutineDraft(
+                kind = RoutineKind.ScrollClick,
+                name = "Lessons",
+                points = listOf(PointDraft(byText = true, text = " ", name = "Back")),
+            )
         assertEquals("Each button step needs the button's text.", draft.validate().points)
-        val ok = draft.copy(points = listOf(PointDraft(delay = "0", delayUnit = IntervalUnit.Milliseconds, byText = true, text = " Back to Course ", name = "Back")))
+        val ok = draft.copy(
+            points = listOf(
+                PointDraft(
+                    delay = "0",
+                    delayUnit = IntervalUnit.Milliseconds,
+                    byText = true,
+                    text = " Back to Course ",
+                    name = "Back",
+                ),
+            ),
+        )
         assertFalse(ok.validate().hasAny)
         val saved = ok.toRoutine("s") as ScrollClickRoutine
         assertEquals("Back to Course", saved.steps.single().text)
-        assertEquals(ok.points, saved.toDraft().points.map { it.copy(text = it.text) }.let { listOf(it.single().copy(text = " Back to Course ")) })
+        assertEquals(
+            ok.points,
+            saved.toDraft().points.map {
+                it.copy(text = it.text)
+            }.let { listOf(it.single().copy(text = " Back to Course ")) },
+        )
     }
-
-
 
     @Test
     fun `given Chrome routines when turned into drafts and back then nothing is lost`() {
         val scroll = ScrollClickRoutine(
-            "s", "Pages", rounds = 7, pixelsPerSecond = 120, watchVideos = false,
-            points = listOf(ClickPoint(640, 880, 0, PointerButton.Left, "Next"), ClickPoint(10, 20, 1_500, PointerButton.Right, "Point 2")),
+            "s",
+            "Pages",
+            rounds = 7,
+            pixelsPerSecond = 120,
+            watchVideos = false,
+            points = listOf(
+                ClickPoint(640, 880, 0, PointerButton.Left, "Next"),
+                ClickPoint(10, 20, 1_500, PointerButton.Right, "Point 2"),
+            ),
         )
         // The SMY routine always keeps the SMY bank.
-        val helper = CourseAutomationRoutine("h", "Course", playbackSpeed = 1.5, learningOrder = LearningOrder.VideosFirst)
+        val helper =
+            CourseAutomationRoutine("h", "Course", playbackSpeed = 1.5, learningOrder = LearningOrder.VideosFirst)
         assertEquals(scroll, scroll.toDraft().toRoutine("s"))
         assertEquals(helper, helper.toDraft().toRoutine("h"))
     }

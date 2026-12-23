@@ -66,11 +66,7 @@ val LocalToastManager = staticCompositionLocalOf<ToastManager> {
 fun rememberToastHostState(): ToastHostState = remember { ToastHostState() }
 
 @Composable
-fun ToastHost(
-    hostState: ToastHostState,
-    modifier: Modifier = Modifier,
-    durationMillis: Long = 2_000,
-) {
+fun ToastHost(hostState: ToastHostState, modifier: Modifier = Modifier, durationMillis: Long = 2_000) {
     val messages by hostState.messages.collectAsState()
 
     Box(

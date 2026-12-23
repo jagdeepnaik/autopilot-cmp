@@ -5,9 +5,7 @@ package com.amc.transfer.runtime
  * messages and returns a verified, still-untrusted peer for the UI/session coordinator to
  * confirm bilaterally.
  */
-class JvmPairingSessionDispatcher(
-    private val proofVerifier: PairingIdentityProofVerifier,
-) {
+class JvmPairingSessionDispatcher(private val proofVerifier: PairingIdentityProofVerifier) {
     suspend fun receiveInitialProof(connection: JvmTlsConnection): PairingDispatchResult {
         val message = runCatching { connection.receivePairingMessage() }.getOrElse {
             return PairingDispatchResult.Rejected("Could not read the pairing request.")
@@ -20,6 +18,7 @@ class JvmPairingSessionDispatcher(
                 sessionId = proof.sessionId,
                 transcriptHash = proof.transcriptHash,
             )
+
             is PairingIdentityProofResult.Rejected -> PairingDispatchResult.Rejected(result.message)
         }
     }

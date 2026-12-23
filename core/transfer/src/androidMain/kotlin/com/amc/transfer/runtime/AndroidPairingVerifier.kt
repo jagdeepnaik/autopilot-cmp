@@ -12,7 +12,9 @@ class AndroidPairingVerifier : PairingVerifier {
         certificate.checkValidity()
         val fingerprint = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
             .joinToString("") { "%02x".format(it) }
-        require(fingerprint == invitation.certificateFingerprint) { "The pairing fingerprint does not match its certificate." }
+        require(fingerprint == invitation.certificateFingerprint) {
+            "The pairing fingerprint does not match its certificate."
+        }
         TrustedPeer(invitation.deviceId, invitation.displayName, fingerprint, certificate.encoded)
     }.fold(
         onSuccess = PairingVerificationResult::Verified,

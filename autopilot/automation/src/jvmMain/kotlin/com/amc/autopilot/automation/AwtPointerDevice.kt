@@ -17,7 +17,10 @@ import kotlin.math.abs
 internal class AwtPointerDevice : PointerDevice {
     private val robot: Robot? by lazy {
         try {
-            Robot().apply { isAutoWaitForIdle = false; autoDelay = 0 }
+            Robot().apply {
+                isAutoWaitForIdle = false
+                autoDelay = 0
+            }
         } catch (e: AWTException) {
             Log.w("Input unavailable: ${e.message}", TAG)
             null
@@ -55,8 +58,10 @@ internal class AwtPointerDevice : PointerDevice {
     override fun isScreenCorner(point: ScreenPoint): Boolean = runCatching {
         GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.any { screen ->
             val bounds = screen.defaultConfiguration.bounds
-            val nearLeftOrRight = abs(point.x - bounds.x) <= CORNER_SIZE || abs(point.x - (bounds.x + bounds.width - 1)) <= CORNER_SIZE
-            val nearTopOrBottom = abs(point.y - bounds.y) <= CORNER_SIZE || abs(point.y - (bounds.y + bounds.height - 1)) <= CORNER_SIZE
+            val nearLeftOrRight =
+                abs(point.x - bounds.x) <= CORNER_SIZE || abs(point.x - (bounds.x + bounds.width - 1)) <= CORNER_SIZE
+            val nearTopOrBottom =
+                abs(point.y - bounds.y) <= CORNER_SIZE || abs(point.y - (bounds.y + bounds.height - 1)) <= CORNER_SIZE
             nearLeftOrRight && nearTopOrBottom
         }
     }.getOrDefault(false)

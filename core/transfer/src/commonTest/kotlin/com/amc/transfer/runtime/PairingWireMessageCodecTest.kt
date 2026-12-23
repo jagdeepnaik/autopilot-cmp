@@ -11,10 +11,14 @@ class PairingWireMessageCodecTest {
             PairingProtocol.CURRENT_VERSION,
             PairingIdentityProof(
                 PairingInvitation("device", "Zynk", "a".repeat(64), byteArrayOf(1, 2)),
-                "session-1", "b".repeat(64), ByteArray(64) { 1 },
+                "session-1",
+                "b".repeat(64),
+                ByteArray(64) { 1 },
             ),
         )
-        val decoded = PairingWireMessageCodec.decode(PairingWireMessageCodec.encode(message)) as PairingWireMessage.IdentityProof
+        val decoded = PairingWireMessageCodec.decode(
+            PairingWireMessageCodec.encode(message),
+        ) as PairingWireMessage.IdentityProof
         assertEquals(message.version, decoded.version)
         assertEquals(message.proof.sessionId, decoded.proof.sessionId)
         assertEquals(message.proof.transcriptHash, decoded.proof.transcriptHash)

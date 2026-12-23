@@ -25,21 +25,46 @@ class JvmResumableManifestTransfer(private val localPeer: PeerIdentity) {
         require(manifest.entries.size == files.size) { "Every manifest entry must have one source file." }
         val totalBytes = manifest.entries.sumSizes()
         val verifiedPeer = remotePeer ?: run {
-            connection.sendMessage(ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, "hello-${manifest.transferId}", localPeer))
+            connection.sendMessage(
+                ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, "hello-${manifest.transferId}", localPeer),
+            )
             connection.receiveHelloAndVerify()
         }
         val requestId = "request-${manifest.transferId}"
         connection.sendMessage(ControlMessage.TransferRequest(TransferProtocol.CURRENT_VERSION, requestId, manifest))
         val decision = connection.receiveMessage() as? ControlMessage.TransferDecision
-            ?: return@withContext SingleFileTransferResult.Rejected(verifiedPeer, "Peer sent an unexpected response to the transfer request.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                "Peer sent an unexpected response to the transfer request.",
+            )
         if (!decision.accepted || decision.requestId != requestId || decision.transferId != manifest.transferId) {
-            return@withContext SingleFileTransferResult.Rejected(verifiedPeer, decision.reason ?: TransferApprovalMessages.NOT_ACCEPTED)
+            return@withContext SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                decision.reason ?: TransferApprovalMessages.NOT_ACCEPTED,
+            )
         }
         val resumeRequest = connection.receiveMessage() as? ControlMessage.ResumeRequest
-            ?: return@withContext SingleFileTransferResult.Rejected(verifiedPeer, "Peer did not provide resume negotiation.")
-        if (resumeRequest.transferId != manifest.transferId) return@withContext SingleFileTransferResult.Rejected(verifiedPeer, "Peer resume request did not match the transfer.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                "Peer did not provide resume negotiation.",
+            )
+        if (resumeRequest.transferId !=
+            manifest.transferId
+        ) {
+            return@withContext SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                "Peer resume request did not match the transfer.",
+            )
+        }
         val acceptedResumes = acceptedSourcePrefixes(manifest, files, resumeRequest.entries)
-        connection.sendMessage(ControlMessage.ResumeDecision(TransferProtocol.CURRENT_VERSION, "resume-decision-${manifest.transferId}", manifest.transferId, acceptedResumes))
+        connection.sendMessage(
+            ControlMessage.ResumeDecision(
+                TransferProtocol.CURRENT_VERSION,
+                "resume-decision-${manifest.transferId}",
+                manifest.transferId,
+                acceptedResumes,
+            ),
+        )
         val offsets = acceptedResumes.associateBy(ResumeEntry::relativePath)
         val startNanos = System.nanoTime()
         var transferred = acceptedResumes.sumOf(ResumeEntry::verifiedBytes)
@@ -54,11 +79,29 @@ class JvmResumableManifestTransfer(private val localPeer: PeerIdentity) {
             }
             transferred = Math.addExact(transferred, entry.sizeBytes - offset)
         }
-        connection.sendMessage(ControlMessage.TransferComplete(TransferProtocol.CURRENT_VERSION, "complete-${manifest.transferId}", manifest.transferId, transferred))
+        connection.sendMessage(
+            ControlMessage.TransferComplete(
+                TransferProtocol.CURRENT_VERSION,
+                "complete-${manifest.transferId}",
+                manifest.transferId,
+                transferred,
+            ),
+        )
         val result = connection.receiveMessage() as? ControlMessage.TransferResult
-            ?: return@withContext SingleFileTransferResult.Rejected(verifiedPeer, "Peer did not confirm transfer completion.")
-        if (result.transferId == manifest.transferId && result.completed) SingleFileTransferResult.Completed(verifiedPeer, transferred)
-        else SingleFileTransferResult.Rejected(verifiedPeer, result.message ?: "Peer could not verify the received files.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                "Peer did not confirm transfer completion.",
+            )
+        if (result.transferId == manifest.transferId &&
+            result.completed
+        ) {
+            SingleFileTransferResult.Completed(verifiedPeer, transferred)
+        } else {
+            SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                result.message ?: "Peer could not verify the received files.",
+            )
+        }
     }
 
     suspend fun receive(
@@ -76,20 +119,63 @@ class JvmResumableManifestTransfer(private val localPeer: PeerIdentity) {
             connection.receiveHelloAndVerify()
         }
         val request = connection.receiveMessage() as? ControlMessage.TransferRequest
-            ?: return@withContext SingleFileTransferResult.Rejected(verifiedPeer, "Peer did not send a transfer request.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                verifiedPeer,
+                "Peer did not send a transfer request.",
+            )
         val isSync = request.manifest.sync != null
         val accepted = (!isSync || syncRoot != null) && approver.approve(verifiedPeer, request.manifest)
-        val declineMessage = if (isSync && syncRoot == null) TransferApprovalMessages.SYNC_UNSUPPORTED else TransferApprovalMessages.NOT_ACCEPTED
-        connection.sendMessage(ControlMessage.TransferDecision(TransferProtocol.CURRENT_VERSION, request.requestId, request.manifest.transferId, accepted, if (accepted) null else declineMessage))
+        val declineMessage = if (isSync &&
+            syncRoot == null
+        ) {
+            TransferApprovalMessages.SYNC_UNSUPPORTED
+        } else {
+            TransferApprovalMessages.NOT_ACCEPTED
+        }
+        connection.sendMessage(
+            ControlMessage.TransferDecision(
+                TransferProtocol.CURRENT_VERSION,
+                request.requestId,
+                request.manifest.transferId,
+                accepted,
+                if (accepted) null else declineMessage,
+            ),
+        )
         if (!accepted) return@withContext SingleFileTransferResult.Rejected(verifiedPeer, declineMessage)
         // A sync writes into its own folder, where replaced files were first moved to trash.
-        val partialStore = if (isSync) JvmPartialTransferStore(JvmSyncDestination.prepare(requireNotNull(syncRoot), request.manifest)) else partialStore
-        val partials = request.manifest.entries.associate { entry -> entry.relativePath to partialStore.open(request.manifest.transferId, entry) }
+        val partialStore = if (isSync) {
+            JvmPartialTransferStore(
+                JvmSyncDestination.prepare(requireNotNull(syncRoot), request.manifest),
+            )
+        } else {
+            partialStore
+        }
+        val partials = request.manifest.entries.associate { entry ->
+            entry.relativePath to
+                partialStore.open(request.manifest.transferId, entry)
+        }
         val offers = partials.values.mapNotNull(JvmPartialTransfer::resumeEntry)
-        connection.sendMessage(ControlMessage.ResumeRequest(TransferProtocol.CURRENT_VERSION, "resume-${request.manifest.transferId}", request.manifest.transferId, offers))
+        connection.sendMessage(
+            ControlMessage.ResumeRequest(
+                TransferProtocol.CURRENT_VERSION,
+                "resume-${request.manifest.transferId}",
+                request.manifest.transferId,
+                offers,
+            ),
+        )
         val decision = connection.receiveMessage() as? ControlMessage.ResumeDecision
-            ?: return@withContext SingleFileTransferResult.Rejected(remotePeer, "Peer did not respond to resume negotiation.")
-        if (decision.transferId != request.manifest.transferId) return@withContext SingleFileTransferResult.Rejected(remotePeer, "Peer resume response did not match the transfer.")
+            ?: return@withContext SingleFileTransferResult.Rejected(
+                remotePeer,
+                "Peer did not respond to resume negotiation.",
+            )
+        if (decision.transferId !=
+            request.manifest.transferId
+        ) {
+            return@withContext SingleFileTransferResult.Rejected(
+                remotePeer,
+                "Peer resume response did not match the transfer.",
+            )
+        }
         val acceptedResumes = ResumeNegotiator.acceptedEntries(request.manifest, decision.acceptedEntries)
             .filter { acceptedEntry -> partials[acceptedEntry.relativePath]?.resumeEntry() == acceptedEntry }
         val offsets = acceptedResumes.associateBy(ResumeEntry::relativePath)
@@ -112,23 +198,38 @@ class JvmResumableManifestTransfer(private val localPeer: PeerIdentity) {
             transferred = Math.addExact(transferred, entry.sizeBytes - offset)
         }
         val completion = connection.receiveMessage() as? ControlMessage.TransferComplete
-        val completed = failure == null && completion?.transferId == request.manifest.transferId && completion.bytesTransferred == totalBytes
+        val completed =
+            failure == null && completion?.transferId == request.manifest.transferId &&
+                completion.bytesTransferred == totalBytes
         val outcome = ControlMessage.TransferResult(
-            TransferProtocol.CURRENT_VERSION, "result-${request.manifest.transferId}", request.manifest.transferId,
-            completed, if (completed) null else TransferErrorCode.INTEGRITY_MISMATCH,
+            TransferProtocol.CURRENT_VERSION,
+            "result-${request.manifest.transferId}",
+            request.manifest.transferId,
+            completed,
+            if (completed) null else TransferErrorCode.INTEGRITY_MISMATCH,
             if (completed) null else failure ?: "Completion metadata did not match the request.",
         )
         connection.sendMessage(outcome)
-        val transferResult = if (completed) SingleFileTransferResult.Completed(verifiedPeer, totalBytes)
-        else SingleFileTransferResult.Rejected(verifiedPeer, outcome.message.orEmpty())
+        val transferResult = if (completed) {
+            SingleFileTransferResult.Completed(verifiedPeer, totalBytes)
+        } else {
+            SingleFileTransferResult.Rejected(verifiedPeer, outcome.message.orEmpty())
+        }
         onFinished(transferResult, request.manifest)
         transferResult
     }
 
-    private fun acceptedSourcePrefixes(manifest: TransferManifest, files: List<Path>, requested: List<ResumeEntry>): List<ResumeEntry> {
+    private fun acceptedSourcePrefixes(
+        manifest: TransferManifest,
+        files: List<Path>,
+        requested: List<ResumeEntry>,
+    ): List<ResumeEntry> {
         val requestedEntries = ResumeNegotiator.acceptedEntries(manifest, requested)
         val sourceByPath = manifest.entries.zip(files).associate { (entry, file) -> entry.relativePath to file }
-        return requestedEntries.filter { candidate -> sourceByPath[candidate.relativePath]?.prefixHash(candidate.verifiedBytes) == candidate.prefixSha256 }
+        return requestedEntries.filter { candidate ->
+            sourceByPath[candidate.relativePath]?.prefixHash(candidate.verifiedBytes) ==
+                candidate.prefixSha256
+        }
     }
 }
 
@@ -150,11 +251,16 @@ private fun Path.prefixHash(length: Long): String {
         while (remaining > 0) {
             val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
             require(count >= 0) { "Source ended before its negotiated resume offset." }
-            if (count > 0) { digest.update(buffer, 0, count); remaining -= count }
+            if (count > 0) {
+                digest.update(buffer, 0, count)
+                remaining -= count
+            }
         }
     }
     return digest.digest().joinToString(separator = "") { "%02x".format(it) }
 }
 
-private fun List<com.amc.transfer.protocol.TransferManifestEntry>.sumSizes(): Long = fold(0L) { total, entry -> Math.addExact(total, entry.sizeBytes) }
+private fun List<com.amc.transfer.protocol.TransferManifestEntry>.sumSizes(): Long = fold(0L) { total, entry ->
+    Math.addExact(total, entry.sizeBytes)
+}
 private fun Long.elapsedMillis(): Long = ((System.nanoTime() - this) / 1_000_000L).coerceAtLeast(0)

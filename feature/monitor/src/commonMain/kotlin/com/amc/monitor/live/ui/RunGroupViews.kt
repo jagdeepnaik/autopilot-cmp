@@ -48,7 +48,9 @@ fun ComputerRuns(group: ComputerRunGroup, runCard: @Composable (run: LiveRun, br
             // Fixed Material tabs, evenly spaced across the width (owner request, 5 December 2026).
             PrimaryTabRow(selectedTabIndex = index) {
                 group.browsers.forEachIndexed { at, browser ->
-                    Tab(selected = at == index, onClick = { chosen = browser.browser }, text = { Text(browser.label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                    Tab(selected = at == index, onClick = {
+                        chosen = browser.browser
+                    }, text = { Text(browser.label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
             }
         }
@@ -62,26 +64,51 @@ fun ComputerRuns(group: ComputerRunGroup, runCard: @Composable (run: LiveRun, br
 
 /** A start set for later: "Waiting to start", a countdown to its time ticking every second, and when it starts. */
 @Composable
-fun WaitingRunCard(run: LiveRun, browser: String? = null, modifier: Modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 6.dp)) {
+fun WaitingRunCard(
+    run: LiveRun,
+    browser: String? = null,
+    modifier: Modifier = Modifier.padding(horizontal = ContentSidePadding, vertical = 6.dp),
+) {
     val now by produceState(kotlin.time.Clock.System.now().toEpochMilliseconds(), run.startsAt) {
-        while (true) { value = kotlin.time.Clock.System.now().toEpochMilliseconds(); kotlinx.coroutines.delay(1_000) }
+        while (true) {
+            value = kotlin.time.Clock.System.now().toEpochMilliseconds()
+            kotlinx.coroutines.delay(1_000)
+        }
     }
     SectionCard(
         title = routineTitle(run.routine),
         icon = Icons.Outlined.Schedule,
         modifier = modifier,
-        subtitle = listOfNotNull(browser?.takeIf { it.isNotBlank() }, run.computer.takeIf { it.isNotBlank() }).joinToString(" · ").ifBlank { null },
+        subtitle = listOfNotNull(
+            browser?.takeIf {
+                it.isNotBlank()
+            },
+            run.computer.takeIf { it.isNotBlank() },
+        ).joinToString(" · ").ifBlank { null },
         trailing = { StatusBadge("Waiting to start", BadgeTone.Neutral) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             run.startsAtMillis?.let { at ->
-                Text(countdownText(at - now), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    countdownText(at - now),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
             formatClockTime(run.startsAt, now)?.let { time ->
-                Text("Starts at $time", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Starts at $time",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            if (!run.computerConnected) Text("The computer isn't connected.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!run.computerConnected) {
+                Text(
+                    "The computer isn't connected.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

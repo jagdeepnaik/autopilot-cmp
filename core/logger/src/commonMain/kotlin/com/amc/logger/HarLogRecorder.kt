@@ -51,8 +51,8 @@ public object HarLogRecorder {
                 log = HarLog(
                     pages = listOf(HarPage()),
                     entries = entries.toList(),
-                )
-            )
+                ),
+            ),
         )
         val root = json.parseToJsonElement(content)
         require(root is JsonObject && root.jsonObject["log"] is JsonObject) {

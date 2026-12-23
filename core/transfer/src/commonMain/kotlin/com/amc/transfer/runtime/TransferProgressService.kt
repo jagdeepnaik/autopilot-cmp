@@ -1,7 +1,7 @@
 package com.amc.transfer.runtime
 
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 enum class TransferDirection { SENDING, RECEIVING }
 

@@ -13,8 +13,17 @@ class DesktopConnectionErrorMapperTest {
     fun `maps connection failures to actionable categories`() {
         assertEquals(DesktopConnectionError.TimedOut, DesktopConnectionErrorMapper.map(SocketTimeoutException()))
         assertEquals(DesktopConnectionError.Refused, DesktopConnectionErrorMapper.map(ConnectException()))
-        assertEquals(DesktopConnectionError.NetworkUnavailable, DesktopConnectionErrorMapper.map(NoRouteToHostException()))
-        assertEquals(DesktopConnectionError.PeerNotTrusted, DesktopConnectionErrorMapper.map(SSLHandshakeException("untrusted")))
-        assertEquals(DesktopConnectionError.SecureChannelFailed, DesktopConnectionErrorMapper.map(SSLException("TLS failure")))
+        assertEquals(
+            DesktopConnectionError.NetworkUnavailable,
+            DesktopConnectionErrorMapper.map(NoRouteToHostException()),
+        )
+        assertEquals(
+            DesktopConnectionError.PeerNotTrusted,
+            DesktopConnectionErrorMapper.map(SSLHandshakeException("untrusted")),
+        )
+        assertEquals(
+            DesktopConnectionError.SecureChannelFailed,
+            DesktopConnectionErrorMapper.map(SSLException("TLS failure")),
+        )
     }
 }

@@ -22,14 +22,18 @@ private const val PROGRESS_CHANNEL_ID = "transfers"
 private const val PROGRESS_CHANNEL_NAME = "Transfers"
 
 /** True on Android 13+ until the user grants POST_NOTIFICATIONS. */
-fun Context.needsNotificationPermission(): Boolean =
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+fun Context.needsNotificationPermission(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+    PackageManager.PERMISSION_GRANTED
 
 /** Asks for notification permission (Android 13+) when it is missing; call at a moment that explains why. */
 fun Activity.requestNotificationPermissionIfNeeded() {
     if (needsNotificationPermission()) {
-        androidx.core.app.ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_PERMISSION_REQUEST)
+        androidx.core.app.ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            NOTIFICATION_PERMISSION_REQUEST,
+        )
     }
 }
 
@@ -52,11 +56,7 @@ private object AppNotifierContext {
     var smallIconResId: Int = 0
 }
 
-fun initAppNotifier(
-    context: Context,
-    launchActivityClass: Class<out Activity>,
-    @DrawableRes smallIconResId: Int,
-) {
+fun initAppNotifier(context: Context, launchActivityClass: Class<out Activity>, @DrawableRes smallIconResId: Int) {
     AppNotifierContext.appContext = context.applicationContext
     AppNotifierContext.launchActivityClass = launchActivityClass
     AppNotifierContext.smallIconResId = smallIconResId
@@ -102,7 +102,10 @@ actual class AppNotifier internal constructor(
     }
 
     /** Ongoing, silent progress notification; [cancelIntent] adds the cancel action. */
-    internal fun progressNotification(content: ProgressNotificationContent, cancelIntent: PendingIntent?): Notification {
+    internal fun progressNotification(
+        content: ProgressNotificationContent,
+        cancelIntent: PendingIntent?,
+    ): Notification {
         runCatching { ensureProgressChannel() }
         return NotificationCompat.Builder(context, PROGRESS_CHANNEL_ID)
             .applyAccent()
@@ -139,7 +142,11 @@ actual class AppNotifier internal constructor(
 
     private fun ensureProgressChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val channel = NotificationChannel(PROGRESS_CHANNEL_ID, PROGRESS_CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW).apply {
+        val channel = NotificationChannel(
+            PROGRESS_CHANNEL_ID,
+            PROGRESS_CHANNEL_NAME,
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
             description = "Progress of files being sent or received."
             setShowBadge(false)
         }

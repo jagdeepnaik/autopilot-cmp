@@ -1,25 +1,19 @@
 package com.amc.settings.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdsClick
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Settings
-import androidx.navigation3.runtime.NavKey
-import com.amc.autopilot.navigation.TopLevel
-import com.amc.testing.ui.TabletFrame
-import com.amc.ui.navigation.MainNavigationItem
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import com.amc.testing.ui.SavedPictures
-import com.amc.ui.themes.AppTheme
-import java.io.File
-import kotlin.test.Test
+import androidx.navigation3.runtime.NavKey
 import com.amc.autopilot.automation.InputAccess
 import com.amc.autopilot.automation.InputAccessGate
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.persistence.preferences.InMemoryPreferencesStore
 import com.amc.settings.domain.SettingsViewModel
 import com.amc.settings.ui.screens.AmcSyncScreen
@@ -32,8 +26,14 @@ import com.amc.shared.amc.AmcSyncEvent
 import com.amc.shared.amc.AmcSyncState
 import com.amc.shared.browser.BrowserExtensionStatus
 import com.amc.shared.preferences.AppPreferences
+import com.amc.testing.ui.SavedPictures
+import com.amc.testing.ui.TabletFrame
+import com.amc.ui.navigation.MainNavigationItem
+import com.amc.ui.themes.AppTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import java.io.File
+import kotlin.test.Test
 
 /**
  * Picture tests: Settings, Help and the AMC sync page (signed out and signed in), drawn at a phone, a tablet and a desktop size in light and dark colours and compared with the
@@ -95,7 +95,13 @@ class SettingsPicturesTest {
                     AppTheme(darkTheme = dark) {
                         Surface(Modifier.fillMaxSize()) {
                             // A tablet shows the screen inside its frame; the other sizes show the screen alone.
-                            if (size === tablet) TabletFrame(TopLevel.Settings, tabs) { scene.content() } else scene.content()
+                            if (size ===
+                                tablet
+                            ) {
+                                TabletFrame(TopLevel.Settings, tabs) { scene.content() }
+                            } else {
+                                scene.content()
+                            }
                         }
                     }
                 }
@@ -131,7 +137,8 @@ class SettingsPicturesTest {
         },
         Scene("help") {
             HelpScreen(
-                onBack = {}, onShowExtensionFolder = { null },
+                onBack = {},
+                onShowExtensionFolder = { null },
                 extensionStatus = flowOf(BrowserExtensionStatus(latestVersion = "1.17.0", connectedVersion = "1.17.0")),
                 browserConnected = flowOf(true),
             )
@@ -142,7 +149,8 @@ class SettingsPicturesTest {
                 AmcSyncEvent(2_000, "Answers", "3 received, 1 sent"),
                 AmcSyncEvent(1_000, "SMY progress", "Not sent. Retrying later.", ok = false),
             )
-            val state = AmcSyncState(available = true, account = AmcAccount("Tester"), pendingUploads = 2, history = history)
+            val state =
+                AmcSyncState(available = true, account = AmcAccount("Tester"), pendingUploads = 2, history = history)
             AmcSyncScreen(FakeSync(state), onBack = {}, now = { 3_000 })
         },
     )

@@ -13,9 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.amc.monitor.qa.domain.QaOption
 import com.amc.monitor.kit.BadgeTone
 import com.amc.monitor.kit.StatusBadge
+import com.amc.monitor.qa.domain.QaOption
 
 /** A label shown beside an option, such as "Submitted" or "AMC has". */
 data class OptionMark(val label: String, val tone: BadgeTone)

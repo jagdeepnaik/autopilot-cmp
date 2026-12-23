@@ -24,7 +24,13 @@ import androidx.compose.ui.text.style.TextOverflow
  * while something other than the first choice is chosen. [label] names it for screen readers ("Status").
  */
 @Composable
-fun <T> ChoiceMenu(label: String, choices: List<Choice<T>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> ChoiceMenu(
+    label: String,
+    choices: List<Choice<T>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var open by remember { mutableStateOf(false) }
     val current = choices.firstOrNull { it.value == selected }
     Box(modifier) {
@@ -39,8 +45,17 @@ fun <T> ChoiceMenu(label: String, choices: List<Choice<T>>, selected: T, onSelec
             choices.forEach { choice ->
                 DropdownMenuItem(
                     text = { Text(choice.label) },
-                    onClick = { open = false; onSelect(choice.value) },
-                    trailingIcon = if (choice.value == selected) ({ Icon(Icons.Outlined.Check, contentDescription = "Chosen") }) else null,
+                    onClick = {
+                        open = false
+                        onSelect(choice.value)
+                    },
+                    trailingIcon = if (choice.value ==
+                        selected
+                    ) {
+                        ({ Icon(Icons.Outlined.Check, contentDescription = "Chosen") })
+                    } else {
+                        null
+                    },
                 )
             }
         }

@@ -27,25 +27,25 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.amc.monitor.kit.formatDateTime
-import com.amc.monitor.qa.domain.EntryDetail
-import com.amc.monitor.qa.domain.EntryUiState
-import com.amc.monitor.qa.domain.EntryViewModel
-import com.amc.monitor.qa.domain.bankLabel
-import com.amc.monitor.qa.domain.changeLabel
-import com.amc.monitor.kit.MonitorTopBar
 import com.amc.monitor.kit.BadgeTone
 import com.amc.monitor.kit.ConfirmDialog
 import com.amc.monitor.kit.ContentSidePadding
 import com.amc.monitor.kit.LoadableContent
-import com.amc.ui.components.LocalToastManager
-import com.amc.ui.components.LocalTopAppBarManager
+import com.amc.monitor.kit.MonitorTopBar
 import com.amc.monitor.kit.NoticeBlock
 import com.amc.monitor.kit.ReadableLazyColumn
 import com.amc.monitor.kit.RecordListItem
 import com.amc.monitor.kit.SectionHeader
 import com.amc.monitor.kit.StatusBadge
 import com.amc.monitor.kit.SupportingText
+import com.amc.monitor.kit.formatDateTime
+import com.amc.monitor.qa.domain.EntryDetail
+import com.amc.monitor.qa.domain.EntryUiState
+import com.amc.monitor.qa.domain.EntryViewModel
+import com.amc.monitor.qa.domain.bankLabel
+import com.amc.monitor.qa.domain.changeLabel
+import com.amc.ui.components.LocalToastManager
+import com.amc.ui.components.LocalTopAppBarManager
 import com.amc.ui.components.TopAppBarState
 
 /** One Q&A database entry: correct its answers, retire or restore it, and read its history. */

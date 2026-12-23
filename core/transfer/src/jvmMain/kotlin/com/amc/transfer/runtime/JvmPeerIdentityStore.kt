@@ -1,5 +1,12 @@
 package com.amc.transfer.runtime
 
+import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.asn1.x509.BasicConstraints
+import org.bouncycastle.asn1.x509.Extension
+import org.bouncycastle.asn1.x509.KeyUsage
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import java.io.OutputStream
 import java.math.BigInteger
 import java.nio.file.AtomicMoveNotSupportedException
@@ -16,21 +23,11 @@ import java.util.Date
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
-import org.bouncycastle.asn1.x500.X500Name
-import org.bouncycastle.asn1.x509.BasicConstraints
-import org.bouncycastle.asn1.x509.Extension
-import org.bouncycastle.asn1.x509.KeyUsage
-import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
-import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 
 /**
  * A locally-owned TLS identity. The fingerprint is the SHA-256 digest of its DER certificate.
  */
-data class JvmTlsIdentity(
-    val privateKey: PrivateKey,
-    val certificate: X509Certificate,
-) {
+data class JvmTlsIdentity(val privateKey: PrivateKey, val certificate: X509Certificate) {
     val certificateFingerprint: String = certificate.certificateFingerprintSha256()
 }
 
@@ -40,10 +37,7 @@ data class JvmTlsIdentity(
  * The password is deliberately supplied by the caller: production desktop integrations must
  * retrieve it from the OS credential store rather than placing it in preferences or source code.
  */
-class JvmPeerIdentityStore(
-    private val keyStorePath: Path,
-    private val alias: String = IDENTITY_ALIAS,
-) {
+class JvmPeerIdentityStore(private val keyStorePath: Path, private val alias: String = IDENTITY_ALIAS) {
     init {
         require(alias.isNotBlank()) { "Identity alias must not be blank" }
     }
@@ -74,10 +68,7 @@ class JvmPeerIdentityStore(
         return JvmTlsIdentity(keyPair.private, certificate)
     }
 
-    private fun createSelfSignedCertificate(
-        privateKey: PrivateKey,
-        publicKeyEncoded: ByteArray,
-    ): X509Certificate {
+    private fun createSelfSignedCertificate(privateKey: PrivateKey, publicKeyEncoded: ByteArray): X509Certificate {
         val now = System.currentTimeMillis()
         val publicKey = java.security.KeyFactory.getInstance("EC")
             .generatePublic(java.security.spec.X509EncodedKeySpec(publicKeyEncoded))
@@ -125,10 +116,19 @@ class JvmPeerIdentityStore(
 
 /** Builds a mutual-TLS context which trusts only the certificates explicitly paired by the user. */
 object JvmTrustedTlsContext {
-    fun create(identity: JvmTlsIdentity, password: CharArray, trustedPeerCertificates: Collection<X509Certificate>): SSLContext {
+    fun create(
+        identity: JvmTlsIdentity,
+        password: CharArray,
+        trustedPeerCertificates: Collection<X509Certificate>,
+    ): SSLContext {
         val identityStore = KeyStore.getInstance("PKCS12").apply {
             load(null, null)
-            setKeyEntry(JvmPeerIdentityStore.IDENTITY_ALIAS, identity.privateKey, password, arrayOf(identity.certificate))
+            setKeyEntry(
+                JvmPeerIdentityStore.IDENTITY_ALIAS,
+                identity.privateKey,
+                password,
+                arrayOf(identity.certificate),
+            )
         }
         val keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply {
             init(identityStore, password)
@@ -144,7 +144,6 @@ object JvmTrustedTlsContext {
             init(keyManagerFactory.keyManagers, trustManagerFactory.trustManagers, SecureRandom())
         }
     }
-
 }
 
 /**
@@ -166,17 +165,22 @@ object JvmPairingTlsContext {
      */
     fun pinnedClient(identity: JvmTlsIdentity, expectedFingerprint: String): PinnedPairingClient {
         val trustManager = PinnedPairingTrustManager(expectedFingerprint) { it.certificateFingerprintSha256() }
-        val sslContext = SSLContext.getInstance("TLS").apply { init(keyManagers(identity), arrayOf(trustManager), SecureRandom()) }
+        val sslContext = SSLContext.getInstance("TLS").apply {
+            init(keyManagers(identity), arrayOf(trustManager), SecureRandom())
+        }
         return PinnedPairingClient(sslContext, trustManager)
     }
 
     /** Mutual TLS for nearby pairing: both sides present their device certificate; none is pinned. */
-    fun nearby(identity: JvmTlsIdentity): SSLContext =
-        SSLContext.getInstance("TLS").apply { init(keyManagers(identity), arrayOf(NearbyPairingTrustManager()), SecureRandom()) }
+    fun nearby(identity: JvmTlsIdentity): SSLContext = SSLContext.getInstance("TLS").apply {
+        init(keyManagers(identity), arrayOf(NearbyPairingTrustManager()), SecureRandom())
+    }
 
     private fun context(identity: JvmTlsIdentity, trustedCertificates: Collection<X509Certificate>): SSLContext {
         val trustStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
-        trustedCertificates.forEachIndexed { index, certificate -> trustStore.setCertificateEntry("pairing-$index", certificate) }
+        trustedCertificates.forEachIndexed { index, certificate ->
+            trustStore.setCertificateEntry("pairing-$index", certificate)
+        }
         val trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {
             init(trustStore)
         }
@@ -189,9 +193,16 @@ object JvmPairingTlsContext {
         val password = "zynk-pairing-ephemeral".toCharArray()
         val identityStore = KeyStore.getInstance("PKCS12").apply {
             load(null, null)
-            setKeyEntry(JvmPeerIdentityStore.IDENTITY_ALIAS, identity.privateKey, password, arrayOf(identity.certificate))
+            setKeyEntry(
+                JvmPeerIdentityStore.IDENTITY_ALIAS,
+                identity.privateKey,
+                password,
+                arrayOf(identity.certificate),
+            )
         }
-        return KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(identityStore, password) }.keyManagers
+        return KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply {
+            init(identityStore, password)
+        }.keyManagers
     }
 }
 

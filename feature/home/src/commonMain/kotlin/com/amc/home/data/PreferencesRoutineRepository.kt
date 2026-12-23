@@ -1,16 +1,16 @@
 package com.amc.home.data
 
-import com.amc.home.domain.decodeRoutine
-import com.amc.home.domain.hasLegacyBankName
 import com.amc.home.domain.Routine
 import com.amc.home.domain.RoutineLibrary
 import com.amc.home.domain.RoutineRepository
+import com.amc.home.domain.decodeRoutine
+import com.amc.home.domain.hasLegacyBankName
 import com.amc.persistence.preferences.PreferencesStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,10 +29,8 @@ import kotlinx.serialization.json.contentOrNull
  * them (owner decision, 5 December 2026). Later installs and updates read the saved ones. A routine that can't be
  * read is left out rather than losing the others.
  */
-class PreferencesRoutineRepository(
-    private val store: PreferencesStore<String>,
-    scope: CoroutineScope,
-) : RoutineRepository {
+class PreferencesRoutineRepository(private val store: PreferencesStore<String>, scope: CoroutineScope) :
+    RoutineRepository {
     private val lock = Mutex()
 
     override val library: StateFlow<RoutineLibrary?> = store.data
@@ -85,10 +83,7 @@ class PreferencesRoutineRepository(
     }
 
     @Serializable
-    private data class RoutineData(
-        val routines: List<Routine> = emptyList(),
-        val selectedId: String? = null,
-    ) {
+    private data class RoutineData(val routines: List<Routine> = emptyList(), val selectedId: String? = null) {
         fun toLibrary() = RoutineLibrary(routines, selectedId)
     }
 

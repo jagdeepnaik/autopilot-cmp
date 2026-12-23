@@ -9,12 +9,16 @@ import java.nio.file.Path
 import java.security.MessageDigest
 
 /** Builds a one-file manifest by streaming a desktop file once; it never retains file bytes. */
-class JvmTransferManifestBuilder(
-    private val bufferSize: Int = DEFAULT_BUFFER_SIZE,
-) {
-    init { require(bufferSize in MIN_BUFFER_SIZE..MAX_BUFFER_SIZE) { "Buffer size is outside the supported range." } }
+class JvmTransferManifestBuilder(private val bufferSize: Int = DEFAULT_BUFFER_SIZE) {
+    init {
+        require(bufferSize in MIN_BUFFER_SIZE..MAX_BUFFER_SIZE) { "Buffer size is outside the supported range." }
+    }
 
-    fun build(transferId: String, file: Path, relativePath: String = requireNotNull(file.fileName).toString()): TransferManifest {
+    fun build(
+        transferId: String,
+        file: Path,
+        relativePath: String = requireNotNull(file.fileName).toString(),
+    ): TransferManifest {
         require(Files.isRegularFile(file)) { "Only regular files can be transferred." }
         return TransferManifest(transferId, listOf(entryFor(file, relativePath)))
     }
@@ -41,7 +45,9 @@ class JvmTransferManifestBuilder(
     }
 
     private fun entryFor(file: Path, relativePath: String): TransferManifestEntry {
-        require(ProtocolValidation.isSafeRelativePath(relativePath)) { "The selected file name cannot be transferred safely." }
+        require(ProtocolValidation.isSafeRelativePath(relativePath)) {
+            "The selected file name cannot be transferred safely."
+        }
         return TransferManifestEntry(
             relativePath = relativePath,
             sizeBytes = Files.size(file),

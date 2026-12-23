@@ -30,7 +30,13 @@ class AssessmentTurn {
 
     /** [run] is done with the turn, or leaves the queue; the next in line gets it. */
     fun release(run: String) = mutableState.update { current ->
-        if (current.holder == run) State(current.queue.firstOrNull(), current.queue.drop(1)) else current.copy(queue = current.queue - run)
+        if (current.holder ==
+            run
+        ) {
+            State(current.queue.firstOrNull(), current.queue.drop(1))
+        } else {
+            current.copy(queue = current.queue - run)
+        }
     }
 
     fun holds(run: String) = state.value.holder == run
@@ -39,5 +45,13 @@ class AssessmentTurn {
     fun busyFor(run: String) = state.value.holder.let { it != null && it != run }
 
     /** 0 while [run] holds the turn, 1 for next in line, and so on; null when it isn't waiting. */
-    fun place(run: String): Int? = state.value.let { if (it.holder == run) 0 else it.queue.indexOf(run).takeIf { i -> i >= 0 }?.plus(1) }
+    fun place(run: String): Int? = state.value.let {
+        if (it.holder ==
+            run
+        ) {
+            0
+        } else {
+            it.queue.indexOf(run).takeIf { i -> i >= 0 }?.plus(1)
+        }
+    }
 }

@@ -87,149 +87,127 @@ internal fun AnimatedContentTransitionScope<Scene<NavKey>>.topLevelFadeVerticalS
 
 internal fun AnimatedContentTransitionScope<Scene<NavKey>>.topLevelFadeTransition(
     topLevelRoutes: List<NavKey>,
-): ContentTransform {
-    return fadeTransition()
-}
+): ContentTransform = fadeTransition()
 
 internal fun AnimatedContentTransitionScope<Scene<NavKey>>.topLevelScaleTransition(
     topLevelRoutes: List<NavKey>,
-): ContentTransform {
-    return scaleTransition()
-}
+): ContentTransform = scaleTransition()
 
 internal fun AnimatedContentTransitionScope<Scene<NavKey>>.topLevelFadeScaleTransition(
     topLevelRoutes: List<NavKey>,
-): ContentTransform {
-    return fadeScaleTransition()
-}
+): ContentTransform = fadeScaleTransition()
 
 internal fun AnimatedContentTransitionScope<Scene<NavKey>>.topLevelExpandShrinkTransition(
     topLevelRoutes: List<NavKey>,
-): ContentTransform {
-    return expandShrinkTransition()
-}
+): ContentTransform = expandShrinkTransition()
 
 internal fun AnimatedContentTransitionScope<Scene<NavKey>>.topLevelExpandShrinkVerticalTransition(
     topLevelRoutes: List<NavKey>,
-): ContentTransform {
-    return expandShrinkVerticalTransition()
-}
+): ContentTransform = expandShrinkVerticalTransition()
 
 internal fun AnimatedContentTransitionScope<Scene<NavKey>>.topLevelNoTransition(
     topLevelRoutes: List<NavKey>,
-): ContentTransform {
-    return noTransition()
-}
+): ContentTransform = noTransition()
 
-internal fun AnimatedContentTransitionScope<*>.slideForwardTransition(): ContentTransform =
-    ContentTransform(
-        slideIntoContainer(
-            AnimatedContentTransitionScope.SlideDirection.Left,
-            animationSpec = tween(TRANSITION_DURATION_MS),
-        ),
-        slideOutOfContainer(
-            AnimatedContentTransitionScope.SlideDirection.Left,
-            animationSpec = tween(TRANSITION_DURATION_MS),
-        ),
-    )
+internal fun AnimatedContentTransitionScope<*>.slideForwardTransition(): ContentTransform = ContentTransform(
+    slideIntoContainer(
+        AnimatedContentTransitionScope.SlideDirection.Left,
+        animationSpec = tween(TRANSITION_DURATION_MS),
+    ),
+    slideOutOfContainer(
+        AnimatedContentTransitionScope.SlideDirection.Left,
+        animationSpec = tween(TRANSITION_DURATION_MS),
+    ),
+)
 
-internal fun AnimatedContentTransitionScope<*>.slideBackTransition(): ContentTransform =
-    ContentTransform(
-        slideIntoContainer(
-            AnimatedContentTransitionScope.SlideDirection.Right,
-            animationSpec = tween(TRANSITION_DURATION_MS),
-        ),
-        slideOutOfContainer(
-            AnimatedContentTransitionScope.SlideDirection.Right,
-            animationSpec = tween(TRANSITION_DURATION_MS),
-        ),
-    )
+internal fun AnimatedContentTransitionScope<*>.slideBackTransition(): ContentTransform = ContentTransform(
+    slideIntoContainer(
+        AnimatedContentTransitionScope.SlideDirection.Right,
+        animationSpec = tween(TRANSITION_DURATION_MS),
+    ),
+    slideOutOfContainer(
+        AnimatedContentTransitionScope.SlideDirection.Right,
+        animationSpec = tween(TRANSITION_DURATION_MS),
+    ),
+)
 
-internal fun AnimatedContentTransitionScope<*>.slideUpTransition(): ContentTransform =
-    ContentTransform(
-        slideIntoContainer(
-            AnimatedContentTransitionScope.SlideDirection.Up,
-            animationSpec = tween(TRANSITION_DURATION_MS),
-        ),
-        slideOutOfContainer(
-            AnimatedContentTransitionScope.SlideDirection.Up,
-            animationSpec = tween(TRANSITION_DURATION_MS),
-        ),
-    )
+internal fun AnimatedContentTransitionScope<*>.slideUpTransition(): ContentTransform = ContentTransform(
+    slideIntoContainer(
+        AnimatedContentTransitionScope.SlideDirection.Up,
+        animationSpec = tween(TRANSITION_DURATION_MS),
+    ),
+    slideOutOfContainer(
+        AnimatedContentTransitionScope.SlideDirection.Up,
+        animationSpec = tween(TRANSITION_DURATION_MS),
+    ),
+)
 
-internal fun AnimatedContentTransitionScope<*>.slideDownTransition(): ContentTransform =
-    ContentTransform(
-        slideIntoContainer(
-            AnimatedContentTransitionScope.SlideDirection.Down,
-            animationSpec = tween(TRANSITION_DURATION_MS),
-        ),
-        slideOutOfContainer(
-            AnimatedContentTransitionScope.SlideDirection.Down,
-            animationSpec = tween(TRANSITION_DURATION_MS),
-        ),
-    )
+internal fun AnimatedContentTransitionScope<*>.slideDownTransition(): ContentTransform = ContentTransform(
+    slideIntoContainer(
+        AnimatedContentTransitionScope.SlideDirection.Down,
+        animationSpec = tween(TRANSITION_DURATION_MS),
+    ),
+    slideOutOfContainer(
+        AnimatedContentTransitionScope.SlideDirection.Down,
+        animationSpec = tween(TRANSITION_DURATION_MS),
+    ),
+)
 
-internal fun fadeTransition(): ContentTransform =
-    ContentTransform(
-        fadeIn(animationSpec = tween(FADE_TRANSITION_DURATION_MS)),
-        fadeOut(animationSpec = tween(FADE_TRANSITION_DURATION_MS)),
-    )
+internal fun fadeTransition(): ContentTransform = ContentTransform(
+    fadeIn(animationSpec = tween(FADE_TRANSITION_DURATION_MS)),
+    fadeOut(animationSpec = tween(FADE_TRANSITION_DURATION_MS)),
+)
 
-internal fun scaleTransition(): ContentTransform =
-    ContentTransform(
+internal fun scaleTransition(): ContentTransform = ContentTransform(
+    scaleIn(
+        initialScale = SCALE_IN_INITIAL,
+        animationSpec = tween(SCALE_TRANSITION_DURATION_MS),
+    ),
+    scaleOut(
+        targetScale = SCALE_OUT_TARGET,
+        animationSpec = tween(SCALE_TRANSITION_DURATION_MS),
+    ),
+)
+
+internal fun fadeScaleTransition(): ContentTransform = ContentTransform(
+    fadeIn(animationSpec = tween(FADE_TRANSITION_DURATION_MS)) +
         scaleIn(
             initialScale = SCALE_IN_INITIAL,
             animationSpec = tween(SCALE_TRANSITION_DURATION_MS),
         ),
+    fadeOut(animationSpec = tween(FADE_TRANSITION_DURATION_MS)) +
         scaleOut(
             targetScale = SCALE_OUT_TARGET,
             animationSpec = tween(SCALE_TRANSITION_DURATION_MS),
         ),
-    )
+)
 
-internal fun fadeScaleTransition(): ContentTransform =
-    ContentTransform(
-        fadeIn(animationSpec = tween(FADE_TRANSITION_DURATION_MS)) +
-                scaleIn(
-                    initialScale = SCALE_IN_INITIAL,
-                    animationSpec = tween(SCALE_TRANSITION_DURATION_MS),
-                ),
-        fadeOut(animationSpec = tween(FADE_TRANSITION_DURATION_MS)) +
-                scaleOut(
-                    targetScale = SCALE_OUT_TARGET,
-                    animationSpec = tween(SCALE_TRANSITION_DURATION_MS),
-                ),
-    )
+internal fun expandShrinkTransition(): ContentTransform = ContentTransform(
+    expandIn(
+        expandFrom = Alignment.Center,
+        animationSpec = tween(EXPAND_TRANSITION_DURATION_MS),
+    ),
+    shrinkOut(
+        shrinkTowards = Alignment.Center,
+        animationSpec = tween(EXPAND_TRANSITION_DURATION_MS),
+    ),
+)
 
-internal fun expandShrinkTransition(): ContentTransform =
-    ContentTransform(
-        expandIn(
-            expandFrom = Alignment.Center,
-            animationSpec = tween(EXPAND_TRANSITION_DURATION_MS),
-        ),
-        shrinkOut(
-            shrinkTowards = Alignment.Center,
-            animationSpec = tween(EXPAND_TRANSITION_DURATION_MS),
-        ),
-    )
+internal fun expandShrinkVerticalTransition(): ContentTransform = ContentTransform(
+    expandVertically(
+        expandFrom = Alignment.CenterVertically,
+        animationSpec = tween(EXPAND_TRANSITION_DURATION_MS),
+    ),
+    shrinkVertically(
+        shrinkTowards = Alignment.CenterVertically,
+        animationSpec = tween(EXPAND_TRANSITION_DURATION_MS),
+    ),
+)
 
-internal fun expandShrinkVerticalTransition(): ContentTransform =
-    ContentTransform(
-        expandVertically(
-            expandFrom = Alignment.CenterVertically,
-            animationSpec = tween(EXPAND_TRANSITION_DURATION_MS),
-        ),
-        shrinkVertically(
-            shrinkTowards = Alignment.CenterVertically,
-            animationSpec = tween(EXPAND_TRANSITION_DURATION_MS),
-        ),
-    )
-
-internal fun noTransition(): ContentTransform =
-    ContentTransform(
-        EnterTransition.None,
-        ExitTransition.None,
-    )
+internal fun noTransition(): ContentTransform = ContentTransform(
+    EnterTransition.None,
+    ExitTransition.None,
+)
 
 private fun Scene<NavKey>.topLevelRouteIndex(topLevelRoutes: List<NavKey>): Int? =
     entries.lastOrNull()?.contentKey?.let { routeIndexOf(it, topLevelRoutes) }

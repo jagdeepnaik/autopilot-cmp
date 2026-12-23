@@ -18,9 +18,15 @@ fun StatusBadge(text: String, tone: BadgeTone, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val (container, content) = when (tone) {
         BadgeTone.Neutral -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
+
         BadgeTone.Positive -> scheme.secondaryContainer to scheme.onSecondaryContainer
-        BadgeTone.Attention -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+
+        BadgeTone.Attention ->
+            MaterialTheme.colorScheme.tertiaryContainer to
+                MaterialTheme.colorScheme.onTertiaryContainer
+
         BadgeTone.Negative -> scheme.errorContainer to scheme.onErrorContainer
+
         BadgeTone.Info -> scheme.primaryContainer to scheme.onPrimaryContainer
     }
     Badge(text, container, content, modifier)

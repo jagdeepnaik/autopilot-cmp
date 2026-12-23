@@ -23,7 +23,9 @@ class JvmPairingVerifierTest {
 
             assertEquals(identity.certificateFingerprint, result.peer.certificateFingerprint)
         } finally {
-            Files.walk(directory).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }
+            Files.walk(directory).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+            }
             password.fill('\u0000')
         }
     }

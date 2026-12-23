@@ -84,6 +84,10 @@ object PairingConnectionInvitationCodec {
 private fun isTokenCharacter(character: Char) =
     character in 'a'..'z' || character in 'A'..'Z' || character in '0'..'9' || character == '-' || character == '_'
 
-private fun String.hexToBytes(): ByteArray = ByteArray(length / 2) { index -> substring(index * 2, index * 2 + 2).toInt(16).toByte() }
+private fun String.hexToBytes(): ByteArray = ByteArray(length / 2) { index ->
+    substring(index * 2, index * 2 + 2).toInt(16).toByte()
+}
 
-private fun ByteArray.toLowercaseHex(): String = joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+private fun ByteArray.toLowercaseHex(): String = joinToString("") { byte ->
+    (byte.toInt() and 0xff).toString(16).padStart(2, '0')
+}

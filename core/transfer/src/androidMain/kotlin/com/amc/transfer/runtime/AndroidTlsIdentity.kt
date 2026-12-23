@@ -19,10 +19,7 @@ import javax.net.ssl.TrustManagerFactory
 import javax.security.auth.x500.X500Principal
 
 /** Device TLS identity backed by Android Keystore; its private key never enters app storage. */
-data class AndroidTlsIdentity(
-    val privateKey: PrivateKey,
-    val certificate: X509Certificate,
-) {
+data class AndroidTlsIdentity(val privateKey: PrivateKey, val certificate: X509Certificate) {
     val certificateFingerprint: String = certificate.androidCertificateFingerprint()
 }
 
@@ -34,7 +31,11 @@ class AndroidPeerIdentityStore(context: Context) {
         // Identities created before 2026-10-29 lacked DIGEST_NONE, so TLS handshakes failed with
         // INCOMPATIBLE_DIGEST. Authorizations are fixed at creation: replace the key. Peers that
         // paired with the old certificate must pair again; nothing else is stored under it.
-        if (keyStore.containsAlias(IDENTITY_ALIAS) && !keyStore.canSignTlsHandshakes()) keyStore.deleteEntry(IDENTITY_ALIAS)
+        if (keyStore.containsAlias(IDENTITY_ALIAS) &&
+            !keyStore.canSignTlsHandshakes()
+        ) {
+            keyStore.deleteEntry(IDENTITY_ALIAS)
+        }
         if (!keyStore.containsAlias(IDENTITY_ALIAS)) createIdentity()
         val refreshed = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
         val privateKey = refreshed.getKey(IDENTITY_ALIAS, null) as? PrivateKey
@@ -105,23 +106,33 @@ object AndroidTrustedTlsContext {
 object AndroidPairingTlsContext {
     fun server(identity: AndroidTlsIdentity): SSLContext {
         val identityStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(identityStore, null) }
+        val keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply {
+            init(identityStore, null)
+        }
         return SSLContext.getInstance("TLS").apply { init(keyManagerFactory.keyManagers, null, SecureRandom()) }
     }
 
     /** Mutual TLS for nearby pairing: both sides present their device certificate; none is pinned. */
     fun nearby(identity: AndroidTlsIdentity): SSLContext {
         val identityStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(identityStore, null) }
-        return SSLContext.getInstance("TLS").apply { init(keyManagerFactory.keyManagers, arrayOf(NearbyPairingTrustManager()), SecureRandom()) }
+        val keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply {
+            init(identityStore, null)
+        }
+        return SSLContext.getInstance("TLS").apply {
+            init(keyManagerFactory.keyManagers, arrayOf(NearbyPairingTrustManager()), SecureRandom())
+        }
     }
 
     /** Scanner context for a v3 invitation: accepts only the server certificate whose SHA-256 is [expectedFingerprint]. */
     fun pinnedClient(identity: AndroidTlsIdentity, expectedFingerprint: String): AndroidPinnedPairingClient {
         val identityStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(identityStore, null) }
+        val keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply {
+            init(identityStore, null)
+        }
         val trustManager = PinnedPairingTrustManager(expectedFingerprint) { it.androidCertificateFingerprint() }
-        val sslContext = SSLContext.getInstance("TLS").apply { init(keyManagerFactory.keyManagers, arrayOf(trustManager), SecureRandom()) }
+        val sslContext = SSLContext.getInstance("TLS").apply {
+            init(keyManagerFactory.keyManagers, arrayOf(trustManager), SecureRandom())
+        }
         return AndroidPinnedPairingClient(sslContext, trustManager)
     }
 }

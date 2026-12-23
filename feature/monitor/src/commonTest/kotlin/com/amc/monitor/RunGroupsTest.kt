@@ -4,16 +4,22 @@ import com.amc.monitor.kit.formatClockTime
 import com.amc.monitor.live.domain.LiveRun
 import com.amc.monitor.live.domain.LiveRunApproval
 import com.amc.monitor.live.domain.byComputer
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.datetime.TimeZone
 
 /** Runs by computer, with a tab per browser only when a computer runs in more than one (owner request, 5 December 2026). */
 class RunGroupsTest {
-    private fun run(id: String, computer: String, browser: String?, phase: String = "learning", startsAt: String? = null, endedAt: String? = null) =
-        LiveRun(id, computer = computer, browser = browser, phase = phase, startsAt = startsAt, endedAt = endedAt)
+    private fun run(
+        id: String,
+        computer: String,
+        browser: String?,
+        phase: String = "learning",
+        startsAt: String? = null,
+        endedAt: String? = null,
+    ) = LiveRun(id, computer = computer, browser = browser, phase = phase, startsAt = startsAt, endedAt = endedAt)
 
     @Test fun runs_are_grouped_by_computer_with_tabs_only_for_several_browsers() {
         val groups = listOf(
@@ -46,7 +52,13 @@ class RunGroupsTest {
         assertEquals(listOf("Browser 1", "Browser 2"), laptop.browsers.map { it.browser })
         assertEquals(0, laptop.firstTab, "The screen never jumps to another tab by itself")
         assertTrue(laptop.needsYou)
-        assertEquals(listOf("1", "5", "4"), laptop.browsers[0].runs.map { it.id }, "Running first, then waiting, soonest first")
+        assertEquals(
+            listOf("1", "5", "4"),
+            laptop.browsers[0].runs.map {
+                it.id
+            },
+            "Running first, then waiting, soonest first",
+        )
         assertEquals(groups, runs.reversed().byComputer(), "Updates arriving in another order change nothing")
     }
 

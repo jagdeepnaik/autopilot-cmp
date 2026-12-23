@@ -40,7 +40,7 @@ kotlin {
 
         androidMain {
             dependencies {
-                //implementation(libs.firebase.crashlytics.ktx)
+                // implementation(libs.firebase.crashlytics.ktx)
             }
         }
 
@@ -63,12 +63,11 @@ kotlin {
             }
         }
     }
-
 }
 
-/////////////////////////
+// ///////////////////////
 //  GENERATED FILE SETUP
-/////////////////////////
+// ///////////////////////
 
 abstract class GenerateLogConfigTask : DefaultTask() {
 
@@ -105,7 +104,7 @@ abstract class GenerateLogConfigTask : DefaultTask() {
                 // Required for HAR plugin init.
                 public val harCapturePluginEnabled: Boolean = ${selectedConfig.harCapturePluginEnabled}
             )
-            """.trimIndent()
+            """.trimIndent(),
         )
     }
 
@@ -144,9 +143,8 @@ abstract class GenerateLogConfigTask : DefaultTask() {
             throw GradleException("Missing $propertyName keys: ${missingKeys.joinToString()}.")
         }
 
-        fun boolean(key: String): Boolean =
-            values.getValue(key).toBooleanStrictOrNull()
-                ?: throw GradleException("Expected $propertyName key '$key' to be true or false.")
+        fun boolean(key: String): Boolean = values.getValue(key).toBooleanStrictOrNull()
+            ?: throw GradleException("Expected $propertyName key '$key' to be true or false.")
 
         return LogConfigValue(
             consoleLoggingEnabled = boolean("console"),

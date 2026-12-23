@@ -39,13 +39,18 @@ class PairingConnectionInvitationCodecTest {
 
     @Test
     fun `given surrounding whitespace from a scanner when decoded then the code is still accepted`() {
-        val decoded = PairingConnectionInvitationCodec.decode("  ${PairingConnectionInvitationCodec.encode(invitation)}\n")
+        val decoded = PairingConnectionInvitationCodec.decode(
+            "  ${PairingConnectionInvitationCodec.encode(invitation)}\n",
+        )
         assertEquals(invitation.sessionId, decoded.sessionId)
     }
 
     @Test
     fun `given an older pairing code when decoded then an update is required with no downgrade`() {
-        val v2 = assertFailsWith<IllegalArgumentException> { PairingConnectionInvitationCodec.decode("zynk-pair:v2:abc.def") }
+        val v2 =
+            assertFailsWith<IllegalArgumentException> {
+                PairingConnectionInvitationCodec.decode("zynk-pair:v2:abc.def")
+            }
         assertTrue(v2.message!!.contains("Update Zynk"))
         assertFailsWith<IllegalArgumentException> { PairingConnectionInvitationCodec.decode("zynk-pair:v1:legacy") }
     }
@@ -53,7 +58,9 @@ class PairingConnectionInvitationCodecTest {
     @Test
     fun `given a truncated or foreign code when decoded then it is rejected`() {
         val payload = PairingConnectionInvitationCodec.encode(invitation)
-        assertFailsWith<IllegalArgumentException> { PairingConnectionInvitationCodec.decode(payload.substringBeforeLast('.')) }
+        assertFailsWith<IllegalArgumentException> {
+            PairingConnectionInvitationCodec.decode(payload.substringBeforeLast('.'))
+        }
         assertFailsWith<IllegalArgumentException> { PairingConnectionInvitationCodec.decode("4006381333931") }
     }
 }

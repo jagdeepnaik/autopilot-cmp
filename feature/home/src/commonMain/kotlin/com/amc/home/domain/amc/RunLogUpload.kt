@@ -58,11 +58,16 @@ object RunLogUploadBody {
             val value = runCatching { json.parseToJsonElement(line) as? JsonObject }.getOrNull() ?: continue
             when (value.text("type")) {
                 "run.start" -> if (header == null) header = strictHeader(value)
+
                 "event" -> strictEvent(value)?.let { event ->
                     // AMC needs seq to rise strictly within a run; an out-of-order line is dropped.
                     val seq = event.getValue("seq").jsonPrimitive.content.toLong()
-                    if (seq > lastSeq) { events += event; lastSeq = seq }
+                    if (seq > lastSeq) {
+                        events += event
+                        lastSeq = seq
+                    }
                 }
+
                 "run.end" -> end = strictEnd(value)
             }
         }
@@ -72,19 +77,33 @@ object RunLogUploadBody {
         var tail = if (events.size > MAX_EVENTS) TAIL_EVENTS else 0
         while (true) {
             val truncated = head + tail < events.size
-            val kept = if (truncated) events.subList(0, head) + events.subList(events.size - tail, events.size) else events
-            val body = JsonObject(linkedMapOf<String, JsonElement>(
-                "runId" to JsonPrimitive(runId),
-                "header" to start,
-                "events" to JsonArray(kept),
-                "end" to (end ?: JsonNull),
-                "truncated" to JsonPrimitive(truncated),
-            )).toString()
+            val kept = if (truncated) {
+                events.subList(
+                    0,
+                    head,
+                ) + events.subList(events.size - tail, events.size)
+            } else {
+                events
+            }
+            val body = JsonObject(
+                linkedMapOf<String, JsonElement>(
+                    "runId" to JsonPrimitive(runId),
+                    "header" to start,
+                    "events" to JsonArray(kept),
+                    "end" to (end ?: JsonNull),
+                    "truncated" to JsonPrimitive(truncated),
+                ),
+            ).toString()
             if (body.encodeToByteArray().size <= maxBytes || head + tail == 0) return body
             // Still too large: keep shrinking the middle away, always keeping the run's last events.
             when {
-                tail == 0 -> { tail = minOf(TAIL_EVENTS, events.size); head = (events.size - tail) / 2 }
+                tail == 0 -> {
+                    tail = minOf(TAIL_EVENTS, events.size)
+                    head = (events.size - tail) / 2
+                }
+
                 head > 0 -> head /= 2
+
                 else -> tail /= 2
             }
         }
@@ -99,9 +118,14 @@ object RunLogUploadBody {
     private const val MAX_KEY_LENGTH = 64
     private const val MAX_VALUE_LENGTH = 200
 
-    private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+    private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf {
+        it.isString
+    }?.contentOrNull
 
-    private fun JsonObject.number(key: String): JsonPrimitive? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString && it.contentOrNull?.toDoubleOrNull() != null }
+    private fun JsonObject.number(key: String): JsonPrimitive? = (this[key] as? JsonPrimitive)?.takeIf {
+        !it.isString &&
+            it.contentOrNull?.toDoubleOrNull() != null
+    }
 
     private fun limited(value: String?, max: Int): JsonPrimitive? = value?.let { JsonPrimitive(it.take(max)) }
 
@@ -120,14 +144,18 @@ object RunLogUploadBody {
     private fun strictHeader(value: JsonObject): JsonObject? {
         val runId = value.text("runId") ?: return null
         val at = value.text("at") ?: return null
-        return JsonObject(linkedMapOf<String, JsonElement>(
-            "type" to JsonPrimitive("run.start"), "runId" to JsonPrimitive(runId), "at" to JsonPrimitive(at),
-            "routineKind" to (limited(value.text("routineKind"), 60) ?: JsonPrimitive("Unknown")),
-            "routineName" to (limited(value.text("routineName"), 200) ?: JsonPrimitive("")),
-            "appVersion" to (limited(value.text("appVersion"), 100) ?: JsonPrimitive("")),
-            "os" to (limited(value.text("os"), 100) ?: JsonPrimitive("")),
-            "settings" to flat(value["settings"]),
-        ))
+        return JsonObject(
+            linkedMapOf<String, JsonElement>(
+                "type" to JsonPrimitive("run.start"),
+                "runId" to JsonPrimitive(runId),
+                "at" to JsonPrimitive(at),
+                "routineKind" to (limited(value.text("routineKind"), 60) ?: JsonPrimitive("Unknown")),
+                "routineName" to (limited(value.text("routineName"), 200) ?: JsonPrimitive("")),
+                "appVersion" to (limited(value.text("appVersion"), 100) ?: JsonPrimitive("")),
+                "os" to (limited(value.text("os"), 100) ?: JsonPrimitive("")),
+                "settings" to flat(value["settings"]),
+            ),
+        )
     }
 
     private fun strictEvent(value: JsonObject): JsonObject? {
@@ -136,24 +164,35 @@ object RunLogUploadBody {
         val level = value.text("level")?.takeIf { it in LEVELS } ?: "info"
         val source = value.text("source")?.takeIf { it in SOURCES } ?: "app"
         val event = value.text("event")?.takeIf { it.isNotEmpty() }?.take(100) ?: return null
-        return JsonObject(linkedMapOf<String, JsonElement>(
-            "type" to JsonPrimitive("event"), "at" to JsonPrimitive(at), "seq" to JsonPrimitive(seq), "level" to JsonPrimitive(level),
-            "source" to JsonPrimitive(source), "event" to JsonPrimitive(event), "data" to flat(value["data"]),
-        ))
+        return JsonObject(
+            linkedMapOf<String, JsonElement>(
+                "type" to JsonPrimitive("event"),
+                "at" to JsonPrimitive(at),
+                "seq" to JsonPrimitive(seq),
+                "level" to JsonPrimitive(level),
+                "source" to JsonPrimitive(source),
+                "event" to JsonPrimitive(event),
+                "data" to flat(value["data"]),
+            ),
+        )
     }
 
     private fun strictEnd(value: JsonObject): JsonObject? {
         val at = value.text("at") ?: return null
-        return JsonObject(linkedMapOf<String, JsonElement>(
-            "type" to JsonPrimitive("run.end"), "at" to JsonPrimitive(at),
-            "outcome" to (limited(value.text("outcome"), 60) ?: JsonPrimitive("Unknown")),
-            "events" to (value.number("events") ?: JsonPrimitive(0)),
-            "durationMs" to (value.number("durationMs") ?: JsonPrimitive(0)),
-        ))
+        return JsonObject(
+            linkedMapOf<String, JsonElement>(
+                "type" to JsonPrimitive("run.end"),
+                "at" to JsonPrimitive(at),
+                "outcome" to (limited(value.text("outcome"), 60) ?: JsonPrimitive("Unknown")),
+                "events" to (value.number("events") ?: JsonPrimitive(0)),
+                "durationMs" to (value.number("durationMs") ?: JsonPrimitive(0)),
+            ),
+        )
     }
 
     private val LEVELS = setOf("debug", "info", "warn", "error")
-    private val SOURCES = setOf("routine", "page", "video", "extension", "bridge", "answers", "click", "keys", "app", "sync")
+    private val SOURCES =
+        setOf("routine", "page", "video", "extension", "bridge", "answers", "click", "keys", "app", "sync")
 
     /** AMC's answer means the run is stored. */
     val SENT = setOf("stored", "duplicate")

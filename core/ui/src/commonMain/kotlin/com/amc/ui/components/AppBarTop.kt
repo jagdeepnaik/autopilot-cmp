@@ -1,15 +1,10 @@
 package com.amc.ui.components
 
-import androidx.compose.ui.unit.dp
-
-import androidx.compose.ui.Alignment
-
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBackIosNew
-import com.amc.ui.platform.isDesktopPlatform
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,12 +13,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.amc.ui.layout.LayoutClass
 import com.amc.ui.layout.LocalLayoutClass
 import com.amc.ui.navigation.RouteStart
+import com.amc.ui.platform.isDesktopPlatform
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -69,7 +67,11 @@ private fun BackButton(onBack: () -> Unit) {
         colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary),
         modifier = if (desktop) Modifier.size(28.dp) else Modifier,
     ) {
-        Icon(Icons.Default.ArrowBackIosNew, contentDescription = "Back", modifier = Modifier.size(if (desktop) 14.dp else 20.dp))
+        Icon(
+            Icons.Default.ArrowBackIosNew,
+            contentDescription = "Back",
+            modifier = Modifier.size(if (desktop) 14.dp else 20.dp),
+        )
     }
 }
 

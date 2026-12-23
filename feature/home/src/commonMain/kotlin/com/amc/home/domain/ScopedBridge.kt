@@ -29,7 +29,10 @@ class BrowserClaims {
         if (owners.value[browser] === owner) owners.value = owners.value - browser
     }
 
-    internal fun ownedByOther(browser: String, owner: ScopedBridge) = owners.value[browser].let { it != null && it !== owner }
+    internal fun ownedByOther(browser: String, owner: ScopedBridge) = owners.value[browser].let {
+        it != null &&
+            it !== owner
+    }
 }
 
 /**
@@ -57,19 +60,31 @@ class ScopedBridge(
     override val connected: StateFlow<Boolean> = mutableConnected.asStateFlow()
 
     init {
-        scope.launch { combine(bound, link.connected, link.browsers) { id, _, _ -> connectedNow(id) }.collect { mutableConnected.value = it } }
+        scope.launch {
+            combine(bound, link.connected, link.browsers) { id, _, _ -> connectedNow(id) }.collect {
+                mutableConnected.value =
+                    it
+            }
+        }
     }
 
     /** Set by [bindToFirstPage]: the next browser whose page answers becomes this run's browser. */
     private var bindOnFirstPage = false
+
     /** What this run published last, so a browser bound mid-run gets it at once. */
     private var lastState: String? = null
 
     override val incoming: Flow<String> = link.incoming.filter { raw ->
         val from = browserOf(raw)
         // An out-of-date browser is left alone while waiting for a page: it matters only if it is used.
-        if (bound.value == null && bindOnFirstPage && from != null && !isVersionOnly(raw) && !usable(from)) return@filter false
-        if (bound.value == null && bindOnFirstPage && from != null && !isVersionOnly(raw) && !claims.ownedByOther(from, this)) {
+        if (bound.value == null && bindOnFirstPage && from != null && !isVersionOnly(raw) &&
+            !usable(from)
+        ) {
+            return@filter false
+        }
+        if (bound.value == null && bindOnFirstPage && from != null && !isVersionOnly(raw) &&
+            !claims.ownedByOther(from, this)
+        ) {
             bindOnFirstPage = false
             if (bind(from)) lastState?.let { link.publishTo(from, it) }
         }
@@ -82,7 +97,9 @@ class ScopedBridge(
      * 4 December 2026: with Sagar Mein Yog open in two Chrome profiles, both pages drove one run and neither moved).
      * The other browsers then stay idle until a run is started in them.
      */
-    fun bindToFirstPage() { if (bound.value == null) bindOnFirstPage = true }
+    fun bindToFirstPage() {
+        if (bound.value == null) bindOnFirstPage = true
+    }
 
     /** Binds this run to [id] (null: unbound). False when another run has that browser. */
     fun bind(id: String?): Boolean {

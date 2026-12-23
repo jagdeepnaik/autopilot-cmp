@@ -49,8 +49,15 @@ class CourseStallRecoveryTest {
     @Test fun `given the extension can't reload then give up with its reason`() {
         recovery.check(0, blocked = false)
         val reload = assertIs<Step.Reload>(recovery.check(90_000, blocked = false))
-        assertEquals(Step.None, recovery.acknowledged(reload.request + 1, success = false, problem = "noTab", now = 90_100), "Another request's reply")
-        assertEquals(Step.GaveUp("reloadRefused:inactiveTab"), recovery.acknowledged(reload.request, success = false, problem = "inactiveTab", now = 90_100))
+        assertEquals(
+            Step.None,
+            recovery.acknowledged(reload.request + 1, success = false, problem = "noTab", now = 90_100),
+            "Another request's reply",
+        )
+        assertEquals(
+            Step.GaveUp("reloadRefused:inactiveTab"),
+            recovery.acknowledged(reload.request, success = false, problem = "inactiveTab", now = 90_100),
+        )
         assertEquals(0, recovery.pendingRequest)
     }
 
@@ -80,7 +87,8 @@ class CourseStallRecoveryTest {
             val reload = assertIs<Step.Reload>(recovery.check(now, blocked = false))
             requests += reload.request
             recovery.acknowledged(reload.request, success = true, problem = null, now = now)
-            recovery.progressed(now + 1); recovery.progressed(now + 2) // Found, then moving.
+            recovery.progressed(now + 1)
+            recovery.progressed(now + 2) // Found, then moving.
         }
         assertEquals(requests.sorted().distinct(), requests)
         assertIs<Step.Reload>(recovery.check(now + 90_002, blocked = false), "The ninth stall still reloads")

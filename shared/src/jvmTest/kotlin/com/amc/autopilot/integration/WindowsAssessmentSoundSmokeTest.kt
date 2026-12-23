@@ -1,18 +1,20 @@
 package com.amc.autopilot.integration
+import com.amc.autopilot.automation.UnsupportedDesktopAutomation
 import com.amc.autopilot.platform.createAssessmentAlerts
 import com.amc.autopilot.platform.withAlertSound
-
-import com.amc.autopilot.automation.UnsupportedDesktopAutomation
 import com.amc.home.domain.AssessmentAlertKind
+import org.junit.Assume.assumeTrue
 import javax.sound.sampled.AudioSystem
 import kotlin.test.Test
-import org.junit.Assume.assumeTrue
 
 /** Explicit hardware check: run on the signed-in desktop, never in an ordinary test run. */
 class WindowsAssessmentSoundSmokeTest {
     @Test
     fun `play the real reminder and failure alert on the Windows desktop`() {
-        assumeTrue(System.getProperty("os.name").startsWith("Windows") && System.getenv("AUTOPILOT_TEST_AUDIO") in setOf("1", "stall"))
+        assumeTrue(
+            System.getProperty("os.name").startsWith("Windows") &&
+                System.getenv("AUTOPILOT_TEST_AUDIO") in setOf("1", "stall"),
+        )
         println("Available audio mixers: " + AudioSystem.getMixerInfo().joinToString { it.name })
         val automation = withAlertSound(UnsupportedDesktopAutomation)
         try {
@@ -28,7 +30,11 @@ class WindowsAssessmentSoundSmokeTest {
             Thread.sleep(1000)
             alerts.play(AssessmentAlertKind.Failure)
             Thread.sleep(1200)
-            println("Both production alert patterns played without an audio API error. Audibility needs user confirmation.")
-        } finally { automation.close() }
+            println(
+                "Both production alert patterns played without an audio API error. Audibility needs user confirmation.",
+            )
+        } finally {
+            automation.close()
+        }
     }
 }

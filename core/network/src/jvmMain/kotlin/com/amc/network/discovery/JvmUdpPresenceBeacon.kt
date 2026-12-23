@@ -56,9 +56,13 @@ internal class JvmUdpPresenceBeacon(
                                 displayName = presence.displayName,
                                 platform = presence.platform,
                                 protocolVersion = presence.protocolVersion,
-                                endpoint = presence.transferPort?.let { DiscoveryEndpoint(packet.address.hostAddress, it) },
+                                endpoint = presence.transferPort?.let {
+                                    DiscoveryEndpoint(packet.address.hostAddress, it)
+                                },
                                 publicKeyFingerprint = presence.fingerprint,
-                                pairingEndpoint = presence.pairingPort?.let { DiscoveryEndpoint(packet.address.hostAddress, it) },
+                                pairingEndpoint = presence.pairingPort?.let {
+                                    DiscoveryEndpoint(packet.address.hostAddress, it)
+                                },
                             ),
                         )
                     }

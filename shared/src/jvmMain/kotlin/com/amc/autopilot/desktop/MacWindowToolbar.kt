@@ -86,9 +86,12 @@ internal object MacWindowToolbar {
         val objc = ObjC.INSTANCE
         val numbers = ObjCNumbers.INSTANCE
         fun sel(name: String) = objc.sel_registerName(name)
-        fun responds(target: Pointer, selector: String) = numbers.objc_msgSend(target, sel("respondsToSelector:"), sel(selector)).toInt() != 0
+        fun responds(target: Pointer, selector: String) =
+            numbers.objc_msgSend(target, sel("respondsToSelector:"), sel(selector)).toInt() != 0
 
-        val app = objc.objc_msgSend(objc.objc_getClass("NSApplication") ?: return false, sel("sharedApplication")) ?: return false
+        val app =
+            objc.objc_msgSend(objc.objc_getClass("NSApplication") ?: return false, sel("sharedApplication"))
+                ?: return false
         val windows = objc.objc_msgSend(app, sel("windows")) ?: return false
         val count = numbers.objc_msgSend(windows, sel("count"))
         val window = (0 until count).asSequence()
@@ -100,7 +103,9 @@ internal object MacWindowToolbar {
         if (!responds(window, "setToolbarStyle:")) return false
 
         val toolbarClass = objc.objc_getClass("NSToolbar") ?: return false
-        val toolbar = objc.objc_msgSend(objc.objc_msgSend(toolbarClass, sel("alloc")) ?: return false, sel("init")) ?: return false
+        val toolbar =
+            objc.objc_msgSend(objc.objc_msgSend(toolbarClass, sel("alloc")) ?: return false, sel("init"))
+                ?: return false
         objc.objc_msgSend(window, sel("setToolbar:"), toolbar)
         objc.objc_msgSend(window, sel("setToolbarStyle:"), TOOLBAR_STYLE_UNIFIED_COMPACT)
         if (responds(window, "setTitlebarSeparatorStyle:")) {

@@ -1,11 +1,11 @@
 package com.amc.autopilot.platform
 
+import com.amc.autopilot.network.AmcCredentials
+import com.amc.autopilot.network.KtorAmcApi
 import com.amc.home.data.SqliteCourseAnswerBanks
 import com.amc.home.data.amc.FileSmyProgressSentStore
-import com.amc.autopilot.network.KtorAmcApi
 import com.amc.home.data.amc.SqliteAmcQaStore
 import com.amc.home.domain.CourseAnswerBankStore
-import com.amc.autopilot.network.AmcCredentials
 import com.amc.home.domain.amc.AMC_CHECK_EVERY_MILLIS
 import com.amc.home.domain.amc.AmcSyncEngine
 import com.amc.home.domain.amc.RepositorySmyProgressOutbox
@@ -16,24 +16,29 @@ import com.amc.shared.amc.AmcSync
 import com.amc.shared.amc.AmcSyncState
 import com.amc.shared.amc.NoAmcSync
 import io.ktor.client.engine.cio.CIO
-import java.io.File
-import java.util.Properties
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.Properties
 
 /** Overrides the built-in AMC address for one run, for example a local test server. */
 internal const val AMC_URL_PROPERTY = "autopilot.amcUrl"
 
 /** The AMC address: the build's `amcUrl` (version catalog, or -PamcUrl), unless overridden. */
-internal fun amcBaseUrl(): String? =
-    System.getProperty(AMC_URL_PROPERTY)?.takeIf { it.isNotBlank() }
-        ?: object {}.javaClass.getResourceAsStream("/amc/amc.properties")?.use { stream ->
-            Properties().apply { load(stream) }.getProperty("url")
-        }?.takeIf { it.isNotBlank() }
+internal fun amcBaseUrl(): String? = System.getProperty(AMC_URL_PROPERTY)?.takeIf { it.isNotBlank() }
+    ?: object {}.javaClass.getResourceAsStream("/amc/amc.properties")?.use { stream ->
+        Properties().apply { load(stream) }.getProperty("url")
+    }?.takeIf { it.isNotBlank() }
 
-internal actual fun createAmcSync(answerBanks: CourseAnswerBankStore, scope: CoroutineScope, runLogs: RunLogServices, smy: SmyProgressSource, log: (String) -> Unit): AmcSync {
+internal actual fun createAmcSync(
+    answerBanks: CourseAnswerBankStore,
+    scope: CoroutineScope,
+    runLogs: RunLogServices,
+    smy: SmyProgressSource,
+    log: (String) -> Unit,
+): AmcSync {
     val files = answerBanks as? SqliteCourseAnswerBanks ?: return NoAmcSync
     val url = amcBaseUrl()?.takeIf(KtorAmcApi::isAllowedBaseUrl) ?: return NoAmcSync
     // The refresh token goes only to the Keychain, DPAPI or the Secret Service: never to a plain file.

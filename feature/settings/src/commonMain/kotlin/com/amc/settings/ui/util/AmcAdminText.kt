@@ -35,7 +35,12 @@ internal fun platformName(platform: String?): String? = when (platform) {
 
 /** One machine's row: whose it is, its platform and status, and when it was last seen. */
 internal fun machineSummary(machine: AmcAdminMachine, nowMillis: Long): String = listOfNotNull(
-    listOfNotNull(machine.accountName, machine.accountEmail?.let { "($it)" }).joinToString(" ").takeIf { it.isNotEmpty() },
+    listOfNotNull(
+        machine.accountName,
+        machine.accountEmail?.let {
+            "($it)"
+        },
+    ).joinToString(" ").takeIf { it.isNotEmpty() },
     platformName(machine.platform),
     machine.appVersion?.let(::appVersionText),
     machineStatusText(machine.status),
@@ -44,10 +49,12 @@ internal fun machineSummary(machine: AmcAdminMachine, nowMillis: Long): String =
 
 /** "version 1.22.2 (297)" from a reported version such as `1.22.2+build.297.g6b7b851`; anything else as sent. */
 internal fun appVersionText(version: String): String {
-    val match = Regex("^(\\d+\\.\\d+\\.\\d+)(?:\\+build\\.(\\d+))?").find(version) ?: return "version ${version.take(40)}"
+    val match =
+        Regex("^(\\d+\\.\\d+\\.\\d+)(?:\\+build\\.(\\d+))?").find(version) ?: return "version ${version.take(40)}"
     val (name, build) = match.destructured
     return if (build.isEmpty()) "version $name" else "version $name ($build)"
 }
 
 /** Milliseconds for an ISO-8601 instant from AMC, or null when it can't be read. */
-internal fun epochMillis(iso: String): Long? = runCatching { kotlin.time.Instant.parse(iso).toEpochMilliseconds() }.getOrNull()
+internal fun epochMillis(iso: String): Long? =
+    runCatching { kotlin.time.Instant.parse(iso).toEpochMilliseconds() }.getOrNull()

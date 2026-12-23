@@ -14,14 +14,14 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import com.amc.logger.Log
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Automation through [InputAccessibilityService]. The floating target stands in for the mouse
@@ -142,7 +142,10 @@ internal object AndroidDesktopAutomation : DesktopAutomation {
         override fun requestAccess(): Boolean {
             val context = context ?: return false
             val details = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
-                .putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(context, AndroidAutomation.serviceClass).flattenToString())
+                .putExtra(
+                    Intent.EXTRA_COMPONENT_NAME,
+                    ComponentName(context, AndroidAutomation.serviceClass).flattenToString(),
+                )
             val list = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             for (intent in listOf(details, list)) {
                 try {

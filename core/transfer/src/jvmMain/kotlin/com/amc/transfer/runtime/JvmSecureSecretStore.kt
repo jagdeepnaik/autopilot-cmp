@@ -14,10 +14,8 @@ interface JvmSecureSecretStore {
 }
 
 /** macOS Keychain implementation backed by Apple's `security` command-line tool. */
-class MacOsKeychainSecretStore private constructor(
-    private val executable: String,
-    private val service: String,
-) : JvmSecureSecretStore {
+class MacOsKeychainSecretStore private constructor(private val executable: String, private val service: String) :
+    JvmSecureSecretStore {
     override fun read(account: String): String? {
         val result = run("find-generic-password", "-s", service, "-a", account, "-w")
         return if (result.exitCode == 0) result.output.trimEnd().ifBlank { null } else null
@@ -26,7 +24,14 @@ class MacOsKeychainSecretStore private constructor(
     override fun write(account: String, value: String) {
         require(value.isNotEmpty()) { "A secure value must not be empty." }
         val result = run(
-            "add-generic-password", "-U", "-s", service, "-a", account, "-w", value,
+            "add-generic-password",
+            "-U",
+            "-s",
+            service,
+            "-a",
+            account,
+            "-w",
+            value,
         )
         check(result.exitCode == 0) { "macOS Keychain could not save the Zynk credential." }
     }
@@ -55,11 +60,11 @@ class MacOsKeychainSecretStore private constructor(
  * (for example, Windows Credential Manager limits a credential to 2,560 bytes). A small header credential
  * records the chunk count; values written before chunking existed are read unchanged.
  */
-class ChunkedSecretStore(
-    private val delegate: JvmSecureSecretStore,
-    private val maxChunkChars: Int = 1_000,
-) : JvmSecureSecretStore {
-    init { require(maxChunkChars in 16..1_200) }
+class ChunkedSecretStore(private val delegate: JvmSecureSecretStore, private val maxChunkChars: Int = 1_000) :
+    JvmSecureSecretStore {
+    init {
+        require(maxChunkChars in 16..1_200)
+    }
 
     override fun read(account: String): String? {
         val head = delegate.read(account) ?: return null
@@ -90,7 +95,6 @@ class ChunkedSecretStore(
     }
 }
 
-
 /**
  * Windows secrets protected by DPAPI for the current user (CryptProtectData), stored as files.
  * Only the same Windows user on the same machine can decrypt them. Calls the OS API directly
@@ -103,7 +107,10 @@ class WindowsDpapiSecretStore(private val directory: java.nio.file.Path) : JvmSe
         val file = fileFor(account)
         if (!java.nio.file.Files.exists(file)) return null
         val plain = com.sun.jna.platform.win32.Crypt32Util.cryptUnprotectData(
-            java.nio.file.Files.readAllBytes(file), ENTROPY, FLAGS, null,
+            java.nio.file.Files.readAllBytes(file),
+            ENTROPY,
+            FLAGS,
+            null,
         )
         return plain.decodeToString().also { plain.fill(0) }
     }
@@ -120,7 +127,12 @@ class WindowsDpapiSecretStore(private val directory: java.nio.file.Path) : JvmSe
         // Write then rename, so a crash never leaves a half-written secret.
         val temporary = directory.resolve(fileFor(account).fileName.toString() + ".tmp")
         java.nio.file.Files.write(temporary, protected)
-        java.nio.file.Files.move(temporary, fileFor(account), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        java.nio.file.Files.move(
+            temporary,
+            fileFor(account),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+        )
     }
 
     private fun fileFor(account: String): java.nio.file.Path {

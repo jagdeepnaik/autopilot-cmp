@@ -1,28 +1,35 @@
 package com.amc.autopilot.platform
 
-import java.io.File
-import java.security.MessageDigest
-import java.util.Base64
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import java.security.MessageDigest
+import java.util.Base64
 
 /** A Chromium browser's data folder and the word added to its profile names (null for Chrome). */
 internal data class ChromiumRoot(val folder: File, val label: String?)
 
 /** Where Chrome and Edge keep their profiles on this computer. */
-internal fun chromiumRoots(home: File = File(System.getProperty("user.home")), os: String = System.getProperty("os.name").orEmpty(),
-    localAppData: String? = System.getenv("LOCALAPPDATA")): List<ChromiumRoot> = when {
+internal fun chromiumRoots(
+    home: File = File(System.getProperty("user.home")),
+    os: String = System.getProperty("os.name").orEmpty(),
+    localAppData: String? = System.getenv("LOCALAPPDATA"),
+): List<ChromiumRoot> = when {
     os.startsWith("Mac", true) -> listOf(
         ChromiumRoot(File(home, "Library/Application Support/Google/Chrome"), null),
         ChromiumRoot(File(home, "Library/Application Support/Microsoft Edge"), "Edge"),
     )
-    os.startsWith("Windows", true) -> localAppData?.let { listOf(
-        ChromiumRoot(File(it, "Google/Chrome/User Data"), null),
-        ChromiumRoot(File(it, "Microsoft/Edge/User Data"), "Edge"),
-    ) }.orEmpty()
+
+    os.startsWith("Windows", true) -> localAppData?.let {
+        listOf(
+            ChromiumRoot(File(it, "Google/Chrome/User Data"), null),
+            ChromiumRoot(File(it, "Microsoft/Edge/User Data"), "Edge"),
+        )
+    }.orEmpty()
+
     else -> listOf(
         ChromiumRoot(File(home, ".config/google-chrome"), null),
         ChromiumRoot(File(home, ".config/chromium"), null),
@@ -32,14 +39,19 @@ internal fun chromiumRoots(home: File = File(System.getProperty("user.home")), o
 
 /** Page Helper's extension id, from the fixed `key` in its manifest: the same in every profile. */
 internal val pageHelperExtensionId: String by lazy {
-    val manifest = object {}.javaClass.getResourceAsStream("/chrome-extension/manifest.json")!!.use { it.bufferedReader().readText() }
+    val manifest = object {}.javaClass.getResourceAsStream("/chrome-extension/manifest.json")!!.use {
+        it.bufferedReader().readText()
+    }
     extensionIdFromKey(Json.parseToJsonElement(manifest).jsonObject.getValue("key").jsonPrimitive.content)
 }
 
 /** Chrome's rule: the first 16 bytes of the key's SHA-256, each half-byte written as a letter from a to p. */
 internal fun extensionIdFromKey(key: String): String =
     MessageDigest.getInstance("SHA-256").digest(Base64.getDecoder().decode(key)).take(16)
-        .joinToString("") { byte -> val v = byte.toInt() and 0xff; "${'a' + (v shr 4)}${'a' + (v and 0xf)}" }
+        .joinToString("") { byte ->
+            val v = byte.toInt() and 0xff
+            "${'a' + (v shr 4)}${'a' + (v and 0xf)}"
+        }
 
 /**
  * Finds the profile whose Page Helper storage holds [browserId]: Page Helper keeps its id in `chrome.storage.local`,
@@ -52,13 +64,22 @@ internal fun findBrowserProfileName(browserId: String, roots: List<ChromiumRoot>
     for (root in roots) {
         val state = File(root.folder, "Local State").takeIf { it.isFile } ?: continue
         val profiles = runCatching {
-            (Json.parseToJsonElement(state.readText()).jsonObject["profile"]?.jsonObject?.get("info_cache") as? JsonObject).orEmpty()
+            (
+                Json.parseToJsonElement(
+                    state.readText(),
+                ).jsonObject["profile"]?.jsonObject?.get("info_cache") as? JsonObject
+                ).orEmpty()
         }.getOrDefault(emptyMap())
         for ((folder, info) in profiles) {
             val storage = File(root.folder, "$folder/Local Extension Settings/$extensionId")
-            val files = storage.listFiles { file -> file.isFile && (file.name.endsWith(".log") || file.name.endsWith(".ldb")) }.orEmpty()
+            val files = storage.listFiles { file ->
+                file.isFile &&
+                    (file.name.endsWith(".log") || file.name.endsWith(".ldb"))
+            }.orEmpty()
             if (files.none { file -> file.length() < 5_000_000 && contains(file.readBytes(), needle) }) continue
-            val name = (info as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() } ?: folder
+            val name =
+                (info as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: folder
             return listOfNotNull(name.take(50), root.label?.let { "($it)" }).joinToString(" ")
         }
     }

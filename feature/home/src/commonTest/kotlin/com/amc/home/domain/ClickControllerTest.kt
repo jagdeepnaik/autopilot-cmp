@@ -6,11 +6,6 @@ import com.amc.autopilot.automation.InputAccess
 import com.amc.autopilot.automation.ScreenPoint
 import com.amc.shared.history.RunOutcome
 import com.amc.shared.preferences.AppPreferences
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertIs
-import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -19,6 +14,11 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ClickControllerTest {
@@ -29,7 +29,9 @@ class ClickControllerTest {
 
     private fun TestScope.controller(library: RoutineLibrary = RoutineLibrary(listOf(routine), "r")): ClickController {
         var id = 0
-        return ClickController(automation, FakeRoutineRepository(library), preferences, history, backgroundScope, { currentTime }, { "run-${++id}" })
+        return ClickController(automation, FakeRoutineRepository(library), preferences, history, backgroundScope, {
+            currentTime
+        }, { "run-${++id}" })
             .also { runCurrent() }
     }
 
@@ -37,7 +39,9 @@ class ClickControllerTest {
 
     private fun TestScope.controllerWithPage(page: FakePageRunner, selected: Routine = routine): ClickController {
         val library = RoutineLibrary(listOf(routine, helper), selected.id)
-        return ClickController(automation, FakeRoutineRepository(library), preferences, history, backgroundScope, { currentTime }, { "run" }, page = page)
+        return ClickController(automation, FakeRoutineRepository(library), preferences, history, backgroundScope, {
+            currentTime
+        }, { "run" }, page = page)
             .also { runCurrent() }
     }
 
@@ -111,8 +115,14 @@ class ClickControllerTest {
             override fun clear() = Unit
         }
         val controller = ClickController(
-            automation, FakeRoutineRepository(RoutineLibrary(listOf(routine.copy(startDelaySeconds = 0)), "r")), preferences, history,
-            backgroundScope, { currentTime }, { "run" }, live = live,
+            automation,
+            FakeRoutineRepository(RoutineLibrary(listOf(routine.copy(startDelaySeconds = 0)), "r")),
+            preferences,
+            history,
+            backgroundScope,
+            { currentTime },
+            { "run" },
+            live = live,
         )
         runCurrent()
         automation.keyPresses.tryEmit(preferences.value.toggleHotKey)
@@ -253,27 +263,28 @@ class ClickControllerTest {
     }
 
     @Test
-    fun `given a course routine without its Q and A database when started then the app is asked to offer AMC sync`() = runTest {
-        val page = FakePageRunner().apply { refusal = com.amc.shared.answers.QA_DATABASES_NEEDED }
-        val controller = controllerWithPage(page, helper)
-        val messages = mutableListOf<String>()
-        var offers = 0
-        backgroundScope.launch { controller.messages.collect { messages += it } }
-        backgroundScope.launch { controller.qaDatabasesNeeded.collect { offers++ } }
-        runCurrent()
-        controller.start(helper)
-        runCurrent()
-        assertEquals(1, offers)
-        // The dialog explains it; no toast repeats the same words.
-        assertEquals(emptyList(), messages)
-        assertEquals(RunState.Idle, controller.state.value)
-        // Other refusals stay toasts.
-        page.refusal = "Chrome isn't connected."
-        controller.start(helper)
-        runCurrent()
-        assertEquals(listOf("Chrome isn't connected."), messages)
-        assertEquals(1, offers)
-    }
+    fun `given a course routine without its Q and A database when started then the app is asked to offer AMC sync`() =
+        runTest {
+            val page = FakePageRunner().apply { refusal = com.amc.shared.answers.QA_DATABASES_NEEDED }
+            val controller = controllerWithPage(page, helper)
+            val messages = mutableListOf<String>()
+            var offers = 0
+            backgroundScope.launch { controller.messages.collect { messages += it } }
+            backgroundScope.launch { controller.qaDatabasesNeeded.collect { offers++ } }
+            runCurrent()
+            controller.start(helper)
+            runCurrent()
+            assertEquals(1, offers)
+            // The dialog explains it; no toast repeats the same words.
+            assertEquals(emptyList(), messages)
+            assertEquals(RunState.Idle, controller.state.value)
+            // Other refusals stay toasts.
+            page.refusal = "Chrome isn't connected."
+            controller.start(helper)
+            runCurrent()
+            assertEquals(listOf("Chrome isn't connected."), messages)
+            assertEquals(1, offers)
+        }
 
     @Test
     fun `given macOS hasn't allowed input when started then it explains and stays idle`() = runTest {
@@ -326,35 +337,37 @@ class ClickControllerTest {
     }
 
     @Test
-    fun `given floating controls when Start then Stop is tapped then the selected routine starts then stops`() = runTest {
-        val controller = controller()
-        automation.controlPresses.emit(ControlPress.Toggle)
-        runCurrent()
-        assertIs<RunState.CountingDown>(controller.state.value)
+    fun `given floating controls when Start then Stop is tapped then the selected routine starts then stops`() =
+        runTest {
+            val controller = controller()
+            automation.controlPresses.emit(ControlPress.Toggle)
+            runCurrent()
+            assertIs<RunState.CountingDown>(controller.state.value)
 
-        automation.controlPresses.emit(ControlPress.Toggle)
-        runCurrent()
-        assertEquals(RunState.Idle, controller.state.value)
-    }
+            automation.controlPresses.emit(ControlPress.Toggle)
+            runCurrent()
+            assertEquals(RunState.Idle, controller.state.value)
+        }
 
     @Test
-    fun `given floating controls when Pick is tapped while idle then the target is recorded and during a run it isn't`() = runTest {
-        val controller = controller()
-        val captured = mutableListOf<ScreenPoint>()
-        backgroundScope.launch { controller.captures.collect { captured += it } }
-        runCurrent()
-        automation.position = ScreenPoint(120, 640)
-        automation.controlPresses.emit(ControlPress.Capture)
-        runCurrent()
-        assertEquals(listOf(ScreenPoint(120, 640)), captured)
+    fun `given floating controls when Pick is tapped while idle then the target is recorded and during a run it isn't`() =
+        runTest {
+            val controller = controller()
+            val captured = mutableListOf<ScreenPoint>()
+            backgroundScope.launch { controller.captures.collect { captured += it } }
+            runCurrent()
+            automation.position = ScreenPoint(120, 640)
+            automation.controlPresses.emit(ControlPress.Capture)
+            runCurrent()
+            assertEquals(listOf(ScreenPoint(120, 640)), captured)
 
-        controller.start(routine)
-        runCurrent()
-        automation.controlPresses.emit(ControlPress.Capture)
-        runCurrent()
-        assertEquals(1, captured.size)
-        controller.stop()
-    }
+            controller.start(routine)
+            runCurrent()
+            automation.controlPresses.emit(ControlPress.Capture)
+            runCurrent()
+            assertEquals(1, captured.size)
+            controller.stop()
+        }
 
     @Test
     fun `given the platform uses floating controls when asked then the controller reports it`() = runTest {

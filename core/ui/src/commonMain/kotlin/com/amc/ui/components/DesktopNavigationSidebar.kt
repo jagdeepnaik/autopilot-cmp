@@ -1,12 +1,10 @@
 package com.amc.ui.components
 
-import androidx.compose.runtime.getValue
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuOpen
 import androidx.compose.material.icons.filled.Menu
@@ -19,6 +17,8 @@ import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
@@ -37,7 +37,10 @@ fun DesktopNavigationSidebar(
     expanded: Boolean,
     onToggle: () -> Unit,
 ) {
-    val state = rememberWideNavigationRailState(if (expanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed)
+    val state =
+        rememberWideNavigationRailState(
+            if (expanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed,
+        )
     LaunchedEffect(expanded) { if (expanded) state.expand() else state.collapse() }
     // The rail's own minimum expanded width (220dp) leaves a wide empty band after our short
     // labels, and it keeps that width while collapsing; an explicit width keeps both states tight.

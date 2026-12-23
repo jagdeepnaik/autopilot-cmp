@@ -22,8 +22,13 @@ class CourseAnswerBank private constructor(private val modules: Map<String, List
             entries.forEach { candidate ->
                 val key = candidate.questionKey()
                 val index = outputEntries.indexOfFirst { it.questionKey() == key }
-                if (index < 0) outputEntries += candidate
-                else if (outputEntries[index].answer == null && candidate.answer != null) outputEntries[index] = candidate
+                if (index < 0) {
+                    outputEntries += candidate
+                } else if (outputEntries[index].answer == null &&
+                    candidate.answer != null
+                ) {
+                    outputEntries[index] = candidate
+                }
             }
         }
         return CourseAnswerBank(result.mapValues { it.value.toList() })
@@ -55,7 +60,8 @@ class CourseAnswerBank private constructor(private val modules: Map<String, List
         val actual = question.options.map { optionText(it.text) }
         if (actual.toSet().size != actual.size) return null
         val answers = modules.values.flatten().filter {
-            normalize(it.question) == normalize(question.text) && it.options.size == actual.size && it.options.map(::optionText).toSet() == actual.toSet()
+            normalize(it.question) == normalize(question.text) && it.options.size == actual.size &&
+                it.options.map(::optionText).toSet() == actual.toSet()
         }.mapNotNull { it.answer }.map(::optionText).toSet()
         val answer = answers.singleOrNull() ?: return null
         return question.options.singleOrNull { optionText(it.text) == answer && it.enabled && it.visible }
@@ -78,7 +84,16 @@ class CourseAnswerBank private constructor(private val modules: Map<String, List
          * (an assessment snapshot stays bounded; a large reference collection is read straight from its database).
          */
         fun of(modules: Map<String, List<CourseAnswer>>): CourseAnswerBank? = runCatching {
-            require(modules.entries.sumOf { (title, questions) -> title.length.toLong() + questions.sumOf { q -> q.question.length.toLong() + q.options.sumOf { it.length.toLong() } + (q.answer?.length ?: 0) } } <= MAX_TEXT)
+            require(
+                modules.entries.sumOf { (title, questions) ->
+                    title.length.toLong() +
+                        questions.sumOf { q ->
+                            q.question.length.toLong() + q.options.sumOf { it.length.toLong() } +
+                                (q.answer?.length ?: 0)
+                        }
+                } <=
+                    MAX_TEXT,
+            )
             require(modules.isNotEmpty() && modules.size <= 100)
             require(modules.keys.map(::normalize).toSet().size == modules.size)
             modules.forEach { (title, questions) ->
@@ -92,7 +107,9 @@ class CourseAnswerBank private constructor(private val modules: Map<String, List
                 }
             }
             val unique = modules.mapValues { (_, questions) ->
-                questions.groupBy { normalize(it.question) to it.options.map(::optionText).sorted() }.values.map { copies ->
+                questions.groupBy {
+                    normalize(it.question) to it.options.map(::optionText).sorted()
+                }.values.map { copies ->
                     val answers = copies.mapNotNull { it.answer?.let(::optionText) }.toSet()
                     require(answers.size <= 1)
                     val saved = copies.firstOrNull { it.answer != null } ?: copies.first()
@@ -129,6 +146,7 @@ sealed interface AnswerBankSaveResult {
 
 interface CourseAnswerBankStore : com.amc.shared.answers.AnswerBankFiles {
     fun forName(name: String): CourseAnswerBankStore = this
+
     /**
      * True when the Q&A database that holds bank [name] is on this computer and complete: downloaded from AMC, or
      * kept from an earlier version that shipped it. Course routines refuse to start until it is. Quick enough to call
@@ -137,14 +155,20 @@ interface CourseAnswerBankStore : com.amc.shared.answers.AnswerBankFiles {
     fun databaseReady(name: String): Boolean = true
     suspend fun load(): CourseAnswerBank?
     suspend fun save(module: String, answer: CourseAnswer): AnswerBankSaveResult = AnswerBankSaveResult.Unavailable
+
     /** Collect a reference without materializing the entire growing bank as an assessment snapshot. */
-    suspend fun saveReference(module: String, answer: CourseAnswer): Boolean = save(module, answer) is AnswerBankSaveResult.Saved
-    suspend fun saveReviewed(module: String, answers: List<ReviewedAnswer>): AnswerBankSaveResult = AnswerBankSaveResult.Unavailable
+    suspend fun saveReference(module: String, answer: CourseAnswer): Boolean =
+        save(module, answer) is AnswerBankSaveResult.Saved
+    suspend fun saveReviewed(module: String, answers: List<ReviewedAnswer>): AnswerBankSaveResult =
+        AnswerBankSaveResult.Unavailable
+
     /**
      * Answers the user confirmed themselves: "Save and continue", or a review after an attempt.
      * Saved like [saveReviewed]; only these may be shared through AMC sync.
      */
-    suspend fun saveConfirmed(module: String, answers: List<ReviewedAnswer>): AnswerBankSaveResult = saveReviewed(module, answers)
+    suspend fun saveConfirmed(module: String, answers: List<ReviewedAnswer>): AnswerBankSaveResult =
+        saveReviewed(module, answers)
+
     /** Combines independent, size-limited bank files without weakening per-file validation. */
     suspend fun loadAll(names: List<String>): CourseAnswerBank? {
         var merged: CourseAnswerBank? = null
@@ -155,12 +179,22 @@ interface CourseAnswerBankStore : com.amc.shared.answers.AnswerBankFiles {
         return merged
     }
 }
-object NoCourseAnswerBankStore : CourseAnswerBankStore { override suspend fun load(): CourseAnswerBank? = null }
+object NoCourseAnswerBankStore : CourseAnswerBankStore {
+    override suspend fun load(): CourseAnswerBank? = null
+}
 
 @Serializable
-internal data class CourseOption(val id: String, val text: String, val selected: Boolean = false, val enabled: Boolean = true, val visible: Boolean = true)
+internal data class CourseOption(
+    val id: String,
+    val text: String,
+    val selected: Boolean = false,
+    val enabled: Boolean = true,
+    val visible: Boolean = true,
+)
+
 @Serializable
 internal data class CourseQuestion(val id: String, val text: String, val options: List<CourseOption>)
+
 @Serializable
 internal data class CourseAssessment(
     val module: String,
@@ -183,8 +217,22 @@ internal data class CourseAssessment(
 
 enum class CourseApprovalKind { StartAssessment, SubmitAssessment, StartAssessmentPass, CertificateDownloaded }
 data class CourseApprovalRequest(val token: String, val kind: CourseApprovalKind, val module: String)
-data class ManualAnswerRequest(val token: String, val module: String, val question: String, val options: List<String>, val answer: String, val previousAnswer: String? = null)
-data class AssessmentReviewQuestion(val id: String, val question: String, val options: List<String>, val selectedAnswer: String?, val bankAnswer: String?)
+data class ManualAnswerRequest(
+    val token: String,
+    val module: String,
+    val question: String,
+    val options: List<String>,
+    val answer: String,
+    val previousAnswer: String? = null,
+)
+data class AssessmentReviewQuestion(
+    val id: String,
+    val question: String,
+    val options: List<String>,
+    val selectedAnswer: String?,
+    val bankAnswer: String?,
+)
+
 /**
  * Where a learned answer came from (owner request, 5 December 2026), sent to AMC so its reviewers can weigh it: [kind]
  * is [QUIZ], [ASSESSMENT], [PHONE] or [BROWSER]; [name] is the quiz or assessment.
@@ -198,6 +246,13 @@ data class AnswerOrigin(val kind: String, val name: String) {
     }
 }
 data class ReviewedAnswer(val answer: CourseAnswer, val previousAnswer: String?, val origin: AnswerOrigin? = null)
-data class AssessmentFailureRequest(val token: String, val module: String, val canRetry: Boolean, val questions: List<AssessmentReviewQuestion> = emptyList())
+data class AssessmentFailureRequest(
+    val token: String,
+    val module: String,
+    val canRetry: Boolean,
+    val questions: List<AssessmentReviewQuestion> = emptyList(),
+)
 enum class AssessmentAlertKind { Question, Failure, Stalled }
-fun interface AssessmentAlerts { fun play(kind: AssessmentAlertKind) }
+fun interface AssessmentAlerts {
+    fun play(kind: AssessmentAlertKind)
+}

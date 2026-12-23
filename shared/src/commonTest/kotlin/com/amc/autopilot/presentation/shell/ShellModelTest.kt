@@ -3,8 +3,8 @@ package com.amc.autopilot.presentation.shell
 import com.amc.autopilot.automation.UnsupportedDesktopAutomation
 import com.amc.home.domain.ClickController
 import com.amc.home.domain.ClickRoutine
-import com.amc.home.domain.PageActivity
 import com.amc.home.domain.CourseAutomationRoutine
+import com.amc.home.domain.PageActivity
 import com.amc.home.domain.PageRunner
 import com.amc.home.domain.PageState
 import com.amc.home.domain.Routine
@@ -13,16 +13,16 @@ import com.amc.home.domain.RoutineRepository
 import com.amc.shared.history.RunHistoryStore
 import com.amc.shared.history.RunRecord
 import com.amc.shared.preferences.AppPreferences
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShellModelTest {
@@ -42,7 +42,10 @@ class ShellModelTest {
         override val state = MutableStateFlow(PageState(isConnected = true))
         override val lastRun = MutableStateFlow<RunRecord?>(null)
         override fun start(routine: Routine): String? {
-            if (routine is CourseAutomationRoutine) state.value = state.value.copy(activity = PageActivity.Automation(routine, "Waiting for Chrome"))
+            if (routine is CourseAutomationRoutine) {
+                state.value =
+                    state.value.copy(activity = PageActivity.Automation(routine, "Waiting for Chrome"))
+            }
             return null
         }
         override fun stop(): Boolean {
@@ -61,7 +64,16 @@ class ShellModelTest {
 
     private fun TestScope.model(repository: Repository, page: Page = Page()): ShellModel {
         val controller = ClickController(
-            UnsupportedDesktopAutomation, repository, MutableStateFlow(AppPreferences()), history, backgroundScope, { 0L }, { "run" }, page = page,
+            UnsupportedDesktopAutomation,
+            repository,
+            MutableStateFlow(AppPreferences()),
+            history,
+            backgroundScope,
+            {
+                0L
+            },
+            { "run" },
+            page = page,
         )
         return ShellModel(controller, repository).also { runCurrent() }
     }

@@ -14,7 +14,7 @@ import com.amc.ui.navigation.MainNavigationItem
 fun AppBarBottom(
     selectedRoute: NavKey,
     items: Map<NavKey, MainNavigationItem>,
-    onBottomBarItemClick: (bottomBarRoute: NavKey) -> Unit
+    onBottomBarItemClick: (bottomBarRoute: NavKey) -> Unit,
 ) {
     NavigationBar(containerColor = NavigationBarDefaults.containerColor) {
         items.forEach { (bottomBarRoute, bottomNavItem) ->
@@ -29,9 +29,9 @@ fun AppBarBottom(
                 icon = {
                     Icon(
                         imageVector = bottomNavItem.icon,
-                        contentDescription = bottomNavItem.title
+                        contentDescription = bottomNavItem.title,
                     )
-                }
+                },
             )
         }
     }

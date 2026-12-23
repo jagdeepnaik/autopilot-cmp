@@ -18,7 +18,6 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(libs.kotlin.stdlib)
-
             }
         }
 
@@ -51,12 +50,11 @@ kotlin {
             }
         }
     }
-
 }
 
-/////////////////////////
+// ///////////////////////
 //  GENERATED FILE SETUP
-/////////////////////////
+// ///////////////////////
 
 // 1. Define an abstract class for the task
 abstract class GenerateAppConfigTask : DefaultTask() {
@@ -100,7 +98,7 @@ abstract class GenerateAppConfigTask : DefaultTask() {
                 const val APP_VERSION_CODE = "${versionCode.get()}"
                 const val APP_VERSION_NAME = "${versionName.get()}"
             }
-            """.trimIndent()
+            """.trimIndent(),
         )
     }
 }

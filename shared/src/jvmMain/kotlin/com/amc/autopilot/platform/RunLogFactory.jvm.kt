@@ -6,12 +6,12 @@ import com.amc.home.domain.amc.NoRunLogOutbox
 import com.amc.logger.Log
 import com.amc.shared.diagnostics.NoRunLog
 import com.amc.shared.diagnostics.NoRunLogFiles
-import kotlinx.coroutines.flow.emptyFlow
 import com.amc.shared.diagnostics.RunLogFiles
 import com.amc.shared.diagnostics.RunLogSanitizer
-import java.awt.Desktop
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withContext
+import java.awt.Desktop
 
 internal actual fun createRunLogServices(): RunLogServices {
     // Without a writable folder the app still runs; it just keeps no run logs.
@@ -26,18 +26,32 @@ internal actual fun createRunLogServices(): RunLogServices {
     val user = System.getProperty("user.name").orEmpty()
     val finished = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 16)
     val writers = java.util.concurrent.CopyOnWriteArrayList<FileRunLog>()
-    fun newWriter() = FileRunLog(folder, appBuildIdentity, FileRunLog.osDescription(), RunLogSanitizer(listOf(home, user)),
-        alsoFinished = finished).also(writers::add)
+    fun newWriter() = FileRunLog(
+        folder,
+        appBuildIdentity,
+        FileRunLog.osDescription(),
+        RunLogSanitizer(listOf(home, user)),
+        alsoFinished = finished,
+    ).also(writers::add)
     val writer = newWriter()
     val files = object : RunLogFiles {
         override val isAvailable = true
         override suspend fun openFolder(): String? = withContext(Dispatchers.IO) {
             folder.mkdirs()
-            if (runCatching { Desktop.getDesktop().open(folder) }.isSuccess) null
-            else "Couldn't open the logs folder. It's the logs/runs folder inside .autopilot in your home folder."
+            if (runCatching { Desktop.getDesktop().open(folder) }.isSuccess) {
+                null
+            } else {
+                "Couldn't open the logs folder. It's the logs/runs folder inside .autopilot in your home folder."
+            }
         }
     }
     // No log still being written is offered for upload, whichever run writes it.
-    return RunLogServices(writer, files, FileRunLogOutbox(folder) { writers.map { it.activeRunId }.toSet() }, finished,
-        { writers.forEach(FileRunLog::close) }, ::newWriter)
+    return RunLogServices(
+        writer,
+        files,
+        FileRunLogOutbox(folder) { writers.map { it.activeRunId }.toSet() },
+        finished,
+        { writers.forEach(FileRunLog::close) },
+        ::newWriter,
+    )
 }

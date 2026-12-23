@@ -24,7 +24,9 @@ internal class PollingHotKeyMonitor(
         scope.launch {
             val detector = HotKeyEdgeDetector()
             while (isActive) {
-                val down = HotKey.entries.filterTo(mutableSetOf()) { key -> runCatching { isKeyDown(key) }.getOrDefault(false) }
+                val down = HotKey.entries.filterTo(mutableSetOf()) { key ->
+                    runCatching { isKeyDown(key) }.getOrDefault(false)
+                }
                 detector.update(down).forEach { mutablePresses.tryEmit(it) }
                 delay(pollMillis)
             }

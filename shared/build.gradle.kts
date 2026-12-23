@@ -17,7 +17,10 @@ val generateAmcConfig by tasks.registering {
     inputs.property("amcUrl", url)
     outputs.dir(output)
     doLast {
-        output.get().file("amc/amc.properties").asFile.apply { parentFile.mkdirs(); writeText("url=${url.get()}\n") }
+        output.get().file("amc/amc.properties").asFile.apply {
+            parentFile.mkdirs()
+            writeText("url=${url.get()}\n")
+        }
     }
 }
 
@@ -36,7 +39,9 @@ val generateMobileBuildInfo by tasks.registering {
     doLast {
         output.get().file("com/amc/autopilot/platform/MobileBuildInfo.kt").asFile.apply {
             parentFile.mkdirs()
-            writeText("package com.amc.autopilot.platform\n\ninternal object MobileBuildInfo {\n    const val BUILD_IDENTITY = \"$identity\"\n    const val AMC_URL = \"${url.get()}\"\n}\n")
+            writeText(
+                "package com.amc.autopilot.platform\n\ninternal object MobileBuildInfo {\n    const val BUILD_IDENTITY = \"$identity\"\n    const val AMC_URL = \"${url.get()}\"\n}\n",
+            )
         }
     }
 }

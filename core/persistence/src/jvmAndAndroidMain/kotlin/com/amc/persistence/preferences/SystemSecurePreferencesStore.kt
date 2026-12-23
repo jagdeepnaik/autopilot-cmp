@@ -1,6 +1,5 @@
 package com.amc.persistence.preferences
 
-import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +11,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import java.io.IOException
 
 // Shared by the desktop (jvmMain) and Android (androidMain) builds: see this module's build file.
 
@@ -39,6 +39,7 @@ class SystemSecurePreferencesStore<T>(
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) : SecurePreferencesStore<T> {
     private val mutex = Mutex()
+
     // Wrapped so "not loaded yet" (null) differs from "loaded, nothing stored" (Holder(null)).
     private val current = MutableStateFlow<Holder<T>?>(null)
 
@@ -57,7 +58,8 @@ class SystemSecurePreferencesStore<T>(
     private suspend fun load() = mutex.withLock {
         if (current.value != null) return@withLock
         val stored = withContext(Dispatchers.IO) { runCatching { backend.read() }.getOrNull() }
-        current.value = Holder(stored?.let { text -> runCatching { json.decodeFromString(serializer, text) }.getOrNull() })
+        current.value =
+            Holder(stored?.let { text -> runCatching { json.decodeFromString(serializer, text) }.getOrNull() })
     }
 
     private class Holder<T>(val value: T?)

@@ -30,7 +30,10 @@ class DownloadsCourseCertificateStore(
 
     override fun downloadInProgress(target: CourseCertificateTarget): Boolean {
         val since = startedAt[target] ?: return false
-        return downloads.listFiles().orEmpty().any { it.extension.equals("crdownload", true) && it.lastModified() >= since }
+        return downloads.listFiles().orEmpty().any {
+            it.extension.equals("crdownload", true) &&
+                it.lastModified() >= since
+        }
     }
 
     override fun collectDownloaded(target: CourseCertificateTarget): Boolean {
@@ -38,7 +41,10 @@ class DownloadsCourseCertificateStore(
         val since = startedAt[target] ?: return false
         val source = downloads.listFiles()
             ?.asSequence()
-            ?.filter { it.isFile && it.extension.equals("pdf", true) && it.lastModified() >= since && identity(it) !in used }
+            ?.filter {
+                it.isFile && it.extension.equals("pdf", true) && it.lastModified() >= since &&
+                    identity(it) !in used
+            }
             ?.filterNot { File(it.parentFile, "${it.name}.crdownload").exists() }
             ?.maxByOrNull { it.lastModified() }
             ?: return false
@@ -59,12 +65,19 @@ class DownloadsCourseCertificateStore(
         val destination = destination(target)
         val folder = destination.parentFile.apply { mkdirs() }
         val another = folder.listFiles().orEmpty().any { other ->
-            other.extension.equals("pdf", true) && other != destination && other.length() == bytes.size.toLong() && other.readBytes().contentEquals(bytes)
+            other.extension.equals("pdf", true) && other != destination && other.length() == bytes.size.toLong() &&
+                other.readBytes().contentEquals(bytes)
         }
-        if (another) { used += identity(source); return false }
+        if (another) {
+            used += identity(source)
+            return false
+        }
         val partial = File(folder, "${destination.name}.part")
         partial.writeBytes(bytes)
-        if (!partial.readBytes().contentEquals(bytes)) { partial.delete(); return false }
+        if (!partial.readBytes().contentEquals(bytes)) {
+            partial.delete()
+            return false
+        }
         Files.move(partial.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
         used += identity(source)
         startedAt.remove(target)
@@ -74,7 +87,10 @@ class DownloadsCourseCertificateStore(
 
     private fun isWholePdf(bytes: ByteArray): Boolean =
         bytes.size > 16 && bytes.copyOfRange(0, 5).decodeToString() == "%PDF-" &&
-            bytes.copyOfRange((bytes.size - 1_024).coerceAtLeast(0), bytes.size).toString(Charsets.ISO_8859_1).contains("%%EOF")
+            bytes.copyOfRange(
+                (bytes.size - 1_024).coerceAtLeast(0),
+                bytes.size,
+            ).toString(Charsets.ISO_8859_1).contains("%%EOF")
 
     private fun identity(file: File) = "${file.absolutePath}|${file.lastModified()}|${file.length()}"
 
@@ -101,10 +117,12 @@ class DownloadsCourseCertificateStore(
         if (retained + entry != existing) file.writeText((retained + entry).joinToString("\n", postfix = "\n"))
     }
 
-    private fun destination(target: CourseCertificateTarget): File = File(profileFolder(target), "${certificateFileStem(target)}.pdf")
+    private fun destination(target: CourseCertificateTarget): File =
+        File(profileFolder(target), "${certificateFileStem(target)}.pdf")
 
     /** Old files remain valid completion evidence after numbering new SMY certificates. */
-    private fun legacyDestination(target: CourseCertificateTarget): File = File(profileFolder(target), "${safe(target.module)}.pdf")
+    private fun legacyDestination(target: CourseCertificateTarget): File =
+        File(profileFolder(target), "${safe(target.module)}.pdf")
 
     private fun profileFolder(target: CourseCertificateTarget): File =
         File(File(File(downloads, "AutoPilot"), "Profile"), safe(target.profileName))
@@ -132,7 +150,10 @@ class DownloadsCourseCertificateStore(
         File(previousProfileFolder(target), "certificate-completions.txt").takeIf(File::isFile)
             ?.readLines()?.any { it == target.module } == true
 
-    private fun safe(value: String): String = value.trim().replace(Regex("[^A-Za-z0-9._ -]+"), "_").trim('.',' ').take(100).ifBlank { "Unknown profile" }
+    private fun safe(value: String): String =
+        value.trim().replace(Regex("[^A-Za-z0-9._ -]+"), "_").trim('.', ' ').take(100).ifBlank {
+            "Unknown profile"
+        }
 
     private companion object {
         val observedSizes = mutableMapOf<String, Long>()

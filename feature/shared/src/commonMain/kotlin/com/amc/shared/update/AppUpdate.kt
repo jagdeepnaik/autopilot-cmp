@@ -20,13 +20,15 @@ data class AppUpdate(val version: String, val build: Int, val downloadUrl: Strin
 fun newerUpdate(ownBuild: Int?, latest: LatestBuild?): AppUpdate? {
     val build = latest?.build ?: return null
     val own = ownBuild ?: return null
-    val url = latest.downloadUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://127.0.0.1") } ?: return null
+    val url =
+        latest.downloadUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://127.0.0.1") } ?: return null
     if (latest.version.isBlank() || build <= own) return null
     return AppUpdate(latest.version.take(40), build, url)
 }
 
 /** The build number in a SemVer build identity such as `1.1.0+build.170.gfadd6e3`, or null. */
-fun buildNumberOf(identity: String): Int? = Regex("\\+build\\.(\\d{1,6})(?:\\.|$)").find(identity)?.groupValues?.get(1)?.toIntOrNull()
+fun buildNumberOf(identity: String): Int? =
+    Regex("\\+build\\.(\\d{1,6})(?:\\.|$)").find(identity)?.groupValues?.get(1)?.toIntOrNull()
 
 /** Whether a newer build of the app is published. Never reports errors: a failed check shows nothing. */
 interface UpdateCheck {
@@ -74,7 +76,15 @@ class UpdateChecker(
         checkedAt?.let { if (at - it < minIntervalMillis) return }
         checkedAt = at
         job = scope.launch {
-            val latest = try { fetch() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null }
+            val latest = try {
+                fetch()
+            } catch (
+                cancelled: CancellationException,
+            ) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
             // A failed check keeps what an earlier one found rather than hiding a known update.
             if (latest != null) mutable.value = newerUpdate(ownBuild, latest)
         }

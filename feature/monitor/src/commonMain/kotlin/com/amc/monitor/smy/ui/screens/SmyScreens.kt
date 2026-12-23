@@ -1,15 +1,8 @@
 package com.amc.monitor.smy.ui.screens
 
-import androidx.compose.foundation.clickable
-
-import androidx.compose.runtime.setValue
-
-import androidx.compose.runtime.mutableStateOf
-
-import androidx.compose.runtime.saveable.rememberSaveable
-
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,8 +19,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Computer
@@ -47,6 +40,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -157,12 +153,20 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
                 Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ChoiceMenu("Status", SmyStatus.entries.map { Choice(it, "${it.label} (${state.counts.of(it)})") }, state.status, viewModel::setStatus)
+                ChoiceMenu(
+                    "Status",
+                    SmyStatus.entries.map {
+                        Choice(it, "${it.label} (${state.counts.of(it)})")
+                    },
+                    state.status,
+                    viewModel::setStatus,
+                )
                 ChoiceMenu("Sort", SmySort.entries.map { Choice(it, it.label) }, state.sort, viewModel::setSort)
                 if (state.computers.size > 1 || state.computer != null) {
                     ChoiceMenu(
                         "Computer",
-                        listOf(Choice<String?>(null, "All computers")) + state.computers.map { Choice<String?>(it.id, it.label) },
+                        listOf(Choice<String?>(null, "All computers")) +
+                            state.computers.map { Choice<String?>(it.id, it.label) },
                         state.computer,
                         viewModel::setComputer,
                     )
@@ -199,10 +203,17 @@ fun SmyProgressContent(viewModel: SmyListViewModel, onOpenProfile: (SmyProfile) 
                 }
                 items(page.items, key = { it.id }) { profile ->
                     val run = liveState?.runOf(profile.displayName)
-                    ProfileCard(profile, onClick = { onOpenProfile(profile) }, run = run,
-                        refreshNote = run?.let { liveState.refreshProblems[it.id] ?: liveState.commands[it.id]?.resultText() },
+                    ProfileCard(
+                        profile,
+                        onClick = { onOpenProfile(profile) },
+                        run = run,
+                        refreshNote = run?.let {
+                            liveState.refreshProblems[it.id]
+                                ?: liveState.commands[it.id]?.resultText()
+                        },
                         refreshing = run?.let { liveState.commands[it.id]?.status == "pending" } == true,
-                        onRefresh = { run?.let { live.refresh(it.id) } })
+                        onRefresh = { run?.let { live.refresh(it.id) } },
+                    )
                 }
                 item { PageControls(page.info, viewModel::previousPage, viewModel::nextPage) }
             }
@@ -231,7 +242,9 @@ fun ProgressScreen(
     SideEffect {
         bars.value = TopAppBarState(content = {
             MonitorTopBar("Progress", onBack) {
-                IconButton(onClick = viewModel::refresh) { Icon(Icons.Outlined.Refresh, contentDescription = "Refresh") }
+                IconButton(onClick = viewModel::refresh) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                }
                 if (onOpenLive != null) {
                     IconButton(onClick = onOpenLive) {
                         BadgedBox(badge = { if (liveState?.runs?.any { !it.ended } == true) Badge() }) {
@@ -249,17 +262,33 @@ fun ProgressScreen(
             val runs = running.filter { it.routine == routine && !it.waiting }
             val waiting = running.count { it.routine == routine && it.waiting }
             val lines = listOfNotNull(
-                if (routine == "smy") state.counts.takeIf { it.all > 0 }?.let { counts ->
-                    "${counts.all} ${if (counts.all == 1L) "profile" else "profiles"} · ${counts.finished} finished · ${counts.inProgress} in progress"
-                } else null,
+                if (routine == "smy") {
+                    state.counts.takeIf { it.all > 0 }?.let { counts ->
+                        "${counts.all} ${if (counts.all == 1L) "profile" else "profiles"} · ${counts.finished} finished · ${counts.inProgress} in progress"
+                    }
+                } else {
+                    null
+                },
                 when {
                     runs.isEmpty() && waiting == 0 -> "Nothing running"
+
                     runs.isEmpty() -> "$waiting waiting to start"
-                    else -> "${runs.size} running" + runs.count { it.needsAttention || it.approval != null }.takeIf { it > 0 }?.let { " · $it need you" }.orEmpty() +
-                        (if (waiting > 0) " · $waiting waiting to start" else "")
+
+                    else ->
+                        "${runs.size} running" +
+                            runs.count {
+                                it.needsAttention || it.approval != null
+                            }.takeIf { it > 0 }?.let { " · $it need you" }.orEmpty() +
+                            (if (waiting > 0) " · $waiting waiting to start" else "")
                 },
             )
-            RoutineCard(title, lines, attention = runs.any { it.needsAttention || it.approval != null }) { onOpenRoutine(routine, title) }
+            RoutineCard(
+                title,
+                lines,
+                attention = runs.any {
+                    it.needsAttention || it.approval != null
+                },
+            ) { onOpenRoutine(routine, title) }
         }
     }
 }
@@ -267,16 +296,32 @@ fun ProgressScreen(
 /** A routine's card on Progress: its name and a line or two; a tap opens its screen. */
 @Composable
 private fun RoutineCard(title: String, lines: List<String>, attention: Boolean, onClick: () -> Unit) {
-    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp)) {
+    OutlinedCard(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp),
+    ) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 lines.forEachIndexed { index, line ->
-                    Text(line, style = MaterialTheme.typography.bodySmall,
-                        color = if (attention && index == lines.lastIndex) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        line,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (attention &&
+                            index == lines.lastIndex
+                        ) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
                 }
             }
-            Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "›",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -289,12 +334,27 @@ fun RoutineRunsScreen(title: String, routine: String, live: LiveMonitor?, onBack
     val liveState = live?.state?.collectAsStateWithLifecycle()?.value
     val runs = liveState?.runs.orEmpty().filter { !it.ended && it.routine == routine }
     ReadableLazyColumn {
-        if (runs.isEmpty()) item { EmptyState("Nothing running", message = "Runs of this routine show here while they go.") }
+        if (runs.isEmpty()) {
+            item {
+                EmptyState("Nothing running", message = "Runs of this routine show here while they go.")
+            }
+        }
         // By computer, then one tab per browser when there are several (owner request, 5 December 2026).
         items(runs.byComputer(), key = { "computer-${it.computer}" }) { group ->
             // The same card as the Live tab.
             com.amc.monitor.live.ui.ComputerRuns(group) { run, browser ->
-                if (live != null && liveState != null) com.amc.monitor.live.ui.RunCard(run, liveState, live::refresh, live::approve, browser, live::answer)
+                if (live != null &&
+                    liveState != null
+                ) {
+                    com.amc.monitor.live.ui.RunCard(
+                        run,
+                        liveState,
+                        live::refresh,
+                        live::approve,
+                        browser,
+                        live::answer,
+                    )
+                }
             }
         }
     }
@@ -327,13 +387,25 @@ private fun ProfileCard(
                     )
                     StatusBadgeFor(profile.status)
                 }
-                ProgressRing(profile.progress, size = 56.dp, description = "${profile.displayName}: ${profile.progress} %")
+                ProgressRing(
+                    profile.progress,
+                    size = 56.dp,
+                    description = "${profile.displayName}: ${profile.progress} %",
+                )
             }
             ModuleStrip(profile.modulesComplete)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("Videos", "${profile.videosCompleted}/${profile.videosTotal}", Icons.Outlined.PlayCircle)
-                StatTile("Assessments", "${profile.assessmentsPassed}/$SMY_MODULE_COUNT", Icons.AutoMirrored.Outlined.Assignment)
-                StatTile("Certificates", "${profile.certificatesSaved}/$SMY_MODULE_COUNT", Icons.Outlined.WorkspacePremium)
+                StatTile(
+                    "Assessments",
+                    "${profile.assessmentsPassed}/$SMY_MODULE_COUNT",
+                    Icons.AutoMirrored.Outlined.Assignment,
+                )
+                StatTile(
+                    "Certificates",
+                    "${profile.certificatesSaved}/$SMY_MODULE_COUNT",
+                    Icons.Outlined.WorkspacePremium,
+                )
             }
             // What runs now is on the Live tab's cards, with Refresh page (owner request, 5 December 2026).
             val footer = listOfNotNull(
@@ -451,7 +523,11 @@ private fun ProfileFigures(profile: SmyProfile) {
             StatTile("Answers learned", "$learned", Icons.Outlined.Lightbulb)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("Assessments passed", "${profile.assessmentsPassed}/$SMY_MODULE_COUNT", Icons.AutoMirrored.Outlined.Assignment)
+            StatTile(
+                "Assessments passed",
+                "${profile.assessmentsPassed}/$SMY_MODULE_COUNT",
+                Icons.AutoMirrored.Outlined.Assignment,
+            )
             StatTile("Attempts", "$attempts", Icons.AutoMirrored.Outlined.Assignment)
             StatTile("Certificates", "${profile.certificatesSaved}/$SMY_MODULE_COUNT", Icons.Outlined.WorkspacePremium)
         }
@@ -581,7 +657,11 @@ private fun RowScope.StepTile(label: String, value: String, icon: ImageVector, d
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(if (done) Icons.Outlined.CheckCircle else icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Icon(
+                if (done) Icons.Outlined.CheckCircle else icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
             Column {
                 Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 Text(
@@ -604,8 +684,16 @@ private fun RowScope.StatTile(label: String, value: String, icon: ImageVector) {
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "$label: $value" },
     ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Column(
+            Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
             Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(
                 label,

@@ -1,9 +1,9 @@
 package com.amc.persistence.preferences
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class PreferencesStoreTest {
     @Test

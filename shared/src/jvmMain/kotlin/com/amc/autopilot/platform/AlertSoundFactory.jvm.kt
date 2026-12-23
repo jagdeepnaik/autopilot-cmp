@@ -1,8 +1,8 @@
 package com.amc.autopilot.platform
 
 import com.amc.autopilot.automation.DesktopAutomation
-import com.amc.home.domain.AssessmentAlerts
 import com.amc.home.domain.AssessmentAlertKind
+import com.amc.home.domain.AssessmentAlerts
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.Clip
@@ -70,8 +70,10 @@ private class AudibleDesktopAutomation(private val delegate: DesktopAutomation) 
                         clip.close()
                         (pendingInactivity && !closed).also { if (it) pendingInactivity = false }
                     }
-                    if (playInactivity) runCatching { play(AssessmentAlertKind.Stalled) }.onFailure {
-                        com.amc.logger.Log.w("Queued inactivity sound unavailable", "AlertSound")
+                    if (playInactivity) {
+                        runCatching { play(AssessmentAlertKind.Stalled) }.onFailure {
+                            com.amc.logger.Log.w("Queued inactivity sound unavailable", "AlertSound")
+                        }
                     }
                 }
             }

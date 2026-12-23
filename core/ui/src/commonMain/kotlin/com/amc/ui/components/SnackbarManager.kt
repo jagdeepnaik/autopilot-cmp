@@ -9,9 +9,7 @@ interface SnackbarManager {
     suspend fun showMessage(message: String)
 }
 
-class MaterialSnackbarManager(
-    private val snackbarHostState: SnackbarHostState,
-) : SnackbarManager {
+class MaterialSnackbarManager(private val snackbarHostState: SnackbarHostState) : SnackbarManager {
     override suspend fun showMessage(message: String) {
         if (message.isBlank()) return
         val cleanMessage = MessageText.clean(message)

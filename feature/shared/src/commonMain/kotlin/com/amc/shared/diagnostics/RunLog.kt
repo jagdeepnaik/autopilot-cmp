@@ -32,15 +32,22 @@ interface RunLog {
     /** Opens a new run's log (closing any open one as `Interrupted`). */
     fun start(routineKind: String, routineName: String, settings: Map<String, Any?> = emptyMap())
 
-    fun event(source: RunLogSource, event: String, data: Map<String, Any?> = emptyMap(), level: RunLogLevel = RunLogLevel.Info)
+    fun event(
+        source: RunLogSource,
+        event: String,
+        data: Map<String, Any?> = emptyMap(),
+        level: RunLogLevel = RunLogLevel.Info,
+    )
 
     /** Writes the run end and closes the file; [outcome] is a run outcome name such as `StoppedByUser`. */
     fun end(outcome: String)
 }
 
-fun RunLog.debug(source: RunLogSource, event: String, data: Map<String, Any?> = emptyMap()) = event(source, event, data, RunLogLevel.Debug)
+fun RunLog.debug(source: RunLogSource, event: String, data: Map<String, Any?> = emptyMap()) =
+    event(source, event, data, RunLogLevel.Debug)
 
-fun RunLog.warn(source: RunLogSource, event: String, data: Map<String, Any?> = emptyMap()) = event(source, event, data, RunLogLevel.Warn)
+fun RunLog.warn(source: RunLogSource, event: String, data: Map<String, Any?> = emptyMap()) =
+    event(source, event, data, RunLogLevel.Warn)
 
 /** A caught error: its class and a safe one-line message, never a stack trace. */
 fun RunLog.error(source: RunLogSource, event: String, error: Throwable, data: Map<String, Any?> = emptyMap()) =

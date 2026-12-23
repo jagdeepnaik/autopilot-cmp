@@ -9,16 +9,17 @@ import kotlin.test.assertIs
 
 class ReciprocalPairingSessionTest {
     @Test
-    fun `given matching bilateral confirmations and acknowledgement when processed then peer becomes paired`() = runTest {
-        val peers = RecordingPeers()
-        val session = session(peers)
-        val peer = peer()
-        assertIs<ReciprocalPairingState.AwaitingLocalConfirmation>(session.receiveVerifiedPeer(peer, "482731"))
-        assertIs<ReciprocalPairingState.AwaitingRemoteConfirmation>(session.confirmLocally(true))
-        assertIs<ReciprocalPairingState.AwaitingAcknowledgement>(session.receiveRemoteConfirmation(confirm(true)))
-        assertEquals(listOf(peer), peers.peers.value)
-        assertEquals(ReciprocalPairingState.Paired(peer), session.receiveAcknowledgement(ack()))
-    }
+    fun `given matching bilateral confirmations and acknowledgement when processed then peer becomes paired`() =
+        runTest {
+            val peers = RecordingPeers()
+            val session = session(peers)
+            val peer = peer()
+            assertIs<ReciprocalPairingState.AwaitingLocalConfirmation>(session.receiveVerifiedPeer(peer, "482731"))
+            assertIs<ReciprocalPairingState.AwaitingRemoteConfirmation>(session.confirmLocally(true))
+            assertIs<ReciprocalPairingState.AwaitingAcknowledgement>(session.receiveRemoteConfirmation(confirm(true)))
+            assertEquals(listOf(peer), peers.peers.value)
+            assertEquals(ReciprocalPairingState.Paired(peer), session.receiveAcknowledgement(ack()))
+        }
 
     @Test
     fun `given mismatched transcript when remote confirms then no trust is saved`() = runTest {
@@ -71,15 +72,21 @@ class ReciprocalPairingSessionTest {
         expiresAtEpochMillis = 200,
         nowEpochMillis = { 100 },
     )
-    private fun confirm(accepted: Boolean, hash: String = "a".repeat(64)) = ReciprocalPairingConfirmation("session-1", hash, accepted)
+    private fun confirm(accepted: Boolean, hash: String = "a".repeat(64)) =
+        ReciprocalPairingConfirmation("session-1", hash, accepted)
     private fun ack() = ReciprocalPairingAcknowledgement("session-1", "a".repeat(64))
     private fun peer() = TrustedPeer("peer", "Peer", "a".repeat(64), byteArrayOf(1))
 
     private class RecordingPeers : TrustedPeerRepository {
         private val mutablePeers = MutableStateFlow<List<TrustedPeer>>(emptyList())
         override val peers: StateFlow<List<TrustedPeer>> = mutablePeers
-        override suspend fun upsertVerified(peer: TrustedPeer) { mutablePeers.value = mutablePeers.value + peer }
+        override suspend fun upsertVerified(peer: TrustedPeer) {
+            mutablePeers.value = mutablePeers.value + peer
+        }
         override suspend fun remove(deviceId: String) = Unit
-        override suspend fun findByFingerprint(fingerprint: String): TrustedPeer? = mutablePeers.value.firstOrNull { it.certificateFingerprint == fingerprint }
+        override suspend fun findByFingerprint(fingerprint: String): TrustedPeer? = mutablePeers.value.firstOrNull {
+            it.certificateFingerprint ==
+                fingerprint
+        }
     }
 }

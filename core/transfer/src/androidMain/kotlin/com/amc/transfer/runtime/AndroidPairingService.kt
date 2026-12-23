@@ -1,15 +1,14 @@
 package com.amc.transfer.runtime
 
-import kotlinx.coroutines.launch
-
 import com.amc.transfer.protocol.PeerIdentity
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import java.security.MessageDigest
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.security.MessageDigest
 
 /** Android pairing facade backed by Android Keystore and encrypted trusted-peer storage. */
 class AndroidPairingService(
@@ -20,11 +19,28 @@ class AndroidPairingService(
     private val coordinator = PairingCoordinator(AndroidPairingVerifier(), repository)
     val incomingApprovals = PairingApprovalCoordinator()
     private val pairingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val connectionListener = AndroidPairingInvitationListener(pairingScope, identity, AndroidPairingIdentityProof(identity), incomingApprovals, repository, onTrustChanged)
+    private val connectionListener =
+        AndroidPairingInvitationListener(
+            pairingScope,
+            identity,
+            AndroidPairingIdentityProof(identity),
+            incomingApprovals,
+            repository,
+            onTrustChanged,
+        )
 
     @Volatile private var localDisplayName = "Zynk Android"
-    private fun localPairingIdentity() = LocalPairingIdentity(deviceId(identity), localDisplayName, identity.certificateFingerprint)
-    private val nearbyListener = AndroidNearbyPairingListener(pairingScope, identity, ::localPairingIdentity, repository, incomingApprovals, onTrustChanged)
+    private fun localPairingIdentity() =
+        LocalPairingIdentity(deviceId(identity), localDisplayName, identity.certificateFingerprint)
+    private val nearbyListener =
+        AndroidNearbyPairingListener(
+            pairingScope,
+            identity,
+            ::localPairingIdentity,
+            repository,
+            incomingApprovals,
+            onTrustChanged,
+        )
     override val nearbyPairingPort: StateFlow<Int?> = nearbyListener.port
 
     init {
@@ -54,7 +70,8 @@ class AndroidPairingService(
     override val trustedPeers: StateFlow<List<TrustedPeer>> = repository.peers
     override val pendingIncomingPairings: StateFlow<List<IncomingPairingRequest>> = incomingApprovals.pending
     override val pendingPairingRecoveries: StateFlow<List<PendingPairingRecovery>> =
-        (repository as? PairingRecoveryStore)?.pendingPairingRecoveries ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList())
+        (repository as? PairingRecoveryStore)?.pendingPairingRecoveries
+            ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList())
 
     override fun suggestedLanHost(): String? = runCatching {
         NetworkInterface.getNetworkInterfaces().asSequence()
@@ -81,16 +98,33 @@ class AndroidPairingService(
         userConfirmed: Boolean,
     ): PairingCommitResult = coordinator.commit(prepared, userConfirmed)
 
-    override suspend fun decideIncomingPairing(sessionId: String, accepted: Boolean): Boolean = incomingApprovals.decide(sessionId, accepted)
+    override suspend fun decideIncomingPairing(sessionId: String, accepted: Boolean): Boolean =
+        incomingApprovals.decide(sessionId, accepted)
 
-    override suspend fun createConnectionInvitation(displayName: String, host: String): PairingConnectionInvitationResult = runCatching {
+    override suspend fun createConnectionInvitation(
+        displayName: String,
+        host: String,
+    ): PairingConnectionInvitationResult = runCatching {
         PairingConnectionInvitationResult.Created(connectionListener.start(host, displayName))
-    }.getOrElse { PairingConnectionInvitationResult.Unavailable("Could not start secure pairing. Check network access and try again.") }
+    }.getOrElse {
+        PairingConnectionInvitationResult.Unavailable(
+            "Could not start secure pairing. Check network access and try again.",
+        )
+    }
 
-    override suspend fun connectToInvitation(payload: String, displayName: String, localCodeConfirmed: Boolean): PairingConnectionResult {
+    override suspend fun connectToInvitation(
+        payload: String,
+        displayName: String,
+        localCodeConfirmed: Boolean,
+    ): PairingConnectionResult {
         val invitation = runCatching { PairingConnectionInvitationCodec.decode(payload) }
             .getOrElse { return PairingConnectionResult.Rejected(it.message ?: "That isn't a Zynk pairing code.") }
-        return when (val result = AndroidPairingScannerSession(identity, repository).connectAndConfirm(invitation, displayName, localCodeConfirmed)) {
+        return when (
+            val result = AndroidPairingScannerSession(
+                identity,
+                repository,
+            ).connectAndConfirm(invitation, displayName, localCodeConfirmed)
+        ) {
             is PairingScannerResult.Acknowledged -> PairingConnectionResult.Paired(result.inviter)
             is PairingScannerResult.Rejected -> PairingConnectionResult.Rejected(result.message)
         }
@@ -98,9 +132,16 @@ class AndroidPairingService(
 
     override fun prepareConnectionInvitation(payload: String): PairingConnectionPreparation = runCatching {
         val invitation = PairingConnectionInvitationCodec.decode(payload)
-        if (System.currentTimeMillis() >= invitation.expiresAtEpochMillis) error("Pairing invitation expired. Ask the other device to create a new one.")
+        if (System.currentTimeMillis() >=
+            invitation.expiresAtEpochMillis
+        ) {
+            error("Pairing invitation expired. Ask the other device to create a new one.")
+        }
         val code = MessageDigest.getInstance("SHA-256")
-            .digest(invitation.initiatorNonce + invitation.sessionId.encodeToByteArray() + identity.certificateFingerprint.encodeToByteArray())
+            .digest(
+                invitation.initiatorNonce + invitation.sessionId.encodeToByteArray() +
+                    identity.certificateFingerprint.encodeToByteArray(),
+            )
             .joinToString("") { "%02x".format(it) }.take(6)
         PairingConnectionPreparation.Ready(invitation.initiatorDisplayName, code)
     }.getOrElse { PairingConnectionPreparation.Rejected(it.message ?: "That isn't a Zynk pairing code.") }

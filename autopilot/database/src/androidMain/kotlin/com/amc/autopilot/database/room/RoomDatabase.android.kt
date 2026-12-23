@@ -12,7 +12,7 @@ fun getRoomDatabaseBuilder(context: Context): RoomDatabase.Builder<AppRoomDataba
     dbPathAndroid = dbFile.absolutePath
     return Room.databaseBuilder<AppRoomDatabase>(
         context = appContext,
-        name = dbFile.absolutePath
+        name = dbFile.absolutePath,
     )
 }
 

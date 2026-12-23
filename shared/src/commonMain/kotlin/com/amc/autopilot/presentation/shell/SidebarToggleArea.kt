@@ -16,10 +16,12 @@ import androidx.compose.ui.semantics.semantics
 @Composable
 internal fun SidebarToggleArea(expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val label = if (expanded) "Collapse sidebar" else "Expand sidebar"
-    Box(modifier.fillMaxWidth().testTag("Sidebar toggle area")
-        .clickable(indication = null, interactionSource = null, role = Role.Button, onClick = onToggle)
-        .pointerHoverIcon(sidebarResizePointerIcon(), overrideDescendants = true)
-        .semantics { contentDescription = label })
+    Box(
+        modifier.fillMaxWidth().testTag("Sidebar toggle area")
+            .clickable(indication = null, interactionSource = null, role = Role.Button, onClick = onToggle)
+            .pointerHoverIcon(sidebarResizePointerIcon(), overrideDescendants = true)
+            .semantics { contentDescription = label },
+    )
 }
 
 internal expect fun sidebarResizePointerIcon(): PointerIcon

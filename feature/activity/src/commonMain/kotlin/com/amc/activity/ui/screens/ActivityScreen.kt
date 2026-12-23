@@ -1,16 +1,18 @@
 package com.amc.activity.ui.screens
 
-import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.AlertDialog
@@ -20,9 +22,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,31 +37,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import com.amc.activity.domain.ActivityUiState
-import com.amc.activity.domain.ActivityView
-import com.amc.activity.domain.ActivityViewModel
-import com.amc.activity.ui.util.liveLogText
-import com.amc.activity.ui.util.liveTimeLabel
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.amc.activity.domain.ActivityUiState
+import com.amc.activity.domain.ActivityView
+import com.amc.activity.domain.ActivityViewModel
 import com.amc.activity.ui.util.clickCountLabel
 import com.amc.activity.ui.util.durationLabel
+import com.amc.activity.ui.util.liveLogText
+import com.amc.activity.ui.util.liveTimeLabel
 import com.amc.activity.ui.util.runTimeLabel
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.ui.components.AppBarTop
 import com.amc.ui.components.LocalTopAppBarManager
 import com.amc.ui.components.TopAppBarState
@@ -94,7 +94,9 @@ fun ActivityScreen(viewModel: ActivityViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun ViewChooser(selected: ActivityView, onSelect: (ActivityView) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    SingleChoiceSegmentedButtonRow(
+        Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
         ActivityView.entries.forEachIndexed { index, view ->
             SegmentedButton(
                 selected = view == selected,
@@ -117,9 +119,17 @@ private fun LiveLogView(state: ActivityUiState, viewModel: ActivityViewModel) {
         if (!state.isLivePaused && entries.isNotEmpty()) listState.scrollToItem(entries.lastIndex)
     }
     Column(Modifier.widthIn(max = 960.dp).fillMaxSize()) {
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = viewModel::toggleLivePaused) { Text(if (state.isLivePaused) "Resume" else "Pause") }
-            TextButton(onClick = { clipboard.setText(AnnotatedString(liveLogText(entries, timeZone))) }, enabled = entries.isNotEmpty()) { Text("Copy") }
+        Row(
+            Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(onClick = viewModel::toggleLivePaused) {
+                Text(if (state.isLivePaused) "Resume" else "Pause")
+            }
+            TextButton(onClick = {
+                clipboard.setText(AnnotatedString(liveLogText(entries, timeZone)))
+            }, enabled = entries.isNotEmpty()) { Text("Copy") }
             TextButton(onClick = viewModel::clearLive, enabled = entries.isNotEmpty()) { Text("Clear") }
             Text(
                 "${entries.size} entries · in memory only",
@@ -137,9 +147,21 @@ private fun LiveLogView(state: ActivityUiState, viewModel: ActivityViewModel) {
         }
         LazyColumn(Modifier.fillMaxSize(), state = listState) {
             items(entries, key = { it.id }) { entry ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(liveTimeLabel(entry.atMillis, timeZone), style = MONO, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(entry.source.label, style = MONO, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(56.dp))
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        liveTimeLabel(entry.atMillis, timeZone),
+                        style = MONO,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        entry.source.label,
+                        style = MONO,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.width(56.dp),
+                    )
                     Text(entry.text, style = MONO, modifier = Modifier.weight(1f))
                 }
             }
@@ -153,11 +175,29 @@ private val MONO = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp
 private fun RunList(state: ActivityUiState) {
     val hasRecords = state.records.isNotEmpty()
     when {
-        state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+
         !hasRecords -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Default.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
-                Text("No runs yet", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Column(
+                Modifier.widthIn(max = 420.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    Icons.Default.History,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(48.dp),
+                )
+                Text(
+                    "No runs yet",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics {
+                        heading()
+                    },
+                )
                 Text(
                     "Each routine you run appears here with how many clicks it made and why it stopped.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -165,6 +205,7 @@ private fun RunList(state: ActivityUiState) {
                 )
             }
         }
+
         else -> {
             val timeZone = remember { TimeZone.currentSystemDefault() }
             LazyColumn(Modifier.fillMaxSize().widthIn(max = 720.dp)) {
@@ -174,11 +215,20 @@ private fun RunList(state: ActivityUiState) {
                         headlineContent = { Text(record.routineName) },
                         supportingContent = {
                             Column {
-                                Text("${clickCountLabel(record.clicks)} in ${durationLabel(record.endedAtMillis - record.startedAtMillis)}")
+                                Text(
+                                    "${clickCountLabel(
+                                        record.clicks,
+                                    )} in ${durationLabel(record.endedAtMillis - record.startedAtMillis)}",
+                                )
                                 Text(record.outcome.label)
                             }
                         },
-                        trailingContent = { Text(runTimeLabel(record.startedAtMillis, state.nowMillis, timeZone), style = MaterialTheme.typography.bodySmall) },
+                        trailingContent = {
+                            Text(
+                                runTimeLabel(record.startedAtMillis, state.nowMillis, timeZone),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        },
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 }

@@ -1,11 +1,10 @@
 package com.amc.transfer.runtime
 
-import kotlinx.coroutines.launch
-
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
@@ -18,13 +17,31 @@ class JvmPairingService(
     private val coordinator = PairingCoordinator(JvmPairingVerifier(), repository)
     val incomingApprovals = PairingApprovalCoordinator()
     private val pairingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val connectionListener = JvmPairingInvitationListener(pairingScope, identity, JvmPairingIdentityProof(identity), incomingApprovals, repository, onTrustChanged)
+    private val connectionListener =
+        JvmPairingInvitationListener(
+            pairingScope,
+            identity,
+            JvmPairingIdentityProof(identity),
+            incomingApprovals,
+            repository,
+            onTrustChanged,
+        )
 
     @Volatile private var localDisplayName = "Zynk desktop"
     private fun localPairingIdentity() = LocalPairingIdentity(
-        "desktop-${identity.certificateFingerprint.take(24)}", localDisplayName, identity.certificateFingerprint,
+        "desktop-${identity.certificateFingerprint.take(24)}",
+        localDisplayName,
+        identity.certificateFingerprint,
     )
-    private val nearbyListener = JvmNearbyPairingListener(pairingScope, identity, ::localPairingIdentity, repository, incomingApprovals, onTrustChanged)
+    private val nearbyListener =
+        JvmNearbyPairingListener(
+            pairingScope,
+            identity,
+            ::localPairingIdentity,
+            repository,
+            incomingApprovals,
+            onTrustChanged,
+        )
     override val nearbyPairingPort: StateFlow<Int?> = nearbyListener.port
 
     init {
@@ -54,7 +71,8 @@ class JvmPairingService(
     override val trustedPeers: StateFlow<List<TrustedPeer>> = repository.peers
     override val pendingIncomingPairings: StateFlow<List<IncomingPairingRequest>> = incomingApprovals.pending
     override val pendingPairingRecoveries: StateFlow<List<PendingPairingRecovery>> =
-        (repository as? PairingRecoveryStore)?.pendingPairingRecoveries ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList())
+        (repository as? PairingRecoveryStore)?.pendingPairingRecoveries
+            ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList())
 
     override fun suggestedLanHost(): String? = localLanAddress()
 
@@ -74,16 +92,33 @@ class JvmPairingService(
         userConfirmed: Boolean,
     ): PairingCommitResult = coordinator.commit(prepared, userConfirmed)
 
-    override suspend fun decideIncomingPairing(sessionId: String, accepted: Boolean): Boolean = incomingApprovals.decide(sessionId, accepted)
+    override suspend fun decideIncomingPairing(sessionId: String, accepted: Boolean): Boolean =
+        incomingApprovals.decide(sessionId, accepted)
 
-    override suspend fun createConnectionInvitation(displayName: String, host: String): PairingConnectionInvitationResult = runCatching {
+    override suspend fun createConnectionInvitation(
+        displayName: String,
+        host: String,
+    ): PairingConnectionInvitationResult = runCatching {
         PairingConnectionInvitationResult.Created(connectionListener.start(host, displayName))
-    }.getOrElse { PairingConnectionInvitationResult.Unavailable("Could not start secure pairing. Check network access and try again.") }
+    }.getOrElse {
+        PairingConnectionInvitationResult.Unavailable(
+            "Could not start secure pairing. Check network access and try again.",
+        )
+    }
 
-    override suspend fun connectToInvitation(payload: String, displayName: String, localCodeConfirmed: Boolean): PairingConnectionResult {
+    override suspend fun connectToInvitation(
+        payload: String,
+        displayName: String,
+        localCodeConfirmed: Boolean,
+    ): PairingConnectionResult {
         val invitation = runCatching { PairingConnectionInvitationCodec.decode(payload) }
             .getOrElse { return PairingConnectionResult.Rejected(it.message ?: "That isn't a Zynk pairing code.") }
-        return when (val result = JvmPairingScannerSession(identity, repository).connectAndConfirm(invitation, displayName, localCodeConfirmed)) {
+        return when (
+            val result = JvmPairingScannerSession(
+                identity,
+                repository,
+            ).connectAndConfirm(invitation, displayName, localCodeConfirmed)
+        ) {
             is PairingScannerResult.Acknowledged -> PairingConnectionResult.Paired(result.inviter)
             is PairingScannerResult.Rejected -> PairingConnectionResult.Rejected(result.message)
         }
@@ -91,7 +126,11 @@ class JvmPairingService(
 
     override fun prepareConnectionInvitation(payload: String): PairingConnectionPreparation = runCatching {
         val invitation = PairingConnectionInvitationCodec.decode(payload)
-        if (System.currentTimeMillis() >= invitation.expiresAtEpochMillis) error("Pairing invitation expired. Ask the other device to create a new one.")
+        if (System.currentTimeMillis() >=
+            invitation.expiresAtEpochMillis
+        ) {
+            error("Pairing invitation expired. Ask the other device to create a new one.")
+        }
         val code = invitation.initiatorNonce.toHexSha256(invitation.sessionId, identity.certificateFingerprint).take(6)
         PairingConnectionPreparation.Ready(invitation.initiatorDisplayName, code)
     }.getOrElse { PairingConnectionPreparation.Rejected(it.message ?: "That isn't a Zynk pairing code.") }

@@ -23,8 +23,16 @@ class JvmManifestTransferTest {
             val receiveDirectory = Files.createDirectories(directory.resolve("received"))
             val senderIdentity = JvmPeerIdentityStore(directory.resolve("sender.p12")).create(password)
             val receiverIdentity = JvmPeerIdentityStore(directory.resolve("receiver.p12")).create(password)
-            val senderContext = JvmTrustedTlsContext.create(senderIdentity, password, listOf(receiverIdentity.certificate))
-            val receiverContext = JvmTrustedTlsContext.create(receiverIdentity, password, listOf(senderIdentity.certificate))
+            val senderContext = JvmTrustedTlsContext.create(
+                senderIdentity,
+                password,
+                listOf(receiverIdentity.certificate),
+            )
+            val receiverContext = JvmTrustedTlsContext.create(
+                receiverIdentity,
+                password,
+                listOf(senderIdentity.certificate),
+            )
             val listener = JvmTlsTransport(receiverContext).listen(InetAddress.getLoopbackAddress())
             try {
                 coroutineScope {
@@ -32,7 +40,9 @@ class JvmManifestTransferTest {
                     val receiver = async {
                         listener.accept().use { connection ->
                             JvmManifestTransfer(receiverIdentity.asPeer("receiver", "Receiver")).receive(
-                                connection, JvmFileFinalizer(receiveDirectory), { _, manifest ->
+                                connection,
+                                JvmFileFinalizer(receiveDirectory),
+                                { _, manifest ->
                                     approvalCount++
                                     manifest.entries.size == 3
                                 },
@@ -43,7 +53,9 @@ class JvmManifestTransferTest {
                         .connect(PeerEndpoint("127.0.0.1", listener.endpoint.port))
                         .use { connection ->
                             JvmManifestTransfer(senderIdentity.asPeer("sender", "Sender")).sendDirectory(
-                                connection, "folder-transfer", directory.resolve("source"),
+                                connection,
+                                "folder-transfer",
+                                directory.resolve("source"),
                             )
                         }
 
@@ -58,7 +70,9 @@ class JvmManifestTransferTest {
             assertEquals("second", Files.readString(receiveDirectory.resolve("second.txt")))
             assertEquals("child", Files.readString(receiveDirectory.resolve("nested/child.txt")))
         } finally {
-            Files.walk(directory).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }
+            Files.walk(directory).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+            }
             password.fill('\u0000')
         }
     }

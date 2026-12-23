@@ -17,10 +17,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -126,11 +126,15 @@ internal class SmyProgressAlerts(
         return all.distinctBy { it.id }
     }
 
-    private suspend fun read(): ProgressAlertsDocument =
-        runCatching { store.data.first().takeIf(String::isNotBlank)?.let { json.decodeFromString(ProgressAlertsDocument.serializer(), it) } }
-            .getOrNull() ?: ProgressAlertsDocument()
+    private suspend fun read(): ProgressAlertsDocument = runCatching {
+        store.data.first().takeIf(String::isNotBlank)?.let {
+            json.decodeFromString(ProgressAlertsDocument.serializer(), it)
+        }
+    }
+        .getOrNull() ?: ProgressAlertsDocument()
 
-    private suspend fun write(document: ProgressAlertsDocument) = store.save(json.encodeToString(ProgressAlertsDocument.serializer(), document))
+    private suspend fun write(document: ProgressAlertsDocument) =
+        store.save(json.encodeToString(ProgressAlertsDocument.serializer(), document))
 
     internal companion object {
         const val CHECK_EVERY_MILLIS = 5 * 60_000L

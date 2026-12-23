@@ -19,7 +19,10 @@ class TlsControlFrameCodecTest {
     @Test
     fun `rejects oversized control payload`() {
         assertFailsWith<IllegalArgumentException> {
-            TlsControlFrameCodec.write(ByteArrayOutputStream(), ByteArray(TransferProtocol.MAX_CONTROL_MESSAGE_BYTES + 1))
+            TlsControlFrameCodec.write(
+                ByteArrayOutputStream(),
+                ByteArray(TransferProtocol.MAX_CONTROL_MESSAGE_BYTES + 1),
+            )
         }
     }
 }

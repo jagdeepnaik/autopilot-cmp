@@ -16,9 +16,7 @@ class JvmTransferContentAccess : TransferContentAccess {
     }.getOrNull()
 }
 
-private class JvmBinarySource(
-    private val input: java.io.InputStream,
-) : TransferBinarySource {
+private class JvmBinarySource(private val input: java.io.InputStream) : TransferBinarySource {
     override fun read(destination: ByteArray): Int = input.read(destination)
     override fun close() = input.close()
 }

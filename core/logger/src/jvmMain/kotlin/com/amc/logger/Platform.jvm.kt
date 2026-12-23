@@ -72,37 +72,36 @@ public actual fun startupDiagnosticInfoLines(onLines: (List<String>) -> Unit) {
             "locale=${Locale.getDefault()}",
             "timeZone=${TimeZone.getDefault().id}",
             "network.localAddresses=${localNetworkAddresses()}",
-        )
+        ),
     )
 }
 
-private fun localNetworkAddresses(): String =
-    runCatching {
-        NetworkInterface.getNetworkInterfaces()
-            ?.toList()
-            .orEmpty()
-            .asSequence()
-            .filter { networkInterface ->
-                networkInterface.isUp &&
-                        !networkInterface.isLoopback &&
-                        !networkInterface.isVirtual
-            }
-            .flatMap { networkInterface ->
-                networkInterface.inetAddresses
-                    .toList()
-                    .asSequence()
-                    .filter { address ->
-                        !address.isAnyLocalAddress &&
-                                !address.isLoopbackAddress &&
-                                !address.isLinkLocalAddress
-                    }
-                    .map { address -> "${networkInterface.name}/${address.hostAddress}" }
-            }
-            .distinct()
-            .sorted()
-            .joinToString()
-            .ifBlank { "unknown" }
-    }.getOrDefault("unknown")
+private fun localNetworkAddresses(): String = runCatching {
+    NetworkInterface.getNetworkInterfaces()
+        ?.toList()
+        .orEmpty()
+        .asSequence()
+        .filter { networkInterface ->
+            networkInterface.isUp &&
+                !networkInterface.isLoopback &&
+                !networkInterface.isVirtual
+        }
+        .flatMap { networkInterface ->
+            networkInterface.inetAddresses
+                .toList()
+                .asSequence()
+                .filter { address ->
+                    !address.isAnyLocalAddress &&
+                        !address.isLoopbackAddress &&
+                        !address.isLinkLocalAddress
+                }
+                .map { address -> "${networkInterface.name}/${address.hostAddress}" }
+        }
+        .distinct()
+        .sorted()
+        .joinToString()
+        .ifBlank { "unknown" }
+}.getOrDefault("unknown")
 
 /** The desktop side of [writeHarFile]; see the common declaration. */
 public actual fun writeHarFile(fileName: String, content: String): String {
@@ -121,47 +120,44 @@ public actual fun writeLogFile(fileName: String, content: String): String {
 }
 
 /** The desktop side of [listDiagnosticLogFiles]; see the common declaration. */
-public actual fun listDiagnosticLogFiles(): List<DiagnosticLogFile> =
-    listOf(
-        File(getAppDataDirectory(), "logs"),
-        File(getAppDataDirectory(), "har"),
-    ).flatMap { directory -> directory.diagnosticFiles() }
-        .sortedByDescending { it.modifiedAtMillis }
+public actual fun listDiagnosticLogFiles(): List<DiagnosticLogFile> = listOf(
+    File(getAppDataDirectory(), "logs"),
+    File(getAppDataDirectory(), "har"),
+).flatMap { directory -> directory.diagnosticFiles() }
+    .sortedByDescending { it.modifiedAtMillis }
 
 /** The desktop side of [deleteDiagnosticLogFiles]; see the common declaration. */
-public actual fun deleteDiagnosticLogFiles(paths: List<String>): Int =
-    paths.count { path ->
-        runCatching {
-            val file = File(path)
-            file.isFile && file.delete()
-        }.getOrDefault(false)
-    }
+public actual fun deleteDiagnosticLogFiles(paths: List<String>): Int = paths.count { path ->
+    runCatching {
+        val file = File(path)
+        file.isFile && file.delete()
+    }.getOrDefault(false)
+}
 
 /** The desktop side of [revealDiagnosticLogFile]; see the common declaration. */
 public actual fun revealDiagnosticLogFile(path: String): Boolean = runCatching {
     val file = File(path)
     val directory = file.parentFile ?: return false
-    Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN) && directory.isDirectory
-        && run {
+    Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN) && directory.isDirectory &&
+        run {
             Desktop.getDesktop().open(directory)
             true
         }
 }.getOrDefault(false)
 
-private fun File.diagnosticFiles(): List<DiagnosticLogFile> =
-    listFiles()
-        ?.asSequence()
-        ?.filter { file -> file.isFile && file.extension.lowercase() in setOf("log", "har") }
-        ?.map { file ->
-            DiagnosticLogFile(
-                name = file.name,
-                path = file.absolutePath,
-                sizeBytes = file.length(),
-                modifiedAtMillis = file.lastModified(),
-            )
-        }
-        ?.toList()
-        .orEmpty()
+private fun File.diagnosticFiles(): List<DiagnosticLogFile> = listFiles()
+    ?.asSequence()
+    ?.filter { file -> file.isFile && file.extension.lowercase() in setOf("log", "har") }
+    ?.map { file ->
+        DiagnosticLogFile(
+            name = file.name,
+            path = file.absolutePath,
+            sizeBytes = file.length(),
+            modifiedAtMillis = file.lastModified(),
+        )
+    }
+    ?.toList()
+    .orEmpty()
 
 private fun getAppDataDirectory(): File {
     val os = System.getProperty("os.name").lowercase()

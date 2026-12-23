@@ -37,7 +37,10 @@ class WindowsCredentialStoreTest {
             store.write("identity-pkcs12-password-v1", "pw-" + System.nanoTime())
             val password = store.read("identity-pkcs12-password-v1")!!.toCharArray()
             val identity = JvmPeerIdentityStore(directory.resolve("identity.p12")).loadOrCreate(password)
-            assertEquals(identity.certificateFingerprint, JvmPeerIdentityStore(directory.resolve("identity.p12")).loadOrCreate(password).certificateFingerprint)
+            assertEquals(
+                identity.certificateFingerprint,
+                JvmPeerIdentityStore(directory.resolve("identity.p12")).loadOrCreate(password).certificateFingerprint,
+            )
 
             val peers = JvmTrustedPeerRepository(store)
             kotlinx.coroutines.runBlocking {

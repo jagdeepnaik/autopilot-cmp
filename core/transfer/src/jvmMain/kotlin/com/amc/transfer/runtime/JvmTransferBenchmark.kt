@@ -26,7 +26,11 @@ data class JvmFileBenchmarkResult(
 object JvmTransferBenchmark {
     val defaultBufferSizes = listOf(256 * 1024, 512 * 1024, 1024 * 1024)
 
-    fun measureFileIo(directory: Path, totalBytes: Long, bufferSizes: List<Int> = defaultBufferSizes): List<JvmFileBenchmarkResult> {
+    fun measureFileIo(
+        directory: Path,
+        totalBytes: Long,
+        bufferSizes: List<Int> = defaultBufferSizes,
+    ): List<JvmFileBenchmarkResult> {
         require(totalBytes >= 0) { "Benchmark size must not be negative." }
         require(Files.isDirectory(directory)) { "Benchmark directory must exist." }
         require(bufferSizes.isNotEmpty() && bufferSizes.distinct().size == bufferSizes.size)
@@ -44,7 +48,13 @@ object JvmTransferBenchmark {
             val writeElapsed = writeMark.elapsedNow().inWholeMilliseconds
             val readMark = TimeSource.Monotonic.markNow()
             val bytesRead = readAll(path, bufferSize)
-            return JvmFileBenchmarkResult(bufferSize, bytesWritten, writeElapsed, bytesRead, readMark.elapsedNow().inWholeMilliseconds)
+            return JvmFileBenchmarkResult(
+                bufferSize,
+                bytesWritten,
+                writeElapsed,
+                bytesRead,
+                readMark.elapsedNow().inWholeMilliseconds,
+            )
         } finally {
             Files.deleteIfExists(path)
         }

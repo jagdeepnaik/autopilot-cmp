@@ -1,11 +1,11 @@
 package com.amc.autopilot.platform
 
+import com.amc.home.domain.AssessmentAlertKind
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlin.test.assertFalse
-import com.amc.home.domain.AssessmentAlertKind
+import kotlin.test.assertTrue
 
 class AlertSoundTest {
     @Test
@@ -15,6 +15,7 @@ class AlertSoundTest {
         assertFalse(stalled.contentEquals(assessmentAlertPcm(AssessmentAlertKind.Failure)))
         assertTrue(stalled.size / 2 / 22050.0 in 1.0..1.2)
     }
+
     @Test
     fun `given a failed assessment then its three-note pattern differs from a question reminder`() {
         val reminder = assessmentAlertPcm(AssessmentAlertKind.Question)
@@ -23,6 +24,7 @@ class AlertSoundTest {
         assertTrue(failure.size > reminder.size)
         assertTrue(failure.size / 2 / 22_050.0 in 0.7..0.9)
     }
+
     @Test
     fun `given the assessment alert then it contains two audible notes separated by silence`() {
         val bytes = assessmentAlertPcm()

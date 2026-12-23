@@ -1,6 +1,5 @@
 package com.amc.home.ui.screens
 
-import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,8 +17,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AdsClick
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.runtime.LaunchedEffect
-import com.amc.ui.components.LocalToastManager
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -30,10 +27,10 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,6 +45,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.home.domain.HomeUiState
 import com.amc.home.domain.HomeViewModel
 import com.amc.home.domain.Routine
@@ -58,6 +56,7 @@ import com.amc.home.ui.util.descriptionFor
 import com.amc.home.ui.util.icon
 import com.amc.home.ui.util.routineSummary
 import com.amc.ui.components.AppBarTop
+import com.amc.ui.components.LocalToastManager
 import com.amc.ui.components.LocalTopAppBarManager
 import com.amc.ui.components.TopAppBarState
 
@@ -104,7 +103,9 @@ fun HomeScreen(
             title = { Text("Delete ${routine.name}?") },
             text = { Text("This removes the routine. Past runs stay in Activity.") },
             confirmButton = {
-                TextButton(onClick = viewModel::confirmDeletion) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = viewModel::confirmDeletion) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
             },
             dismissButton = { TextButton(onClick = viewModel::cancelDeletion) { Text("Cancel") } },
         )
@@ -126,30 +127,44 @@ fun HomeScreen(
             // Start times show only on the running screen (owner request, 5 December 2026); Home just links to it.
             if (state.isActive || state.scheduled.isNotEmpty()) {
                 ListItem(
-                    headlineContent = { Text(when {
-                        state.runs.size > 1 -> "${state.runs.size} routines are running"
-                        state.isActive -> "A routine is running"
-                        else -> "A routine is waiting to start"
-                    }) },
-                    supportingContent = { Text("Open the running screen for status and actions. Going back here does not stop it.") },
+                    headlineContent = {
+                        Text(
+                            when {
+                                state.runs.size > 1 -> "${state.runs.size} routines are running"
+                                state.isActive -> "A routine is running"
+                                else -> "A routine is waiting to start"
+                            },
+                        )
+                    },
+                    supportingContent = {
+                        Text("Open the running screen for status and actions. Going back here does not stop it.")
+                    },
                     trailingContent = { FilledTonalButton(onClick = onOpenRunning) { Text("View running routine") } },
                 )
                 // Browser routines run side by side, one per browser (owner request, 4 December 2026).
-                if (state.canStartAnother) ListItem(
-                    headlineContent = { Text("Start ${state.selected?.name.orEmpty()} in another browser") },
-                    supportingContent = { Text("Another Chrome profile is connected and free.") },
-                    trailingContent = { FilledTonalButton(onClick = viewModel::start) { Text("Choose browser") } },
-                )
+                if (state.canStartAnother) {
+                    ListItem(
+                        headlineContent = { Text("Start ${state.selected?.name.orEmpty()} in another browser") },
+                        supportingContent = { Text("Another Chrome profile is connected and free.") },
+                        trailingContent = { FilledTonalButton(onClick = viewModel::start) { Text("Choose browser") } },
+                    )
+                }
             } else if (state.routines.isNotEmpty()) {
-            RunPanel(state, viewModel::start, viewModel::stop, viewModel::requestAccess,
-                onApproveAssessment = viewModel::approveAssessment,
-                onManualAnswer = viewModel::confirmManualAnswer,
-                onProgressProfile = viewModel::confirmProgressProfile,
-                onRetryAssessment = viewModel::retryAssessment,
-                onSaveReviewedAnswers = viewModel::saveReviewedAnswers)
+                RunPanel(
+                    state, viewModel::start, viewModel::stop, viewModel::requestAccess,
+                    onApproveAssessment = viewModel::approveAssessment,
+                    onManualAnswer = viewModel::confirmManualAnswer,
+                    onProgressProfile = viewModel::confirmProgressProfile,
+                    onRetryAssessment = viewModel::retryAssessment,
+                    onSaveReviewedAnswers = viewModel::saveReviewedAnswers,
+                )
             }
             // With no routines, only the centred "No routines yet" shows (owner request, 5 December 2026).
-            if (state.routines.isNotEmpty() || state.isActive || state.scheduled.isNotEmpty()) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            if (state.routines.isNotEmpty() || state.isActive ||
+                state.scheduled.isNotEmpty()
+            ) {
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            }
             if (state.routines.isEmpty()) {
                 EmptyRoutines(onNewRoutine = { choosingKind = true })
             } else {
@@ -175,13 +190,17 @@ private fun RoutineList(
                 "Routines",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics {
+                    heading()
+                },
             )
         }
         items(state.routines, key = { it.id }) { routine ->
             val selected = routine.id == state.selected?.id
             ListItem(
-                modifier = Modifier.selectable(selected = selected, enabled = editable, role = Role.RadioButton) { viewModel.select(routine) },
+                modifier = Modifier.selectable(selected = selected, enabled = editable, role = Role.RadioButton) {
+                    viewModel.select(routine)
+                },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = { RadioButton(selected = selected, onClick = null, enabled = editable) },
                 headlineContent = { Text(routine.name) },
@@ -199,7 +218,11 @@ private fun RoutineList(
             )
         }
         item {
-            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 FilledTonalButton(onClick = onNewRoutine) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text("New routine", Modifier.padding(start = 8.dp))
@@ -212,9 +235,24 @@ private fun RoutineList(
 @Composable
 private fun EmptyRoutines(onNewRoutine: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(Modifier.widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Default.AdsClick, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
-            Text("No routines yet", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        Column(
+            Modifier.widthIn(max = 420.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                Icons.Default.AdsClick,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(48.dp),
+            )
+            Text(
+                "No routines yet",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics {
+                    heading()
+                },
+            )
             Text(
                 "A routine clicks for you in any app, or works through Chrome pages. Only one runs at a time.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -241,7 +279,9 @@ private fun KindChooser(floatingControls: Boolean, onChoose: (RoutineKind) -> Un
                     ListItem(
                         modifier = Modifier.selectable(selected = false, role = Role.Button) { onChoose(kind) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        leadingContent = { Icon(kind.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        leadingContent = {
+                            Icon(kind.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        },
                         headlineContent = { Text(kind.label) },
                         supportingContent = { Text(kind.descriptionFor(floatingControls)) },
                     )

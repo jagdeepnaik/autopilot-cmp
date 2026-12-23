@@ -16,13 +16,13 @@ import com.amc.settings.domain.SettingsViewModel
 import com.amc.settings.ui.screens.SettingsScreen
 import com.amc.shared.preferences.AppPreferences
 import com.amc.ui.themes.AppTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
-import kotlin.test.assertFalse
 import kotlin.test.assertEquals
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlin.test.assertFalse
 
 @OptIn(ExperimentalTestApi::class)
 class SettingsScreenUiTest {
@@ -34,7 +34,9 @@ class SettingsScreenUiTest {
 
     @Test
     fun `browser connection displays bundled and loaded extension versions`() = runDesktopComposeUiTest(1000, 1200) {
-        val status = kotlinx.coroutines.flow.MutableStateFlow(com.amc.shared.browser.BrowserExtensionStatus("1.14.1", "1.14.0"))
+        val status = kotlinx.coroutines.flow.MutableStateFlow(
+            com.amc.shared.browser.BrowserExtensionStatus("1.14.1", "1.14.0"),
+        )
         val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, extensionStatus = status)
         setContent { AppTheme(darkTheme = false) { SettingsScreen(vm, {}, "1.0.0") } }
         onNodeWithText("Latest bundled version: 1.14.1").performScrollTo().assertExists()
@@ -76,12 +78,13 @@ class SettingsScreenUiTest {
     }
 
     @Test
-    fun `given missing access when shown then the permission row offers the way to allow it`() = runDesktopComposeUiTest(1000, 1200) {
-        gate.current = InputAccess.NeedsPermission
-        val viewModel = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate)
-        setContent { AppTheme(darkTheme = true) { SettingsScreen(viewModel, onBack = {}, appVersion = "1.0.0") } }
-        onNodeWithText("Open settings").assertExists()
-    }
+    fun `given missing access when shown then the permission row offers the way to allow it`() =
+        runDesktopComposeUiTest(1000, 1200) {
+            gate.current = InputAccess.NeedsPermission
+            val viewModel = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate)
+            setContent { AppTheme(darkTheme = true) { SettingsScreen(viewModel, onBack = {}, appVersion = "1.0.0") } }
+            onNodeWithText("Open settings").assertExists()
+        }
 }
 
 /** Set UI_TEST_SHOT_DIR to save what a test rendered, for reviewing a layout by eye. */
@@ -91,4 +94,3 @@ private fun ComposeUiTest.saveShot(name: String) {
     waitForIdle()
     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(directory, "$name.png"))
 }
-

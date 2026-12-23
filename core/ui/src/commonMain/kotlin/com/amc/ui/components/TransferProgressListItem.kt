@@ -1,6 +1,5 @@
 package com.amc.ui.components
 
-import com.amc.ui.themes.AppColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.amc.ui.themes.AppColors
 import com.amc.ui.util.toReadableBytes
 import com.amc.ui.util.toReadableRate
 
@@ -43,7 +43,10 @@ fun TransferProgressListItem(
         modifier = modifier,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = {
-            Icon(if (sending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward, contentDescription = if (sending) "Sending" else "Receiving")
+            Icon(
+                if (sending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                contentDescription = if (sending) "Sending" else "Receiving",
+            )
         },
         headlineContent = {
             Text(
@@ -60,7 +63,10 @@ fun TransferProgressListItem(
                     // A plain continuous bar: no gap between filled and empty track, no end dot.
                     gapSize = 0.dp,
                     drawStopIndicator = {},
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$percent percent ${if (sending) "sent" else "received"}" },
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        contentDescription =
+                            "$percent percent ${if (sending) "sent" else "received"}"
+                    },
                 )
                 Text(
                     "${transferredBytes.toReadableBytes()} of ${totalBytes.toReadableBytes()} · ${bytesPerSecond.toReadableRate()} · ${remainingMillis.toRemainingTime()}",

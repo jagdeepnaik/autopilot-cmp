@@ -9,7 +9,13 @@ import kotlin.test.assertTrue
 
 /** Records what a routine would write, for tests. */
 internal class RecordingRunLog : RunLog {
-    data class Line(val type: String, val source: RunLogSource? = null, val event: String = "", val data: Map<String, Any?> = emptyMap(), val level: RunLogLevel = RunLogLevel.Info)
+    data class Line(
+        val type: String,
+        val source: RunLogSource? = null,
+        val event: String = "",
+        val data: Map<String, Any?> = emptyMap(),
+        val level: RunLogLevel = RunLogLevel.Info,
+    )
     val lines = mutableListOf<Line>()
     override var isOpen = false
     override fun start(routineKind: String, routineName: String, settings: Map<String, Any?>) {
@@ -33,7 +39,22 @@ class RunLogSupportTest {
         val log = RecordingRunLog().apply { start("CourseAutomation", "R") }
         val sampler = VideoLogSampler()
         for (tick in 0..40) { // ten seconds
-            sampler.observe(tick * 250L, listOf(VideoSample("v1", paused = false, ended = false, currentTime = tick * 0.25, duration = 600.0, readyState = 4)), log, "course")
+            sampler.observe(
+                tick * 250L,
+                listOf(
+                    VideoSample(
+                        "v1",
+                        paused = false,
+                        ended = false,
+                        currentTime =
+                        tick * 0.25,
+                        duration = 600.0,
+                        readyState = 4,
+                    ),
+                ),
+                log,
+                "course",
+            )
         }
         assertEquals(1, log.events("video.state").size)
         assertEquals(2, log.events("video.heartbeat").size)
@@ -43,9 +64,26 @@ class RunLogSupportTest {
     @Test fun given_a_video_changes_state_when_sampled_then_each_change_is_logged_at_once() {
         val log = RecordingRunLog().apply { start("CourseAutomation", "R") }
         val sampler = VideoLogSampler()
-        sampler.observe(0, listOf(VideoSample("v1", paused = true, readyState = 1, networkState = 2, currentTime = 0.0)), log, "course")
-        sampler.observe(250, listOf(VideoSample("v1", paused = false, readyState = 4, networkState = 1, currentTime = 0.1)), log, "course")
-        sampler.observe(500, listOf(VideoSample("v1", paused = false, readyState = 4, networkState = 1, errorCode = 2, currentTime = 0.1)), log, "course")
+        sampler.observe(
+            0,
+            listOf(VideoSample("v1", paused = true, readyState = 1, networkState = 2, currentTime = 0.0)),
+            log,
+            "course",
+        )
+        sampler.observe(
+            250,
+            listOf(VideoSample("v1", paused = false, readyState = 4, networkState = 1, currentTime = 0.1)),
+            log,
+            "course",
+        )
+        sampler.observe(
+            500,
+            listOf(
+                VideoSample("v1", paused = false, readyState = 4, networkState = 1, errorCode = 2, currentTime = 0.1),
+            ),
+            log,
+            "course",
+        )
         sampler.observe(750, emptyList(), log, "course")
         assertEquals(3, log.events("video.state").size)
         assertEquals(RunLogLevel.Warn, log.events("video.state").last().level)
@@ -55,7 +93,14 @@ class RunLogSupportTest {
     @Test fun given_a_playing_video_whose_time_stops_when_sampled_then_a_warning_is_logged() {
         val log = RecordingRunLog().apply { start("CourseAutomation", "R") }
         val sampler = VideoLogSampler()
-        for (tick in 0..24) sampler.observe(tick * 250L, listOf(VideoSample("v1", paused = false, ended = false, currentTime = 42.0)), log, "course")
+        for (tick in 0..24) {
+            sampler.observe(
+                tick * 250L,
+                listOf(VideoSample("v1", paused = false, ended = false, currentTime = 42.0)),
+                log,
+                "course",
+            )
+        }
         assertEquals(1, log.events("video.notAdvancing").size)
         assertEquals(RunLogLevel.Warn, log.events("video.notAdvancing").single().level)
     }
@@ -84,11 +129,24 @@ class RunLogSupportTest {
     }
 
     @Test fun given_a_status_line_when_templated_then_question_text_names_and_numbers_are_removed() {
-        assertEquals("Assessment paused: no exact saved answer for “…”. Check the question and options in {…}.",
-            reasonTemplate("Assessment paused: no exact saved answer for “What is 2 + 2?”. Check the question and options in bank.json.", listOf("bank.json")))
-        assertEquals("Waiting # seconds before the next action.", reasonTemplate("Waiting 12 seconds before the next action."))
-        assertEquals("Detected signed-in Sagar Mein Yog profile {…}. Confirm it to continue.",
-            reasonTemplate("Detected signed-in Sagar Mein Yog profile Jagdeep Singh. Confirm it to continue.", listOf("Jagdeep Singh")))
+        assertEquals(
+            "Assessment paused: no exact saved answer for “…”. Check the question and options in {…}.",
+            reasonTemplate(
+                "Assessment paused: no exact saved answer for “What is 2 + 2?”. Check the question and options in bank.json.",
+                listOf("bank.json"),
+            ),
+        )
+        assertEquals(
+            "Waiting # seconds before the next action.",
+            reasonTemplate("Waiting 12 seconds before the next action."),
+        )
+        assertEquals(
+            "Detected signed-in Sagar Mein Yog profile {…}. Confirm it to continue.",
+            reasonTemplate(
+                "Detected signed-in Sagar Mein Yog profile Jagdeep Singh. Confirm it to continue.",
+                listOf("Jagdeep Singh"),
+            ),
+        )
     }
 
     @Test fun given_a_message_when_its_type_is_read_then_only_the_type_is_taken() {
@@ -98,8 +156,11 @@ class RunLogSupportTest {
 
     @Test fun given_each_routine_kind_when_settings_are_logged_then_they_hold_no_text() {
         val routines = listOf(
-            ClickRoutine("c", "Click", onlyInApp = "Google Chrome"), ScrollClickRoutine("s", "Scroll"),
-            CourseAutomationRoutine("a", "SMY"), DgsELearningRoutine("d", "DGS"), OceanTGRoutine("o", "OLP"),
+            ClickRoutine("c", "Click", onlyInApp = "Google Chrome"),
+            ScrollClickRoutine("s", "Scroll"),
+            CourseAutomationRoutine("a", "SMY"),
+            DgsELearningRoutine("d", "DGS"),
+            OceanTGRoutine("o", "OLP"),
         )
         routines.forEach { routine ->
             val settings = runLogSettings(routine)

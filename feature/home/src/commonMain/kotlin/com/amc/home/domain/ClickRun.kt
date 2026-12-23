@@ -11,18 +11,15 @@ import com.amc.shared.diagnostics.RunLog
 import com.amc.shared.diagnostics.RunLogLevel
 import com.amc.shared.diagnostics.RunLogSource
 import com.amc.shared.history.RunOutcome
-import kotlin.math.abs
-import kotlin.math.min
-import kotlin.random.Random
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.random.Random
 
 /** Which safety stops apply to a run; both come from Settings. */
-data class RunSafety(
-    val stopWhenPointerMoves: Boolean = true,
-    val stopAtScreenCorner: Boolean = true,
-)
+data class RunSafety(val stopWhenPointerMoves: Boolean = true, val stopAtScreenCorner: Boolean = true)
 
 /** Why a running routine is waiting instead of clicking. */
 sealed interface PauseReason {
@@ -63,8 +60,11 @@ internal class ClickRun(
 
         fun limitReached(): Boolean = when (val limit = routine.limit) {
             RunLimit.UntilStopped -> false
+
             is RunLimit.Clicks -> clicks >= limit.count
+
             is RunLimit.Duration -> now() - startedAt >= limit.millis
+
             // One pass clicks every point once; without points each click is a pass.
             is RunLimit.Passes -> clicks >= limit.count * (points?.size ?: 1)
         }
@@ -81,7 +81,19 @@ internal class ClickRun(
 
         fun safetyStop(): RunOutcome? {
             val stop = safetyCheck()
-            if (stop != null) runLog.event(RunLogSource.Routine, "routine.safetyStop", mapOf("reason" to stop.name, "clicks" to clicks), RunLogLevel.Warn)
+            if (stop !=
+                null
+            ) {
+                runLog.event(
+                    RunLogSource.Routine,
+                    "routine.safetyStop",
+                    mapOf(
+                        "reason" to stop.name,
+                        "clicks" to clicks,
+                    ),
+                    RunLogLevel.Warn,
+                )
+            }
             return stop
         }
 
@@ -117,7 +129,12 @@ internal class ClickRun(
 
             val button = steps?.get(nextPoint)?.button ?: routine.button
             if (!pointer.click(point, button, routine.clicksPerAction)) {
-                runLog.event(RunLogSource.Click, "click.failed", mapOf("pointIndex" to if (points != null) nextPoint else null, "clicks" to clicks), RunLogLevel.Error)
+                runLog.event(
+                    RunLogSource.Click,
+                    "click.failed",
+                    mapOf("pointIndex" to if (points != null) nextPoint else null, "clicks" to clicks),
+                    RunLogLevel.Error,
+                )
                 return RunOutcome.Failed
             }
             clicks++

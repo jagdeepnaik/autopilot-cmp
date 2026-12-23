@@ -7,10 +7,6 @@ import com.amc.activity.ui.util.runTimeLabel
 import com.amc.persistence.preferences.InMemoryPreferencesStore
 import com.amc.shared.history.RunOutcome
 import com.amc.shared.history.RunRecord
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -21,6 +17,10 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.TimeZone
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActivityTest {
@@ -108,40 +108,45 @@ class ActivityTest {
     }
 
     @Test
-    fun `given developer mode when off then only runs show and when on the live log follows pauses and clears`() = test {
-        val live = object : com.amc.shared.live.LiveLog {
-            override val entries = kotlinx.coroutines.flow.MutableStateFlow<List<com.amc.shared.live.LiveEntry>>(emptyList())
-            override val isRecording = true
-            override fun add(source: com.amc.shared.live.LiveSource, text: String) {
-                entries.value = entries.value + com.amc.shared.live.LiveEntry(entries.value.size.toLong() + 1, 0, source, text)
+    fun `given developer mode when off then only runs show and when on the live log follows pauses and clears`() =
+        test {
+            val live = object : com.amc.shared.live.LiveLog {
+                override val entries = kotlinx.coroutines.flow.MutableStateFlow<List<com.amc.shared.live.LiveEntry>>(
+                    emptyList(),
+                )
+                override val isRecording = true
+                override fun add(source: com.amc.shared.live.LiveSource, text: String) {
+                    entries.value =
+                        entries.value + com.amc.shared.live.LiveEntry(entries.value.size.toLong() + 1, 0, source, text)
+                }
+                override fun clear() {
+                    entries.value = emptyList()
+                }
             }
-            override fun clear() {
-                entries.value = emptyList()
-            }
+            val developerMode = kotlinx.coroutines.flow.MutableStateFlow(false)
+            val viewModel =
+                ActivityViewModel(PreferencesRunHistoryStore(InMemoryPreferencesStore("")), { 0L }, live, developerMode)
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.showsLive)
+
+            developerMode.value = true
+            live.add(com.amc.shared.live.LiveSource.Chrome, "first")
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.showsLive)
+            assertEquals(listOf("first"), viewModel.state.value.liveEntries.map { it.text })
+
+            viewModel.toggleLivePaused()
+            live.add(com.amc.shared.live.LiveSource.Chrome, "second")
+            advanceUntilIdle()
+            assertEquals(1, viewModel.state.value.liveEntries.size, "Paused for reading")
+            viewModel.toggleLivePaused()
+            assertEquals(2, viewModel.state.value.liveEntries.size, "Catches up on resume")
+
+            viewModel.show(com.amc.activity.domain.ActivityView.Runs)
+            assertFalse(viewModel.state.value.showsLive)
+            viewModel.clearLive()
+            assertTrue(live.entries.value.isEmpty())
         }
-        val developerMode = kotlinx.coroutines.flow.MutableStateFlow(false)
-        val viewModel = ActivityViewModel(PreferencesRunHistoryStore(InMemoryPreferencesStore("")), { 0L }, live, developerMode)
-        advanceUntilIdle()
-        assertFalse(viewModel.state.value.showsLive)
-
-        developerMode.value = true
-        live.add(com.amc.shared.live.LiveSource.Chrome, "first")
-        advanceUntilIdle()
-        assertTrue(viewModel.state.value.showsLive)
-        assertEquals(listOf("first"), viewModel.state.value.liveEntries.map { it.text })
-
-        viewModel.toggleLivePaused()
-        live.add(com.amc.shared.live.LiveSource.Chrome, "second")
-        advanceUntilIdle()
-        assertEquals(1, viewModel.state.value.liveEntries.size, "Paused for reading")
-        viewModel.toggleLivePaused()
-        assertEquals(2, viewModel.state.value.liveEntries.size, "Catches up on resume")
-
-        viewModel.show(com.amc.activity.domain.ActivityView.Runs)
-        assertFalse(viewModel.state.value.showsLive)
-        viewModel.clearLive()
-        assertTrue(live.entries.value.isEmpty())
-    }
 
     @Test
     fun `given a time when shown in the live log then it has milliseconds`() {

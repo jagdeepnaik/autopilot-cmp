@@ -67,7 +67,13 @@ internal data class OceanActionAck(val type: String, val session: String, val re
 @Serializable
 internal data class OceanCommand(val session: String, val action: OceanAction? = null)
 
-data class OceanProgress(val detail: String = "Waiting for Ocean Learning Platform", val chapter: String? = null, val slide: Int? = null, val slideCount: Int? = null, val completed: Boolean = false)
+data class OceanProgress(
+    val detail: String = "Waiting for Ocean Learning Platform",
+    val chapter: String? = null,
+    val slide: Int? = null,
+    val slideCount: Int? = null,
+    val completed: Boolean = false,
+)
 
 /** Makes decisions only from the semantic reading sent by the page helper. */
 internal class OceanTGSession(
@@ -82,37 +88,66 @@ internal class OceanTGSession(
     private var profile: com.amc.autopilot.database.room.learning.LearningAccount? = null
     private var currentCode: String? = null
     private var currentCourse: String = ""
+
     /** When a chapter player last reported; the course page underneath it is then left alone. */
     private var playerSeenAt: Long? = null
+
     /** The chapter last opened and when, so a slow player isn't opened again and again. */
     private var opened: Pair<String, Long>? = null
     private val savedRecordKeys = mutableSetOf<String>()
     internal val pendingRecords = linkedMapOf<String, OceanCompletion>()
-    var progress = OceanProgress(); private set
+    var progress = OceanProgress()
+        private set
     val action: OceanAction? get() = pending
 
-    fun configureAnswers(bank: CourseAnswerBank?) { answers = bank }
+    fun configureAnswers(bank: CourseAnswerBank?) {
+        answers = bank
+    }
 
     /** Told of every practice-answer lookup (hit or miss), for the run log; never changes a decision. */
     var onAnswerLookup: ((question: CourseQuestion, found: Boolean) -> Unit)? = null
     fun configureProfile(name: String?, saved: Collection<String>) {
         val value = name?.trim()?.takeIf { it.isNotEmpty() } ?: return
-        profile = com.amc.autopilot.database.room.learning.LearningAccount("olp:" + CourseAnswerBank.normalize(value), value, 0)
+        profile =
+            com.amc.autopilot.database.room.learning.LearningAccount(
+                "olp:" + CourseAnswerBank.normalize(value),
+                value,
+                0,
+            )
         savedRecordKeys += saved
     }
     internal val account get() = profile
-    fun acknowledge(request: Long, success: Boolean) { if (pending?.request == request && success) pending = null }
+    fun acknowledge(request: Long, success: Boolean) {
+        if (pending?.request == request && success) pending = null
+    }
 
     fun read(reading: OceanReading) {
         if (reading.session != session) return
         val practice = reading.practice
         if (practice != null) {
             playerSeenAt = now()
-            val question = CourseQuestion(practice.text, practice.text, practice.options.map { CourseOption(it.id, it.text) })
+            val question =
+                CourseQuestion(practice.text, practice.text, practice.options.map { CourseOption(it.id, it.text) })
             val answer = (answers?.answer(reading.chapterTitle.orEmpty(), question) ?: answers?.answerAny(question))
                 .also { onAnswerLookup?.invoke(question, it != null) }
-            progress = OceanProgress(if (answer == null) "Practice question needs an answer in the answer bank." else "Answering practice question", reading.chapterTitle, reading.slide, reading.slideCount)
-            if (answer != null && answer.id != practice.options.firstOrNull { it.selected }?.id && answerPracticeQuestions) issue(reading, "answerPractice", answer.id)
+            progress =
+                OceanProgress(
+                    if (answer ==
+                        null
+                    ) {
+                        "Practice question needs an answer in the answer bank."
+                    } else {
+                        "Answering practice question"
+                    },
+                    reading.chapterTitle,
+                    reading.slide,
+                    reading.slideCount,
+                )
+            if (answer != null && answer.id != practice.options.firstOrNull { it.selected }?.id &&
+                answerPracticeQuestions
+            ) {
+                issue(reading, "answerPractice", answer.id)
+            }
             return
         }
         // A frame that is neither a course page nor a chapter player (an embedded widget, a player still loading) says
@@ -124,7 +159,14 @@ internal class OceanTGSession(
             if (reading.path.startsWith("/OLP/search")) {
                 val expected = courseCodes.firstOrNull { it !in completedCodes }
                 val found = reading.results.firstOrNull { it.id == expected }
-                progress = if (found == null) OceanProgress("No OLP activity was found for code $expected.") else OceanProgress("Opening OLP course $expected")
+                progress =
+                    if (found ==
+                        null
+                    ) {
+                        OceanProgress("No OLP activity was found for code $expected.")
+                    } else {
+                        OceanProgress("Opening OLP course $expected")
+                    }
                 if (found != null) issue(reading, "openCourse", found.title)
                 return
             }
@@ -146,16 +188,26 @@ internal class OceanTGSession(
             }
             this.currentCode = currentCode
             currentCourse = reading.courseTitle
-            reading.chapters.filter { it.title.trim().lowercase() != "assessment" && it.status.contains("completed", true) }.forEach { saveChapter(it.title) }
+            reading.chapters.filter {
+                it.title.trim().lowercase() != "assessment" &&
+                    it.status.contains("completed", true)
+            }.forEach { saveChapter(it.title) }
             val next = reading.chapters.firstOrNull { chapter ->
                 chapter.title.isNotBlank() && chapter.title.trim().lowercase() != "assessment" &&
                     !chapter.status.contains("completed", true) &&
-                    "olp:${currentCode}:chapter:${CourseAnswerBank.normalize(chapter.title)}" !in savedRecordKeys
+                    "olp:$currentCode:chapter:${CourseAnswerBank.normalize(chapter.title)}" !in savedRecordKeys
             }
             if (next == null) {
                 currentCode?.let(completedCodes::add)
                 val nextCode = courseCodes.firstOrNull { it !in completedCodes }
-                progress = if (nextCode == null) OceanProgress("Chapters done. Start the assessments yourself.", completed = true) else OceanProgress("Searching OLP for course code $nextCode")
+                progress =
+                    if (nextCode ==
+                        null
+                    ) {
+                        OceanProgress("Chapters done. Start the assessments yourself.", completed = true)
+                    } else {
+                        OceanProgress("Searching OLP for course code $nextCode")
+                    }
                 if (nextCode != null) issue(reading, "searchCourse", nextCode)
                 return
             }
@@ -167,12 +219,23 @@ internal class OceanTGSession(
         }
         playerSeenAt = now()
         progress = OceanProgress(
-            when { reading.finished -> "Finishing ${reading.chapterTitle ?: "chapter"}"; reading.media == "playing" -> "Watching ${reading.chapterTitle ?: "chapter"}"; else -> "Continuing ${reading.chapterTitle ?: "chapter"}" },
-            reading.chapterTitle, reading.slide, reading.slideCount,
+            when {
+                reading.finished -> "Finishing ${reading.chapterTitle ?: "chapter"}"
+                reading.media == "playing" -> "Watching ${reading.chapterTitle ?: "chapter"}"
+                else -> "Continuing ${reading.chapterTitle ?: "chapter"}"
+            },
+            reading.chapterTitle,
+            reading.slide,
+            reading.slideCount,
         )
         when {
-            reading.finished -> { reading.chapterTitle?.let(::saveChapter); issue(reading, "returnToMenu") }
+            reading.finished -> {
+                reading.chapterTitle?.let(::saveChapter)
+                issue(reading, "returnToMenu")
+            }
+
             reading.media == "playing" -> Unit
+
             else -> issue(reading, "next")
         }
     }
@@ -198,6 +261,7 @@ internal class OceanTGSession(
     private companion object {
         /** A player silent this long has closed; the course page leads again. */
         const val PLAYER_QUIET_MILLIS = 15_000L
+
         /** How long an opened chapter gets to show its player before it is opened again. */
         const val OPEN_WAIT_MILLIS = 20_000L
     }

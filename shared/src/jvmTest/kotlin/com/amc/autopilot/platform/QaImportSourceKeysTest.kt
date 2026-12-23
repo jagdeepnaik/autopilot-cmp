@@ -18,7 +18,9 @@ import kotlin.test.assertTrue
 class QaImportSourceKeysTest {
     private val root = createTempDirectory("autopilot-qa-import-").toFile()
 
-    @AfterTest fun cleanUp() { root.deleteRecursively() }
+    @AfterTest fun cleanUp() {
+        root.deleteRecursively()
+    }
 
     /** `private/qa` of this checkout (tests run in the module folder). */
     private val sources: File = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
@@ -33,25 +35,39 @@ class QaImportSourceKeysTest {
             BundledSQLiteDriver().open(copyOf(name).absolutePath).use { db ->
                 val questionMismatches = mutableListOf<String>()
                 val answerMismatches = mutableListOf<String>()
-                db.prepare("SELECT id,bank_name,module,question_text,question_key FROM qa_questions ORDER BY id").use { row ->
+                db.prepare(
+                    "SELECT id,bank_name,module,question_text,question_key FROM qa_questions ORDER BY id",
+                ).use { row ->
                     while (row.step()) {
                         questions++
                         val id = row.getLong(0)
-                        val options = db.prepare("SELECT option_text FROM qa_options WHERE question_id=? ORDER BY position").use { option ->
-                            option.bindLong(1, id); buildList { while (option.step()) add(option.getText(0)) }
+                        val options = db.prepare(
+                            "SELECT option_text FROM qa_options WHERE question_id=? ORDER BY position",
+                        ).use { option ->
+                            option.bindLong(1, id)
+                            buildList { while (option.step()) add(option.getText(0)) }
                         }
                         if (row.getText(4) != QuestionAnswerText.questionKey(row.getText(3), options)) {
-                            questionMismatches += "$name ${row.getText(1)} / ${row.getText(2)}: ${row.getText(3).take(60)}"
+                            questionMismatches +=
+                                "$name ${row.getText(1)} / ${row.getText(2)}: ${row.getText(3).take(60)}"
                         }
                         db.prepare("SELECT answer_text,answer_key FROM qa_answers WHERE question_id=?").use { answer ->
                             answer.bindLong(1, id)
-                            while (answer.step()) if (answer.getText(1) != QuestionAnswerText.answerKey(answer.getText(0))) {
-                                answerMismatches += "$name: ${answer.getText(0).take(60)}"
+                            while (answer.step()) {
+                                if (answer.getText(1) !=
+                                    QuestionAnswerText.answerKey(answer.getText(0))
+                                ) {
+                                    answerMismatches += "$name: ${answer.getText(0).take(60)}"
+                                }
                             }
                         }
                     }
                 }
-                assertEquals(emptyList(), questionMismatches, "question_key differs from QuestionAnswerText.questionKey")
+                assertEquals(
+                    emptyList(),
+                    questionMismatches,
+                    "question_key differs from QuestionAnswerText.questionKey",
+                )
                 assertEquals(emptyList(), answerMismatches, "answer_key differs from QuestionAnswerText.answerKey")
             }
         }
@@ -61,9 +77,16 @@ class QaImportSourceKeysTest {
     @Test fun `the import files carry plain bank names in the current schema`() {
         listOf("smy.db", "olp.db", "seagull.db").forEach { name ->
             BundledSQLiteDriver().open(copyOf(name).absolutePath).use { db ->
-                db.prepare("PRAGMA user_version").use { row -> row.step(); assertEquals(5L, row.getLong(0), name) }
+                db.prepare("PRAGMA user_version").use { row ->
+                    row.step()
+                    assertEquals(5L, row.getLong(0), name)
+                }
                 db.prepare("SELECT DISTINCT bank_name FROM qa_questions").use { row ->
-                    while (row.step()) row.getText(0).let { bank -> assertTrue(QuestionAnswerBankNames.isPlain(bank), "$name: $bank") }
+                    while (row.step()) {
+                        row.getText(0).let { bank ->
+                            assertTrue(QuestionAnswerBankNames.isPlain(bank), "$name: $bank")
+                        }
+                    }
                 }
             }
         }

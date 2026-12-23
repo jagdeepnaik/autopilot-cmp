@@ -3,10 +3,10 @@ package com.amc.transfer.protocol
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.assertFailsWith
 
 class TransferProtocolTest {
     private val fingerprint = "a".repeat(TransferProtocol.SHA_256_HEX_LENGTH)

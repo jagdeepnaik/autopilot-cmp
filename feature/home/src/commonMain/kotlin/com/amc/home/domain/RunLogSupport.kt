@@ -20,11 +20,24 @@ internal fun runLogSettings(routine: Routine): Map<String, Any?> = when (routine
         "clicksPerAction" to routine.clicksPerAction,
         "intervalMillis" to routine.intervalMillis,
         "randomExtraMillis" to routine.randomExtraMillis,
-        "limit" to when (routine.limit) { RunLimit.UntilStopped -> "untilStopped"; is RunLimit.Clicks -> "clicks"; is RunLimit.Duration -> "duration"; is RunLimit.Passes -> "passes" },
-        "limitCount" to when (val limit = routine.limit) { is RunLimit.Clicks -> limit.count; is RunLimit.Passes -> limit.count; is RunLimit.Duration -> limit.millis; RunLimit.UntilStopped -> null },
+        "limit" to
+            when (routine.limit) {
+                RunLimit.UntilStopped -> "untilStopped"
+                is RunLimit.Clicks -> "clicks"
+                is RunLimit.Duration -> "duration"
+                is RunLimit.Passes -> "passes"
+            },
+        "limitCount" to
+            when (val limit = routine.limit) {
+                is RunLimit.Clicks -> limit.count
+                is RunLimit.Passes -> limit.count
+                is RunLimit.Duration -> limit.millis
+                RunLimit.UntilStopped -> null
+            },
         "onlyInOneApp" to (routine.onlyInApp != null),
         "startDelaySeconds" to routine.startDelaySeconds,
     )
+
     is ScrollClickRoutine -> mapOf(
         "rounds" to routine.rounds,
         "pixelsPerSecond" to routine.pixelsPerSecond,
@@ -32,6 +45,7 @@ internal fun runLogSettings(routine: Routine): Map<String, Any?> = when (routine
         "steps" to routine.steps.size,
         "labelSteps" to routine.steps.count { it.text != null },
     )
+
     is CourseAutomationRoutine -> mapOf(
         "assessmentMode" to routine.assessmentMode.name,
         "learningOrder" to routine.learningOrder.name,
@@ -42,6 +56,7 @@ internal fun runLogSettings(routine: Routine): Map<String, Any?> = when (routine
         "autoDownloadCertificates" to routine.autoDownloadCertificates,
         "remoteAssist" to routine.remoteAssist,
     )
+
     is DgsELearningRoutine -> mapOf(
         "requiredHours" to routine.requiredHours,
         "creditedHours" to routine.creditedHours,
@@ -49,6 +64,7 @@ internal fun runLogSettings(routine: Routine): Map<String, Any?> = when (routine
         "playbackSpeed" to routine.playbackSpeed,
         "waitAfterClickMillis" to routine.waitAfterClickMillis,
     )
+
     is OceanTGRoutine -> mapOf(
         "waitAfterClickMillis" to routine.waitAfterClickMillis,
         "answerPracticeQuestions" to routine.answerPracticeQuestions,
@@ -88,15 +104,32 @@ internal data class VideoSample(
     val buffering: Boolean? = null,
 ) {
     /** Everything except the playing position, so time updates alone are not state changes. */
-    val signature get() = listOf(state, paused, ended, duration?.let { kotlin.math.round(it * 10) / 10 }, readyState, networkState, errorCode, muted, buffering)
+    val signature get() = listOf(
+        state, paused, ended,
+        duration?.let {
+            kotlin.math.round(it * 10) / 10
+        },
+        readyState, networkState, errorCode, muted, buffering,
+    )
 
     /** Playing as far as the page says: not paused, not ended. */
     val playing get() = state == "playing" || (paused == false && ended != true)
 
     fun data(): Map<String, Any?> = linkedMapOf(
-        "videoId" to id, "state" to (state ?: when { ended == true -> "ended"; paused == true -> "paused"; paused == false -> "playing"; else -> null }),
+        "videoId" to id,
+        "state" to
+            (
+                state
+                    ?: when {
+                        ended == true -> "ended"
+                        paused == true -> "paused"
+                        paused == false -> "playing"
+                        else -> null
+                    }
+                ),
         "currentTime" to currentTime?.let { kotlin.math.round(it * 10) / 10 }, "duration" to duration,
-        "readyState" to readyState, "networkState" to networkState, "errorCode" to errorCode, "muted" to muted, "buffering" to buffering,
+        "readyState" to readyState, "networkState" to networkState, "errorCode" to errorCode, "muted" to muted,
+        "buffering" to buffering,
     )
 }
 
@@ -110,21 +143,30 @@ internal class VideoLogSampler(private val heartbeatMillis: Long = 5_000) {
     private val beatTime = mutableMapOf<String, Double?>()
     private var lastBeatAt: Long? = null
 
-    fun reset() { last.clear(); beatTime.clear(); lastBeatAt = null }
+    fun reset() {
+        last.clear()
+        beatTime.clear()
+        lastBeatAt = null
+    }
 
     fun observe(now: Long, videos: List<VideoSample>, log: RunLog, source: String) {
         val seen = videos.distinctBy { it.id }.take(MAX_VIDEOS)
         for (video in seen) {
             val previous = last[video.id]
             if (previous == null || previous.signature != video.signature) {
-                log.event(RunLogSource.Video, "video.state", video.data() + ("page" to source),
-                    if (video.errorCode != null) RunLogLevel.Warn else RunLogLevel.Info)
+                log.event(
+                    RunLogSource.Video,
+                    "video.state",
+                    video.data() + ("page" to source),
+                    if (video.errorCode != null) RunLogLevel.Warn else RunLogLevel.Info,
+                )
                 if (previous == null) beatTime[video.id] = video.currentTime
             }
             last[video.id] = video
         }
         (last.keys - seen.map { it.id }.toSet()).toList().forEach { gone ->
-            last.remove(gone); beatTime.remove(gone)
+            last.remove(gone)
+            beatTime.remove(gone)
             log.event(RunLogSource.Video, "video.gone", mapOf("videoId" to gone, "page" to source), RunLogLevel.Debug)
         }
         heartbeat(now, log)
@@ -132,9 +174,15 @@ internal class VideoLogSampler(private val heartbeatMillis: Long = 5_000) {
 
     /** Also called by the run's ticker, so a page that stops reporting still gets heartbeats. */
     fun heartbeat(now: Long, log: RunLog) {
-        if (last.isEmpty()) { lastBeatAt = null; return }
+        if (last.isEmpty()) {
+            lastBeatAt = null
+            return
+        }
         val since = lastBeatAt
-        if (since == null) { lastBeatAt = now; return }
+        if (since == null) {
+            lastBeatAt = now
+            return
+        }
         if (now - since < heartbeatMillis) return
         lastBeatAt = now
         for ((id, video) in last) {
@@ -142,14 +190,26 @@ internal class VideoLogSampler(private val heartbeatMillis: Long = 5_000) {
             val advanced = if (before != null && video.currentTime != null) video.currentTime - before else null
             beatTime[id] = video.currentTime
             val stuck = video.playing && video.ended != true && advanced != null && advanced < 0.5
-            log.event(RunLogSource.Video, if (stuck) "video.notAdvancing" else "video.heartbeat",
-                mapOf("videoId" to id, "state" to video.data()["state"], "currentTime" to video.data()["currentTime"],
-                    "advancedSeconds" to advanced?.let { kotlin.math.round(it * 10) / 10 }, "intervalMs" to now - since),
-                if (stuck) RunLogLevel.Warn else RunLogLevel.Debug)
+            log.event(
+                RunLogSource.Video,
+                if (stuck) "video.notAdvancing" else "video.heartbeat",
+                mapOf(
+                    "videoId" to id,
+                    "state" to video.data()["state"],
+                    "currentTime" to video.data()["currentTime"],
+                    "advancedSeconds" to advanced?.let {
+                        kotlin.math.round(it * 10) / 10
+                    },
+                    "intervalMs" to now - since,
+                ),
+                if (stuck) RunLogLevel.Warn else RunLogLevel.Debug,
+            )
         }
     }
 
-    private companion object { const val MAX_VIDEOS = 8 }
+    private companion object {
+        const val MAX_VIDEOS = 8
+    }
 }
 
 /**
@@ -167,17 +227,48 @@ internal class BridgeLogStats(private val summaryMillis: Long = 5_000, private v
     var received = 0L
         private set
 
-    fun reset(now: Long) { seen.clear(); counts.clear(); summarisedAt = now; lastMessageAt = now; silentSince = null; received = 0 }
+    fun reset(now: Long) {
+        seen.clear()
+        counts.clear()
+        summarisedAt = now
+        lastMessageAt = now
+        silentSince = null
+        received =
+            0
+    }
 
     fun incoming(now: Long, type: String, bytes: Int, log: RunLog) {
         received++
         silentSince?.let { since ->
-            log.event(RunLogSource.Bridge, "bridge.resumed", mapOf("silentMs" to now - (lastMessageAt ?: since), "type" to type))
+            log.event(
+                RunLogSource.Bridge,
+                "bridge.resumed",
+                mapOf(
+                    "silentMs" to now - (lastMessageAt ?: since),
+                    "type" to type,
+                ),
+            )
             silentSince = null
         }
         lastMessageAt = now
-        if (seen.add(type)) log.event(RunLogSource.Extension, "extension.message", mapOf("type" to type, "bytes" to bytes, "first" to true), RunLogLevel.Debug)
-        else counts.getOrPut(type) { Counts() }.apply { count++; this.bytes += bytes; maxBytes = maxOf(maxBytes, bytes) }
+        if (seen.add(type)) {
+            log.event(
+                RunLogSource.Extension,
+                "extension.message",
+                mapOf(
+                    "type" to type,
+                    "bytes" to bytes,
+                    "first" to true,
+                ),
+                RunLogLevel.Debug,
+            )
+        } else {
+            counts.getOrPut(type) { Counts() }.apply {
+                count++
+                this.bytes += bytes
+                maxBytes = maxOf(maxBytes, bytes)
+            }
+        }
         tick(now, log)
     }
 
@@ -191,7 +282,18 @@ internal class BridgeLogStats(private val summaryMillis: Long = 5_000, private v
         if (now - since < summaryMillis) return
         summarisedAt = now
         counts.filterValues { it.count > 0 }.forEach { (type, value) ->
-            log.event(RunLogSource.Extension, "extension.messages", mapOf("type" to type, "count" to value.count, "bytes" to value.bytes, "maxBytes" to value.maxBytes, "intervalMs" to now - since), RunLogLevel.Debug)
+            log.event(
+                RunLogSource.Extension,
+                "extension.messages",
+                mapOf(
+                    "type" to type,
+                    "count" to value.count,
+                    "bytes" to value.bytes,
+                    "maxBytes" to value.maxBytes,
+                    "intervalMs" to now - since,
+                ),
+                RunLogLevel.Debug,
+            )
         }
         counts.clear()
     }
@@ -202,18 +304,38 @@ internal class BridgeLogStats(private val summaryMillis: Long = 5_000, private v
  * progress line every [summaryMillis] with the count, so a routine clicking ten times a second
  * writes a few lines a minute instead of thousands.
  */
-internal class ClickLogSampler(private val now: () -> Long, private val detailed: Int = 10, private val summaryMillis: Long = 5_000) {
+internal class ClickLogSampler(
+    private val now: () -> Long,
+    private val detailed: Int = 10,
+    private val summaryMillis: Long = 5_000,
+) {
     private var clicksLogged = 0
     private var waitsLogged = 0
     private var summaryAt: Long? = null
     private var clicksAtSummary = 0L
 
     fun clicked(count: Long, log: RunLog) {
-        if (clicksLogged < detailed) { clicksLogged++; log.event(RunLogSource.Click, "click", mapOf("count" to count), RunLogLevel.Debug) }
+        if (clicksLogged <
+            detailed
+        ) {
+            clicksLogged++
+            log.event(RunLogSource.Click, "click", mapOf("count" to count), RunLogLevel.Debug)
+        }
         val at = now()
-        val since = summaryAt ?: at.also { summaryAt = it; clicksAtSummary = count }
+        val since = summaryAt ?: at.also {
+            summaryAt = it
+            clicksAtSummary = count
+        }
         if (at - since >= summaryMillis) {
-            log.event(RunLogSource.Click, "click.progress", mapOf("clicks" to count, "clicksInInterval" to count - clicksAtSummary, "intervalMs" to at - since))
+            log.event(
+                RunLogSource.Click,
+                "click.progress",
+                mapOf(
+                    "clicks" to count,
+                    "clicksInInterval" to count - clicksAtSummary,
+                    "intervalMs" to at - since,
+                ),
+            )
             summaryAt = at
             clicksAtSummary = count
         }
@@ -222,7 +344,12 @@ internal class ClickLogSampler(private val now: () -> Long, private val detailed
     fun waiting(millis: Long, clicks: Long, log: RunLog) {
         if (waitsLogged >= detailed) return
         waitsLogged++
-        log.event(RunLogSource.Click, "click.wait", mapOf("waitMs" to millis.coerceAtLeast(0), "clicks" to clicks), RunLogLevel.Debug)
+        log.event(
+            RunLogSource.Click,
+            "click.wait",
+            mapOf("waitMs" to millis.coerceAtLeast(0), "clicks" to clicks),
+            RunLogLevel.Debug,
+        )
     }
 }
 
@@ -241,5 +368,7 @@ private val MESSAGE_TYPE = Regex("\"type\"\\s*:\\s*\"([A-Za-z0-9_.-]{1,40})\"")
 internal fun runLogQuestionKey(question: String, options: List<String>): String {
     fun normalize(value: String) = value.replace(' ', ' ').replace(Regex("\\s+"), " ").trim().lowercase()
     fun option(value: String) = normalize(value.replace(' ', ' ').trim().replace(Regex("^\\d+[.)]\\s+"), ""))
-    return Sha256.hex((normalize(question) + "\u001f" + options.map(::option).sorted().joinToString("\u001e")).encodeToByteArray())
+    return Sha256.hex(
+        (normalize(question) + "\u001f" + options.map(::option).sorted().joinToString("\u001e")).encodeToByteArray(),
+    )
 }

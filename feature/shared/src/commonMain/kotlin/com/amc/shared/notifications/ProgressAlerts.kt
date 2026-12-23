@@ -36,6 +36,8 @@ object NoProgressAlerts : ProgressAlerts {
 }
 
 /** The setting's explanation, with what to do when the phone blocks notifications. */
-fun ProgressAlertsState.explanation(): String =
-    if (enabled && !allowed) "AutoPilot can't show notifications yet. Tap Allow, or allow them in the phone's settings."
-    else "When someone passes an assessment, a certificate is saved, or all 10 modules are finished."
+fun ProgressAlertsState.explanation(): String = if (enabled && !allowed) {
+    "AutoPilot can't show notifications yet. Tap Allow, or allow them in the phone's settings."
+} else {
+    "When someone passes an assessment, a certificate is saved, or all 10 modules are finished."
+}

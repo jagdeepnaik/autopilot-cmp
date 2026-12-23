@@ -23,9 +23,7 @@ public object Log {
     public fun isHarCapturePluginEnabled(): Boolean = isHarCapturePluginEnabled
 
     /** True when both file and HAR logging are on. */
-    public fun isDiagnosticLoggingEnabled(): Boolean {
-        return LogFileRecorder.isEnabled && HarLogRecorder.isEnabled
-    }
+    public fun isDiagnosticLoggingEnabled(): Boolean = LogFileRecorder.isEnabled && HarLogRecorder.isEnabled
 
     /** True when this build asks for the screen to stay on. */
     public fun isKeepDeviceDisplayOnEnabled(): Boolean = isDeviceDisplayOnEnabled
@@ -117,6 +115,6 @@ public object Log {
         DEBUG,
         INFO,
         WARN,
-        ERROR
+        ERROR,
     }
 }

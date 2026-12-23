@@ -1,15 +1,15 @@
 package com.amc.ui.components
 
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,14 +44,19 @@ fun NearbyPairingDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 when {
-                    code == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    code == null -> Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         Text("Waiting for $deviceName to respond…")
                     }
+
                     comparing -> {
                         Text("Check that $deviceName shows the same code. Only confirm if they match.")
                         PairingCode(code)
                     }
+
                     else -> {
                         PairingCode(code)
                         Text("Now confirm on $deviceName.")
@@ -77,7 +82,10 @@ private fun PairingCode(code: String) {
     val grouped = code.chunked(3).joinToString(" ")
     Text(
         grouped,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Pairing code ${code.toList().joinToString(" ")}" },
+        modifier = Modifier.fillMaxWidth().semantics {
+            contentDescription =
+                "Pairing code ${code.toList().joinToString(" ")}"
+        },
         style = MaterialTheme.typography.displaySmall,
         fontFamily = FontFamily.Monospace,
         textAlign = TextAlign.Center,

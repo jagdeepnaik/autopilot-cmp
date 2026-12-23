@@ -71,7 +71,5 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.jmdns)
         }
-
     }
-
 }

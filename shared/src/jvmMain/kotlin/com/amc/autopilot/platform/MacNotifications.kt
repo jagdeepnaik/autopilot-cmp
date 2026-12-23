@@ -34,8 +34,12 @@ internal object MacNotifications {
             // No bundle id (a development run): the centre isn't available to this process.
             val bundle = runtime.objc_msgSend(cls("NSBundle"), sel("mainBundle"))
             if (runtime.objc_msgSend(bundle, sel("bundleIdentifier")) == null) return false
-            val center = runtime.objc_msgSend(cls("NSUserNotificationCenter"), sel("defaultUserNotificationCenter")) ?: return false
-            val notice = runtime.objc_msgSend(runtime.objc_msgSend(cls("NSUserNotification"), sel("alloc")), sel("init")) ?: return false
+            val center =
+                runtime.objc_msgSend(cls("NSUserNotificationCenter"), sel("defaultUserNotificationCenter"))
+                    ?: return false
+            val notice =
+                runtime.objc_msgSend(runtime.objc_msgSend(cls("NSUserNotification"), sel("alloc")), sel("init"))
+                    ?: return false
             runtime.objc_msgSend(notice, sel("setTitle:"), text(title.take(200)))
             runtime.objc_msgSend(notice, sel("setInformativeText:"), text(message.take(400)))
             runtime.objc_msgSend(notice, sel("setSoundName:"), text(sound))

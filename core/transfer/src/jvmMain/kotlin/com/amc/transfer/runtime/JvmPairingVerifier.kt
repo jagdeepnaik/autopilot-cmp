@@ -10,7 +10,9 @@ class JvmPairingVerifier : PairingVerifier {
             .generateCertificate(ByteArrayInputStream(invitation.certificateDer)) as X509Certificate
         certificate.checkValidity()
         val fingerprint = certificate.certificateFingerprintSha256()
-        require(fingerprint == invitation.certificateFingerprint) { "The pairing fingerprint does not match its certificate." }
+        require(fingerprint == invitation.certificateFingerprint) {
+            "The pairing fingerprint does not match its certificate."
+        }
         TrustedPeer(invitation.deviceId, invitation.displayName, fingerprint, certificate.encoded)
     }.fold(
         onSuccess = PairingVerificationResult::Verified,

@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 /** Process-wide state the foreground service renders; null means nothing is running. */
 private object OngoingProgressState {
     val content = MutableStateFlow<ProgressNotificationContent?>(null)
+
     @Volatile var onCancel: (() -> Unit)? = null
 }
 
@@ -35,7 +36,9 @@ actual class OngoingProgressNotifier {
         OngoingProgressState.content.value = content
         if (wasIdle) {
             val context = AppNotifierRuntime.context
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, OngoingProgressService::class.java)) }
+            runCatching {
+                ContextCompat.startForegroundService(context, Intent(context, OngoingProgressService::class.java))
+            }
         }
     }
 
@@ -59,7 +62,12 @@ class OngoingProgressService : Service() {
         if (intent?.action == ACTION_CANCEL) OngoingProgressState.onCancel?.invoke()
         // Android requires startForeground promptly after startForegroundService, even if work just ended.
         val promoted = runCatching {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, render(OngoingProgressState.content.value), foregroundType())
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                render(OngoingProgressState.content.value),
+                foregroundType(),
+            )
         }.isSuccess
         if (!promoted) {
             stopSelf()

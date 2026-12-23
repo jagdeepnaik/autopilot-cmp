@@ -8,8 +8,8 @@ import androidx.navigation3.runtime.NavKey
 import com.amc.monitor.data.QaApi
 import com.amc.monitor.data.SmyApi
 import com.amc.monitor.live.domain.LiveMonitor
-import com.amc.monitor.live.ui.LiveLogScreen
 import com.amc.monitor.live.ui.LiveHubScreen
+import com.amc.monitor.live.ui.LiveLogScreen
 import com.amc.monitor.live.ui.LiveScreen
 import com.amc.monitor.qa.data.AmcQaRepository
 import com.amc.monitor.qa.domain.CopiesViewModel
@@ -21,9 +21,9 @@ import com.amc.monitor.qa.ui.screens.QaScreen
 import com.amc.monitor.smy.data.AmcSmyRepository
 import com.amc.monitor.smy.domain.SmyListViewModel
 import com.amc.monitor.smy.domain.SmyProfileViewModel
-import com.amc.monitor.smy.ui.screens.SmyProfileScreen
 import com.amc.monitor.smy.ui.screens.ProgressScreen
 import com.amc.monitor.smy.ui.screens.RoutineRunsScreen
+import com.amc.monitor.smy.ui.screens.SmyProfileScreen
 import com.amc.monitor.smy.ui.screens.SmyProgressScreen
 import com.amc.shared.amc.AmcSync
 import com.amc.shared.notifications.BackgroundMonitoring
@@ -71,29 +71,53 @@ interface RouteMonitor : NavKey {
 }
 
 /** The tabs, in order (owner requests, 4 and 5 December 2026): Progress, Review for the admin or a reviewer, Live (with Activity inside), Account last. */
-fun monitorTopLevelRoutes(canReview: Boolean): List<NavKey> =
-    listOfNotNull(RouteMonitor.Progress, RouteMonitor.Review.takeIf { canReview }, RouteMonitor.Activity, RouteMonitor.Account)
+fun monitorTopLevelRoutes(canReview: Boolean): List<NavKey> = listOfNotNull(
+    RouteMonitor.Progress,
+    RouteMonitor.Review.takeIf {
+        canReview
+    },
+    RouteMonitor.Activity,
+    RouteMonitor.Account,
+)
 
 /** Every tab, whether shown or not, so each keeps its back stack when the reviewer permission changes. */
-val MONITOR_ROUTES: Set<NavKey> = setOf(RouteMonitor.Progress, RouteMonitor.Review, RouteMonitor.Activity, RouteMonitor.Account)
+val MONITOR_ROUTES: Set<NavKey> =
+    setOf(RouteMonitor.Progress, RouteMonitor.Review, RouteMonitor.Activity, RouteMonitor.Account)
 
 /**
  * [account] is the signed-in account's id: every view model is keyed by it, so switching accounts never shows the
  * previous account's data. [routinesHere]: Android, where Routines are tabs and Account opens from SMY progress.
  */
-fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: AmcSync, account: String = "", routinesHere: Boolean = false, alerts: ProgressAlerts = NoProgressAlerts, live: LiveMonitor? = null, background: BackgroundMonitoring = NoBackgroundMonitoring,
+fun EntryProviderScope<NavKey>.monitorEntryProvider(
+    navigator: Navigator,
+    amc: AmcSync,
+    account: String = "",
+    routinesHere: Boolean = false,
+    alerts: ProgressAlerts = NoProgressAlerts,
+    live: LiveMonitor? = null,
+    background: BackgroundMonitoring = NoBackgroundMonitoring,
     /** Opens the app's settings from the Account screen's top bar (Android, where routines run). */
-    onOpenSettings: (() -> Unit)? = null) {
+    onOpenSettings: (() -> Unit)? = null,
+) {
     val smy = AmcSmyRepository(SmyApi(amc.requests))
     val qa = AmcQaRepository(QaApi(amc.requests))
     entry<RouteMonitor.Progress> {
-        val list: SmyListViewModel = viewModel(key = "$account-smy", factory = viewModelFactory { initializer { SmyListViewModel(smy) } })
+        val list: SmyListViewModel =
+            viewModel(key = "$account-smy", factory = viewModelFactory { initializer { SmyListViewModel(smy) } })
         ProgressScreen(
             list,
             // Every tab but the first has a back arrow to it: on Android Home comes first, elsewhere this tab.
             onBack = if (routinesHere) navigator::goBack else null,
             onOpenRoutine = { routine, title ->
-                navigator.navigate(if (routine == "smy") RouteMonitor.SmyRoutine else RouteMonitor.RoutineRuns(routine, title))
+                navigator.navigate(
+                    if (routine ==
+                        "smy"
+                    ) {
+                        RouteMonitor.SmyRoutine
+                    } else {
+                        RouteMonitor.RoutineRuns(routine, title)
+                    },
+                )
             },
             // Live is a bottom tab now (owner request, 5 December 2026), so no Live button here.
             onOpenLive = null,
@@ -101,7 +125,8 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: A
         )
     }
     entry<RouteMonitor.SmyRoutine> {
-        val list: SmyListViewModel = viewModel(key = "$account-smy", factory = viewModelFactory { initializer { SmyListViewModel(smy) } })
+        val list: SmyListViewModel =
+            viewModel(key = "$account-smy", factory = viewModelFactory { initializer { SmyListViewModel(smy) } })
         SmyProgressScreen(
             list,
             onBack = navigator::goBack,
@@ -111,36 +136,74 @@ fun EntryProviderScope<NavKey>.monitorEntryProvider(navigator: Navigator, amc: A
             live = live,
         )
     }
-    entry<RouteMonitor.RoutineRuns> { route -> RoutineRunsScreen(route.title, route.routine, live, onBack = navigator::goBack) }
+    entry<RouteMonitor.RoutineRuns> { route ->
+        RoutineRunsScreen(route.title, route.routine, live, onBack = navigator::goBack)
+    }
     if (live != null) entry<RouteMonitor.LiveActivity> { LiveLogScreen(live, onBack = navigator::goBack) }
     if (live != null) entry<RouteMonitor.Live> { LiveScreen(live, background, onBack = navigator::goBack) }
     // The bottom tab still named Activity in the code (saved places keep working) is the Live tab; its top bar opens
     // Activity.
     entry<RouteMonitor.Activity> {
         // A back arrow to Home on Android, like Progress and Account.
-        if (live != null) LiveHubScreen(live, background, onBack = if (routinesHere) navigator::goBack else null,
-            onOpenActivity = { navigator.navigate(RouteMonitor.LiveActivity) })
-        else com.amc.monitor.kit.EmptyState("Not available", message = "Live activity isn't offered on this device.")
+        if (live != null) {
+            LiveHubScreen(
+                live,
+                background,
+                onBack = if (routinesHere) navigator::goBack else null,
+                onOpenActivity = { navigator.navigate(RouteMonitor.LiveActivity) },
+            )
+        } else {
+            com.amc.monitor.kit.EmptyState("Not available", message = "Live activity isn't offered on this device.")
+        }
     }
     entry<RouteMonitor.SmyProfile> { route ->
-        val profile: SmyProfileViewModel = viewModel(key = "$account-smy-${route.id}", factory = viewModelFactory { initializer { SmyProfileViewModel(route.id, smy) } })
+        val profile: SmyProfileViewModel =
+            viewModel(
+                key = "$account-smy-${route.id}",
+                factory = viewModelFactory {
+                    initializer { SmyProfileViewModel(route.id, smy) }
+                },
+            )
         SmyProfileScreen(profile, route.name, onBack = navigator::goBack)
     }
     entry<RouteMonitor.Review> {
         QaScreen(
-            review = viewModel(key = "$account-review", factory = viewModelFactory { initializer { ReviewViewModel(qa) } }),
-            database = viewModel(key = "$account-database", factory = viewModelFactory { initializer { DatabaseViewModel(qa) } }),
-            copies = viewModel(key = "$account-copies", factory = viewModelFactory { initializer { CopiesViewModel(qa) } }),
+            review = viewModel(
+                key = "$account-review",
+                factory = viewModelFactory {
+                    initializer { ReviewViewModel(qa) }
+                },
+            ),
+            database = viewModel(
+                key = "$account-database",
+                factory = viewModelFactory {
+                    initializer { DatabaseViewModel(qa) }
+                },
+            ),
+            copies = viewModel(
+                key = "$account-copies",
+                factory = viewModelFactory {
+                    initializer { CopiesViewModel(qa) }
+                },
+            ),
             initialTab = 0,
             onBack = navigator::goBack,
             onOpenEntry = { navigator.navigate(RouteMonitor.QaEntry(it)) },
         )
     }
     entry<RouteMonitor.QaEntry> { route ->
-        val entry: EntryViewModel = viewModel(key = "$account-entry-${route.id}", factory = viewModelFactory { initializer { EntryViewModel(route.id, qa) } })
+        val entry: EntryViewModel =
+            viewModel(
+                key = "$account-entry-${route.id}",
+                factory = viewModelFactory {
+                    initializer { EntryViewModel(route.id, qa) }
+                },
+            )
         EntryScreen(entry, onBack = navigator::goBack, onOpenEntry = { navigator.navigate(RouteMonitor.QaEntry(it)) })
     }
-    entry<RouteMonitor.Account> { AccountScreen(amc, routinesHere, onBack = navigator::goBack, alerts = alerts, onOpenSettings = onOpenSettings) }
+    entry<RouteMonitor.Account> {
+        AccountScreen(amc, routinesHere, onBack = navigator::goBack, alerts = alerts, onOpenSettings = onOpenSettings)
+    }
     entry<RouteMonitor.Accounts> { AccountScreen(amc, routinesHere, onBack = navigator::goBack) }
 }
 

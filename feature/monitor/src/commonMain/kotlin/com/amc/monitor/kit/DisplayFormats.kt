@@ -40,7 +40,10 @@ fun formatDateTime(iso: String?, zone: TimeZone = TimeZone.currentSystemDefault(
 fun formatClockTime(iso: String?, nowMillis: Long, zone: TimeZone = TimeZone.currentSystemDefault()): String? {
     val local = iso?.trim()?.let { runCatching { Instant.parse(it) }.getOrNull() }?.toLocalDateTime(zone) ?: return null
     val hour = local.hour % 12
-    val time = "${if (hour == 0) 12 else hour}:${local.minute.toString().padStart(2, '0')} ${if (local.hour < 12) "am" else "pm"}"
+    val time = "${if (hour == 0) 12 else hour}:${local.minute.toString().padStart(
+        2,
+        '0',
+    )} ${if (local.hour < 12) "am" else "pm"}"
     val today = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(zone).date
     return if (local.date > today) "tomorrow, $time" else time
 }

@@ -34,6 +34,7 @@ private val KEEP_DISPLAY_ON_WHILE_APP_OPEN = booleanPreferencesKey("keep_display
 private val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
 private val ASSESSMENT_SOUNDS = booleanPreferencesKey("assessment_sounds_enabled")
 private val QA_DOWNLOAD = stringPreferencesKey("qa_download_choice")
+
 // Each browser profile's name and last start delay, by its Page Helper id, as JSON (they were never saved before
 // 4 December 2026, so the browser list stayed empty and Start never asked which browser).
 private val BROWSER_NAMES = stringPreferencesKey("browser_names")

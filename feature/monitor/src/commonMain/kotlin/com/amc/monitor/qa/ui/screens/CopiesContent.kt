@@ -23,6 +23,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amc.monitor.kit.BadgeTone
+import com.amc.monitor.kit.Choice
+import com.amc.monitor.kit.ChoiceChips
+import com.amc.monitor.kit.ConfirmDialog
+import com.amc.monitor.kit.ContentSidePadding
+import com.amc.monitor.kit.EmptyState
+import com.amc.monitor.kit.ErrorState
+import com.amc.monitor.kit.Loadable
+import com.amc.monitor.kit.LoadingState
+import com.amc.monitor.kit.PageControls
+import com.amc.monitor.kit.ReadableLazyColumn
+import com.amc.monitor.kit.StatusBadge
 import com.amc.monitor.kit.formatDateTime
 import com.amc.monitor.qa.domain.Bank
 import com.amc.monitor.qa.domain.CopiesViewModel
@@ -34,19 +46,7 @@ import com.amc.monitor.qa.domain.decisionText
 import com.amc.monitor.qa.ui.components.OptionMark
 import com.amc.monitor.qa.ui.components.QuestionBlock
 import com.amc.monitor.qa.ui.util.positionsOf
-import com.amc.monitor.kit.BadgeTone
-import com.amc.monitor.kit.Choice
-import com.amc.monitor.kit.ChoiceChips
-import com.amc.monitor.kit.ConfirmDialog
-import com.amc.monitor.kit.ContentSidePadding
-import com.amc.monitor.kit.EmptyState
-import com.amc.monitor.kit.ErrorState
-import com.amc.monitor.kit.LoadingState
 import com.amc.ui.components.LocalToastManager
-import com.amc.monitor.kit.PageControls
-import com.amc.monitor.kit.ReadableLazyColumn
-import com.amc.monitor.kit.StatusBadge
-import com.amc.monitor.kit.Loadable
 
 /** A decision waiting for the admin's confirmation: [answer] null keeps AMC's answer. */
 private data class PendingDecision(val item: CopyItem, val answer: CopyAnswer?)

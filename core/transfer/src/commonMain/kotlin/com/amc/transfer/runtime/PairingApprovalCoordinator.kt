@@ -10,11 +10,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** A pairing request is not an authorization; it needs explicit local confirmation. */
-data class IncomingPairingRequest(
-    val sessionId: String,
-    val peer: TrustedPeer,
-    val verificationCode: String,
-) {
+data class IncomingPairingRequest(val sessionId: String, val peer: TrustedPeer, val verificationCode: String) {
     init {
         require(sessionId.isNotBlank() && sessionId.length <= 128)
         require(verificationCode.length in 4..32)

@@ -34,10 +34,26 @@ object DesktopAttention : AttentionNotifier {
         if (appInFront()) return
         val shown = when {
             // AutoPilot's own notice; osascript (shown as Script Editor's) only when that isn't possible.
-            os.contains("mac") -> MacNotifications.post("${AppConfig.APP_NAME} · $title", message) || run(listOf("osascript", "-e",
-                "display notification ${appleText(message)} with title ${appleText(AppConfig.APP_NAME)} subtitle ${appleText(title)} sound name \"Glass\""))
-            os.contains("linux") && run(listOf("notify-send", "-a", AppConfig.APP_NAME, "-u", "critical", title, message)) -> true
-            else -> trayIcon?.let { it.displayMessage(title, message, TrayIcon.MessageType.WARNING); true } ?: false
+            os.contains("mac") -> MacNotifications.post("${AppConfig.APP_NAME} · $title", message) ||
+                run(
+                    listOf(
+                        "osascript",
+                        "-e",
+                        "display notification ${appleText(
+                            message,
+                        )} with title ${appleText(
+                            AppConfig.APP_NAME,
+                        )} subtitle ${appleText(title)} sound name \"Glass\"",
+                    ),
+                )
+
+            os.contains("linux") &&
+                run(listOf("notify-send", "-a", AppConfig.APP_NAME, "-u", "critical", title, message)) -> true
+
+            else -> trayIcon?.let {
+                it.displayMessage(title, message, TrayIcon.MessageType.WARNING)
+                true
+            } ?: false
         }
         if (!shown) Log.w("No system notification shown: $title", TAG)
     }
@@ -50,13 +66,17 @@ object DesktopAttention : AttentionNotifier {
         val process = ProcessBuilder(command).redirectErrorStream(true).start()
         process.inputStream.close()
         process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0
-    } catch (_: Exception) { false }
+    } catch (_: Exception) {
+        false
+    }
 
     /** An AppleScript string literal; text is shortened so a long question still fits a notification. */
     private fun appleText(text: String) = "\"" + text.take(400).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
     private fun createTrayIcon(): TrayIcon? = try {
-        if (!SystemTray.isSupported()) null else {
+        if (!SystemTray.isSupported()) {
+            null
+        } else {
             val image = DesktopAttention::class.java.getResourceAsStream("/autopilot-icon.png")?.use(ImageIO::read)
                 ?: java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB)
             TrayIcon(image, AppConfig.APP_NAME).also { icon ->

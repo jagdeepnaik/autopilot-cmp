@@ -8,29 +8,24 @@ enum class PairingRole { INITIATOR, RESPONDER }
 
 sealed interface ReciprocalPairingState {
     data class AwaitingPeer(val sessionId: String, val role: PairingRole) : ReciprocalPairingState
-    data class AwaitingLocalConfirmation(val sessionId: String, val peer: TrustedPeer, val verificationCode: String) : ReciprocalPairingState
-    data class AwaitingRemoteConfirmation(val sessionId: String, val peer: TrustedPeer, val verificationCode: String) : ReciprocalPairingState
+    data class AwaitingLocalConfirmation(val sessionId: String, val peer: TrustedPeer, val verificationCode: String) :
+        ReciprocalPairingState
+    data class AwaitingRemoteConfirmation(val sessionId: String, val peer: TrustedPeer, val verificationCode: String) :
+        ReciprocalPairingState
     data class AwaitingAcknowledgement(val sessionId: String, val peer: TrustedPeer) : ReciprocalPairingState
     data class Paired(val peer: TrustedPeer) : ReciprocalPairingState
     data class Incomplete(val message: String) : ReciprocalPairingState
     data class Rejected(val message: String) : ReciprocalPairingState
 }
 
-data class ReciprocalPairingConfirmation(
-    val sessionId: String,
-    val transcriptHash: String,
-    val accepted: Boolean,
-) {
+data class ReciprocalPairingConfirmation(val sessionId: String, val transcriptHash: String, val accepted: Boolean) {
     init {
         require(sessionId.isNotBlank() && sessionId.length <= 128)
         require(transcriptHash.length == 64 && transcriptHash.all { it in '0'..'9' || it in 'a'..'f' })
     }
 }
 
-data class ReciprocalPairingAcknowledgement(
-    val sessionId: String,
-    val transcriptHash: String,
-) {
+data class ReciprocalPairingAcknowledgement(val sessionId: String, val transcriptHash: String) {
     init {
         require(sessionId.isNotBlank() && sessionId.length <= 128)
         require(transcriptHash.length == 64 && transcriptHash.all { it in '0'..'9' || it in 'a'..'f' })

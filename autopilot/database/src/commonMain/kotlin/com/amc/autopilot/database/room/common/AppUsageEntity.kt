@@ -9,5 +9,7 @@ data class AppUsageEntity(
     @PrimaryKey val id: String = SINGLETON_ID,
     @ColumnInfo(name = "launch_count") val launchCount: Long = 0,
 ) {
-    companion object { const val SINGLETON_ID = "app_usage" }
+    companion object {
+        const val SINGLETON_ID = "app_usage"
+    }
 }

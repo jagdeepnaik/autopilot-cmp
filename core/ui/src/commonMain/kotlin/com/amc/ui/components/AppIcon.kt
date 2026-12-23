@@ -12,9 +12,10 @@ import zynk.core.ui.generated.resources.zynk_logo
  * desktopApp/app-icons/IconGen.java from the same source artwork.
  */
 @Composable
-fun AppIcon(
-    modifier: Modifier = Modifier,
-    contentDescription: String? = null,
-) {
-    Image(painter = painterResource(Res.drawable.zynk_logo), contentDescription = contentDescription, modifier = modifier)
+fun AppIcon(modifier: Modifier = Modifier, contentDescription: String? = null) {
+    Image(
+        painter = painterResource(Res.drawable.zynk_logo),
+        contentDescription = contentDescription,
+        modifier = modifier,
+    )
 }

@@ -1,7 +1,7 @@
 package com.amc.ui.components
 
-import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,10 +29,7 @@ import java.net.URL
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-actual fun PlatformUrlDropTarget(
-    onUrlDropped: (String) -> Unit,
-    content: @Composable () -> Unit,
-) {
+actual fun PlatformUrlDropTarget(onUrlDropped: (String) -> Unit, content: @Composable () -> Unit) {
     var isDraggingOverApp by remember { mutableStateOf(false) }
     val target = remember(onUrlDropped) {
         object : DragAndDropTarget {
@@ -123,10 +120,14 @@ private fun DataFlavor.urlPriority(): Int = when {
 
 private fun java.awt.datatransfer.Transferable.readText(flavor: DataFlavor): String? = when {
     flavor.representationClass == String::class.java -> getTransferData(flavor) as? String
+
     Reader::class.java.isAssignableFrom(flavor.representationClass) ->
         (getTransferData(flavor) as? Reader)?.use { it.readText() }
+
     InputStream::class.java.isAssignableFrom(flavor.representationClass) ->
         (getTransferData(flavor) as? InputStream)?.use { it.readBytes().decodeToString() }
+
     URL::class.java.isAssignableFrom(flavor.representationClass) -> getTransferData(flavor)?.toString()
+
     else -> null
 }

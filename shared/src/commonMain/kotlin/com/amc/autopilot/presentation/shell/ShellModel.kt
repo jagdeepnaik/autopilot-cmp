@@ -29,10 +29,7 @@ data class ShellUiState(
  * The desktop shell's status bar: what the running routine is doing. Routines are chosen, started and stopped on the
  * Routines page (owner decision, 2 December 2026; they were in the toolbar too).
  */
-class ShellModel(
-    private val controller: ClickController,
-    private val repository: RoutineRepository,
-) {
+class ShellModel(private val controller: ClickController, private val repository: RoutineRepository) {
     val state: Flow<ShellUiState> = combine(
         repository.library,
         controller.state,
@@ -60,7 +57,9 @@ class ShellModel(
         val activity = page.activity
         return when {
             page.isConnected && page.extension.warning != null -> page.extension.warning!!
+
             run is RunState.CountingDown -> "${run.routine.name} · starting in ${run.secondsLeft} s"
+
             run is RunState.Running -> buildString {
                 append(run.routine.name).append(" · ").append(clicks(run.clicks))
                 when (val pause = run.pause) {
@@ -69,13 +68,25 @@ class ShellModel(
                     null -> Unit
                 }
             }
+
             activity is PageActivity.Automation -> "${activity.routine.name} · ${activity.detail}"
+
             activity is PageActivity.ScrollClick -> {
                 val progress = activity.progress
-                val doing = if (progress.phase == ScrollClickPhase.ClickingSteps) "clicking step ${progress.step} of ${progress.steps}" else phase(progress.phase)
-                "${activity.routine.name} · round ${progress.round} of ${progress.rounds} · $doing · ${clicks(progress.clicks)}"
+                val doing = if (progress.phase ==
+                    ScrollClickPhase.ClickingSteps
+                ) {
+                    "clicking step ${progress.step} of ${progress.steps}"
+                } else {
+                    phase(progress.phase)
+                }
+                "${activity.routine.name} · round ${progress.round} of ${progress.rounds} · $doing · ${clicks(
+                    progress.clicks,
+                )}"
             }
+
             selected != null -> "Ready · ${selected.name}"
+
             else -> "No routine yet"
         }
     }

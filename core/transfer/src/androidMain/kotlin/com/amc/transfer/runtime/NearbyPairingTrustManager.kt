@@ -15,15 +15,20 @@ import javax.net.ssl.X509ExtendedTrustManager
  */
 class NearbyPairingTrustManager : X509ExtendedTrustManager() {
     private fun check(chain: Array<out X509Certificate>?) {
-        val leaf = chain?.singleOrNull() ?: throw CertificateException("A nearby device must present exactly one certificate.")
+        val leaf =
+            chain?.singleOrNull() ?: throw CertificateException("A nearby device must present exactly one certificate.")
         leaf.checkValidity()
     }
 
     override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = check(chain)
-    override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?, socket: Socket?) = check(chain)
-    override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?, engine: SSLEngine?) = check(chain)
+    override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?, socket: Socket?) =
+        check(chain)
+    override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?, engine: SSLEngine?) =
+        check(chain)
     override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = check(chain)
-    override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?, socket: Socket?) = check(chain)
-    override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?, engine: SSLEngine?) = check(chain)
+    override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?, socket: Socket?) =
+        check(chain)
+    override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?, engine: SSLEngine?) =
+        check(chain)
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 }

@@ -12,10 +12,7 @@ import kotlinx.coroutines.flow.update
  * Developer mode's log, in memory only: it keeps the newest [capacity] entries and records only while
  * [recording]. Safe to write from any thread, because each write is one atomic update.
  */
-internal class MemoryLiveLog(
-    private val now: () -> Long,
-    private val capacity: Int = DEFAULT_CAPACITY,
-) : LiveLog {
+internal class MemoryLiveLog(private val now: () -> Long, private val capacity: Int = DEFAULT_CAPACITY) : LiveLog {
     private val mutableEntries = MutableStateFlow<List<LiveEntry>>(emptyList())
     override val entries: StateFlow<List<LiveEntry>> = mutableEntries.asStateFlow()
 

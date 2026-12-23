@@ -66,12 +66,11 @@ internal fun List<DiscoveredPeer>.record(peer: DiscoveredPeer): List<DiscoveredP
 internal fun DiscoveredPeer.isLocalDevice(localNodeId: String, localFingerprint: String?): Boolean =
     id == localNodeId || (publicKeyFingerprint != null && publicKeyFingerprint == localFingerprint)
 
-private fun DiscoveredPeer.isSameDeviceAs(other: DiscoveredPeer): Boolean =
-    id == other.id || (
-        publicKeyFingerprint != null &&
-            other.publicKeyFingerprint != null &&
-            publicKeyFingerprint == other.publicKeyFingerprint
-        )
+private fun DiscoveredPeer.isSameDeviceAs(other: DiscoveredPeer): Boolean = id == other.id || (
+    publicKeyFingerprint != null &&
+        other.publicKeyFingerprint != null &&
+        publicKeyFingerprint == other.publicKeyFingerprint
+    )
 
 data class DiscoveryEndpoint(val host: String, val port: Int) {
     init {

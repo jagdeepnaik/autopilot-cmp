@@ -11,10 +11,7 @@ sealed interface PairingCommitResult {
 }
 
 /** Keeps certificate verification and the user's explicit trust decision as separate operations. */
-class PairingCoordinator(
-    private val verifier: PairingVerifier,
-    private val trustedPeers: TrustedPeerRepository,
-) {
+class PairingCoordinator(private val verifier: PairingVerifier, private val trustedPeers: TrustedPeerRepository) {
     fun prepare(invitationPayload: String): PairingPreparation = runCatching {
         PairingInvitationCodec.decode(invitationPayload)
     }.fold(

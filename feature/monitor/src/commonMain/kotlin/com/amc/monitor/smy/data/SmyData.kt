@@ -1,11 +1,13 @@
 package com.amc.monitor.smy.data
 
-import com.amc.monitor.kit.AppResult
-import com.amc.monitor.kit.map
-import com.amc.monitor.kit.onSuccess
-import com.amc.monitor.data.SmyApi
 import com.amc.monitor.data.ApiSmyModule
 import com.amc.monitor.data.ApiSmyProfile
+import com.amc.monitor.data.SmyApi
+import com.amc.monitor.kit.AppResult
+import com.amc.monitor.kit.PageInfo
+import com.amc.monitor.kit.Paged
+import com.amc.monitor.kit.map
+import com.amc.monitor.kit.onSuccess
 import com.amc.monitor.smy.domain.SmyComputer
 import com.amc.monitor.smy.domain.SmyCounts
 import com.amc.monitor.smy.domain.SmyModule
@@ -15,8 +17,6 @@ import com.amc.monitor.smy.domain.SmyRepository
 import com.amc.monitor.smy.domain.SmySort
 import com.amc.monitor.smy.domain.SmySource
 import com.amc.monitor.smy.domain.SmyStatus
-import com.amc.monitor.kit.PageInfo
-import com.amc.monitor.kit.Paged
 
 class AmcSmyRepository(private val api: SmyApi) : SmyRepository {
     // The profiles listed this session, so a profile's screen can show its heading without waiting.

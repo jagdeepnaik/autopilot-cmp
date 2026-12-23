@@ -8,11 +8,7 @@ interface TransferContentAccess {
     suspend fun openForRead(sourceReference: String): OpenTransferContent?
 }
 
-data class OpenTransferContent(
-    val displayName: String,
-    val sizeBytes: Long?,
-    val source: TransferBinarySource,
-) {
+data class OpenTransferContent(val displayName: String, val sizeBytes: Long?, val source: TransferBinarySource) {
     init {
         require(displayName.isNotBlank())
         require(sizeBytes == null || sizeBytes >= 0)

@@ -12,7 +12,9 @@ class PairingCoordinatorTest {
         val peer = peer()
         val repository = RecordingTrustedPeerRepository()
         val coordinator = PairingCoordinator(verifiedVerifier(peer), repository)
-        val payload = PairingInvitationCodec.encode(PairingInvitation(peer.deviceId, peer.displayName, peer.certificateFingerprint, peer.certificateDer))
+        val payload = PairingInvitationCodec.encode(
+            PairingInvitation(peer.deviceId, peer.displayName, peer.certificateFingerprint, peer.certificateDer),
+        )
 
         val prepared = assertIs<PairingPreparation.ReadyForConfirmation>(coordinator.prepare(payload))
         val result = coordinator.commit(prepared, userConfirmed = true)
@@ -26,7 +28,9 @@ class PairingCoordinatorTest {
         val peer = peer()
         val repository = RecordingTrustedPeerRepository()
         val coordinator = PairingCoordinator(verifiedVerifier(peer), repository)
-        val payload = PairingInvitationCodec.encode(PairingInvitation(peer.deviceId, peer.displayName, peer.certificateFingerprint, peer.certificateDer))
+        val payload = PairingInvitationCodec.encode(
+            PairingInvitation(peer.deviceId, peer.displayName, peer.certificateFingerprint, peer.certificateDer),
+        )
 
         val prepared = assertIs<PairingPreparation.ReadyForConfirmation>(coordinator.prepare(payload))
         assertIs<PairingCommitResult.Cancelled>(coordinator.commit(prepared, userConfirmed = false))
@@ -36,7 +40,8 @@ class PairingCoordinatorTest {
     private fun peer() = TrustedPeer("device-1", "Zynk-Mac", "a".repeat(64), byteArrayOf(1))
 
     private fun verifiedVerifier(peer: TrustedPeer) = object : PairingVerifier {
-        override fun verify(invitation: PairingInvitation): PairingVerificationResult = PairingVerificationResult.Verified(peer)
+        override fun verify(invitation: PairingInvitation): PairingVerificationResult =
+            PairingVerificationResult.Verified(peer)
     }
 }
 

@@ -38,6 +38,7 @@ internal object DesktopTitleBar {
     fun apply(window: ComposeWindow, dark: Boolean, background: Color, content: Color) {
         when {
             isMac -> window.background = java.awt.Color(background.toArgb())
+
             isWindows -> runCatching {
                 val hwnd = HWND(Native.getComponentPointer(window) ?: return)
                 applyDarkMode(dark) { attribute, value -> setAttribute(hwnd, attribute, value) }

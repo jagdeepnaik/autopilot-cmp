@@ -14,8 +14,11 @@ internal suspend fun observeRunningNavigation(active: Flow<Boolean>, navigator: 
             val stack = navigator.navigationState.backStacks.getValue(TopLevel.Home)
             // A previous run can leave its result page on the stack. Reuse that destination.
             val index = stack.indexOf(RouteRunningRoutine)
-            if (index >= 0) while (stack.lastIndex > index) stack.removeLastOrNull()
-            else navigator.navigate(RouteRunningRoutine)
+            if (index >= 0) {
+                while (stack.lastIndex > index) stack.removeLastOrNull()
+            } else {
+                navigator.navigate(RouteRunningRoutine)
+            }
         }
     }
 }

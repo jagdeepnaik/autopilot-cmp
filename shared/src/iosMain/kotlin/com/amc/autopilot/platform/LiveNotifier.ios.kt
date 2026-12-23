@@ -28,8 +28,14 @@ internal fun openLiveNow() {
 /** Called before the app finishes launching, so its first appearance on screen isn't missed. */
 internal fun watchOnScreen() {
     val center = NSNotificationCenter.defaultCenter
-    center.addObserverForName(UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue) { shownOnScreen.value = true }
-    center.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, NSOperationQueue.mainQueue) { shownOnScreen.value = false }
+    center.addObserverForName(UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue) {
+        shownOnScreen.value =
+            true
+    }
+    center.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, NSOperationQueue.mainQueue) {
+        shownOnScreen.value =
+            false
+    }
 }
 
 internal actual fun createLiveNotifier(): LiveNotifier? = IosLiveNotifier
@@ -49,7 +55,10 @@ private object IosLiveNotifier : LiveNotifier {
             setSound(UNNotificationSound.defaultSound)
         }
         // The same identifier replaces the question's earlier notification and rings again.
-        center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(LIVE_NOTICE_PREFIX + question.id, content, null), null)
+        center.addNotificationRequest(
+            UNNotificationRequest.requestWithIdentifier(LIVE_NOTICE_PREFIX + question.id, content, null),
+            null,
+        )
     }
 
     override fun answered(questionId: String) = remove(listOf(LIVE_NOTICE_PREFIX + questionId))
@@ -60,7 +69,10 @@ private object IosLiveNotifier : LiveNotifier {
             setBody(text)
             setSound(UNNotificationSound.defaultSound)
         }
-        center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier("${LIVE_NOTICE_PREFIX}run-$runId", content, null), null)
+        center.addNotificationRequest(
+            UNNotificationRequest.requestWithIdentifier("${LIVE_NOTICE_PREFIX}run-$runId", content, null),
+            null,
+        )
     }
 
     override fun clearAsks() {

@@ -30,8 +30,20 @@ fun List<LiveRun>.byComputer(): List<ComputerRunGroup> = filterNot { it.ended }
     .groupBy { it.computer }
     .map { (computer, runs) ->
         val browsers = runs.groupBy { it.browser.orEmpty() }.map { (browser, own) ->
-            BrowserRunGroup(browser, own.sortedWith(compareBy<LiveRun>({ it.waiting }, { it.startsAtMillis ?: Long.MAX_VALUE },
-                { it.startedAt.orEmpty() }, { it.id })))
+            BrowserRunGroup(
+                browser,
+                own.sortedWith(
+                    compareBy<LiveRun>(
+                        { it.waiting },
+                        {
+                            it.startsAtMillis
+                                ?: Long.MAX_VALUE
+                        },
+                        { it.startedAt.orEmpty() },
+                        { it.id },
+                    ),
+                ),
+            )
         }
         ComputerRunGroup(computer, browsers.sortedBy { it.browser.lowercase() })
     }

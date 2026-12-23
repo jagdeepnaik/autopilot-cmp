@@ -1,7 +1,6 @@
 package com.jagdeep.autopilot
-import com.amc.autopilot.platform.AndroidPlatform
-
 import android.app.Application
+import com.amc.autopilot.platform.AndroidPlatform
 
 /**
  * The application class. It stays in the old `com.jagdeep.autopilot` package on purpose: the component name is stored on people's

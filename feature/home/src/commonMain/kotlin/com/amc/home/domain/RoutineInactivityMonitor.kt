@@ -10,11 +10,17 @@ class RoutineInactivityMonitor(private val intervalMillis: Long = 5 * 60_000L) {
 
     fun observe(active: Boolean, progressMarker: String, now: Long, soundsEnabled: Boolean): Boolean {
         if (!active) {
-            marker = null; progressAt = null; alertedAt = null; isStalled = false
+            marker = null
+            progressAt = null
+            alertedAt = null
+            isStalled = false
             return false
         }
         if (marker != progressMarker || progressAt == null) {
-            marker = progressMarker; progressAt = now; alertedAt = null; isStalled = false
+            marker = progressMarker
+            progressAt = now
+            alertedAt = null
+            isStalled = false
             return false
         }
         isStalled = now - progressAt!! >= intervalMillis
@@ -25,19 +31,33 @@ class RoutineInactivityMonitor(private val intervalMillis: Long = 5 * 60_000L) {
 }
 
 internal fun CourseSnapshot.progressMarker(): String = buildString {
-    append(path); append('|'); append(document)
+    append(path)
+    append('|')
+    append(document)
     elements.filter { it.visible }.forEach { element ->
         when {
-            element.tag == "video" && !element.decorative -> append("|video:${element.mediaPosition?.toLong()}:${element.paused}:${element.ended}")
+            element.tag == "video" && !element.decorative -> append(
+                "|video:${element.mediaPosition?.toLong()}:${element.paused}:${element.ended}",
+            )
+
             element.expanded != null -> append("|chapter:${element.label}:${element.expanded}")
+
             element.href != null -> append("|link:${element.href}:${element.label}")
-            element.tag in setOf("h1", "h2", "h3", "h4") && (element.label.startsWith("Part", true) || element.label.equals("Video Completed!", true)) -> append("|heading:${element.label}")
+
+            element.tag in setOf("h1", "h2", "h3", "h4") &&
+                (
+                    element.label.startsWith(
+                        "Part",
+                        true,
+                    ) || element.label.equals("Video Completed!", true)
+                    ) -> append("|heading:${element.label}")
         }
     }
     assessment?.let { value ->
         append("|assessment:${value.module}:${value.result}")
         value.questions.forEach { question ->
-            append('|'); append(question.text)
+            append('|')
+            append(question.text)
             question.options.forEach { append("|${it.text}:${it.selected}") }
         }
     }

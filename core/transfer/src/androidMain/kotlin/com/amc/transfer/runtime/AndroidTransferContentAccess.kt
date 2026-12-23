@@ -11,9 +11,17 @@ class AndroidTransferContentAccess(context: Context) : TransferContentAccess {
     override suspend fun openForRead(sourceReference: String): OpenTransferContent? = runCatching {
         val uri = Uri.parse(sourceReference)
         require(uri.scheme == "content") { "Only Storage Access Framework content is supported." }
-        val metadata = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+        val metadata = resolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+            null,
+            null,
+            null,
+        )
             ?.use { cursor ->
-                if (!cursor.moveToFirst()) null else {
+                if (!cursor.moveToFirst()) {
+                    null
+                } else {
                     val name = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                         .takeIf { it >= 0 }
                         ?.let(cursor::getString)
@@ -34,9 +42,7 @@ class AndroidTransferContentAccess(context: Context) : TransferContentAccess {
     }.getOrNull()
 }
 
-private class AndroidBinarySource(
-    private val input: java.io.InputStream,
-) : TransferBinarySource {
+private class AndroidBinarySource(private val input: java.io.InputStream) : TransferBinarySource {
     override fun read(destination: ByteArray): Int = input.read(destination)
     override fun close() = input.close()
 }

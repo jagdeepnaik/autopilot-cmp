@@ -1,24 +1,18 @@
 package com.amc.home.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdsClick
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Settings
-import androidx.navigation3.runtime.NavKey
-import com.amc.autopilot.navigation.TopLevel
-import com.amc.testing.ui.TabletFrame
-import com.amc.ui.navigation.MainNavigationItem
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import com.amc.testing.ui.SavedPictures
-import com.amc.ui.themes.AppTheme
-import java.io.File
-import kotlin.test.Test
+import androidx.navigation3.runtime.NavKey
 import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.home.domain.ClickController
 import com.amc.home.domain.ClickPoint
 import com.amc.home.domain.ClickRoutine
@@ -34,12 +28,18 @@ import com.amc.home.domain.RunLimit
 import com.amc.home.ui.screens.HomeScreen
 import com.amc.home.ui.screens.RoutineEditorScreen
 import com.amc.shared.preferences.AppPreferences
+import com.amc.testing.ui.SavedPictures
+import com.amc.testing.ui.TabletFrame
+import com.amc.ui.navigation.MainNavigationItem
+import com.amc.ui.themes.AppTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.File
 import kotlin.test.AfterTest
+import kotlin.test.Test
 
 /**
  * Picture tests: Home with routines, Home when macOS has not allowed input, the empty Home and the routine editor, drawn at a phone, a tablet and a desktop size in light and dark colours and compared with the
@@ -101,7 +101,13 @@ class HomePicturesTest {
                     AppTheme(darkTheme = dark) {
                         Surface(Modifier.fillMaxSize()) {
                             // A tablet shows the screen inside its frame; the other sizes show the screen alone.
-                            if (size === tablet) TabletFrame(TopLevel.Home, tabs) { scene.content() } else scene.content()
+                            if (size ===
+                                tablet
+                            ) {
+                                TabletFrame(TopLevel.Home, tabs) { scene.content() }
+                            } else {
+                                scene.content()
+                            }
                         }
                     }
                 }
@@ -122,15 +128,26 @@ class HomePicturesTest {
         limit = RunLimit.Clicks(500),
         onlyInApp = "Google Chrome",
     )
-    private val atPointer = ClickRoutine("pointer", "Click at the pointer", startDelaySeconds = 0, intervalMillis = 60_000)
+    private val atPointer =
+        ClickRoutine("pointer", "Click at the pointer", startDelaySeconds = 0, intervalMillis = 60_000)
 
-    private fun controller(repository: FakeRoutineRepository, automation: FakeAutomation = FakeAutomation()) = ClickController(
-        automation, repository, MutableStateFlow(AppPreferences()), FakeRunHistory(), scope, { 1_760_000_000_000L }, { "run" },
-    )
+    private fun controller(repository: FakeRoutineRepository, automation: FakeAutomation = FakeAutomation()) =
+        ClickController(
+            automation,
+            repository,
+            MutableStateFlow(AppPreferences()),
+            FakeRunHistory(),
+            scope,
+            {
+                1_760_000_000_000L
+            },
+            { "run" },
+        )
 
     private fun home(library: RoutineLibrary, automation: FakeAutomation = FakeAutomation()): @Composable () -> Unit = {
         val repository = FakeRoutineRepository(library)
-        HomeScreen(HomeViewModel(controller(repository, automation), repository), appIcon = {}, onNewRoutine = {}, onEditRoutine = {})
+        HomeScreen(HomeViewModel(controller(repository, automation), repository), appIcon = {
+        }, onNewRoutine = {}, onEditRoutine = {})
     }
 
     @AfterTest
@@ -138,11 +155,21 @@ class HomePicturesTest {
 
     private fun scenes(): List<Scene> = listOf(
         Scene("home-routines", home(RoutineLibrary(listOf(atPointer, atPoints), "pointer"))),
-        Scene("home-needs-access", home(RoutineLibrary(listOf(atPointer, atPoints), "pointer"), FakeAutomation().apply { inputAccess = InputAccess.NeedsPermission })),
+        Scene(
+            "home-needs-access",
+            home(
+                RoutineLibrary(listOf(atPointer, atPoints), "pointer"),
+                FakeAutomation().apply {
+                    inputAccess =
+                        InputAccess.NeedsPermission
+                },
+            ),
+        ),
         Scene("home-empty", home(RoutineLibrary())),
         Scene("routine-editor") {
             val repository = FakeRoutineRepository(RoutineLibrary())
-            val editor = RoutineEditorViewModel(null, controller(repository), repository, { "new" }, RoutineKind.DgsELearning)
+            val editor =
+                RoutineEditorViewModel(null, controller(repository), repository, { "new" }, RoutineKind.DgsELearning)
             RoutineEditorScreen(editor, onBack = {})
         },
     )

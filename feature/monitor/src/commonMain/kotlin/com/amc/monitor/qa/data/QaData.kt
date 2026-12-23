@@ -1,15 +1,17 @@
 package com.amc.monitor.qa.data
 
-import com.amc.monitor.kit.AppResult
-import com.amc.monitor.kit.map
-import com.amc.monitor.data.CopyQuestion
-import com.amc.monitor.data.EntrySearch
-import com.amc.monitor.data.QaApi
 import com.amc.monitor.data.ApiCopyItem
 import com.amc.monitor.data.ApiEntryDetail
 import com.amc.monitor.data.ApiEntrySummary
 import com.amc.monitor.data.ApiQaAnswer
 import com.amc.monitor.data.ApiSubmission
+import com.amc.monitor.data.CopyQuestion
+import com.amc.monitor.data.EntrySearch
+import com.amc.monitor.data.QaApi
+import com.amc.monitor.kit.AppResult
+import com.amc.monitor.kit.PageInfo
+import com.amc.monitor.kit.Paged
+import com.amc.monitor.kit.map
 import com.amc.monitor.qa.domain.Bank
 import com.amc.monitor.qa.domain.BankProblems
 import com.amc.monitor.qa.domain.Conflict
@@ -35,8 +37,6 @@ import com.amc.monitor.qa.domain.ReviewStatus
 import com.amc.monitor.qa.domain.ReviewViewModel
 import com.amc.monitor.qa.domain.Submission
 import com.amc.monitor.qa.domain.bankLabel
-import com.amc.monitor.kit.PageInfo
-import com.amc.monitor.kit.Paged
 
 class AmcQaRepository(private val api: QaApi) : QaRepository {
     override suspend fun banks(): AppResult<List<Bank>> = api.banks().map { list ->

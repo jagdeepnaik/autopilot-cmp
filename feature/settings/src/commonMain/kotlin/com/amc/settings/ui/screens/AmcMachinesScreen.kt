@@ -47,7 +47,11 @@ import com.amc.ui.components.TopAppBarState
 
 /** The admin's computers: waiting ones first, each with Approve or Revoke. */
 @Composable
-fun AmcMachinesScreen(viewModel: AmcMachinesViewModel, onBack: () -> Unit, now: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() }) {
+fun AmcMachinesScreen(
+    viewModel: AmcMachinesViewModel,
+    onBack: () -> Unit,
+    now: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
+) {
     val state by viewModel.state.collectAsState()
     val topBar = LocalTopAppBarManager.current
     val toast = LocalToastManager.current
@@ -60,23 +64,72 @@ fun AmcMachinesScreen(viewModel: AmcMachinesViewModel, onBack: () -> Unit, now: 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
         LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
             item {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(null to "All", AmcMachineStatus.Pending to "Waiting", AmcMachineStatus.Approved to "Approved", AmcMachineStatus.Revoked to "Revoked").forEach { (status, label) ->
-                        FilterChip(selected = state.status == status, onClick = { viewModel.updateStatus(status) }, label = { Text(label) })
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        null to "All",
+                        AmcMachineStatus.Pending to "Waiting",
+                        AmcMachineStatus.Approved to "Approved",
+                        AmcMachineStatus.Revoked to "Revoked",
+                    ).forEach { (status, label) ->
+                        FilterChip(selected = state.status == status, onClick = {
+                            viewModel.updateStatus(status)
+                        }, label = { Text(label) })
                     }
                 }
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 state.actionProblem?.let { problem ->
-                    ListItem(colors = transparent, headlineContent = { Text(problem, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) },
-                        trailingContent = { TextButton(onClick = viewModel::dismissActionProblem) { Text("Dismiss") } })
+                    ListItem(
+                        colors = transparent,
+                        headlineContent = {
+                            Text(
+                                problem,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.semantics {
+                                    liveRegion =
+                                        LiveRegionMode.Assertive
+                                },
+                            )
+                        },
+                        trailingContent = { TextButton(onClick = viewModel::dismissActionProblem) { Text("Dismiss") } },
+                    )
                 }
                 state.problem?.let { problem ->
-                    ListItem(colors = transparent, headlineContent = { Text(problem, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
-                        trailingContent = { TextButton(onClick = viewModel::reload) { Text("Try again") } })
+                    ListItem(
+                        colors = transparent,
+                        headlineContent = {
+                            Text(
+                                problem,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.semantics {
+                                    liveRegion =
+                                        LiveRegionMode.Polite
+                                },
+                            )
+                        },
+                        trailingContent = { TextButton(onClick = viewModel::reload) { Text("Try again") } },
+                    )
                 }
                 if (!state.loading && state.problem == null && state.machines.isEmpty()) {
-                    ListItem(colors = transparent, headlineContent = { Text(if (state.status == AmcMachineStatus.Pending) "No computers are waiting" else "No computers yet") },
-                        supportingContent = { Text("A computer appears here after someone signs in to AMC from AutoPilot on it.") })
+                    ListItem(
+                        colors = transparent,
+                        headlineContent = {
+                            Text(
+                                if (state.status ==
+                                    AmcMachineStatus.Pending
+                                ) {
+                                    "No computers are waiting"
+                                } else {
+                                    "No computers yet"
+                                },
+                            )
+                        },
+                        supportingContent = {
+                            Text("A computer appears here after someone signs in to AMC from AutoPilot on it.")
+                        },
+                    )
                 }
             }
             items(state.machines, key = { it.id }) { machine ->
@@ -87,17 +140,29 @@ fun AmcMachinesScreen(viewModel: AmcMachinesViewModel, onBack: () -> Unit, now: 
                     supportingContent = { Text(machineSummary(machine, nowMillis)) },
                     trailingContent = {
                         when (machine.status) {
-                            AmcMachineStatus.Approved -> TextButton(onClick = { revoking = machine }, enabled = !busy) { Text("Revoke") }
-                            AmcMachineStatus.Pending -> FilledTonalButton(onClick = { viewModel.approve(machine) }, enabled = !busy) { Text(if (busy) "Approving…" else "Approve") }
-                            else -> TextButton(onClick = { viewModel.approve(machine) }, enabled = !busy) { Text("Approve again") }
+                            AmcMachineStatus.Approved -> TextButton(onClick = {
+                                revoking = machine
+                            }, enabled = !busy) { Text("Revoke") }
+
+                            AmcMachineStatus.Pending -> FilledTonalButton(onClick = {
+                                viewModel.approve(machine)
+                            }, enabled = !busy) { Text(if (busy) "Approving…" else "Approve") }
+
+                            else -> TextButton(onClick = {
+                                viewModel.approve(machine)
+                            }, enabled = !busy) { Text("Approve again") }
                         }
                     },
                 )
                 HorizontalDivider()
             }
-            if (state.canLoadMore) item {
-                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) {
-                    OutlinedButton(onClick = viewModel::loadMore) { Text("Show more (${state.machines.size} of ${state.total})") }
+            if (state.canLoadMore) {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) {
+                        OutlinedButton(onClick = viewModel::loadMore) {
+                            Text("Show more (${state.machines.size} of ${state.total})")
+                        }
+                    }
                 }
             }
         }
@@ -108,8 +173,17 @@ fun AmcMachinesScreen(viewModel: AmcMachinesViewModel, onBack: () -> Unit, now: 
         AlertDialog(
             onDismissRequest = { revoking = null },
             title = { Text("Revoke ${machine.label.ifBlank { "this computer" }}?") },
-            text = { Text("AutoPilot and the browser on this computer are signed out of $owner at once. Approve it again to let it back in.") },
-            confirmButton = { TextButton(onClick = { revoking = null; viewModel.revoke(machine) }) { Text("Revoke", color = MaterialTheme.colorScheme.error) } },
+            text = {
+                Text(
+                    "AutoPilot and the browser on this computer are signed out of $owner at once. Approve it again to let it back in.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    revoking = null
+                    viewModel.revoke(machine)
+                }) { Text("Revoke", color = MaterialTheme.colorScheme.error) }
+            },
             dismissButton = { TextButton(onClick = { revoking = null }) { Text("Cancel") } },
         )
     }

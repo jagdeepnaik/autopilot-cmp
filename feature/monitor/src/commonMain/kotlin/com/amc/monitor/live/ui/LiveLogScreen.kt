@@ -55,15 +55,23 @@ fun LiveLogContent(state: LiveMonitorState) {
     ReadableLazyColumn {
         item(key = "status") {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 12.dp).semantics {
+                    liveRegion =
+                        LiveRegionMode.Polite
+                },
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StatusBadge(if (state.connected) "Live" else "Offline", if (state.connected) BadgeTone.Positive else BadgeTone.Attention)
+                StatusBadge(
+                    if (state.connected) "Live" else "Offline",
+                    if (state.connected) BadgeTone.Positive else BadgeTone.Attention,
+                )
                 Text(state.summary(), style = MaterialTheme.typography.bodyMedium)
             }
         }
-        if (state.log.isEmpty()) item(key = "empty") {
-            EmptyState("Nothing yet", message = "What your routines do shows here while this app is open.")
+        if (state.log.isEmpty()) {
+            item(key = "empty") {
+                EmptyState("Nothing yet", message = "What your routines do shows here while this app is open.")
+            }
         }
         items(state.log) { line -> LogRow(line) }
     }
@@ -72,14 +80,24 @@ fun LiveLogContent(state: LiveMonitorState) {
 @Composable
 private fun LogRow(line: LiveLogLine) {
     Column(Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 6.dp)) {
-        Text(clock(line.at), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(line.text, style = MaterialTheme.typography.bodyMedium,
-            color = if (line.attention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        Text(
+            clock(line.at),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            line.text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (line.attention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 
 /** "14:05:09" in the phone's time zone. */
 private fun clock(at: Long): String {
     val time = kotlin.time.Instant.fromEpochMilliseconds(at).toLocalDateTime(TimeZone.currentSystemDefault()).time
-    return "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}:${time.second.toString().padStart(2, '0')}"
+    return "${time.hour.toString().padStart(
+        2,
+        '0',
+    )}:${time.minute.toString().padStart(2, '0')}:${time.second.toString().padStart(2, '0')}"
 }

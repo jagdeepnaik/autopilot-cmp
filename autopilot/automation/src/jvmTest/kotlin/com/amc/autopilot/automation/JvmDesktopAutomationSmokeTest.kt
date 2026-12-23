@@ -26,12 +26,17 @@ class JvmDesktopAutomationSmokeTest {
     fun `given a Mac when asked to keep the display awake then macOS holds it once, until released`() {
         if (!System.getProperty("os.name").orEmpty().contains("Mac", ignoreCase = true)) return
         val pid = ProcessHandle.current().pid().toString()
-        fun helpers() = ProcessHandle.current().children().filter { it.info().command().orElse("").endsWith("caffeinate") }.toList()
+        fun helpers() = ProcessHandle.current().children().filter {
+            it.info().command().orElse("").endsWith("caffeinate")
+        }.toList()
         fun systemHolds(): Boolean {
             val process = ProcessBuilder("/usr/bin/pmset", "-g", "assertions").redirectErrorStream(true).start()
             val output = process.inputStream.bufferedReader().readText()
             process.waitFor()
-            return output.lines().any { "caffeinate" in it && "PreventUserIdleDisplaySleep" in it && "asserting on behalf of Process" !in it } ||
+            return output.lines().any {
+                "caffeinate" in it && "PreventUserIdleDisplaySleep" in it &&
+                    "asserting on behalf of Process" !in it
+            } ||
                 output.contains("caffeinate command-line tool")
         }
         fun waitUntil(condition: () -> Boolean) {

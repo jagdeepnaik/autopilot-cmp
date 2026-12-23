@@ -1,10 +1,15 @@
 package com.amc.transfer.runtime
 
-import com.amc.transfer.protocol.ProtocolValidation
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.amc.transfer.protocol.ProtocolValidation
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -14,17 +19,15 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 /**
  * Android secure implementation: a single authenticated encrypted blob is stored in private
  * preferences, while its AES-256 key remains in Android Keystore.
  */
-class AndroidTrustedPeerRepository(context: Context) : TrustedPeerRepository, PairingRecoveryStore, AutoAcceptStore {
+class AndroidTrustedPeerRepository(context: Context) :
+    TrustedPeerRepository,
+    PairingRecoveryStore,
+    AutoAcceptStore {
     private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val lock = Mutex()
     private val loadedState = loadState()
@@ -46,7 +49,12 @@ class AndroidTrustedPeerRepository(context: Context) : TrustedPeerRepository, Pa
     override suspend fun remove(deviceId: String) = lock.withLock {
         val updated = mutablePeers.value.filterNot { it.deviceId == deviceId }
         // A removed device never keeps auto-accept; pairing again starts with it off.
-        val autoAccept = mutableAutoAccept.value.filterTo(mutableSetOf()) { fingerprint -> updated.any { it.certificateFingerprint == fingerprint } }
+        val autoAccept = mutableAutoAccept.value.filterTo(mutableSetOf()) { fingerprint ->
+            updated.any {
+                it.certificateFingerprint ==
+                    fingerprint
+            }
+        }
         persist(updated, mutableRecoveries.value, autoAccept)
         mutablePeers.value = updated
         mutableAutoAccept.value = autoAccept
@@ -65,7 +73,13 @@ class AndroidTrustedPeerRepository(context: Context) : TrustedPeerRepository, Pa
     }
 
     override suspend fun recordPendingPairingRecovery(record: PendingPairingRecovery) = lock.withLock {
-        val updated = (mutableRecoveries.value.filterNot { it.peer.certificateFingerprint == record.peer.certificateFingerprint } + record)
+        val updated = (
+            mutableRecoveries.value.filterNot {
+                it.peer.certificateFingerprint ==
+                    record.peer.certificateFingerprint
+            } +
+                record
+            )
             .sortedByDescending { it.recordedAtEpochMillis }
         persist(mutablePeers.value, updated)
         mutableRecoveries.value = updated
@@ -88,7 +102,9 @@ class AndroidTrustedPeerRepository(context: Context) : TrustedPeerRepository, Pa
         autoAccept: Set<String> = mutableAutoAccept.value,
     ) {
         val encrypted = encrypt(encode(StoredState(peers, recoveries, autoAccept)))
-        check(preferences.edit().putString(TRUSTED_PEERS_KEY, Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit()) {
+        check(
+            preferences.edit().putString(TRUSTED_PEERS_KEY, Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit(),
+        ) {
             "Could not securely save trusted devices."
         }
     }
@@ -146,8 +162,11 @@ class AndroidTrustedPeerRepository(context: Context) : TrustedPeerRepository, Pa
     }
 
     private fun DataOutputStream.writePeer(peer: TrustedPeer) {
-        writeUTF(peer.deviceId); writeUTF(peer.displayName); writeUTF(peer.certificateFingerprint)
-        writeInt(peer.certificateDer.size); write(peer.certificateDer)
+        writeUTF(peer.deviceId)
+        writeUTF(peer.displayName)
+        writeUTF(peer.certificateFingerprint)
+        writeInt(peer.certificateDer.size)
+        write(peer.certificateDer)
     }
 
     private fun decode(bytes: ByteArray): StoredState = DataInputStream(ByteArrayInputStream(bytes)).use { input ->
@@ -156,13 +175,19 @@ class AndroidTrustedPeerRepository(context: Context) : TrustedPeerRepository, Pa
         val count = input.readInt()
         require(count in 0..MAX_TRUSTED_PEERS) { "Invalid trusted-peer count." }
         val peers = List(count) { input.readPeer() }
-        val recoveries = if (version == 1) emptyList() else {
+        val recoveries = if (version == 1) {
+            emptyList()
+        } else {
             val recoveryCount = input.readInt()
             require(recoveryCount in 0..MAX_PENDING_RECOVERIES) { "Invalid pairing recovery count." }
-            List(recoveryCount) { PendingPairingRecovery(input.readPeer(), input.readUTF(), input.readUTF(), input.readLong()) }
+            List(recoveryCount) {
+                PendingPairingRecovery(input.readPeer(), input.readUTF(), input.readUTF(), input.readLong())
+            }
         }
         // Version 3 adds auto-accept; earlier data loads with it empty (off for every device).
-        val autoAccept = if (version < 3) emptySet() else {
+        val autoAccept = if (version < 3) {
+            emptySet()
+        } else {
             val autoAcceptCount = input.readInt()
             require(autoAcceptCount in 0..MAX_TRUSTED_PEERS) { "Invalid auto-accept count." }
             List(autoAcceptCount) { input.readUTF() }
@@ -174,7 +199,10 @@ class AndroidTrustedPeerRepository(context: Context) : TrustedPeerRepository, Pa
     }
 
     private fun DataInputStream.readPeer(): TrustedPeer {
-        val deviceId = readUTF(); val displayName = readUTF(); val fingerprint = readUTF(); val certificateSize = readInt()
+        val deviceId = readUTF()
+        val displayName = readUTF()
+        val fingerprint = readUTF()
+        val certificateSize = readInt()
         require(certificateSize in 1..16_384) { "Invalid trusted-peer certificate." }
         return TrustedPeer(deviceId, displayName, fingerprint, ByteArray(certificateSize).also(::readFully))
     }

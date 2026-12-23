@@ -13,13 +13,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amc.monitor.kit.MonitorTopBar
+import com.amc.monitor.kit.ReloadWhenShownAgain
+import com.amc.monitor.kit.SectionTabs
 import com.amc.monitor.qa.domain.CopiesViewModel
 import com.amc.monitor.qa.domain.DatabaseViewModel
 import com.amc.monitor.qa.domain.ReviewViewModel
-import com.amc.monitor.kit.MonitorTopBar
 import com.amc.ui.components.LocalTopAppBarManager
-import com.amc.monitor.kit.ReloadWhenShownAgain
-import com.amc.monitor.kit.SectionTabs
 import com.amc.ui.components.TopAppBarState
 
 /**

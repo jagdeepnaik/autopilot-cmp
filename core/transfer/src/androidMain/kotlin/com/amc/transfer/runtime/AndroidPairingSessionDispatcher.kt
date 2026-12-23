@@ -1,9 +1,7 @@
 package com.amc.transfer.runtime
 
 /** Android counterpart of the desktop pairing-only first-frame gate. */
-class AndroidPairingSessionDispatcher(
-    private val proofVerifier: PairingIdentityProofVerifier,
-) {
+class AndroidPairingSessionDispatcher(private val proofVerifier: PairingIdentityProofVerifier) {
     suspend fun receiveInitialProof(connection: AndroidTlsConnection): PairingDispatchResult {
         val message = runCatching { connection.receivePairingMessage() }.getOrElse {
             return PairingDispatchResult.Rejected("Could not read the pairing request.")
@@ -16,6 +14,7 @@ class AndroidPairingSessionDispatcher(
                 sessionId = proof.sessionId,
                 transcriptHash = proof.transcriptHash,
             )
+
             is PairingIdentityProofResult.Rejected -> PairingDispatchResult.Rejected(result.message)
         }
     }

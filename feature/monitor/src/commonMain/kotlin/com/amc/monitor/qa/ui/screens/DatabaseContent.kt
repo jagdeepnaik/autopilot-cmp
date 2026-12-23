@@ -9,12 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.amc.monitor.qa.domain.Bank
-import com.amc.monitor.qa.domain.DatabaseViewModel
-import com.amc.monitor.qa.domain.EntryFilter
-import com.amc.monitor.qa.domain.EntrySummary
-import com.amc.monitor.qa.domain.ProblemKind
-import com.amc.monitor.qa.domain.bankLabel
 import com.amc.monitor.kit.BadgeTone
 import com.amc.monitor.kit.Choice
 import com.amc.monitor.kit.ChoiceChips
@@ -22,13 +16,19 @@ import com.amc.monitor.kit.ContentSidePadding
 import com.amc.monitor.kit.EmptyState
 import com.amc.monitor.kit.ErrorState
 import com.amc.monitor.kit.ListDivider
+import com.amc.monitor.kit.Loadable
 import com.amc.monitor.kit.LoadingState
 import com.amc.monitor.kit.PageControls
 import com.amc.monitor.kit.ReadableLazyColumn
 import com.amc.monitor.kit.RecordListItem
 import com.amc.monitor.kit.SearchField
 import com.amc.monitor.kit.StatusBadge
-import com.amc.monitor.kit.Loadable
+import com.amc.monitor.qa.domain.Bank
+import com.amc.monitor.qa.domain.DatabaseViewModel
+import com.amc.monitor.qa.domain.EntryFilter
+import com.amc.monitor.qa.domain.EntrySummary
+import com.amc.monitor.qa.domain.ProblemKind
+import com.amc.monitor.qa.domain.bankLabel
 
 /** The Q&A database: search by question text, filter by bank, status or problem, and open an entry to correct it. */
 @Composable

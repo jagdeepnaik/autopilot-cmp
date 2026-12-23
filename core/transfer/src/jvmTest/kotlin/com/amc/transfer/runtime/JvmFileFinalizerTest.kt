@@ -16,7 +16,12 @@ class JvmFileFinalizerTest {
         val content = "Zynk transfer".encodeToByteArray()
         val entry = TransferManifestEntry("documents/file.txt", content.size.toLong(), content.sha256())
 
-        val result = JvmFileFinalizer(directory).writeVerified(entry, ByteArrayInputStream(content), bufferSize = 256 * 1024)
+        val result = JvmFileFinalizer(directory).writeVerified(
+            entry,
+            ByteArrayInputStream(content),
+            bufferSize =
+            256 * 1024,
+        )
 
         val completed = assertIs<FileFinalizationResult.Completed>(result)
         assertEquals(content.toList(), Files.readAllBytes(completed.path).toList())
@@ -29,7 +34,12 @@ class JvmFileFinalizerTest {
         val content = "Zynk transfer".encodeToByteArray()
         val entry = TransferManifestEntry("file.txt", content.size.toLong(), "0".repeat(64))
 
-        val result = JvmFileFinalizer(directory).writeVerified(entry, ByteArrayInputStream(content), bufferSize = 256 * 1024)
+        val result = JvmFileFinalizer(directory).writeVerified(
+            entry,
+            ByteArrayInputStream(content),
+            bufferSize =
+            256 * 1024,
+        )
 
         assertIs<FileFinalizationResult.Rejected>(result)
         Files.list(directory).use { files -> assertEquals(0, files.count()) }

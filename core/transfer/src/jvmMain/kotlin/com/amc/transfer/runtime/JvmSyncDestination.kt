@@ -19,7 +19,11 @@ object JvmSyncDestination {
     const val TRASH_FOLDER = ".zynk-trash"
 
     /** Returns the folder to write [manifest]'s files into, after trashing what they replace. */
-    fun prepare(receiveRoot: Path, manifest: TransferManifest, nowEpochMillis: Long = System.currentTimeMillis()): Path {
+    fun prepare(
+        receiveRoot: Path,
+        manifest: TransferManifest,
+        nowEpochMillis: Long = System.currentTimeMillis(),
+    ): Path {
         val sync = requireNotNull(manifest.sync) { "Not a sync transfer." }
         val base = receiveRoot.toAbsolutePath().normalize()
         val root = base.resolve(SYNC_FOLDER).resolve(sync.name).normalize()
@@ -27,11 +31,15 @@ object JvmSyncDestination {
         Files.createDirectories(root)
         val realRoot = root.toRealPath()
         val trashRoot = root.resolve(TRASH_FOLDER)
-        val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss").withZone(ZoneOffset.UTC).format(Instant.ofEpochMilli(nowEpochMillis))
+        val stamp = DateTimeFormatter.ofPattern(
+            "yyyy-MM-dd_HH-mm-ss",
+        ).withZone(ZoneOffset.UTC).format(Instant.ofEpochMilli(nowEpochMillis))
         val trash = trashRoot.resolve(stamp)
         (manifest.entries.map { it.relativePath } + sync.remove).distinct().forEach { relative ->
             val target = root.resolve(relative).normalize()
-            require(target.startsWith(root) && !target.startsWith(trashRoot)) { "Sync path is outside the sync folder." }
+            require(target.startsWith(root) && !target.startsWith(trashRoot)) {
+                "Sync path is outside the sync folder."
+            }
             if (!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) return@forEach
             // Refuse to follow links that lead outside the sync folder.
             require(target.parent.toRealPath().startsWith(realRoot)) { "Sync path is outside the sync folder." }

@@ -49,7 +49,9 @@ class JvmTransferManifestBuilderTest {
             assertEquals(listOf("nested/child.txt", "root.txt"), manifest.entries.map { it.relativePath })
             assertTrue(manifest.entries.all { it.sizeBytes > 0 && it.sha256.length == 64 })
         } finally {
-            Files.walk(directory).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }
+            Files.walk(directory).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+            }
         }
     }
 }

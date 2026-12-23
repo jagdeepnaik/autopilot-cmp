@@ -1,21 +1,23 @@
 package com.amc.transfer.runtime
 
 import com.amc.transfer.protocol.ProtocolValidation
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.Base64
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /** Stores the complete trusted-peer set as one macOS Keychain secret, so updates are atomic. */
 class JvmTrustedPeerRepository(
     private val secureStore: JvmSecureSecretStore,
     private val account: String = TRUSTED_PEERS_ACCOUNT,
-) : TrustedPeerRepository, PairingRecoveryStore, AutoAcceptStore {
+) : TrustedPeerRepository,
+    PairingRecoveryStore,
+    AutoAcceptStore {
     private val lock = Mutex()
     private val loadedState = loadState()
     private val mutablePeers = MutableStateFlow(loadedState.peers)
@@ -36,7 +38,12 @@ class JvmTrustedPeerRepository(
     override suspend fun remove(deviceId: String) = lock.withLock {
         val updated = mutablePeers.value.filterNot { it.deviceId == deviceId }
         // A removed device never keeps auto-accept; pairing again starts with it off.
-        val autoAccept = mutableAutoAccept.value.filterTo(mutableSetOf()) { fingerprint -> updated.any { it.certificateFingerprint == fingerprint } }
+        val autoAccept = mutableAutoAccept.value.filterTo(mutableSetOf()) { fingerprint ->
+            updated.any {
+                it.certificateFingerprint ==
+                    fingerprint
+            }
+        }
         persist(updated, mutableRecoveries.value, autoAccept)
         mutablePeers.value = updated
         mutableAutoAccept.value = autoAccept
@@ -55,7 +62,13 @@ class JvmTrustedPeerRepository(
     }
 
     override suspend fun recordPendingPairingRecovery(record: PendingPairingRecovery) = lock.withLock {
-        val updated = (mutableRecoveries.value.filterNot { it.peer.certificateFingerprint == record.peer.certificateFingerprint } + record)
+        val updated = (
+            mutableRecoveries.value.filterNot {
+                it.peer.certificateFingerprint ==
+                    record.peer.certificateFingerprint
+            } +
+                record
+            )
             .sortedByDescending { it.recordedAtEpochMillis }
         persist(mutablePeers.value, updated)
         mutableRecoveries.value = updated
@@ -76,7 +89,10 @@ class JvmTrustedPeerRepository(
         recoveries: List<PendingPairingRecovery>,
         autoAccept: Set<String> = mutableAutoAccept.value,
     ) {
-        secureStore.write(account, Base64.getEncoder().encodeToString(encode(StoredState(peers, recoveries, autoAccept))))
+        secureStore.write(
+            account,
+            Base64.getEncoder().encodeToString(encode(StoredState(peers, recoveries, autoAccept))),
+        )
     }
 
     private fun encode(state: StoredState): ByteArray = ByteArrayOutputStream().use { bytes ->
@@ -111,13 +127,19 @@ class JvmTrustedPeerRepository(
         val count = input.readInt()
         require(count in 0..MAX_TRUSTED_PEERS) { "Invalid trusted-peer count." }
         val peers = List(count) { input.readPeer() }
-        val recoveries = if (version == 1) emptyList() else {
+        val recoveries = if (version == 1) {
+            emptyList()
+        } else {
             val recoveryCount = input.readInt()
             require(recoveryCount in 0..MAX_PENDING_RECOVERIES) { "Invalid pairing recovery count." }
-            List(recoveryCount) { PendingPairingRecovery(input.readPeer(), input.readUTF(), input.readUTF(), input.readLong()) }
+            List(recoveryCount) {
+                PendingPairingRecovery(input.readPeer(), input.readUTF(), input.readUTF(), input.readLong())
+            }
         }
         // Version 3 adds auto-accept; earlier data loads with it empty (off for every device).
-        val autoAccept = if (version < 3) emptySet() else {
+        val autoAccept = if (version < 3) {
+            emptySet()
+        } else {
             val autoAcceptCount = input.readInt()
             require(autoAcceptCount in 0..MAX_TRUSTED_PEERS) { "Invalid auto-accept count." }
             List(autoAcceptCount) { input.readUTF() }

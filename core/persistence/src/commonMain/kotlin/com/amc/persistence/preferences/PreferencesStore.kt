@@ -22,9 +22,7 @@ interface PreferencesStore<T> {
 }
 
 /** Test and unsupported-platform implementation; it does not persist across process restarts. */
-class InMemoryPreferencesStore<T>(
-    initial: T,
-) : PreferencesStore<T> {
+class InMemoryPreferencesStore<T>(initial: T) : PreferencesStore<T> {
     private val mutableData = MutableStateFlow(initial)
     override val data = mutableData.asStateFlow()
 

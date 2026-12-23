@@ -20,10 +20,16 @@ private fun randomRunClientId(): String = kotlin.uuid.Uuid.random().toString()
  * A routine waiting to start in one browser at [at] (epoch milliseconds). [clientId] is its run's UUID on AMC while it
  * waits ("Starts set for later"); an SMY run that starts from it keeps the same id.
  */
-data class DelayedStart(val id: String, val routine: Routine, val browser: String, val browserName: String, val at: Long,
+data class DelayedStart(
+    val id: String,
+    val routine: Routine,
+    val browser: String,
+    val browserName: String,
+    val at: Long,
     val clientId: String = id,
     /** Who is signed in to the course there, read when Start was pressed; null until known. */
-    val profileName: String? = null)
+    val profileName: String? = null,
+)
 
 /**
  * Starts a browser routine after a delay, once (owner request, 4 December 2026: with several browsers, each can start
@@ -91,20 +97,33 @@ class DelayedStarts(
     /** Reported once; AmcLiveRuns repeats it every minute and after a lost connection, until it starts or ends. */
     private fun report(item: DelayedStart) {
         liveRoutine(item.routine)?.let { kind ->
-            liveRuns.report(LiveRunStatus(item.clientId, kind, WAITING_PHASE, refreshAllowed = false, browser = item.browserName,
-                profileName = item.profileName, startsAt = item.at))
+            liveRuns.report(
+                LiveRunStatus(
+                    item.clientId,
+                    kind,
+                    WAITING_PHASE,
+                    refreshAllowed = false,
+                    browser = item.browserName,
+                    profileName = item.profileName,
+                    startsAt = item.at,
+                ),
+            )
         }
     }
 
     private fun launchStart(item: DelayedStart, delayMillis: Long) = scope.launch {
-        val routine = item.routine; val browser = item.browser; val browserName = item.browserName
+        val routine = item.routine
+        val browser = item.browser
+        val browserName = item.browserName
         delay(delayMillis)
         var waited = 0L
         while (!ready(browser)) {
             if (waited >= WAIT_MILLIS) {
                 finish(item)
                 endLive(item)
-                tell("${routine.name} didn't start in ${browserName}: that browser wasn't connected and free for ${WAIT_MILLIS / 60_000} minutes.")
+                tell(
+                    "${routine.name} didn't start in $browserName: that browser wasn't connected and free for ${WAIT_MILLIS / 60_000} minutes.",
+                )
                 return@launch
             }
             delay(CHECK_MILLIS)
@@ -115,7 +134,15 @@ class DelayedStarts(
         // An SMY run moves the same run on (PageController takes the handed id); other routines don't report
         // runs to AMC, and a start that didn't happen ends, so the phones don't keep a stale waiting card.
         if (refusal != null || !continuesLiveRun(routine)) endLive(item)
-        tell(if (refusal == null) "Started ${routine.name} in $browserName." else "${routine.name} didn't start in $browserName: $refusal")
+        tell(
+            if (refusal ==
+                null
+            ) {
+                "Started ${routine.name} in $browserName."
+            } else {
+                "${routine.name} didn't start in $browserName: $refusal"
+            },
+        )
     }
 
     fun cancel(id: String) {
@@ -159,9 +186,11 @@ class DelayedStarts(
             if (clean.isEmpty()) return 0
             val minutes = Regex("""(\d{1,4})""").matchEntire(clean)?.let { it.groupValues[1].toInt() }
                 ?: Regex("""(\d{1,2})[:h](\d{1,2})""").matchEntire(clean)?.let { m ->
-                    m.groupValues[2].toInt().takeIf { it < 60 }?.let { m.groupValues[1].toInt() * 60 + it } }
+                    m.groupValues[2].toInt().takeIf { it < 60 }?.let { m.groupValues[1].toInt() * 60 + it }
+                }
                 ?: Regex("""(\d{1,2})(?:\.(\d))?h""").matchEntire(clean)?.let { m ->
-                    m.groupValues[1].toInt() * 60 + (m.groupValues[2].ifEmpty { "0" }.toInt() * 6) }
+                    m.groupValues[1].toInt() * 60 + (m.groupValues[2].ifEmpty { "0" }.toInt() * 6)
+                }
             return minutes?.takeIf { it in 0..MAX_MINUTES }
         }
 

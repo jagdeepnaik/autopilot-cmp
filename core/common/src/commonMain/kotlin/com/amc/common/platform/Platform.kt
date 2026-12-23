@@ -6,7 +6,7 @@ interface Platform {
         ANDROID,
         IOS,
         JVM,
-        WEB
+        WEB,
     }
 
     enum class SubType {

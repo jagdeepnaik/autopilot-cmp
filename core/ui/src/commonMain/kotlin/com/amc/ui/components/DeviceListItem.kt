@@ -1,6 +1,5 @@
 package com.amc.ui.components
 
-import com.amc.ui.themes.AppColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Smartphone
@@ -15,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import com.amc.ui.themes.AppColors
 
 /** Trust/reachability shown beside a device. Never derive [Ready] from an advertisement alone. */
 enum class DeviceStatus { Ready, PairedUnavailable, NotPaired }
@@ -40,11 +40,19 @@ fun DeviceListItem(
         },
         leadingContent = leading ?: { Icon(platformIcon(platform), contentDescription = null) },
         headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = listOfNotNull(platform.takeIf(String::isNotBlank), label).takeIf { it.isNotEmpty() }?.let { parts ->
+        supportingContent = listOfNotNull(platform.takeIf(String::isNotBlank), label).takeIf {
+            it.isNotEmpty()
+        }?.let { parts ->
             {
                 Text(
                     parts.joinToString(" · "),
-                    color = if (status == DeviceStatus.Ready) AppColors.live else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (status ==
+                        DeviceStatus.Ready
+                    ) {
+                        AppColors.live
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     maxLines = 1,
                 )
             }
@@ -56,6 +64,7 @@ fun DeviceListItem(
 fun platformIcon(platform: String) = when {
     platform.contains("android", ignoreCase = true) || platform.contains("ios", ignoreCase = true) ||
         platform.contains("phone", ignoreCase = true) -> Icons.Default.Smartphone
+
     else -> Icons.Default.Computer
 }
 

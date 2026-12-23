@@ -16,7 +16,9 @@ actual fun createDesktopAutomation(): DesktopAutomation {
 }
 
 /** The parts that differ by operating system; everything else goes through AWT. */
-internal interface NativeInput : InputAccessGate, ForegroundApps {
+internal interface NativeInput :
+    InputAccessGate,
+    ForegroundApps {
     fun isKeyDown(key: HotKey): Boolean
 
     fun setDisplayAwake(awake: Boolean)

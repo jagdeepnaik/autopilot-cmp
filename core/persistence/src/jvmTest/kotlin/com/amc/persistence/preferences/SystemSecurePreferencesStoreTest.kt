@@ -1,13 +1,13 @@
 package com.amc.persistence.preferences
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.Serializable
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.Serializable
 
 class SystemSecurePreferencesStoreTest {
     @Serializable private data class Secret(val token: String, val name: String)
@@ -16,8 +16,13 @@ class SystemSecurePreferencesStoreTest {
         var value: String? = null
         var failWrites = false
         override fun read() = value
-        override fun write(value: String) { if (failWrites) throw IOException("unavailable"); this.value = value }
-        override fun delete() { value = null }
+        override fun write(value: String) {
+            if (failWrites) throw IOException("unavailable")
+            this.value = value
+        }
+        override fun delete() {
+            value = null
+        }
     }
 
     /** The same expectations for every backend: save, load in a new store, clear. */
@@ -28,7 +33,10 @@ class SystemSecurePreferencesStoreTest {
         store.save(Secret("test-token-1", "Tester"))
         assertEquals(Secret("test-token-1", "Tester"), store.data.first())
         // A new store (a new app start) reads what was saved.
-        assertEquals(Secret("test-token-1", "Tester"), SystemSecurePreferencesStore(backend(), Secret.serializer()).data.first())
+        assertEquals(
+            Secret("test-token-1", "Tester"),
+            SystemSecurePreferencesStore(backend(), Secret.serializer()).data.first(),
+        )
         store.save(Secret("test-token-2", "Tester"))
         assertEquals("test-token-2", SystemSecurePreferencesStore(backend(), Secret.serializer()).data.first()?.token)
         store.clear()

@@ -8,12 +8,12 @@ import com.amc.shared.history.RunRecord
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -65,15 +65,22 @@ data class RunSummary(
 
 /** Where [routine] can run: each connected browser, and whether it already runs something. */
 data class BrowserChoice(val routine: Routine, val options: List<Option>) {
-    data class Option(val id: String, val name: String, val user: String?, val busy: Boolean, val startsAt: Long? = null,
+    data class Option(
+        val id: String,
+        val name: String,
+        val user: String?,
+        val busy: Boolean,
+        val startsAt: Long? = null,
         /** The delay last chosen for this browser, in minutes. */
         val delayMinutes: Int = 0,
         /** Ticked the last time; ticked again by default. */
-        val pickedLastTime: Boolean = false)
+        val pickedLastTime: Boolean = false,
+    )
 }
 
 /** Website automation uses the extension; pointer-based routines need native input permission. */
-fun Routine.needsInputAccess(): Boolean = this !is CourseAutomationRoutine && this !is DgsELearningRoutine && this !is OceanTGRoutine
+fun Routine.needsInputAccess(): Boolean =
+    this !is CourseAutomationRoutine && this !is DgsELearningRoutine && this !is OceanTGRoutine
 
 /** [HomeUiState.selectedRun] for a start waiting for its time: this prefix and the start's id. */
 const val WAITING = "waiting:"
@@ -86,12 +93,14 @@ class HomeViewModel(
     private val repository: RoutineRepository,
     private val newId: () -> String = { "" },
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(HomeUiState(access = controller.access(), floatingControls = controller.usesFloatingControls))
+    private val mutableState =
+        MutableStateFlow(HomeUiState(access = controller.access(), floatingControls = controller.usesFloatingControls))
     val state = mutableState.asStateFlow()
     private val mutableMessages = Channel<String>(Channel.BUFFERED)
 
     /** Short results of an export or import, for a toast. */
     val messages: Flow<String> = mutableMessages.receiveAsFlow()
+
     // Dropped when nobody listens, so going back to Home later never re-opens the running screen.
     private val mutableOpenRunning = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -113,14 +122,22 @@ class HomeViewModel(
             }
         }
         // A start refused anywhere (Start, the hot key, a timer) stays on Home until the next start.
-        viewModelScope.launch { controller.startRefusals.collect { why -> mutableState.update { it.copy(startProblem = why) } } }
+        viewModelScope.launch {
+            controller.startRefusals.collect { why -> mutableState.update { it.copy(startProblem = why) } }
+        }
         controller.delayedStarts?.let { starts ->
-            viewModelScope.launch { starts.pending.collect { list -> mutableState.update { it.copy(scheduled = list) } } }
+            viewModelScope.launch {
+                starts.pending.collect { list -> mutableState.update { it.copy(scheduled = list) } }
+            }
         }
         viewModelScope.launch {
             repository.library.collect { library ->
                 mutableState.update {
-                    it.copy(isLoading = library == null, routines = library?.routines.orEmpty(), selected = library?.selected)
+                    it.copy(
+                        isLoading = library == null,
+                        routines = library?.routines.orEmpty(),
+                        selected = library?.selected,
+                    )
                 }
             }
         }
@@ -154,8 +171,17 @@ class HomeViewModel(
             if (connected.size > 1 || (connected.isNotEmpty() && controller.isActive)) {
                 val waiting = controller.delayedStarts?.pending?.value.orEmpty()
                 val options = connected.map { browser ->
-                    BrowserChoice.Option(browser.id, browser.name, browser.smyUser, runs.busy(browser.id),
-                        waiting.firstOrNull { it.browser == browser.id }?.at, browser.startDelayMinutes, browser.pickedLastTime)
+                    BrowserChoice.Option(
+                        browser.id,
+                        browser.name,
+                        browser.smyUser,
+                        runs.busy(browser.id),
+                        waiting.firstOrNull {
+                            it.browser == browser.id
+                        }?.at,
+                        browser.startDelayMinutes,
+                        browser.pickedLastTime,
+                    )
                 }
                 if (options.all { it.busy }) {
                     mutableMessages.trySend("Every connected browser already runs a routine.")
@@ -189,24 +215,30 @@ class HomeViewModel(
         starts.forEach { (browser, minutes) ->
             controller.browserRuns?.rememberDelay?.invoke(browser, minutes)
             val later = controller.delayedStarts
-            if (minutes <= 0 || later == null) controller.start(choice.routine, browser)
-            else {
+            if (minutes <= 0 || later == null) {
+                controller.start(choice.routine, browser)
+            } else {
                 val name = choice.options.firstOrNull { it.id == browser }?.name ?: "this browser"
                 val item = later.schedule(choice.routine, browser, name, minutes * 60_000L)
-                mutableMessages.trySend("${choice.routine.name} starts in $name in ${DelayedStarts.delayText(minutes)}.")
+                mutableMessages.trySend(
+                    "${choice.routine.name} starts in $name in ${DelayedStarts.delayText(minutes)}.",
+                )
                 item
             }
         }
     }
 
     /** Cancels a start waiting for its time. */
-    fun cancelScheduled(id: String) { controller.delayedStarts?.cancel(id) }
+    fun cancelScheduled(id: String) {
+        controller.delayedStarts?.cancel(id)
+    }
 
     /**
      * The routine the running screen starts in another browser: the one running or waiting, else the one selected on
      * Home.
      */
-    private fun routineHere(): Routine? = state.value.page.activity?.routine ?: state.value.scheduled.firstOrNull()?.routine ?: state.value.selected
+    private fun routineHere(): Routine? =
+        state.value.page.activity?.routine ?: state.value.scheduled.firstOrNull()?.routine ?: state.value.selected
 
     /**
      * Starts the routine in one browser from the running screen, now or after [minutes], without touching the others
@@ -217,26 +249,43 @@ class HomeViewModel(
         controller.browserRuns?.rememberDelay?.invoke(browser, minutes)
         val later = controller.delayedStarts
         openedForThisStart = state.value.isActive || minutes <= 0
-        if (minutes <= 0 || later == null) controller.start(routine, browser)
-        else later.schedule(routine, browser, state.value.connectedBrowsers.firstOrNull { it.id == browser }?.name ?: "this browser", minutes * 60_000L)
+        if (minutes <= 0 || later == null) {
+            controller.start(routine, browser)
+        } else {
+            later.schedule(
+                routine,
+                browser,
+                state.value.connectedBrowsers.firstOrNull { it.id == browser }?.name ?: "this browser",
+                minutes * 60_000L,
+            )
+        }
         selectRun(null)
     }
 
     /** Moves a waiting start to [minutes] from now (0: now), remembering the time for its browser. */
     fun reschedule(id: String, minutes: Int) {
         val starts = controller.delayedStarts ?: return
-        starts.pending.value.firstOrNull { it.id == id }?.let { controller.browserRuns?.rememberDelay?.invoke(it.browser, minutes) }
+        starts.pending.value.firstOrNull {
+            it.id == id
+        }?.let { controller.browserRuns?.rememberDelay?.invoke(it.browser, minutes) }
         starts.reschedule(id, minutes * 60_000L)
     }
 
     /** Saves [minutes] as [browser]'s start time; a start waiting there moves to it (owner request, 5 December 2026). */
     fun setStartTime(browser: String, minutes: Int) {
         controller.browserRuns?.rememberDelay?.invoke(browser, minutes)
-        state.value.scheduled.firstOrNull { it.browser == browser }?.let { controller.delayedStarts?.reschedule(it.id, minutes * 60_000L) }
+        state.value.scheduled.firstOrNull { it.browser == browser }?.let {
+            controller.delayedStarts?.reschedule(
+                it.id,
+                minutes * 60_000L,
+            )
+        }
     }
 
     /** Stops the run in one browser only; the others carry on. */
-    fun stopBrowser(browser: String?) { controller.browserRuns?.stop(browser) ?: controller.stop() }
+    fun stopBrowser(browser: String?) {
+        controller.browserRuns?.stop(browser) ?: controller.stop()
+    }
 
     fun cancelBrowserChoice() = mutableState.update { it.copy(browserChoice = null) }
 
@@ -289,27 +338,47 @@ class HomeViewModel(
                 browser = run.browser?.let { names[it]?.name } ?: "This browser",
                 browserId = run.browser,
                 routine = activity?.routine?.name.orEmpty(),
-                user = automation?.progressSummary?.displayName?.let(::shownSmyName) ?: run.browser?.let { names[it]?.smyUser },
+                user =
+                automation?.progressSummary?.displayName?.let(::shownSmyName)
+                    ?: run.browser?.let { names[it]?.smyUser },
                 status = when (activity) {
                     is PageActivity.Automation -> activity.detail
                     is PageActivity.Dgs -> activity.progress.detail
                     is PageActivity.Ocean -> activity.progress.detail
                     else -> ""
                 },
-                needsYou = automation?.let { it.approval != null || it.manualAnswer != null || it.failure != null || it.progressProfile != null || it.detailIsAlert } == true,
+                needsYou =
+                automation?.let {
+                    it.approval != null || it.manualAnswer != null || it.failure != null ||
+                        it.progressProfile != null ||
+                        it.detailIsAlert
+                } ==
+                    true,
                 turnPlace = runs.turn?.place(runs.turnId(run)),
             )
         }.sortedByDescending { it.needsYou }
         mutableState.update { ui ->
             // A tab stays chosen: a run's, a waiting start's, or a browser's that runs nothing now (owner report,
             // 5 December 2026: only run tabs were kept, so the others snapped back to the first).
-            val selected = ui.selectedRun?.takeIf { key -> summaries.any { it.key == key } || key.startsWith(BROWSER_TAB) ||
-                (key.startsWith(WAITING) && ui.scheduled.any { WAITING + it.id == key }) }
-            val another = ui.selected?.let(runs::runsInParallel) == true && ui.run == RunState.Idle && all.isNotEmpty() &&
-                all.size < BrowserRuns.MAX_RUNS && runs.browsers.value.any { it.connected && !runs.busy(it.id) }
+            val selected = ui.selectedRun?.takeIf { key ->
+                summaries.any { it.key == key } ||
+                    key.startsWith(BROWSER_TAB) ||
+                    (key.startsWith(WAITING) && ui.scheduled.any { WAITING + it.id == key })
+            }
+            val another =
+                ui.selected?.let(runs::runsInParallel) == true && ui.run == RunState.Idle && all.isNotEmpty() &&
+                    all.size < BrowserRuns.MAX_RUNS && runs.browsers.value.any { it.connected && !runs.busy(it.id) }
             val shownRun = all.firstOrNull { runKey(it) == selected } ?: all.firstOrNull()
-            ui.copy(runs = summaries, selectedRun = selected, page = (shownRun?.controller ?: controller.page).state.value,
-                canStartAnother = another, connectedBrowsers = runs.browsers.value.filter { it.connected }, knownBrowsers = runs.browsers.value)
+            ui.copy(
+                runs = summaries,
+                selectedRun = selected,
+                page = (shownRun?.controller ?: controller.page).state.value,
+                canStartAnother = another,
+                connectedBrowsers = runs.browsers.value.filter {
+                    it.connected
+                },
+                knownBrowsers = runs.browsers.value,
+            )
         }
     }
 
@@ -332,7 +401,6 @@ class HomeViewModel(
     fun requestAccess() {
         controller.requestAccess()
     }
-
 
     fun requestDeletion(routine: Routine) = mutableState.update { it.copy(routinePendingDeletion = routine) }
 

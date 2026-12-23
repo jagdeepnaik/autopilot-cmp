@@ -156,7 +156,12 @@ tasks.register("verifyFeatureModuleBoundaries") {
         fun layer(path: String) = path.removePrefix(":").substringBefore(':')
         val violations = mutableListOf<String>()
         fileTree(projectDir) {
-            include("core/*/build.gradle.kts", "foundation/*/build.gradle.kts", "autopilot/*/build.gradle.kts", "feature/*/build.gradle.kts")
+            include(
+                "core/*/build.gradle.kts",
+                "foundation/*/build.gradle.kts",
+                "autopilot/*/build.gradle.kts",
+                "feature/*/build.gradle.kts",
+            )
         }.files.forEach { file ->
             val module = ":" + file.parentFile.relativeTo(projectDir).path.replace('/', ':')
             dependency.findAll(file.readText()).map { it.groupValues[1] }.forEach { target ->
@@ -164,10 +169,14 @@ tasks.register("verifyFeatureModuleBoundaries") {
                 val to = layer(target)
                 val bad = when (from) {
                     "core" -> to != "core" || target !in coreAllowed[module].orEmpty()
+
                     "foundation" -> to !in setOf("core", "foundation")
+
                     "autopilot" -> to !in setOf("core", "foundation", "autopilot")
+
                     "feature" -> to !in setOf("core", "foundation", "autopilot", "feature") ||
                         (to == "feature" && target != ":feature:shared")
+
                     else -> false
                 }
                 if (bad) violations += "$module must not depend on $target"

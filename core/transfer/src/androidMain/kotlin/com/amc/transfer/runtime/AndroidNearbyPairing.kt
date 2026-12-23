@@ -1,7 +1,5 @@
 package com.amc.transfer.runtime
 
-import java.security.MessageDigest
-import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -11,6 +9,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.security.MessageDigest
+import java.security.SecureRandom
 
 internal val androidNearbyPairingCrypto = NearbyPairingCrypto(
     sha256 = { MessageDigest.getInstance("SHA-256").digest(it) },
@@ -19,10 +19,14 @@ internal val androidNearbyPairingCrypto = NearbyPairingCrypto(
 
 /** Adapts a TLS connection to [PairingChannel]; blocking socket I/O runs on the IO dispatcher. */
 internal class AndroidPairingChannel(private val connection: AndroidTlsConnection) : PairingChannel {
-    override val observedPeerFingerprint: String = requireNotNull(connection.peerCertificateFingerprint) { "The device presented no certificate." }
+    override val observedPeerFingerprint: String =
+        requireNotNull(connection.peerCertificateFingerprint) { "The device presented no certificate." }
     override val observedPeerCertificateDer: ByteArray = requireNotNull(connection.peerCertificateDer)
-    override suspend fun send(message: PairingWireMessage) = withContext(Dispatchers.IO) { connection.sendPairingMessage(message) }
-    override suspend fun receive(): PairingWireMessage = withContext(Dispatchers.IO) { connection.receivePairingMessage() }
+    override suspend fun send(message: PairingWireMessage) =
+        withContext(Dispatchers.IO) { connection.sendPairingMessage(message) }
+    override suspend fun receive(): PairingWireMessage = withContext(Dispatchers.IO) {
+        connection.receivePairingMessage()
+    }
 }
 
 /**
@@ -48,7 +52,9 @@ class AndroidNearbyPairingListener(
 
     suspend fun start() {
         if (listener != null) return
-        val active = AndroidTlsTransport(AndroidPairingTlsContext.nearby(identity)).listen(requireClientAuthentication = true)
+        val active = AndroidTlsTransport(
+            AndroidPairingTlsContext.nearby(identity),
+        ).listen(requireClientAuthentication = true)
         listener = active
         mutablePort.value = active.endpoint.port
         acceptJob = scope.launch {
@@ -58,7 +64,11 @@ class AndroidNearbyPairingListener(
                 if (!limiter.allows(address) || !sessions.tryAcquire()) {
                     runCatching {
                         connection.sendPairingMessage(
-                            PairingWireMessage.Rejection(PairingProtocol.CURRENT_VERSION, "busy", "Too many pairing attempts. Try again later."),
+                            PairingWireMessage.Rejection(
+                                PairingProtocol.CURRENT_VERSION,
+                                "busy",
+                                "Too many pairing attempts. Try again later.",
+                            ),
                         )
                     }
                     connection.close()
@@ -67,7 +77,14 @@ class AndroidNearbyPairingListener(
                 scope.launch {
                     try {
                         val paired = withTimeoutOrNull(SESSION_MILLIS) {
-                            NearbyPairingResponder(androidNearbyPairingCrypto, localIdentity(), trustedPeers, approvals, onTrustChanged, nowEpochMillis)
+                            NearbyPairingResponder(
+                                androidNearbyPairingCrypto,
+                                localIdentity(),
+                                trustedPeers,
+                                approvals,
+                                onTrustChanged,
+                                nowEpochMillis,
+                            )
                                 .handle(AndroidPairingChannel(connection), approvalTimeoutMillis = SESSION_MILLIS)
                         } ?: false
                         limiter.record(address, paired)
@@ -107,11 +124,17 @@ internal suspend fun androidPairWithNearby(
     val connection = try {
         AndroidTlsTransport(AndroidPairingTlsContext.nearby(identity)).connect(PeerEndpoint(host, port))
     } catch (_: Exception) {
-        return PairingConnectionResult.Rejected("Couldn't reach that device. Check that Zynk is open on it and both are on the same network.")
+        return PairingConnectionResult.Rejected(
+            "Couldn't reach that device. Check that Zynk is open on it and both are on the same network.",
+        )
     }
     return try {
         withTimeoutOrNull(120_000L) {
-            NearbyPairingInitiator(androidNearbyPairingCrypto, local, trustedPeers).pair(AndroidPairingChannel(connection), confirmCode)
+            NearbyPairingInitiator(
+                androidNearbyPairingCrypto,
+                local,
+                trustedPeers,
+            ).pair(AndroidPairingChannel(connection), confirmCode)
         } ?: PairingConnectionResult.Rejected("Pairing timed out. Try again.")
     } catch (_: Exception) {
         PairingConnectionResult.Rejected("The pairing connection ended early. Try again.")

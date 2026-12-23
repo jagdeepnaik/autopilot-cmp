@@ -3,10 +3,10 @@ package com.amc.transfer.runtime
 import com.amc.transfer.protocol.PeerIdentity
 import com.amc.transfer.protocol.TransferManifest
 import com.amc.transfer.protocol.TransferManifestEntry
-import kotlinx.coroutines.async
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

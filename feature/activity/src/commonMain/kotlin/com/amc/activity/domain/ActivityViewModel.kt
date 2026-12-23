@@ -49,7 +49,9 @@ class ActivityViewModel(
         }
         viewModelScope.launch { developerMode.collect { on -> mutableState.update { it.copy(developerMode = on) } } }
         viewModelScope.launch {
-            live.entries.collect { entries -> mutableState.update { if (it.isLivePaused) it else it.copy(liveEntries = entries) } }
+            live.entries.collect { entries ->
+                mutableState.update { if (it.isLivePaused) it else it.copy(liveEntries = entries) }
+            }
         }
     }
 
@@ -57,7 +59,14 @@ class ActivityViewModel(
 
     fun toggleLivePaused() = mutableState.update {
         // Resuming catches up with everything recorded while paused.
-        if (it.isLivePaused) it.copy(isLivePaused = false, liveEntries = live.entries.value) else it.copy(isLivePaused = true)
+        if (it.isLivePaused) {
+            it.copy(
+                isLivePaused = false,
+                liveEntries = live.entries.value,
+            )
+        } else {
+            it.copy(isLivePaused = true)
+        }
     }
 
     fun clearLive() {

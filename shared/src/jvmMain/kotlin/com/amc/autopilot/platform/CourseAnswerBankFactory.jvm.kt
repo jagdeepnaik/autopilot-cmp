@@ -10,5 +10,7 @@ import java.io.File
  */
 internal actual fun createCourseAnswerBankStore(): CourseAnswerBankStore = SqliteCourseAnswerBanks(
     databaseFolder = File(System.getProperty("user.home"), ".autopilot/databases/qa"),
-    showFolder = { folder -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { java.awt.Desktop.getDesktop().open(folder) } },
+    showFolder = { folder ->
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { java.awt.Desktop.getDesktop().open(folder) }
+    },
 )

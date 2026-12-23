@@ -1,23 +1,23 @@
 package com.amc.logger.har
 
 import com.amc.logger.HarContent
-import com.amc.logger.HarLogRecorder
 import com.amc.logger.HarEntry
+import com.amc.logger.HarLogRecorder
 import com.amc.logger.HarNameValue
 import com.amc.logger.HarPostData
 import com.amc.logger.HarRequest
 import com.amc.logger.HarResponse
 import com.amc.logger.HarTimings
 import com.amc.logger.Log
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class HarLogRecorderTest {
     @Test
@@ -60,7 +60,7 @@ class HarLogRecorderTest {
                     content = HarContent(size = 0, mimeType = "text/xml"),
                 ),
                 timings = HarTimings(wait = 12.0),
-            )
+            ),
         )
 
         val entry = Json.parseToJsonElement(HarLogRecorder.exportHar())

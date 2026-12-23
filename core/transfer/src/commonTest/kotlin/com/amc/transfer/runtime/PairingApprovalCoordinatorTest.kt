@@ -26,5 +26,6 @@ class PairingApprovalCoordinatorTest {
         assertFalse(PairingApprovalCoordinator().decide("missing", true))
     }
 
-    private fun request() = IncomingPairingRequest("session-1", TrustedPeer("peer", "Peer", "a".repeat(64), byteArrayOf(1)), "482731")
+    private fun request() =
+        IncomingPairingRequest("session-1", TrustedPeer("peer", "Peer", "a".repeat(64), byteArrayOf(1)), "482731")
 }

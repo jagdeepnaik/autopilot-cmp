@@ -3,9 +3,7 @@ package com.amc.transfer.runtime
 import java.security.Signature
 import java.security.cert.CertificateFactory
 
-class AndroidPairingIdentityProof(
-    private val identity: AndroidTlsIdentity,
-) : PairingIdentityProofVerifier {
+class AndroidPairingIdentityProof(private val identity: AndroidTlsIdentity) : PairingIdentityProofVerifier {
     fun create(sessionId: String, transcriptHash: String, displayName: String): PairingIdentityProof {
         val invitation = PairingInvitation(
             deviceId = "android-${identity.certificateFingerprint.take(24)}",
@@ -25,7 +23,9 @@ class AndroidPairingIdentityProof(
             is PairingVerificationResult.Verified -> verified.peer
             is PairingVerificationResult.Rejected -> error(verified.message)
         }
-        val certificate = CertificateFactory.getInstance("X.509").generateCertificate(proof.invitation.certificateDer.inputStream())
+        val certificate = CertificateFactory.getInstance(
+            "X.509",
+        ).generateCertificate(proof.invitation.certificateDer.inputStream())
         val verified = Signature.getInstance(SIGNATURE_ALGORITHM).apply {
             initVerify(certificate.publicKey)
             update(PairingProofTranscript.bytes(proof.sessionId, proof.transcriptHash, proof.invitation))
@@ -37,5 +37,7 @@ class AndroidPairingIdentityProof(
         onFailure = { PairingIdentityProofResult.Rejected("The pairing identity proof could not be verified.") },
     )
 
-    private companion object { const val SIGNATURE_ALGORITHM = "SHA256withECDSA" }
+    private companion object {
+        const val SIGNATURE_ALGORITHM = "SHA256withECDSA"
+    }
 }

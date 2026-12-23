@@ -18,8 +18,11 @@ internal fun JvmTlsConnection.receiveMessage(): ControlMessage {
 internal suspend fun JvmTlsConnection.receiveHelloAndVerify(authorizer: TrustedPeerAuthorizer? = null): PeerIdentity {
     val hello = receiveMessage() as? ControlMessage.Hello
         ?: throw IllegalArgumentException("Peer did not identify itself.")
-    val certificateFingerprint = requireNotNull(peerCertificateFingerprint) { "Peer did not provide a TLS certificate." }
-    require(hello.peer.publicKeyFingerprint == certificateFingerprint) { "Peer identity does not match its TLS certificate." }
+    val certificateFingerprint =
+        requireNotNull(peerCertificateFingerprint) { "Peer did not provide a TLS certificate." }
+    require(hello.peer.publicKeyFingerprint == certificateFingerprint) {
+        "Peer identity does not match its TLS certificate."
+    }
     authorizer?.authorize(certificateFingerprint, hello.peer)?.also { authorization ->
         require(authorization is TrustedPeerAuthorization.Authorized) {
             (authorization as TrustedPeerAuthorization.Rejected).message
@@ -29,10 +32,7 @@ internal suspend fun JvmTlsConnection.receiveHelloAndVerify(authorizer: TrustedP
 }
 
 /** Limits a raw connection stream to one declared manifest entry without closing the socket. */
-internal class LimitedInputStream(
-    private val delegate: InputStream,
-    private var remaining: Long,
-) : InputStream() {
+internal class LimitedInputStream(private val delegate: InputStream, private var remaining: Long) : InputStream() {
     override fun read(): Int {
         if (remaining == 0L) return -1
         val value = delegate.read()
