@@ -2,11 +2,13 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/10_SEAQ_STUDIO_DOWNLOADS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 22 December 2026. Owner: AMC (the server owns the contract; SeaQ Studio's publisher adapts to it).
+Last checked: 23 December 2026. Owner: AMC (the server owns the contract; SeaQ Studio's publisher adapts to it).
 
 SeaQ Studio is the owner's text-to-speech app (natural Indian English and Hindi voices). AMC serves its installers, the
-same way it serves AutoPilot's, plus the latest Android file for the app's own in-app update, and nothing else: SeaQ
-Studio does not sign in to AMC, sync anything or send anything.
+same way it serves AutoPilot's, plus the latest Android file for the app's own in-app update. Since 23 December 2026
+SeaQ Studio also signs in to AMC and downloads its voice models: that is a separate contract,
+[11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md), which supersedes this page's
+earlier "no sign-in" rule. Nothing on this page changed with it: the update check and the update file stay public.
 Owner decision, 22 December 2026: **publish SeaQ Studio through AMC's downloads, Android only, with access exactly like
 AutoPilot's** (the admin, and the accounts the admin allows). This reverses the earlier decision that AMC holds only
 what AutoPilot needs.
@@ -29,10 +31,9 @@ On this page:
 - **Platforms:** Android only today (`platform: "android"`, `kind: "apk"`). iPhone is paused until the owner has an
   Apple developer account; desktop is not published. A platform is added by publishing a file for it, with no change
   to this contract.
-- **Own namespace** (standing rule: every app has its own): `/api/apps/seaqstudio/v1`. It holds only the public update
-  check and the public update file below, because SeaQ Studio has no AMC sign-in, so it has no app sessions, machines
-  or sync. A SeaQ Studio token does not exist; no route here accepts one. AutoPilot's routes and answers are
-  unchanged.
+- **Own namespace** (standing rule: every app has its own): `/api/apps/seaqstudio/v1`. Besides the public update
+  check and the public update file below, it holds SeaQ Studio's sign-in and voice models
+  ([11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md)). AutoPilot's routes and answers are unchanged.
 - **Only the latest release** is offered (owner decision, 22 December 2026, as for AutoPilot): the publisher keeps the
   newest version folder and writes a manifest with no previous releases.
 
@@ -51,7 +52,7 @@ On this page:
 
 | Route | Who | Response |
 | --- | --- | --- |
-| `GET /api/downloads/seaqstudio` | the admin and allowed accounts (website cookie or any signed-in token) | `{ "latest": Release, "previous": [] }`, or `404 { "error": "No SeaQ Studio release has been published yet." }` before the first release; `403 DOWNLOAD_NOT_ALLOWED`; `401` signed out |
+| `GET /api/downloads/seaqstudio` | the admin and allowed accounts (website cookie or an AutoPilot token; a SeaQ Studio token is `403 WRONG_APP`, [11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md#the-rules)) | `{ "latest": Release, "previous": [] }`, or `404 { "error": "No SeaQ Studio release has been published yet." }` before the first release; `403 DOWNLOAD_NOT_ALLOWED`; `401` signed out |
 | `GET /api/downloads/seaqstudio/files/:version/:fileName` | the same | The file, `Content-Disposition: attachment`; `404` for a version or file name the manifest does not list; `403 DOWNLOAD_NOT_ALLOWED` |
 | `DELETE /api/admin/downloads/seaqstudio/:version` | the admin | As AutoPilot's: `200 { "deletion": { "version", "requestedAt", "doneAt": null } }`; `404` unknown version; `409` when it is the only release left. The server's prune job then removes the version |
 
@@ -78,8 +79,8 @@ On this page:
 
 ## The in-app update file
 
-Owner decision, 22 December 2026: **public update file.** SeaQ Studio has no AMC sign-in, so AMC gives the app the
-latest Android APK without one. This is the only SeaQ Studio file reachable without sign-in; the Downloads page and its
+Owner decision, 22 December 2026: **public update file.** AMC gives the app the latest Android APK without a sign-in
+(decided while SeaQ Studio had none; it stays public now that it has one, so an update never depends on it). This is the only SeaQ Studio file reachable without sign-in; the Downloads page and its
 routes stay restricted to the admin and the allowed accounts, as above.
 
 | Route | Who | Response `200` |

@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/03_ACCOUNTS_AND_MACHINES_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 1 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+Last checked: 23 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
 AMC accounts are created only by the admin. Apps that sign in to AMC (AutoPilot, and other apps later) work
 only on the machines the admin approved; the AMC website is independent of any app and signs in with email and
@@ -74,7 +74,12 @@ On this page:
   `firstSeenAt`, `lastSeenAt`, `approvedAt`. The same physical machine may appear under several accounts. The admin's
   machine list also has `appVersion`: the app version (`X-AutoPilot-App-Version`, for example
   `1.22.2+build.297.g6b7b851`) the machine's newest session last reported, or `null`.
-- **Limit:** an account may have at most its machine limit of `approved` machines. Approving beyond it answers `409`;
+- **One app per machine record** (owner decision, 23 December 2026): each record has `app` (`autopilot` or
+  `seaqstudio`). SeaQ Studio hashes its own identifier with the prefix `"seaqstudio-machine-v1:"`, so the same phone is
+  a separate machine for each app and is approved separately
+  ([11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md)). Existing records are
+  AutoPilot's.
+- **Limit:** an account may have at most its machine limit of `approved` machines, counted over both apps. Approving beyond it answers `409`;
   the admin raises the limit or revokes another machine first. Pending machines don't count.
 - **Revoking** a machine ends that machine's app sessions for that account at once.
 
@@ -83,7 +88,8 @@ On this page:
 `POST /api/auth/app/login` takes `{ "email", "password", "deviceName", "machineId", "platform", "client"? }`.
 
 - `platform` is `windows`, `macos`, `linux`, `android` or `ios`.
-- `client` names the app: `"autopilot"` (the default when absent; AutoPilot sends none). Any other value answers `400`.
+- `client` names the app: `"autopilot"` (the default when absent; AutoPilot sends none). Any other value answers `400`;
+  SeaQ Studio signs in only through its own namespace ([11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md#signing-in)).
 - Order of checks: the password (`401 { "error": "Invalid email or password" }`, the same for an unknown email whatever
   the `client`); a disabled account (`403 ACCOUNT_DISABLED`); then the machine as below. The admin's own new device is approved at once, as for
   AutoPilot.
@@ -158,7 +164,7 @@ Responses never include password hashes or tokens.
 | `POST /api/admin/accounts` | `{ "name", "email", "machineLimit", "accountType"?, "password"?, "canDownloadAutoPilot"?, "canDownloadSeaqStudio"?, "canReviewQa"? }` → `201 { "account": Account, "temporaryPassword"? }`. `accountType` sets both permissions and is never sent with them (`400`); without it both default `false`. `password` (12 to 1,024 characters) is the first password; without it AMC makes one up and returns it once as `temporaryPassword`. A fourth reviewer is `409 REVIEWER_LIMIT_REACHED` |
 | `PATCH /api/admin/accounts/:id` | `{ "name"?, "machineLimit"?, "status"?, "canDownloadAutoPilot"?, "canDownloadSeaqStudio"?, "canReviewQa"? }` (at least one; a fourth reviewer is `409 REVIEWER_LIMIT_REACHED`) → `{ "account": Account }` |
 | `POST /api/admin/accounts/:id/reset-password` | `{ "temporaryPassword" }` (shown once; ends the account's sessions) |
-| `GET /api/admin/machines?status=pending&page=&pageSize=` | `{ "machines": [Machine & { "account": { "id", "name", "email" } }], "page", "pageSize", "total" }` |
+| `GET /api/admin/machines?status=pending&app=&page=&pageSize=` | `{ "machines": [Machine & { "account": { "id", "name", "email" } }], "page", "pageSize", "total" }`; `app` (`autopilot` or `seaqstudio`) filters by app |
 | `POST /api/admin/machines/:id/approve` | `{ "machine": Machine }`; `409` beyond the account's limit |
 | `POST /api/admin/machines/:id/revoke` | `{ "machine": Machine }` |
 
@@ -170,7 +176,9 @@ Responses never include password hashes or tokens.
 `Account`: `{ "id", "name", "email", "role", "status", "machineLimit", "approvedMachines", "pendingMachines",
 "mustChangePassword", "canDownloadAutoPilot", "canDownloadSeaqStudio", "canReviewQa", "accountType", "createdAt", "lastSignInAt" }`
 (`canDownloadAutoPilot`, `canDownloadSeaqStudio` and `canReviewQa` are always `true` for the admin; `accountType` is a type's `key` or `null`;
-older clients ignore `canDownloadSeaqStudio`, `canReviewQa` and `accountType`). `Machine`: the record above.
+older clients ignore `canDownloadSeaqStudio`, `canReviewQa` and `accountType`). `Machine`: the record above, with
+`app` (older clients ignore it). SeaQ Studio's sessions and voice models have their own admin routes in
+[11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md#admin-routes).
 
 ## Errors
 
