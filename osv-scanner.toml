@@ -1,0 +1,8 @@
+# OSV-Scanner settings for AutoPilot (./dev security code, decision C09). Nothing is ignored.
+# An advisory is ignored only with a reason and an ignoreUntil date of at most 6 months (an accepted risk the owner
+# agreed to), after which the check fails again. Format of an entry:
+#
+#   [[IgnoredVulns]]
+#   id = "GHSA-xxxx-xxxx-xxxx"
+#   ignoreUntil = 2027-06-30
+#   reason = "why it does not reach AutoPilot, and who accepted it"

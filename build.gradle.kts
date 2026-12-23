@@ -77,6 +77,25 @@ extra["desktopVersion"] = desktopVersion
 extra["desktopBuildIdentity"] = desktopBuildIdentity
 extra["desktopPackageVersion"] = desktopPackageVersion
 
+/*
+ * Dependency locking of what ships (decision C09): the lockfiles of these classpaths are the library list OSV-Scanner
+ * reads (`./dev security code`; `./dev security locks` rewrites them). Lenient, because the desktop classpath names the
+ * operating system it is built on (macOS, Windows, Linux) and a lockfile written on the Mac must not stop the others.
+ */
+val shippedClasspaths = mapOf(
+    ":androidApp" to "releaseRuntimeClasspath",
+    ":desktopApp" to "runtimeClasspath",
+    ":shared" to "iosArm64CompileKlibraries",
+)
+shippedClasspaths.forEach { (path, classpath) ->
+    project(path) {
+        dependencyLocking.lockMode.set(LockMode.LENIENT)
+        configurations.matching { it.name == classpath }.configureEach {
+            resolutionStrategy.activateDependencyLocking()
+        }
+    }
+}
+
 /**
  * core:ui is an exact copy of the template, and its AppIcon imports the generated `Res` from the
  * package the template's root project name produces. Pinning that package here lets the copy stay
