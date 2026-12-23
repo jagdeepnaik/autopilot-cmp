@@ -12,12 +12,52 @@ class CourseAssessmentTest {
     fun `practice quiz answers and submits each question before advancing`() {
         val runner = CourseAutomationSession("s", 0, answerQuizzes = true, assessmentMode = AssessmentMode.Review)
         runner.configureAnswers(bank)
-        val controls = arrayOf(CourseElement("a", tag = "button", label = "1. First"), CourseElement("b", tag = "button", label = "2. Second"), CourseElement("submit", tag = "button", label = "Submit"))
-        runner.read(page(*controls, assessment = CourseAssessment("Wellness", listOf(q), submit = "submit", quiz = true, practice = true, totalQuestions = 2)), 0)
+        val controls =
+            arrayOf(
+                CourseElement("a", tag = "button", label = "1. First"),
+                CourseElement("b", tag = "button", label = "2. Second"),
+                CourseElement("submit", tag = "button", label = "Submit"),
+            )
+        runner.read(
+            page(
+                *controls,
+                assessment = CourseAssessment(
+                    "Wellness",
+                    listOf(q),
+                    submit = "submit",
+                    quiz = true,
+                    practice = true,
+                    totalQuestions = 2,
+                ),
+            ),
+            0,
+        )
         assertEquals("assessmentAnswer", runner.action?.kind)
         assertEquals("b", runner.action?.element)
         runner.acknowledge(runner.action!!.request, true)
-        runner.read(page(*controls, assessment = CourseAssessment("Wellness", listOf(q.copy(options = q.options.map { it.copy(selected = it.id == "b") })), submit = "submit", quiz = true, practice = true, totalQuestions = 2)), 1)
+        runner.read(
+            page(
+                *controls,
+                assessment = CourseAssessment(
+                    "Wellness",
+                    listOf(
+                        q.copy(
+                            options = q.options.map {
+                                it.copy(
+                                    selected =
+                                    it.id == "b",
+                                )
+                            },
+                        ),
+                    ),
+                    submit = "submit",
+                    quiz = true,
+                    practice = true,
+                    totalQuestions = 2,
+                ),
+            ),
+            1,
+        )
         assertEquals("assessmentSubmit", runner.action?.kind)
         assertNull(runner.approval)
     }
@@ -26,12 +66,50 @@ class CourseAssessmentTest {
     fun `practice quiz may try an unknown answer and submit without approval`() {
         val runner = CourseAutomationSession("s", 0, answerQuizzes = true, assessmentMode = AssessmentMode.Manual)
         val unknown = q.copy(text = "A new practice question?")
-        val controls = arrayOf(CourseElement("a", tag = "button", label = "1. First"), CourseElement("b", tag = "button", label = "2. Second"), CourseElement("submit", tag = "button", label = "Submit"))
-        runner.read(page(*controls, assessment = CourseAssessment("Wellness", listOf(unknown), submit = "submit", quiz = true, practice = true)), 0)
+        val controls =
+            arrayOf(
+                CourseElement("a", tag = "button", label = "1. First"),
+                CourseElement("b", tag = "button", label = "2. Second"),
+                CourseElement("submit", tag = "button", label = "Submit"),
+            )
+        runner.read(
+            page(
+                *controls,
+                assessment = CourseAssessment(
+                    "Wellness",
+                    listOf(unknown),
+                    submit = "submit",
+                    quiz = true,
+                    practice = true,
+                ),
+            ),
+            0,
+        )
         assertEquals("assessmentAnswer", runner.action?.kind)
         assertEquals("a", runner.action?.element)
         runner.acknowledge(runner.action!!.request, true)
-        runner.read(page(*controls, assessment = CourseAssessment("Wellness", listOf(unknown.copy(options = unknown.options.map { it.copy(selected = it.id == "a") })), submit = "submit", quiz = true, practice = true)), 1)
+        runner.read(
+            page(
+                *controls,
+                assessment = CourseAssessment(
+                    "Wellness",
+                    listOf(
+                        unknown.copy(
+                            options = unknown.options.map {
+                                it.copy(
+                                    selected =
+                                    it.id == "a",
+                                )
+                            },
+                        ),
+                    ),
+                    submit = "submit",
+                    quiz = true,
+                    practice = true,
+                ),
+            ),
+            1,
+        )
         assertEquals("assessmentSubmit", runner.action?.kind)
         assertNull(runner.approval)
     }
@@ -41,14 +119,32 @@ class CourseAssessmentTest {
         val runner = CourseAutomationSession("s", 0, answerQuizzes = true, assessmentMode = AssessmentMode.Review)
         val finish = CourseElement("finish", tag = "button", label = "Finish")
         val answered = q.copy(options = q.options.map { it.copy(enabled = false) })
-        runner.read(page(finish, assessment = CourseAssessment("Wellness", listOf(answered), next = "finish", quiz = true,
-            practice = true, practiceFeedback = true, totalQuestions = 2)), 0)
+        runner.read(
+            page(
+                finish,
+                assessment = CourseAssessment(
+                    "Wellness",
+                    listOf(answered),
+                    next = "finish",
+                    quiz = true,
+                    practice = true,
+                    practiceFeedback = true,
+                    totalQuestions = 2,
+                ),
+            ),
+            0,
+        )
         assertEquals("assessmentNext", runner.action?.kind)
         assertTrue(runner.pendingCompletions.isEmpty())
 
         runner.acknowledge(runner.action!!.request, true)
-        runner.read(page(CourseElement("continue", tag = "button", label = "Go to Next Material"),
-            assessment = CourseAssessment("Wellness", result = "completed", quiz = true, practice = true)), 1)
+        runner.read(
+            page(
+                CourseElement("continue", tag = "button", label = "Go to Next Material"),
+                assessment = CourseAssessment("Wellness", result = "completed", quiz = true, practice = true),
+            ),
+            1,
+        )
         assertEquals("assessmentReturn", runner.action?.kind)
         assertEquals("continue", runner.action?.element)
         assertTrue(runner.pendingCompletions.values.any { it.kind == "quiz" })
@@ -57,9 +153,22 @@ class CourseAssessmentTest {
 
     @Test
     fun `quiz start screen uses its own start control`() {
-        val runner = CourseAutomationSession("s", 0, answerAssessments = false, answerQuizzes = true, assessmentMode = AssessmentMode.Automatic)
+        val runner =
+            CourseAutomationSession(
+                "s",
+                0,
+                answerAssessments = false,
+                answerQuizzes = true,
+                assessmentMode = AssessmentMode.Automatic,
+            )
         runner.configureAnswers(bank)
-        runner.read(page(CourseElement("start", label = "Start Quiz"), assessment = CourseAssessment("Wellness", start = "start", quiz = true)), 0)
+        runner.read(
+            page(
+                CourseElement("start", label = "Start Quiz"),
+                assessment = CourseAssessment("Wellness", start = "start", quiz = true),
+            ),
+            0,
+        )
         assertEquals("assessmentStart", runner.action?.kind)
         assertEquals("start", runner.action?.element)
     }
@@ -67,8 +176,13 @@ class CourseAssessmentTest {
     @Test
     fun `quiz start is allowed before its module has learned answers`() {
         val runner = CourseAutomationSession("s", 0, answerQuizzes = true, assessmentMode = AssessmentMode.Automatic)
-        runner.read(page(CourseElement("start", tag = "button", label = "Start Quiz"),
-            assessment = CourseAssessment("New module", start = "start", quiz = true)), 0)
+        runner.read(
+            page(
+                CourseElement("start", tag = "button", label = "Start Quiz"),
+                assessment = CourseAssessment("New module", start = "start", quiz = true),
+            ),
+            0,
+        )
         assertEquals("assessmentStart", runner.action?.kind)
         assertEquals("start", runner.action?.element)
         assertNull(runner.approval)
@@ -78,21 +192,38 @@ class CourseAssessmentTest {
     @Test
     fun `quiz start recognizes a take quiz control when the extension has no start id`() {
         val runner = CourseAutomationSession("s", 0, answerQuizzes = true, assessmentMode = AssessmentMode.Automatic)
-        runner.read(page(CourseElement("take", tag = "button", label = "Take Quiz"),
-            assessment = CourseAssessment("New module", quiz = true)), 0)
+        runner.read(
+            page(
+                CourseElement("take", tag = "button", label = "Take Quiz"),
+                assessment = CourseAssessment("New module", quiz = true),
+            ),
+            0,
+        )
         assertEquals("assessmentStart", runner.action?.kind)
         assertEquals("take", runner.action?.element)
     }
 
     @Test
     fun `quiz answering uses the saved bank only when quiz setting is enabled`() {
-        val disabled = CourseAutomationSession("s", answerAssessments = false, answerQuizzes = false, assessmentMode = AssessmentMode.Automatic)
+        val disabled =
+            CourseAutomationSession(
+                "s",
+                answerAssessments = false,
+                answerQuizzes = false,
+                assessmentMode = AssessmentMode.Automatic,
+            )
         disabled.configureAnswers(bank)
         disabled.read(page(assessment = CourseAssessment("Wellness", listOf(q), quiz = true)), 0)
         assertNull(disabled.action)
         assertTrue(disabled.detail.contains("Quizzes are off"))
 
-        val enabled = CourseAutomationSession("s", answerAssessments = false, answerQuizzes = true, assessmentMode = AssessmentMode.Automatic)
+        val enabled =
+            CourseAutomationSession(
+                "s",
+                answerAssessments = false,
+                answerQuizzes = true,
+                assessmentMode = AssessmentMode.Automatic,
+            )
         enabled.configureAnswers(bank)
         enabled.read(page(assessment = CourseAssessment("Wellness", listOf(q), quiz = true)), 0)
         assertEquals("assessmentAnswer", enabled.action?.kind)
@@ -114,9 +245,14 @@ class CourseAssessmentTest {
     fun `blank live assessment module reuses the course title for automatic answers`() {
         val runner = CourseAutomationSession("s", answerAssessments = true, assessmentMode = AssessmentMode.Automatic)
         runner.configureAnswers(bank)
-        val snapshot = CourseSnapshot("s", "doc", "$course/test/active", elements = listOf(
-            CourseElement("module", tag = "a", label = "Wellness", href = course), submit),
-            assessment = CourseAssessment("", listOf(q), submit = "submit", totalQuestions = 1))
+        val snapshot =
+            CourseSnapshot(
+                "s",
+                "doc",
+                "$course/test/active",
+                elements = listOf(CourseElement("module", tag = "a", label = "Wellness", href = course), submit),
+                assessment = CourseAssessment("", listOf(q), submit = "submit", totalQuestions = 1),
+            )
 
         runner.read(snapshot, 0)
 
@@ -132,17 +268,23 @@ class CourseAssessmentTest {
             runner.configureAnswers(bank)
             runner.read(page(assessment = CourseAssessment("Wellness", listOf(q))), 0)
             assertNull(runner.approval)
-            if (mode == AssessmentMode.Review) assertEquals("assessmentAnswer", runner.action?.kind)
-            else { assertNull(runner.action); assertNull(runner.attention); assertTrue(runner.detail.contains("Manual mode")) }
+            if (mode == AssessmentMode.Review) {
+                assertEquals("assessmentAnswer", runner.action?.kind)
+            } else {
+                assertNull(runner.action)
+                assertNull(runner.attention)
+                assertTrue(runner.detail.contains("Manual mode"))
+            }
         }
     }
 
     @Test
     fun `resuming still pauses for unknown answers and disabled handling`() {
         for (enabled in listOf(true, false)) {
-            val runner = CourseAutomationSession("s", answerAssessments = enabled, assessmentMode = AssessmentMode.Automatic)
+            val runner =
+                CourseAutomationSession("s", answerAssessments = enabled, assessmentMode = AssessmentMode.Automatic)
             runner.configureAnswers(bank)
-            runner.read(page(assessment = CourseAssessment("Wellness", listOf(q.copy(text = "Unknown?")))) , 0)
+            runner.read(page(assessment = CourseAssessment("Wellness", listOf(q.copy(text = "Unknown?")))), 0)
             assertNull(runner.action)
             if (enabled) assertNotNull(runner.attention) else assertTrue(runner.detail.contains("are off"))
         }
@@ -150,103 +292,240 @@ class CourseAssessmentTest {
 
     @Test
     fun `videos first pauses in review mode then revisits only unfinished assessments after approval`() {
-        val runner = CourseAutomationSession("s",0,answerAssessments=true,assessmentMode=AssessmentMode.Review,learningOrder=LearningOrder.VideosFirst)
+        val runner =
+            CourseAutomationSession(
+                "s",
+                0,
+                answerAssessments = true,
+                assessmentMode = AssessmentMode.Review,
+                learningOrder = LearningOrder.VideosFirst,
+            )
         runner.configureAnswers(bank)
-        runner.configureProgress(CourseProgressSummary("user","User",1,listOf(
-            com.amc.autopilot.database.room.learning.LearningRecord("user","passed","Passed module","assessment","Course Assessment","passed",90.0,observedAt=1),
-            com.amc.autopilot.database.room.learning.LearningRecord("user","passed-videos","Passed module","module-videos","All module videos","completed",details="/dashboard/courses/passed",observedAt=1))))
-        val done = page(home,CourseElement("module",tag="a",href=course,label="Wellness"),CourseElement("done",label="Rewatch video",context="Part:1 Completed"),CourseElement("assessment",label="Assessment"))
-        runner.read(done,0); runner.read(done,2000)
-        assertEquals("home",runner.action?.element)
-        runner.acknowledge(runner.action!!.request,true)
-        val dashboard = CourseSnapshot("s","dash","/dashboard",elements=listOf(
-            CourseElement("passed",tag="a",href="/dashboard/courses/passed",courseTitle="Passed module",context="Passed module Completed Min. Pass 75% Duration 20min"),
-            CourseElement("pending",tag="a",href=course,courseTitle="Wellness",context="Wellness In Progress Min. Pass 75% Duration 20min")))
+        runner.configureProgress(
+            CourseProgressSummary(
+                "user",
+                "User",
+                1,
+                listOf(
+                    com.amc.autopilot.database.room.learning.LearningRecord(
+                        "user",
+                        "passed",
+                        "Passed module",
+                        "assessment",
+                        "Course Assessment",
+                        "passed",
+                        90.0,
+                        observedAt = 1,
+                    ),
+                    com.amc.autopilot.database.room.learning.LearningRecord(
+                        "user",
+                        "passed-videos",
+                        "Passed module",
+                        "module-videos",
+                        "All module videos",
+                        "completed",
+                        details = "/dashboard/courses/passed",
+                        observedAt = 1,
+                    ),
+                ),
+            ),
+        )
+        val done =
+            page(
+                home,
+                CourseElement("module", tag = "a", href = course, label = "Wellness"),
+                CourseElement("done", label = "Rewatch video", context = "Part:1 Completed"),
+                CourseElement("assessment", label = "Assessment"),
+            )
+        runner.read(done, 0)
+        runner.read(done, 2000)
+        assertEquals("home", runner.action?.element)
+        runner.acknowledge(runner.action!!.request, true)
+        val dashboard = CourseSnapshot(
+            "s",
+            "dash",
+            "/dashboard",
+            elements = listOf(
+                CourseElement(
+                    "passed",
+                    tag = "a",
+                    href = "/dashboard/courses/passed",
+                    courseTitle = "Passed module",
+                    context = "Passed module Completed Min. Pass 75% Duration 20min",
+                ),
+                CourseElement(
+                    "pending",
+                    tag = "a",
+                    href = course,
+                    courseTitle = "Wellness",
+                    context = "Wellness In Progress Min. Pass 75% Duration 20min",
+                ),
+            ),
+        )
         // Another browser answering its assessments: nothing is asked, here or on a phone, until the turn is free.
         runner.turnBusy = true
-        runner.read(dashboard,3000); runner.read(dashboard,5000)
+        runner.read(dashboard, 3000)
+        runner.read(dashboard, 5000)
         assertNull(runner.approval)
         assertTrue(runner.wantsTurn)
         assertTrue(runner.detail.contains("Waiting for the assessment turn"), runner.detail)
         runner.turnBusy = false
-        runner.read(dashboard,5000)
-        assertEquals(CourseApprovalKind.StartAssessmentPass,runner.approval?.kind)
+        runner.read(dashboard, 5000)
+        assertEquals(CourseApprovalKind.StartAssessmentPass, runner.approval?.kind)
         assertTrue(runner.wantsTurn, "The turn is claimed from the question on")
         assertNull(runner.action)
         assertFalse(runner.completed)
         val token = runner.approval!!.token
         runner.approveAssessment("stale")
-        runner.read(dashboard,6000)
-        assertEquals(token,runner.approval?.token)
+        runner.read(dashboard, 6000)
+        assertEquals(token, runner.approval?.token)
         runner.approveAssessment(token)
-        runner.read(dashboard,7000)
-        assertEquals("pending",runner.action?.element,"A saved pass must not be revisited for assessment")
-        runner.acknowledge(runner.action!!.request,true)
-        runner.read(done,8000); runner.read(done,10000)
+        runner.read(dashboard, 7000)
+        assertEquals("pending", runner.action?.element, "A saved pass must not be revisited for assessment")
+        runner.acknowledge(runner.action!!.request, true)
+        runner.read(done, 8000)
+        runner.read(done, 10000)
         // Review mode also asks before the module's own attempt.
-        assertEquals(CourseApprovalKind.StartAssessment,runner.approval?.kind)
+        assertEquals(CourseApprovalKind.StartAssessment, runner.approval?.kind)
         runner.approveAssessment(runner.approval!!.token)
-        runner.read(done,12000)
-        assertEquals("assessmentOpen",runner.action?.kind)
-        assertEquals("assessment",runner.action?.element)
+        runner.read(done, 12000)
+        assertEquals("assessmentOpen", runner.action?.kind)
+        assertEquals("assessment", runner.action?.element)
     }
 
     @Test
     fun `videos first in automatic mode begins the assessments without asking`() {
-        val runner = CourseAutomationSession("s",0,answerAssessments=true,assessmentMode=AssessmentMode.Automatic,learningOrder=LearningOrder.VideosFirst)
+        val runner =
+            CourseAutomationSession(
+                "s",
+                0,
+                answerAssessments = true,
+                assessmentMode = AssessmentMode.Automatic,
+                learningOrder = LearningOrder.VideosFirst,
+            )
         runner.configureAnswers(bank)
-        runner.configureProgress(CourseProgressSummary("user","User",1,listOf(
-            com.amc.autopilot.database.room.learning.LearningRecord("user","passed","Passed module","assessment","Course Assessment","passed",90.0,observedAt=1),
-            com.amc.autopilot.database.room.learning.LearningRecord("user","passed-videos","Passed module","module-videos","All module videos","completed",details="/dashboard/courses/passed",observedAt=1))))
-        val done = page(home,CourseElement("module",tag="a",href=course,label="Wellness"),CourseElement("done",label="Rewatch video",context="Part:1 Completed"),CourseElement("assessment",label="Assessment"))
-        runner.read(done,0); runner.read(done,2000)
-        assertEquals("home",runner.action?.element)
-        runner.acknowledge(runner.action!!.request,true)
-        val dashboard = CourseSnapshot("s","dash","/dashboard",elements=listOf(
-            CourseElement("passed",tag="a",href="/dashboard/courses/passed",courseTitle="Passed module",context="Passed module Completed Min. Pass 75% Duration 20min"),
-            CourseElement("pending",tag="a",href=course,courseTitle="Wellness",context="Wellness In Progress Min. Pass 75% Duration 20min")))
-        runner.read(dashboard,3000); runner.read(dashboard,5000)
+        runner.configureProgress(
+            CourseProgressSummary(
+                "user",
+                "User",
+                1,
+                listOf(
+                    com.amc.autopilot.database.room.learning.LearningRecord(
+                        "user",
+                        "passed",
+                        "Passed module",
+                        "assessment",
+                        "Course Assessment",
+                        "passed",
+                        90.0,
+                        observedAt = 1,
+                    ),
+                    com.amc.autopilot.database.room.learning.LearningRecord(
+                        "user",
+                        "passed-videos",
+                        "Passed module",
+                        "module-videos",
+                        "All module videos",
+                        "completed",
+                        details = "/dashboard/courses/passed",
+                        observedAt = 1,
+                    ),
+                ),
+            ),
+        )
+        val done =
+            page(
+                home,
+                CourseElement("module", tag = "a", href = course, label = "Wellness"),
+                CourseElement("done", label = "Rewatch video", context = "Part:1 Completed"),
+                CourseElement("assessment", label = "Assessment"),
+            )
+        runner.read(done, 0)
+        runner.read(done, 2000)
+        assertEquals("home", runner.action?.element)
+        runner.acknowledge(runner.action!!.request, true)
+        val dashboard = CourseSnapshot(
+            "s",
+            "dash",
+            "/dashboard",
+            elements = listOf(
+                CourseElement(
+                    "passed",
+                    tag = "a",
+                    href = "/dashboard/courses/passed",
+                    courseTitle = "Passed module",
+                    context = "Passed module Completed Min. Pass 75% Duration 20min",
+                ),
+                CourseElement(
+                    "pending",
+                    tag = "a",
+                    href = course,
+                    courseTitle = "Wellness",
+                    context = "Wellness In Progress Min. Pass 75% Duration 20min",
+                ),
+            ),
+        )
+        runner.read(dashboard, 3000)
+        runner.read(dashboard, 5000)
         // Automatic mode asks nothing before the round of assessments (owner request, 4 December 2026).
         assertNull(runner.approval)
-        if (runner.action == null) runner.read(dashboard,7000)
+        if (runner.action == null) runner.read(dashboard, 7000)
         assertNull(runner.approval)
-        assertEquals("pending",runner.action?.element,"A saved pass must not be revisited for assessment")
-        runner.acknowledge(runner.action!!.request,true)
-        runner.read(done,8000); runner.read(done,10000)
-        assertEquals("assessmentOpen",runner.action?.kind)
-        assertEquals("assessment",runner.action?.element)
+        assertEquals("pending", runner.action?.element, "A saved pass must not be revisited for assessment")
+        runner.acknowledge(runner.action!!.request, true)
+        runner.read(done, 8000)
+        runner.read(done, 10000)
+        assertEquals("assessmentOpen", runner.action?.kind)
+        assertEquals("assessment", runner.action?.element)
     }
 
     @Test
     fun `videos first never opens an assessment or asks for answers after module videos are done`() {
-        val runner = CourseAutomationSession("s",0,answerAssessments=true,learningOrder=LearningOrder.VideosFirst)
-        val done = page(home,CourseElement("done",label="Rewatch video",context="Part:1 Completed"),CourseElement("assessment",label="Assessment"))
-        runner.read(done,0); runner.read(done,2000)
-        assertEquals("home",runner.action?.element)
+        val runner =
+            CourseAutomationSession("s", 0, answerAssessments = true, learningOrder = LearningOrder.VideosFirst)
+        val done =
+            page(
+                home,
+                CourseElement("done", label = "Rewatch video", context = "Part:1 Completed"),
+                CourseElement("assessment", label = "Assessment"),
+            )
+        runner.read(done, 0)
+        runner.read(done, 2000)
+        assertEquals("home", runner.action?.element)
         assertNull(runner.approval)
         assertNull(runner.attention)
-        assertEquals(0,runner.progressCheckpoint)
-        runner.acknowledge(runner.action!!.request,true)
-        runner.read(page(home,assessment=CourseAssessment("Wellness",start="start")),3000)
+        assertEquals(0, runner.progressCheckpoint)
+        runner.acknowledge(runner.action!!.request, true)
+        runner.read(page(home, assessment = CourseAssessment("Wellness", start = "start")), 3000)
         assertNull(runner.action)
         assertNull(runner.approval)
     }
 
     @Test
     fun `videos first does not skip the last course card when its context says completed`() {
-        val runner = CourseAutomationSession("s", 0, answerAssessments = true, learningOrder = LearningOrder.VideosFirst)
+        val runner =
+            CourseAutomationSession("s", 0, answerAssessments = true, learningOrder = LearningOrder.VideosFirst)
         val records = (1..9).map { index ->
             com.amc.autopilot.database.room.learning.LearningRecord(
-                "user", "videos-$index", "Module $index", "module-videos", "All module videos", "completed",
-                details = "/dashboard/courses/module-$index", observedAt = index.toLong()
+                "user",
+                "videos-$index",
+                "Module $index",
+                "module-videos",
+                "All module videos",
+                "completed",
+                details = "/dashboard/courses/module-$index",
+                observedAt = index.toLong(),
             )
         }
         runner.configureProgress(CourseProgressSummary("user", "User", 1, records))
         val cards = (1..10).map { index ->
             CourseElement(
-                "module-$index", tag = "a", label = "Module $index", href = "/dashboard/courses/module-$index",
+                "module-$index",
+                tag = "a",
+                label = "Module $index",
+                href = "/dashboard/courses/module-$index",
                 courseTitle = "Module $index",
-                context = "Module $index Completed Min. Pass 75% Duration 20min"
+                context = "Module $index Completed Min. Pass 75% Duration 20min",
             )
         }
         runner.read(CourseSnapshot("s", "dashboard", "/dashboard", elements = cards), 0)
@@ -256,72 +535,188 @@ class CourseAssessmentTest {
 
     @Test
     fun `dashboard module title identifies an existing pass without relying on course breadcrumbs`() {
-        val runner = CourseAutomationSession("s",0,answerAssessments=true)
+        val runner = CourseAutomationSession("s", 0, answerAssessments = true)
         runner.configureAnswers(bank)
-        runner.configureProgress(CourseProgressSummary("user","User",1,listOf(
-            com.amc.autopilot.database.room.learning.LearningRecord("user","old","Wellness","assessment","Course Assessment","passed",90.0,observedAt=1))))
-        runner.read(CourseSnapshot("s","dash","/dashboard",elements=listOf(
-            CourseElement("card",tag="a",href=course,context="Wellness Min. Pass 75% Duration 20min",courseTitle="Wellness"))),0)
-        assertEquals("Wellness",runner.currentModule)
-        runner.acknowledge(runner.action!!.request,true)
-        val done = page(home,CourseElement("done",label="Rewatch video",context="Part:1 Completed"),CourseElement("assessment",label="Assessment"))
-        runner.read(done,1000); runner.read(done,3000)
+        runner.configureProgress(
+            CourseProgressSummary(
+                "user",
+                "User",
+                1,
+                listOf(
+                    com.amc.autopilot.database.room.learning.LearningRecord(
+                        "user",
+                        "old",
+                        "Wellness",
+                        "assessment",
+                        "Course Assessment",
+                        "passed",
+                        90.0,
+                        observedAt = 1,
+                    ),
+                ),
+            ),
+        )
+        runner.read(
+            CourseSnapshot(
+                "s",
+                "dash",
+                "/dashboard",
+                elements = listOf(
+                    CourseElement(
+                        "card",
+                        tag = "a",
+                        href = course,
+                        context = "Wellness Min. Pass 75% Duration 20min",
+                        courseTitle = "Wellness",
+                    ),
+                ),
+            ),
+            0,
+        )
+        assertEquals("Wellness", runner.currentModule)
+        runner.acknowledge(runner.action!!.request, true)
+        val done =
+            page(
+                home,
+                CourseElement("done", label = "Rewatch video", context = "Part:1 Completed"),
+                CourseElement("assessment", label = "Assessment"),
+            )
+        runner.read(done, 1000)
+        runner.read(done, 3000)
         assertNull(runner.approval)
-        assertEquals("home",runner.action?.element)
-        assertEquals(0,runner.progressCheckpoint)
+        assertEquals("home", runner.action?.element)
+        assertEquals(0, runner.progressCheckpoint)
     }
 
     @Test
     fun `given history confirms pass and course confirms videos done then skip a new assessment`() {
-        val runner=CourseAutomationSession("s",0,answerAssessments=true)
+        val runner = CourseAutomationSession("s", 0, answerAssessments = true)
         runner.configureAnswers(bank)
-        runner.configureProgress(CourseProgressSummary("user","User",1,listOf(
-            com.amc.autopilot.database.room.learning.LearningRecord("user","old","Wellness","assessment","Course Assessment","passed",90.0,observedAt=1),
-            com.amc.autopilot.database.room.learning.LearningRecord("user","new","Wellness","assessment","Course Assessment","unsubmitted",observedAt=2))))
-        val snapshot=page(home,CourseElement("module",tag="a",href=course,label="Wellness"),
-            CourseElement("done",label="Rewatch video",context="Part:1 Completed"),CourseElement("assessment",label="Assessment"))
-        runner.read(snapshot,0); runner.read(snapshot,2000)
+        runner.configureProgress(
+            CourseProgressSummary(
+                "user",
+                "User",
+                1,
+                listOf(
+                    com.amc.autopilot.database.room.learning.LearningRecord(
+                        "user",
+                        "old",
+                        "Wellness",
+                        "assessment",
+                        "Course Assessment",
+                        "passed",
+                        90.0,
+                        observedAt = 1,
+                    ),
+                    com.amc.autopilot.database.room.learning.LearningRecord(
+                        "user",
+                        "new",
+                        "Wellness",
+                        "assessment",
+                        "Course Assessment",
+                        "unsubmitted",
+                        observedAt = 2,
+                    ),
+                ),
+            ),
+        )
+        val snapshot = page(
+            home,
+            CourseElement("module", tag = "a", href = course, label = "Wellness"),
+            CourseElement("done", label = "Rewatch video", context = "Part:1 Completed"),
+            CourseElement("assessment", label = "Assessment"),
+        )
+        runner.read(snapshot, 0)
+        runner.read(snapshot, 2000)
         assertNull(runner.approval)
-        assertEquals("home",runner.action?.element)
-        assertEquals(0,runner.progressCheckpoint,"Skipping an existing pass must not trigger another progress scan")
+        assertEquals("home", runner.action?.element)
+        assertEquals(0, runner.progressCheckpoint, "Skipping an existing pass must not trigger another progress scan")
     }
 
     @Test
     fun `given user manually submits a started assessment and site reports passed then refresh progress`() {
         val runner = ready()
-        runner.read(page(home, assessment=CourseAssessment("Wellness",result="passed")),3000)
-        assertEquals("assessmentReturn",runner.action?.kind)
-        assertEquals(1,runner.progressCheckpoint)
+        runner.read(page(home, assessment = CourseAssessment("Wellness", result = "passed")), 3000)
+        assertEquals("assessmentReturn", runner.action?.kind)
+        assertEquals(1, runner.progressCheckpoint)
     }
 
     @Test
     fun `given saved failed attempt then automatic mode asks before starting another`() {
         for (status in listOf("failed")) {
-            val runner = CourseAutomationSession("s",0,answerAssessments=true,assessmentMode=AssessmentMode.Automatic)
+            val runner =
+                CourseAutomationSession("s", 0, answerAssessments = true, assessmentMode = AssessmentMode.Automatic)
             runner.configureAnswers(bank)
-            runner.configureProgress(CourseProgressSummary("user","User",1,listOf(
-                com.amc.autopilot.database.room.learning.LearningRecord("user","attempt","Wellness","assessment","Course Assessment",status,observedAt=1))))
-            val snapshot = page(CourseElement("module",tag="a",label="Wellness",href=course),
-                CourseElement("done",label="Rewatch video",context="Part:1 Completed"),CourseElement("assessment",label="Assessment"))
-            runner.read(snapshot,0); runner.read(snapshot,2000)
+            runner.configureProgress(
+                CourseProgressSummary(
+                    "user",
+                    "User",
+                    1,
+                    listOf(
+                        com.amc.autopilot.database.room.learning.LearningRecord(
+                            "user",
+                            "attempt",
+                            "Wellness",
+                            "assessment",
+                            "Course Assessment",
+                            status,
+                            observedAt = 1,
+                        ),
+                    ),
+                ),
+            )
+            val snapshot = page(
+                CourseElement("module", tag = "a", label = "Wellness", href = course),
+                CourseElement("done", label = "Rewatch video", context = "Part:1 Completed"),
+                CourseElement("assessment", label = "Assessment"),
+            )
+            runner.read(snapshot, 0)
+            runner.read(snapshot, 2000)
             assertNull(runner.action)
-            assertEquals(CourseApprovalKind.StartAssessment,runner.approval?.kind)
+            assertEquals(CourseApprovalKind.StartAssessment, runner.approval?.kind)
         }
     }
 
     @Test
     fun `given automatic mode and unsubmitted progress then open and start an unfinished assessment`() {
-        val runner = CourseAutomationSession("s", 0, answerAssessments = true, assessmentMode = AssessmentMode.Automatic)
+        val runner =
+            CourseAutomationSession("s", 0, answerAssessments = true, assessmentMode = AssessmentMode.Automatic)
         runner.configureAnswers(bank)
-        runner.configureProgress(CourseProgressSummary("user", "User", 1, listOf(
-            com.amc.autopilot.database.room.learning.LearningRecord("user", "attempt", "Wellness", "assessment", "Course Assessment", "unsubmitted", observedAt = 1))))
-        val done = page(CourseElement("module", tag = "a", label = "Wellness", href = course),
-            CourseElement("done", label = "Rewatch video", context = "Part:1 Completed"), CourseElement("assessment", label = "Assessment"))
-        runner.read(done, 0); runner.read(done, 2000)
+        runner.configureProgress(
+            CourseProgressSummary(
+                "user",
+                "User",
+                1,
+                listOf(
+                    com.amc.autopilot.database.room.learning.LearningRecord(
+                        "user",
+                        "attempt",
+                        "Wellness",
+                        "assessment",
+                        "Course Assessment",
+                        "unsubmitted",
+                        observedAt = 1,
+                    ),
+                ),
+            ),
+        )
+        val done = page(
+            CourseElement("module", tag = "a", label = "Wellness", href = course),
+            CourseElement("done", label = "Rewatch video", context = "Part:1 Completed"),
+            CourseElement("assessment", label = "Assessment"),
+        )
+        runner.read(done, 0)
+        runner.read(done, 2000)
         assertNull(runner.approval)
         assertEquals("assessmentOpen", runner.action?.kind)
         runner.acknowledge(runner.action!!.request, true)
-        runner.read(page(CourseElement("start", label = "Start Assessment"), assessment = CourseAssessment("Wellness", start = "start")), 3000)
+        runner.read(
+            page(
+                CourseElement("start", label = "Start Assessment"),
+                assessment = CourseAssessment("Wellness", start = "start"),
+            ),
+            3000,
+        )
         assertNull(runner.approval)
         assertEquals("assessmentStart", runner.action?.kind)
     }
@@ -329,16 +724,41 @@ class CourseAssessmentTest {
     @Test
     fun `manual mode without a bank leaves starts and selected-question navigation to the user`() {
         val runner = CourseAutomationSession("s", 0, answerAssessments = true, assessmentMode = AssessmentMode.Manual)
-        runner.read(page(CourseElement("start", label = "Start Assessment"), assessment = CourseAssessment("Wellness", start = "start")), 0)
+        runner.read(
+            page(
+                CourseElement("start", label = "Start Assessment"),
+                assessment = CourseAssessment("Wellness", start = "start"),
+            ),
+            0,
+        )
         assertNull(runner.approval)
         assertNull(runner.action)
         val selected = q.copy(options = q.options.map { it.copy(selected = it.id == "b") })
-        runner.read(page(submit, CourseElement("next", label="Next"), assessment = CourseAssessment("Wellness", listOf(selected), next="next", submit="submit", totalQuestions=1)), 1000)
+        runner.read(
+            page(
+                submit,
+                CourseElement("next", label = "Next"),
+                assessment = CourseAssessment(
+                    "Wellness",
+                    listOf(selected),
+                    next = "next",
+                    submit = "submit",
+                    totalQuestions = 1,
+                ),
+            ),
+            1000,
+        )
         assertNull(runner.action)
         assertNull(runner.approval)
         assertNotNull(runner.manualAnswer)
         assertTrue(runner.acceptManualAnswer(runner.manualAnswer!!.token))
-        runner.read(page(submit, assessment = CourseAssessment("Wellness", listOf(selected), submit="submit", totalQuestions=1)), 2000)
+        runner.read(
+            page(
+                submit,
+                assessment = CourseAssessment("Wellness", listOf(selected), submit = "submit", totalQuestions = 1),
+            ),
+            2000,
+        )
         assertNull(runner.action)
         assertNull(runner.approval)
     }
@@ -357,31 +777,67 @@ class CourseAssessmentTest {
         }
         val automatic = started(AssessmentMode.Automatic)
         val selected = q.copy(options = q.options.map { it.copy(selected = it.id == "b") })
-        automatic.read(page(submit, assessment = CourseAssessment("Wellness", listOf(selected), submit = "submit", totalQuestions = 1)), 3000)
+        automatic.read(
+            page(
+                submit,
+                assessment = CourseAssessment("Wellness", listOf(selected), submit = "submit", totalQuestions = 1),
+            ),
+            3000,
+        )
         assertNull(automatic.approval)
         assertEquals("assessmentSubmit", automatic.action?.kind)
         val manual = started(AssessmentMode.Manual)
-        manual.read(page(submit, assessment = CourseAssessment("Wellness", listOf(q), submit = "submit", totalQuestions = 1)), 3000)
+        manual.read(
+            page(submit, assessment = CourseAssessment("Wellness", listOf(q), submit = "submit", totalQuestions = 1)),
+            3000,
+        )
         assertNull(manual.action)
         assertNull(manual.attention)
-        val routine = CourseAutomationRoutine(id = "r", name = "Course", answerAssessments = true, assessmentMode = AssessmentMode.Automatic)
-        assertEquals(AssessmentMode.Automatic, (routine.toDraft().toRoutine("r") as CourseAutomationRoutine).assessmentMode)
+        val routine =
+            CourseAutomationRoutine(
+                id = "r",
+                name = "Course",
+                answerAssessments = true,
+                assessmentMode = AssessmentMode.Automatic,
+            )
+        assertEquals(
+            AssessmentMode.Automatic,
+            (routine.toDraft().toRoutine("r") as CourseAutomationRoutine).assessmentMode,
+        )
     }
 
     @Test
     fun `submit automatically is its own setting and includes answers you gave`() {
         fun started(autoSubmit: Boolean?, mode: AssessmentMode = AssessmentMode.Automatic): CourseAutomationSession {
-            val runner = CourseAutomationSession("s", 0, answerAssessments = true, assessmentMode = mode, autoSubmit = autoSubmit)
+            val runner =
+                CourseAutomationSession(
+                    "s",
+                    0,
+                    answerAssessments = true,
+                    assessmentMode = mode,
+                    autoSubmit = autoSubmit,
+                )
             runner.configureAnswers(bank)
-            val snapshot = page(CourseElement("rewatch", label = "Rewatch video", context = "Part:1 Completed"), CourseElement("assessment", label = "Assessment"))
+            val snapshot =
+                page(
+                    CourseElement("rewatch", label = "Rewatch video", context = "Part:1 Completed"),
+                    CourseElement("assessment", label = "Assessment"),
+                )
             runner.read(snapshot, 0)
             runner.read(snapshot, 2000)
-            runner.approval?.let { runner.approveAssessment(it.token); runner.read(snapshot, 2000) }
+            runner.approval?.let {
+                runner.approveAssessment(it.token)
+                runner.read(snapshot, 2000)
+            }
             runner.action?.let { runner.acknowledge(it.request, true, 2000) }
             return runner
         }
         val selected = q.copy(options = q.options.map { it.copy(selected = it.id == "b") })
-        val fromBank = page(submit, assessment = CourseAssessment("Wellness", listOf(selected), submit = "submit", totalQuestions = 1))
+        val fromBank =
+            page(
+                submit,
+                assessment = CourseAssessment("Wellness", listOf(selected), submit = "submit", totalQuestions = 1),
+            )
         // Off: Automatic mode still asks before submitting.
         val off = started(autoSubmit = false)
         off.read(fromBank, 3000)
@@ -394,7 +850,11 @@ class CourseAssessmentTest {
         // On, and one answer was picked in Chrome: you answered it, so it still submits by itself.
         val unknown = q.copy(text = "New question?", options = q.options.map { it.copy(selected = it.id == "b") })
         val mixed = started(autoSubmit = true)
-        val page = page(submit, assessment = CourseAssessment("Wellness", listOf(unknown), submit = "submit", totalQuestions = 1))
+        val page =
+            page(
+                submit,
+                assessment = CourseAssessment("Wellness", listOf(unknown), submit = "submit", totalQuestions = 1),
+            )
         mixed.read(page, 3000)
         assertTrue(mixed.acceptManualAnswer(mixed.manualAnswer!!.token))
         mixed.read(page, 4000)
@@ -408,7 +868,9 @@ class CourseAssessmentTest {
         assertEquals(CourseApprovalKind.SubmitAssessment, asks.approval?.kind)
         assertTrue(asks.detail.contains("didn't come from the bank"))
         // A routine saved before the setting keeps what its mode did.
-        assertTrue(CourseAutomationRoutine("r", "Course", assessmentMode = AssessmentMode.Automatic).submitsAutomatically)
+        assertTrue(
+            CourseAutomationRoutine("r", "Course", assessmentMode = AssessmentMode.Automatic).submitsAutomatically,
+        )
         assertFalse(CourseAutomationRoutine("r", "Course", assessmentMode = AssessmentMode.Review).submitsAutomatically)
     }
 
@@ -416,7 +878,11 @@ class CourseAssessmentTest {
     fun `given a manually selected unknown answer then confirmation is required before using it for this attempt`() {
         val runner = ready()
         val unknown = q.copy(text = "New question?", options = q.options.map { it.copy(selected = it.id == "b") })
-        val snapshot = page(submit, assessment = CourseAssessment("Wellness", listOf(unknown), submit = "submit", totalQuestions = 1))
+        val snapshot =
+            page(
+                submit,
+                assessment = CourseAssessment("Wellness", listOf(unknown), submit = "submit", totalQuestions = 1),
+            )
         runner.read(snapshot, 3000)
         assertNull(runner.action)
         val request = runner.manualAnswer!!
@@ -433,17 +899,34 @@ class CourseAssessmentTest {
     @Test
     fun `given a failed attempt then only an explicit retry starts one attempt and requires fresh submission approval`() {
         val runner = ready()
-        val first = page(submit, assessment = CourseAssessment("Wellness", listOf(q), submit = "submit", totalQuestions = 1))
+        val first =
+            page(submit, assessment = CourseAssessment("Wellness", listOf(q), submit = "submit", totalQuestions = 1))
         runner.read(first, 3000)
         assertEquals("assessmentAnswer", runner.action?.kind)
         runner.acknowledge(runner.action!!.request, true, 3000)
-        val selected = first.copy(assessment = first.assessment!!.copy(questions = listOf(q.copy(options = q.options.map { it.copy(selected = it.id == "b") }))))
+        val selected = first.copy(
+            assessment = first.assessment!!.copy(
+                questions = listOf(
+                    q.copy(
+                        options = q.options.map {
+                            it.copy(
+                                selected =
+                                it.id == "b",
+                            )
+                        },
+                    ),
+                ),
+            ),
+        )
         runner.read(selected, 4000)
         runner.approveAssessment(runner.approval!!.token)
         runner.read(selected, 4000)
         runner.acknowledge(runner.action!!.request, true, 4000)
         val retry = CourseElement("retry", label = "Re-attempt")
-        val failed = page(retry, assessment = CourseAssessment("Wellness", result = "failed", retry = "retry")).copy(path = "$course/assessment/result/first")
+        val failed = page(
+            retry,
+            assessment = CourseAssessment("Wellness", result = "failed", retry = "retry"),
+        ).copy(path = "$course/assessment/result/first")
         runner.read(failed, 5000)
         assertNull(runner.action)
         assertEquals("2. Second", runner.failure!!.questions.single().selectedAnswer)
@@ -454,7 +937,11 @@ class CourseAssessmentTest {
         assertEquals("assessmentRetry", runner.action?.kind)
         runner.acknowledge(runner.action!!.request, true, 6000)
         runner.read(first.copy(path = "$course/test/test1"), 7000)
-        assertEquals("assessmentAnswer", runner.action?.kind, "Old controls and confirmed answers must not skip the new attempt")
+        assertEquals(
+            "assessmentAnswer",
+            runner.action?.kind,
+            "Old controls and confirmed answers must not skip the new attempt",
+        )
         runner.acknowledge(runner.action!!.request, true, 7000)
         runner.read(selected.copy(path = "$course/test/test1"), 8000)
         assertNull(runner.action)
@@ -462,9 +949,15 @@ class CourseAssessmentTest {
     }
 
     private val course = "/dashboard/courses/first"
-    private val fixture = """{"Wellness":[{"question":"Which option is correct?","options":["1. First","2. Second"],"answer":"2. Second"}]}"""
+    private val fixture = """{"Wellness":[{"question":"Which option is correct?","options":["1. First",""" +
+        """"2. Second"],"answer":"2. Second"}]}"""
     private val bank = testBank(fixture)!!
-    private val q = CourseQuestion("q", "Which option is correct?", listOf(CourseOption("a", "1. First"), CourseOption("b", "2. Second")))
+    private val q =
+        CourseQuestion(
+            "q",
+            "Which option is correct?",
+            listOf(CourseOption("a", "1. First"), CourseOption("b", "2. Second")),
+        )
     private val home = CourseElement("home", tag = "a", label = "HOME", href = "/dashboard")
     private val submit = CourseElement("submit", label = "Submit Assessment")
     private fun page(vararg controls: CourseElement, assessment: CourseAssessment? = null, top: Boolean = true) =
@@ -486,7 +979,17 @@ class CourseAssessmentTest {
     @Test
     fun `given bank answers then exact text and complete option sets are required`() {
         assertEquals("b", bank.answer("wellness", q.copy(options = q.options.reversed()))?.id)
-        assertEquals("b", bank.answer("Wellness", q.copy(options = q.options.map { it.copy(text = it.text.substringAfter(". ")) }))?.id)
+        assertEquals(
+            "b",
+            bank.answer(
+                "Wellness",
+                q.copy(
+                    options = q.options.map {
+                        it.copy(text = it.text.substringAfter(". "))
+                    },
+                ),
+            )?.id,
+        )
         assertNull(bank.answer("Other", q))
         assertNull(bank.answer("Wellness", q.copy(text = "Which option is NOT correct?")))
         assertNull(bank.answer("Wellness", q.copy(options = q.options + CourseOption("c", "Third"))))
@@ -502,7 +1005,20 @@ class CourseAssessmentTest {
     @Test
     fun `given approved submission then confirm its modal once and recognize the live result route`() {
         val runner = ready()
-        val selected = CourseAssessment("Wellness", listOf(q.copy(options = q.options.map { it.copy(selected = it.id == "b") })), submit = "submit")
+        val selected = CourseAssessment(
+            "Wellness",
+            listOf(
+                q.copy(
+                    options = q.options.map {
+                        it.copy(
+                            selected =
+                            it.id == "b",
+                        )
+                    },
+                ),
+            ),
+            submit = "submit",
+        )
         val confirm = CourseElement("confirm", label = "End Test")
         runner.read(page(submit, confirm, assessment = selected.copy(confirmSubmit = "confirm")), 3000)
         assertNull(runner.action, "A confirmation modal cannot bypass submission approval")
@@ -516,22 +1032,28 @@ class CourseAssessmentTest {
         runner.read(page(confirm, assessment = selected.copy(confirmSubmit = "confirm")), 6000)
         assertNull(runner.action)
         val back = CourseElement("back", label = "Back home")
-        runner.read(page(back, assessment = selected.copy(result = "passed")).copy(path = "$course/assessment/result/result1"), 7000)
+        runner.read(
+            page(back, assessment = selected.copy(result = "passed")).copy(path = "$course/assessment/result/result1"),
+            7000,
+        )
         assertEquals("assessmentReturn", runner.action?.kind)
         assertEquals("back", runner.action?.element)
     }
 
     @Test
     fun `given a combined bank then unanswered questions remain unknown and option variants match separately`() {
-        val merged = testBank("""{"Module":[
+        val merged = testBank(
+            """{"Module":[
             {"question":"Known?","options":["A","B"],"answer":"B"},
             {"question":"Known?","options":["A","B"],"answer":null},
             {"question":"Known?","options":["C","D"],"answer":"C"},
             {"question":"Unknown?","options":["A","B"],"answer":null},
             {"question":"Missing answer?","options":["A","B"]},
             {"question":"Ambiguous options?","options":["A","A","B"],"answer":"B"}
-        ]}""")!!
-        fun question(text: String, vararg options: String) = CourseQuestion("q", text, options.map { CourseOption(it, it) })
+        ]}""",
+        )!!
+        fun question(text: String, vararg options: String) =
+            CourseQuestion("q", text, options.map { CourseOption(it, it) })
         assertEquals(5, merged.module("Module")!!.size)
         assertEquals("B", merged.answer("Module", question("Known?", "B", "A"))?.text)
         assertEquals("C", merged.answer("Module", question("Known?", "D", "C"))?.text)
@@ -544,7 +1066,13 @@ class CourseAssessmentTest {
     @Test
     fun `given a failed result at app start then show failure without requiring lesson history or retrying`() {
         val runner = CourseAutomationSession("s", answerAssessments = true)
-        runner.read(page(CourseElement("retake", label = "Re-attempt"), assessment = CourseAssessment("Wellness", result = "failed")).copy(path = "$course/assessment/result/result1"), 0)
+        runner.read(
+            page(
+                CourseElement("retake", label = "Re-attempt"),
+                assessment = CourseAssessment("Wellness", result = "failed"),
+            ).copy(path = "$course/assessment/result/result1"),
+            0,
+        )
         assertNull(runner.action)
         assertNull(runner.approval)
         assertEquals("Assessment failed. Review it; no automatic retry.", runner.detail)
@@ -552,18 +1080,43 @@ class CourseAssessmentTest {
 
     @Test
     fun `given sync before an assessment then it waits for fresh answers from AMC and then starts`() {
-        val runner = CourseAutomationSession("s", answerAssessments = true).apply { configureAnswers(bank); syncAnswersBeforeAssessment = true }
-        runner.configureProgress(CourseProgressSummary("user", "User", 1, listOf(
-            com.amc.autopilot.database.room.learning.LearningRecord("user", "videos", "Wellness", "module-videos", "All module videos", "completed", details = course, observedAt = 1)
-        )))
-        val modal = page(CourseElement("start", label = "Start Assessment"), assessment = CourseAssessment("Wellness", start = "start"))
+        val runner = CourseAutomationSession("s", answerAssessments = true).apply {
+            configureAnswers(bank)
+            syncAnswersBeforeAssessment =
+                true
+        }
+        runner.configureProgress(
+            CourseProgressSummary(
+                "user",
+                "User",
+                1,
+                listOf(
+                    com.amc.autopilot.database.room.learning.LearningRecord(
+                        "user",
+                        "videos",
+                        "Wellness",
+                        "module-videos",
+                        "All module videos",
+                        "completed",
+                        details = course,
+                        observedAt = 1,
+                    ),
+                ),
+            ),
+        )
+        val modal =
+            page(
+                CourseElement("start", label = "Start Assessment"),
+                assessment = CourseAssessment("Wellness", start = "start"),
+            )
         // Before anything else, the controller is asked for the latest answers.
         runner.read(modal, 0)
         assertEquals("Wellness", runner.freshAnswersNeeded)
         assertNull(runner.action)
         assertTrue(runner.detail.startsWith("Getting the latest answers from AMC"))
         // Synced: the approval comes next, and approving starts it while the answers are still fresh.
-        runner.freshAnswersAt = 1_000; runner.freshAnswersNeeded = null
+        runner.freshAnswersAt = 1_000
+        runner.freshAnswersNeeded = null
         runner.read(modal, 1_000)
         assertEquals(CourseApprovalKind.StartAssessment, runner.approval?.kind)
         runner.approveAssessment(runner.approval!!.token)
@@ -573,11 +1126,35 @@ class CourseAssessmentTest {
 
     @Test
     fun `given an approval given long after the sync then the answers are synced again before starting`() {
-        val runner = CourseAutomationSession("s", answerAssessments = true).apply { configureAnswers(bank); syncAnswersBeforeAssessment = true }
-        runner.configureProgress(CourseProgressSummary("user", "User", 1, listOf(
-            com.amc.autopilot.database.room.learning.LearningRecord("user", "videos", "Wellness", "module-videos", "All module videos", "completed", details = course, observedAt = 1)
-        )))
-        val modal = page(CourseElement("start", label = "Start Assessment"), assessment = CourseAssessment("Wellness", start = "start"))
+        val runner = CourseAutomationSession("s", answerAssessments = true).apply {
+            configureAnswers(bank)
+            syncAnswersBeforeAssessment =
+                true
+        }
+        runner.configureProgress(
+            CourseProgressSummary(
+                "user",
+                "User",
+                1,
+                listOf(
+                    com.amc.autopilot.database.room.learning.LearningRecord(
+                        "user",
+                        "videos",
+                        "Wellness",
+                        "module-videos",
+                        "All module videos",
+                        "completed",
+                        details = course,
+                        observedAt = 1,
+                    ),
+                ),
+            ),
+        )
+        val modal =
+            page(
+                CourseElement("start", label = "Start Assessment"),
+                assessment = CourseAssessment("Wellness", start = "start"),
+            )
         runner.freshAnswersAt = 0
         runner.read(modal, 0)
         runner.approveAssessment(runner.approval!!.token)
@@ -589,10 +1166,30 @@ class CourseAssessmentTest {
     @Test
     fun `review asks before starting an open assessment and then answers`() {
         val runner = CourseAutomationSession("s", answerAssessments = true).apply { configureAnswers(bank) }
-        runner.configureProgress(CourseProgressSummary("user", "User", 1, listOf(
-            com.amc.autopilot.database.room.learning.LearningRecord("user", "videos", "Wellness", "module-videos", "All module videos", "completed", details = course, observedAt = 1)
-        )))
-        val modal = page(CourseElement("start", label = "Start Assessment"), assessment = CourseAssessment("Wellness", start = "start"))
+        runner.configureProgress(
+            CourseProgressSummary(
+                "user",
+                "User",
+                1,
+                listOf(
+                    com.amc.autopilot.database.room.learning.LearningRecord(
+                        "user",
+                        "videos",
+                        "Wellness",
+                        "module-videos",
+                        "All module videos",
+                        "completed",
+                        details = course,
+                        observedAt = 1,
+                    ),
+                ),
+            ),
+        )
+        val modal =
+            page(
+                CourseElement("start", label = "Start Assessment"),
+                assessment = CourseAssessment("Wellness", start = "start"),
+            )
         runner.read(modal, 0)
         assertEquals(CourseApprovalKind.StartAssessment, runner.approval?.kind)
         runner.approveAssessment(runner.approval!!.token)
@@ -611,25 +1208,66 @@ class CourseAssessmentTest {
     fun `given a resume video row then it must be opened before assessment approval`() {
         val runner = CourseAutomationSession("s", answerAssessments = true).apply { configureAnswers(bank) }
         val chapter = CourseElement("chapter", label = "2.2 Saving In Progress 3/4 4 Materials", expanded = true)
-        runner.read(page(chapter, CourseElement("resume", label = "Resume video", context = "2.1 Part:1 VIDEO In Progress 69% Resume video"), CourseElement("done", label = "Rewatch video", context = "Part:2 Completed"), CourseElement("assessment", label = "Assessment")), 0)
+        runner.read(
+            page(
+                chapter,
+                CourseElement(
+                    "resume",
+                    label = "Resume video",
+                    context = "2.1 Part:1 VIDEO In Progress 69% Resume video",
+                ),
+                CourseElement("done", label = "Rewatch video", context = "Part:2 Completed"),
+                CourseElement("assessment", label = "Assessment"),
+            ),
+            0,
+        )
         assertEquals("resume", runner.action?.element)
         assertNull(runner.approval)
         runner.acknowledge(runner.action!!.request, true, 0)
-        runner.read(page(CourseElement("ended", tag = "video", ended = true), CourseElement("next", label = "Next"), CourseElement("course", tag = "a", label = "Wellness", href = course)).copy(path = "$course/lesson1"), 1000)
-        assertEquals("course", runner.action?.element, "Return to module status instead of replaying an already completed next lesson")
+        runner.read(
+            page(
+                CourseElement("ended", tag = "video", ended = true),
+                CourseElement("next", label = "Next"),
+                CourseElement("course", tag = "a", label = "Wellness", href = course),
+            ).copy(path = "$course/lesson1"),
+            1000,
+        )
+        assertEquals(
+            "course",
+            runner.action?.element,
+            "Return to module status instead of replaying an already completed next lesson",
+        )
     }
 
     @Test
     fun `given unfinished videos then assessment is never opened`() {
         val runner = CourseAutomationSession("s", answerAssessments = true).apply { configureAnswers(bank) }
-        runner.read(page(CourseElement("watch", label = "Watch video", context = "Part:1 Not Started"), CourseElement("assessment", label = "Assessment")), 0)
+        runner.read(
+            page(
+                CourseElement("watch", label = "Watch video", context = "Part:1 Not Started"),
+                CourseElement("assessment", label = "Assessment"),
+            ),
+            0,
+        )
         assertEquals("watch", runner.action?.element)
     }
 
     @Test
     fun `review blocks a direct assessment start until that modules videos are complete`() {
-        val runner = CourseAutomationSession("s", answerAssessments = true, assessmentMode = AssessmentMode.Review).apply { configureAnswers(bank) }
-        runner.read(page(CourseElement("start", label = "Start Assessment"), assessment = CourseAssessment("Wellness", start = "start")), 0)
+        val runner = CourseAutomationSession(
+            "s",
+            answerAssessments = true,
+            assessmentMode = AssessmentMode.Review,
+        ).apply {
+            configureAnswers(bank)
+        }
+        runner.read(
+            page(
+                CourseElement("start", label = "Start Assessment"),
+                assessment = CourseAssessment("Wellness", start = "start"),
+            ),
+            0,
+        )
         assertNull(runner.action)
         assertNull(runner.approval)
         assertTrue(runner.detail.contains("locked until its videos are done"))
@@ -647,7 +1285,18 @@ class CourseAssessmentTest {
         runner.acknowledge(runner.action!!.request, true, 7000)
         runner.read(page(submit, assessment = assessment), 12000)
         assertNull(runner.action, "An acknowledgement alone cannot confirm radio selection")
-        val selected = assessment.copy(questions = listOf(q.copy(options = q.options.map { it.copy(selected = it.id == "b") })))
+        val selected = assessment.copy(
+            questions = listOf(
+                q.copy(
+                    options = q.options.map {
+                        it.copy(
+                            selected =
+                            it.id == "b",
+                        )
+                    },
+                ),
+            ),
+        )
         runner.read(page(submit, assessment = selected), 13000)
         assertNull(runner.action)
         assertEquals(CourseApprovalKind.SubmitAssessment, runner.approval?.kind)
@@ -662,9 +1311,22 @@ class CourseAssessmentTest {
         assertEquals("home", runner.action?.element)
         assertEquals("assessmentReturn", runner.action?.kind)
         runner.acknowledge(runner.action!!.request, true, 19000)
-        runner.read(CourseSnapshot("s", "doc", "/dashboard", elements = listOf(
-            CourseElement("all", tag = "h2", label = "All Courses"),
-            CourseElement("next-module", href = "/dashboard/courses/second", context = "75% Min. Pass 96min Duration"))), 24000)
+        runner.read(
+            CourseSnapshot(
+                "s",
+                "doc",
+                "/dashboard",
+                elements = listOf(
+                    CourseElement("all", tag = "h2", label = "All Courses"),
+                    CourseElement(
+                        "next-module",
+                        href = "/dashboard/courses/second",
+                        context = "75% Min. Pass 96min Duration",
+                    ),
+                ),
+            ),
+            24000,
+        )
         assertEquals("next-module", runner.action?.element)
     }
 
@@ -688,7 +1350,7 @@ class CourseAssessmentTest {
     fun `direct assessment entry answers but child frames cannot select answers`() {
         val runner = CourseAutomationSession("s", answerAssessments = true).apply { configureAnswers(bank) }
         runner.read(page(submit, assessment = CourseAssessment("Wellness", listOf(q))), 0)
-        assertEquals("assessmentAnswer",runner.action?.kind)
+        assertEquals("assessmentAnswer", runner.action?.kind)
         val ready = ready()
         ready.read(page(submit, assessment = CourseAssessment("Wellness", listOf(q)), top = false), 3000)
         assertNull(ready.action)
@@ -710,10 +1372,37 @@ class CourseAssessmentTest {
         runner.configureAnswers(testBank("""{"Wellness":[$first,$second]}"""))
         val options = listOf(CourseOption("a", "A"), CourseOption("b", "B", selected = true))
         val next = CourseElement("next-question", label = "Next Question")
-        runner.read(page(next, submit, assessment = CourseAssessment("Wellness", listOf(CourseQuestion("q1", "First?", options)), next = next.id, submit = submit.id)), 3000)
+        runner.read(
+            page(
+                next,
+                submit,
+                assessment = CourseAssessment(
+                    "Wellness",
+                    listOf(CourseQuestion("q1", "First?", options)),
+                    next = next.id,
+                    submit = submit.id,
+                ),
+            ),
+            3000,
+        )
         assertEquals("assessmentNext", runner.action?.kind)
         runner.acknowledge(runner.action!!.request, true, 3000)
-        val last = CourseAssessment("Wellness", listOf(CourseQuestion("q2", "Second?", options.map { it.copy(selected = it.id == "a") })), submit = submit.id)
+        val last = CourseAssessment(
+            "Wellness",
+            listOf(
+                CourseQuestion(
+                    "q2",
+                    "Second?",
+                    options.map {
+                        it.copy(
+                            selected =
+                            it.id == "a",
+                        )
+                    },
+                ),
+            ),
+            submit = submit.id,
+        )
         runner.read(page(submit, assessment = last), 4000)
         assertNull(runner.action)
         assertEquals(CourseApprovalKind.SubmitAssessment, runner.approval?.kind)
@@ -727,9 +1416,19 @@ class CourseAssessmentTest {
         val runner = ready()
         val selected = q.copy(options = q.options.map { it.copy(selected = it.id == "b") })
         val next = CourseElement("next", label = "Next")
-        fun testPage(question: CourseQuestion, last: Boolean = false) = CourseSnapshot("s", "doc", "$course/test/attempt1",
+        fun testPage(question: CourseQuestion, last: Boolean = false) = CourseSnapshot(
+            "s",
+            "doc",
+            "$course/test/attempt1",
             elements = listOf(next, CourseElement("end", label = "End Test")),
-            assessment = CourseAssessment("Wellness", listOf(question), next = if (last) null else "next", submit = "end", totalQuestions = 2))
+            assessment = CourseAssessment(
+                "Wellness",
+                listOf(question),
+                next = if (last) null else "next",
+                submit = "end",
+                totalQuestions = 2,
+            ),
+        )
         runner.read(testPage(selected.copy(id = "q0")), 3000)
         assertEquals("assessmentNext", runner.action?.kind)
         runner.acknowledge(runner.action!!.request, true)
@@ -748,7 +1447,13 @@ class CourseAssessmentTest {
         runner.configureAnswers(bank)
         val selected = q.copy(options = q.options.map { it.copy(selected = it.id == "b") })
 
-        runner.read(page(submit, assessment = CourseAssessment("Wellness", listOf(selected), submit = "submit", totalQuestions = 2)), 0)
+        runner.read(
+            page(
+                submit,
+                assessment = CourseAssessment("Wellness", listOf(selected), submit = "submit", totalQuestions = 2),
+            ),
+            0,
+        )
 
         assertNull(runner.action)
         assertEquals(CourseApprovalKind.SubmitAssessment, runner.approval?.kind)
@@ -772,7 +1477,9 @@ class CourseAssessmentTest {
             override fun hasCertificate(target: CourseCertificateTarget) = target in stored
             override fun prepareDownload(target: CourseCertificateTarget) = Unit
             override fun collectDownloaded(target: CourseCertificateTarget) = target in stored
-            override fun confirmDownloaded(target: CourseCertificateTarget) { stored += target }
+            override fun confirmDownloaded(target: CourseCertificateTarget) {
+                stored += target
+            }
             override fun recordResultUrl(target: CourseCertificateTarget, url: String) = Unit
         }
         val runner = CourseAutomationSession("s", answerAssessments = true)
@@ -802,7 +1509,13 @@ class CourseAssessmentTest {
         val runner = CourseAutomationSession("s", answerAssessments = true, autoDownloadCertificates = true)
         runner.configureCertificates("Jagdeep", certificates)
         val certificate = CourseElement("certificate", label = "View certificate")
-        runner.read(page(certificate, assessment = CourseAssessment("Wellness", result = "passed", certificate = certificate.id)), 0)
+        runner.read(
+            page(
+                certificate,
+                assessment = CourseAssessment("Wellness", result = "passed", certificate = certificate.id),
+            ),
+            0,
+        )
 
         assertEquals("certificateDownload", runner.action?.kind)
         assertEquals("certificate", runner.action?.element)
@@ -818,23 +1531,38 @@ class CourseAssessmentTest {
             override fun prepareDownload(target: CourseCertificateTarget) = Unit
             override fun collectDownloaded(target: CourseCertificateTarget) = target in stored
             override fun downloadInProgress(target: CourseCertificateTarget) = busy
-            override fun confirmDownloaded(target: CourseCertificateTarget) { stored += target }
+            override fun confirmDownloaded(target: CourseCertificateTarget) {
+                stored += target
+            }
             override fun recordResultUrl(target: CourseCertificateTarget, url: String) = Unit
         }
         val runner = CourseAutomationSession("s", answerAssessments = true, autoDownloadCertificates = true)
         runner.configureCertificates("Jagdeep", certificates)
         val download = CourseElement("download", label = "Download PDF")
-        fun read(now: Long) = runner.read(page(download, assessment = CourseAssessment("Wellness", result = "passed", certificate = download.id)), now)
+        fun read(now: Long) = runner.read(
+            page(download, assessment = CourseAssessment("Wellness", result = "passed", certificate = download.id)),
+            now,
+        )
         fun ack(now: Long) = runner.acknowledge(runner.action!!.request, true, now)
 
-        read(0); assertEquals("certificateDownload", runner.action?.kind); ack(1_000)
-        read(20_000); assertNull(runner.action); assertNull(runner.approval)
+        read(0)
+        assertEquals("certificateDownload", runner.action?.kind)
+        ack(1_000)
+        read(20_000)
+        assertNull(runner.action)
+        assertNull(runner.approval)
         busy = true
-        read(100_000); assertNull(runner.action, "Chrome is still writing it")
+        read(100_000)
+        assertNull(runner.action, "Chrome is still writing it")
         busy = false
-        read(101_000); assertEquals("certificateDownload", runner.action?.kind, "asked again"); ack(102_000)
-        read(150_000); assertEquals("certificateDownload", runner.action?.kind, "and once more"); ack(151_000)
-        read(200_000); assertNull(runner.action)
+        read(101_000)
+        assertEquals("certificateDownload", runner.action?.kind, "asked again")
+        ack(102_000)
+        read(150_000)
+        assertEquals("certificateDownload", runner.action?.kind, "and once more")
+        ack(151_000)
+        read(200_000)
+        assertNull(runner.action)
         assertEquals(CourseApprovalKind.CertificateDownloaded, runner.approval?.kind)
 
         // It arrives late after all.
@@ -851,7 +1579,9 @@ class CourseAssessmentTest {
             override fun hasCertificate(target: CourseCertificateTarget) = target in stored
             override fun prepareDownload(target: CourseCertificateTarget) = Unit
             override fun collectDownloaded(target: CourseCertificateTarget) = target in stored
-            override fun confirmDownloaded(target: CourseCertificateTarget) { stored += target }
+            override fun confirmDownloaded(target: CourseCertificateTarget) {
+                stored += target
+            }
             override fun recordResultUrl(target: CourseCertificateTarget, url: String) = Unit
         }
         val runner = CourseAutomationSession("s", answerAssessments = true)
@@ -859,7 +1589,10 @@ class CourseAssessmentTest {
         val target = CourseCertificateTarget("Jagdeep", "Wellness")
         stored += target
         val close = CourseElement("close", label = "Close")
-        runner.read(page(close, assessment = CourseAssessment("Wellness", result = "passed", certificateClose = close.id)), 0)
+        runner.read(
+            page(close, assessment = CourseAssessment("Wellness", result = "passed", certificateClose = close.id)),
+            0,
+        )
 
         assertEquals("certificateClose", runner.action?.kind)
     }
@@ -871,7 +1604,9 @@ class CourseAssessmentTest {
             override fun hasCertificate(target: CourseCertificateTarget) = target in stored
             override fun prepareDownload(target: CourseCertificateTarget) = Unit
             override fun collectDownloaded(target: CourseCertificateTarget) = false
-            override fun confirmDownloaded(target: CourseCertificateTarget) { stored += target }
+            override fun confirmDownloaded(target: CourseCertificateTarget) {
+                stored += target
+            }
             override fun recordResultUrl(target: CourseCertificateTarget, url: String) = Unit
         }
         val runner = CourseAutomationSession("s", answerAssessments = true)
@@ -897,7 +1632,9 @@ class CourseAssessmentTest {
             override fun hasCertificate(target: CourseCertificateTarget) = target in stored
             override fun prepareDownload(target: CourseCertificateTarget) = Unit
             override fun collectDownloaded(target: CourseCertificateTarget) = false
-            override fun confirmDownloaded(target: CourseCertificateTarget) { stored += target }
+            override fun confirmDownloaded(target: CourseCertificateTarget) {
+                stored += target
+            }
             override fun recordResultUrl(target: CourseCertificateTarget, url: String) = Unit
         }
         val runner = CourseAutomationSession("s", answerAssessments = true)
@@ -916,16 +1653,38 @@ class CourseAssessmentTest {
     private fun remote(mode: AssessmentMode = AssessmentMode.Automatic) =
         CourseAutomationSession("s", 0, answerAssessments = true, assessmentMode = mode, remoteAssist = true).apply {
             configureAnswers(bank)
-            configureProgress(CourseProgressSummary("user", "User", 1, listOf(
-                com.amc.autopilot.database.room.learning.LearningRecord("user", "videos", "Wellness", "module-videos", "All module videos", "completed", details = course, observedAt = 1))))
+            configureProgress(
+                CourseProgressSummary(
+                    "user",
+                    "User",
+                    1,
+                    listOf(
+                        com.amc.autopilot.database.room.learning.LearningRecord(
+                            "user",
+                            "videos",
+                            "Wellness",
+                            "module-videos",
+                            "All module videos",
+                            "completed",
+                            details = course,
+                            observedAt = 1,
+                        ),
+                    ),
+                ),
+            )
         }
     private val unknownQuestion = q.copy(text = "New question?")
-    private fun attempt(question: CourseQuestion) = page(assessment = CourseAssessment("Wellness", listOf(question), submit = "submit", totalQuestions = 2))
+    private fun attempt(question: CourseQuestion) =
+        page(assessment = CourseAssessment("Wellness", listOf(question), submit = "submit", totalQuestions = 2))
 
     @Test
     fun `an assessment waits for the live connection, then starts`() {
         val runner = remote()
-        val start = page(CourseElement("start", label = "Start Assessment"), assessment = CourseAssessment("Wellness", start = "start"))
+        val start =
+            page(
+                CourseElement("start", label = "Start Assessment"),
+                assessment = CourseAssessment("Wellness", start = "start"),
+            )
         runner.remoteBlocked = "open AutoPilot on your phone"
         runner.read(start, 0)
         assertNull(runner.action)
@@ -938,16 +1697,25 @@ class CourseAssessmentTest {
 
     @Test
     fun `without the setting, in Manual mode or in a quiz nothing waits or is asked`() {
-        val off = CourseAutomationSession("s", 0, answerAssessments = true, assessmentMode = AssessmentMode.Automatic).apply { configureAnswers(bank) }
+        val off = CourseAutomationSession(
+            "s",
+            0,
+            answerAssessments = true,
+            assessmentMode = AssessmentMode.Automatic,
+        ).apply {
+            configureAnswers(bank)
+        }
         off.read(attempt(unknownQuestion), 0)
-        assertNull(off.remoteQuestion); assertNull(off.remoteModule)
+        assertNull(off.remoteQuestion)
+        assertNull(off.remoteModule)
         assertEquals("No saved answer. Answer it in Chrome.", off.detail)
         val manual = remote(AssessmentMode.Manual)
         manual.read(attempt(unknownQuestion), 0)
         assertNull(manual.remoteQuestion)
         val quiz = remote()
         quiz.read(page(assessment = CourseAssessment("Wellness", listOf(unknownQuestion), quiz = true)), 0)
-        assertNull(quiz.remoteQuestion); assertNull(quiz.remoteModule)
+        assertNull(quiz.remoteQuestion)
+        assertNull(quiz.remoteModule)
     }
 
     @Test
@@ -979,7 +1747,16 @@ class CourseAssessmentTest {
         val chosen = remote()
         chosen.read(attempt(unknownQuestion), 0)
         val waiting = chosen.remoteQuestion!!.key
-        chosen.read(attempt(unknownQuestion.copy(options = unknownQuestion.options.map { it.copy(selected = it.id == "b") })), 1)
+        chosen.read(
+            attempt(
+                unknownQuestion.copy(
+                    options = unknownQuestion.options.map {
+                        it.copy(selected = it.id == "b")
+                    },
+                ),
+            ),
+            1,
+        )
         assertNotNull(chosen.manualAnswer)
         assertFalse(chosen.acceptRemoteAnswer(waiting, "1. First", null), "a choice made in Chrome is never overridden")
     }
@@ -988,11 +1765,26 @@ class CourseAssessmentTest {
     fun `the monitor sees each answered question with where the answer came from`() {
         val runner = remote()
         runner.read(attempt(q.copy(options = q.options.map { it.copy(selected = it.id == "b") })), 0)
-        assertEquals(listOf("2. Second" to com.amc.home.domain.amc.LiveSource.Bank), runner.remoteAnswered.values.map { it.option to it.source })
+        assertEquals(
+            listOf("2. Second" to com.amc.home.domain.amc.LiveSource.Bank),
+            runner.remoteAnswered.values.map {
+                it.option to
+                    it.source
+            },
+        )
         runner.read(attempt(unknownQuestion), 60_000)
         val key = runner.remoteQuestion!!.key
         assertTrue(runner.acceptRemoteAnswer(key, "1. First", null))
-        runner.read(attempt(unknownQuestion.copy(options = unknownQuestion.options.map { it.copy(selected = it.id == "a") })), 120_000)
+        runner.read(
+            attempt(
+                unknownQuestion.copy(
+                    options = unknownQuestion.options.map {
+                        it.copy(selected = it.id == "a")
+                    },
+                ),
+            ),
+            120_000,
+        )
         assertEquals(com.amc.home.domain.amc.LiveSource.Remote, runner.remoteAnswered.getValue(key).source)
     }
 
@@ -1000,6 +1792,8 @@ class CourseAssessmentTest {
     fun `the remote setting is kept with the routine`() {
         val routine = CourseAutomationRoutine("r", "SMY", answerAssessments = true, remoteAssist = true)
         assertTrue((routine.toDraft().toRoutine("r") as CourseAutomationRoutine).remoteAssist)
-        assertFalse((CourseAutomationRoutine("r", "SMY").toDraft().toRoutine("r") as CourseAutomationRoutine).remoteAssist)
+        assertFalse(
+            (CourseAutomationRoutine("r", "SMY").toDraft().toRoutine("r") as CourseAutomationRoutine).remoteAssist,
+        )
     }
 }

@@ -1,7 +1,8 @@
 package com.amc.home.data.amc
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import com.amc.home.data.SqliteCourseAnswerBanks
+import com.amc.autopilot.database.qa.LearnedQuestionAnswer
+import com.amc.autopilot.database.qa.QuestionAnswerText
 import com.amc.autopilot.network.AmcAnswer
 import com.amc.autopilot.network.AmcApi
 import com.amc.autopilot.network.AmcApiException
@@ -15,23 +16,15 @@ import com.amc.autopilot.network.AmcOption
 import com.amc.autopilot.network.AmcSession
 import com.amc.autopilot.network.AmcSubmission
 import com.amc.autopilot.network.AmcSubmissionResult
-import com.amc.home.domain.amc.AmcSyncEngine
 import com.amc.autopilot.network.AmcUser
+import com.amc.autopilot.network.QaBankStatus
+import com.amc.home.data.SqliteCourseAnswerBanks
+import com.amc.home.domain.amc.AmcSyncEngine
 import com.amc.home.domain.amc.MachineIdentifierSource
 import com.amc.persistence.preferences.SecurePreferencesStore
-import com.amc.autopilot.database.qa.LearnedQuestionAnswer
-import com.amc.autopilot.database.qa.QuestionAnswerText
-import com.amc.shared.answers.QA_DATABASES_NEEDED
 import com.amc.shared.amc.AmcSignInResult
 import com.amc.shared.amc.AmcSyncOutcome
-import com.amc.autopilot.network.QaBankStatus
-import java.io.File
-import kotlin.io.path.createTempDirectory
-import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import com.amc.shared.answers.QA_DATABASES_NEEDED
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +34,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * The first download (no Q&A file ships with the app): AMC's entries feed builds each routine file from revision 0,
@@ -51,19 +51,37 @@ class QaFirstDownloadTest {
     private val folder = File(root, "qa")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    @AfterTest fun cleanUp() { scope.cancel(); root.deleteRecursively() }
+    @AfterTest fun cleanUp() {
+        scope.cancel()
+        root.deleteRecursively()
+    }
 
     /** AMC's feed: [feed] per bank in ascending revision; [failAfterPages] makes every later page fail offline. */
     private class FeedApi(val feed: Map<String, List<AmcEntry>>) : AmcApi {
         val requests = mutableListOf<Triple<String, Long, Int>>()
+
         @Volatile var failAfterPages: Int? = null
+
         @Volatile var pageGate: CompletableDeferred<Unit>? = null
+
         @Volatile var pagesServed = 0
         private fun session() = AmcSession("access", 900, "refresh", null, AmcUser("u1", "Test User"))
-        override suspend fun login(email: String, password: String, deviceName: String, machineId: String, platform: String) = session()
+        override suspend fun login(
+            email: String,
+            password: String,
+            deviceName: String,
+            machineId: String,
+            platform: String,
+        ) = session()
         override suspend fun refresh(refreshToken: String) = session()
         override suspend fun logout(refreshToken: String) = Unit
-        override suspend fun banks(accessToken: String) = feed.map { (bank, entries) -> AmcBankSummary(bank, entries.maxOfOrNull { it.revision } ?: 0, entries.size) }
+        override suspend fun banks(accessToken: String) = feed.map { (bank, entries) ->
+            AmcBankSummary(
+                bank,
+                entries.maxOfOrNull { it.revision } ?: 0,
+                entries.size,
+            )
+        }
         override suspend fun entries(accessToken: String, bank: String, after: Long, limit: Int): AmcEntriesPage {
             failAfterPages?.let { if (pagesServed >= it) throw AmcApiException.Offline() }
             pageGate?.await()
@@ -74,9 +92,11 @@ class QaFirstDownloadTest {
             pagesServed++
             return AmcEntriesPage(page, page.lastOrNull()?.revision ?: after, rest.size > limit)
         }
-        override suspend fun submit(accessToken: String, bank: String, submissions: List<AmcSubmission>) = submissions.map { AmcSubmissionResult(it.clientId, "pending") }
+        override suspend fun submit(accessToken: String, bank: String, submissions: List<AmcSubmission>) =
+            submissions.map { AmcSubmissionResult(it.clientId, "pending") }
         override suspend fun uploadRun(accessToken: String, body: String) = "stored"
         val copies = mutableListOf<Pair<String, AmcCopyPart>>()
+
         @Volatile var copiesSupported = true
         override suspend fun sendCopy(accessToken: String, bank: String, part: AmcCopyPart): AmcCopyReceipt {
             if (!copiesSupported) throw AmcApiException.NotFound()
@@ -87,8 +107,12 @@ class QaFirstDownloadTest {
 
     private class Credentials : SecurePreferencesStore<AmcCredentials> {
         override val data = MutableStateFlow<AmcCredentials?>(null)
-        override suspend fun save(value: AmcCredentials) { data.value = value }
-        override suspend fun clear() { data.value = null }
+        override suspend fun save(value: AmcCredentials) {
+            data.value = value
+        }
+        override suspend fun clear() {
+            data.value = null
+        }
     }
 
     private object Machine : MachineIdentifierSource {
@@ -96,14 +120,27 @@ class QaFirstDownloadTest {
         override fun rawIdentifier() = "TEST-UUID"
     }
 
-    private class Setup(val banks: SqliteCourseAnswerBanks, val api: FeedApi, val engine: AmcSyncEngine, val credentials: Credentials)
+    private class Setup(
+        val banks: SqliteCourseAnswerBanks,
+        val api: FeedApi,
+        val engine: AmcSyncEngine,
+        val credentials: Credentials,
+    )
 
     private fun setup(feed: Map<String, List<AmcEntry>>): Setup {
         val banks = SqliteCourseAnswerBanks(folder)
         val api = FeedApi(feed)
         val credentials = Credentials()
-        val engine = AmcSyncEngine(api, SqliteAmcQaStore(banks), credentials, scope, now = System::currentTimeMillis,
-            deviceName = "AutoPilot on test", sleep = {}, machine = Machine)
+        val engine = AmcSyncEngine(
+            api,
+            SqliteAmcQaStore(banks),
+            credentials,
+            scope,
+            now = System::currentTimeMillis,
+            deviceName = "AutoPilot on test",
+            sleep = {},
+            machine = Machine,
+        )
         return Setup(banks, api, engine, credentials)
     }
 
@@ -114,9 +151,18 @@ class QaFirstDownloadTest {
         val question = "Question $n of $bank: what is the right value?"
         val options = (1..(2 + n % 3)).map { "Option $it for $n" }
         val answer = options[n % options.size]
-        AmcEntry("e-$bankName-$n", bank, bankName, "Module ${n % 7}", question, QuestionAnswerText.questionKey(question, options),
-            options.mapIndexed { index, text -> AmcOption(index + 1, text) }, listOf(AmcAnswer(answer, QuestionAnswerText.answerKey(answer))),
-            source = "bundled", status = "approved", revision = ++revision)
+        AmcEntry(
+            "e-$bankName-$n", bank, bankName, "Module ${n % 7}", question,
+            QuestionAnswerText.questionKey(
+                question,
+                options,
+            ),
+            options.mapIndexed { index, text ->
+                AmcOption(index + 1, text)
+            },
+            listOf(AmcAnswer(answer, QuestionAnswerText.answerKey(answer))),
+            source = "bundled", status = "approved", revision = ++revision,
+        )
     }
 
     private fun smallFeed() = mapOf(
@@ -125,11 +171,16 @@ class QaFirstDownloadTest {
         "seagull" to entries("seagull", "ces-qa-v1", 900),
     )
 
-    private suspend fun signIn(setup: Setup) = assertEquals(AmcSignInResult.SignedIn, setup.engine.signIn("person@example.com", "test-password"))
+    private suspend fun signIn(setup: Setup) =
+        assertEquals(AmcSignInResult.SignedIn, setup.engine.signIn("person@example.com", "test-password"))
 
-    private suspend fun download(setup: Setup) = withTimeout(120_000) { setup.engine.downloadQaDatabases(); setup.engine.awaitQaDownload() }
+    private suspend fun download(setup: Setup) = withTimeout(120_000) {
+        setup.engine.downloadQaDatabases()
+        setup.engine.awaitQaDownload()
+    }
 
-    @Test fun a_new_installation_has_no_files_until_it_signs_in_then_signing_in_downloads_every_database() = runBlocking {
+    @Test
+    fun a_new_installation_has_no_files_until_it_signs_in_then_signing_in_downloads_every_database() = runBlocking {
         val setup = setup(smallFeed())
         setup.engine.start()
         withTimeout(10_000) { setup.engine.state.first { it.restored } }
@@ -167,8 +218,16 @@ class QaFirstDownloadTest {
         // The next start, with the saved sign-in, carries on where it stopped.
         val credentials = first.credentials
         val api = FeedApi(feed)
-        val engine = AmcSyncEngine(api, SqliteAmcQaStore(SqliteCourseAnswerBanks(folder)), credentials, scope,
-            now = System::currentTimeMillis, deviceName = "AutoPilot on test", sleep = {}, machine = Machine)
+        val engine = AmcSyncEngine(
+            api,
+            SqliteAmcQaStore(SqliteCourseAnswerBanks(folder)),
+            credentials,
+            scope,
+            now = System::currentTimeMillis,
+            deviceName = "AutoPilot on test",
+            sleep = {},
+            machine = Machine,
+        )
         engine.start()
         withTimeout(10_000) { engine.state.first { it.restored } }
         withTimeout(120_000) { engine.state.first { !it.qaDatabases.downloading && it.qaDatabases.needed.isEmpty() } }
@@ -179,8 +238,11 @@ class QaFirstDownloadTest {
         var clock = 1_000_000L
         val banks = SqliteCourseAnswerBanks(folder)
         val api = FeedApi(smallFeed())
-        val engine = AmcSyncEngine(api, SqliteAmcQaStore(banks), Credentials(), scope, now = { clock },
-            deviceName = "AutoPilot on test", sleep = {}, machine = Machine, newCopyId = { "4b0c2f4e-1111-4222-8333-444455556666" })
+        val engine = AmcSyncEngine(
+            api, SqliteAmcQaStore(banks), Credentials(), scope, now = { clock },
+            deviceName = "AutoPilot on test", sleep = {
+            }, machine = Machine, newCopyId = { "4b0c2f4e-1111-4222-8333-444455556666" },
+        )
         engine.start()
         withTimeout(10_000) { engine.state.first { it.restored } }
         assertEquals(AmcSignInResult.SignedIn, engine.signIn("person@example.com", "test-password"))
@@ -196,7 +258,8 @@ class QaFirstDownloadTest {
         // Everything came from AMC: no difference, so nothing is sent.
         assertTrue(api.copies.isEmpty())
         // A question AMC has no entry for, learned here.
-        val learned = LearnedQuestionAnswer("Module 9", "A question only this computer has seen?", listOf("Red", "Blue"), "Blue")
+        val learned =
+            LearnedQuestionAnswer("Module 9", "A question only this computer has seen?", listOf("Red", "Blue"), "Blue")
         banks.routineStore("smy.db").save("sagarmeinyog-v1", listOf(learned), reviewed = true, confirmed = true)
         clock += 1
         syncOnce()
@@ -210,7 +273,14 @@ class QaFirstDownloadTest {
         syncOnce()
         assertEquals(1, api.copies.size)
         // Changed within the hour: waits; after the hour: sent.
-        banks.routineStore("smy.db").save("sagarmeinyog-v1", listOf(learned.copy(question = "Another question only here?")), reviewed = true, confirmed = false)
+        banks.routineStore(
+            "smy.db",
+        ).save(
+            "sagarmeinyog-v1",
+            listOf(learned.copy(question = "Another question only here?")),
+            reviewed = true,
+            confirmed = false,
+        )
         clock += 60_000
         syncOnce()
         assertEquals(1, api.copies.size)
@@ -220,7 +290,14 @@ class QaFirstDownloadTest {
         assertEquals(2, api.copies.last().second.differences.size)
         // An AMC without copies (an older server) changes nothing for the sync.
         api.copiesSupported = false
-        banks.routineStore("smy.db").save("sagarmeinyog-v1", listOf(learned.copy(question = "A third question?")), reviewed = true, confirmed = false)
+        banks.routineStore(
+            "smy.db",
+        ).save(
+            "sagarmeinyog-v1",
+            listOf(learned.copy(question = "A third question?")),
+            reviewed = true,
+            confirmed = false,
+        )
         clock += 2 * 60 * 60_000L
         syncOnce()
         assertEquals(AmcSyncOutcome.Synced, engine.state.value.lastOutcome)
@@ -238,7 +315,9 @@ class QaFirstDownloadTest {
         // Pages of the contract's largest size, from revision 0.
         assertTrue(setup.api.requests.all { it.third == 1_000 })
         assertEquals(0L, setup.api.requests.first { it.first == "smy" }.second)
-        listOf("sagarmeinyog-v1", "oceantg-v1", "olp-apk-01-v1", "ces-qa-v1").forEach { assertTrue(setup.banks.databaseReady(it), it) }
+        listOf("sagarmeinyog-v1", "oceantg-v1", "olp-apk-01-v1", "ces-qa-v1").forEach {
+            assertTrue(setup.banks.databaseReady(it), it)
+        }
 
         // Questions, options (in position order) and answers as the feed gave them, found by exact lookup.
         val bank = setup.banks.forName("sagarmeinyog-v1").load()!!
@@ -247,27 +326,52 @@ class QaFirstDownloadTest {
             assertEquals(entry.options.sortedBy { it.position }.map { it.text }, saved.options)
             assertEquals(entry.answers.single().text, saved.answer)
         }
-        assertEquals(30, setup.banks.forName("oceantg-v1").load()!!.let { loaded -> (0..6).sumOf { loaded.module("Module $it")?.size ?: 0 } })
+        assertEquals(
+            30,
+            setup.banks.forName("oceantg-v1").load()!!.let { loaded ->
+                (0..6).sumOf {
+                    loaded.module("Module $it")?.size
+                        ?: 0
+                }
+            },
+        )
         // Every stored key is the one QuestionAnswerText computes from the stored text.
         BundledSQLiteDriver().open(File(folder, "olp.db").absolutePath).use { db ->
             var checked = 0
             db.prepare("SELECT id,question_text,question_key FROM qa_questions").use { row ->
                 while (row.step()) {
-                    val options = db.prepare("SELECT option_text FROM qa_options WHERE question_id=? ORDER BY position").use { o -> o.bindLong(1, row.getLong(0)); buildList { while (o.step()) add(o.getText(0)) } }
-                    assertEquals(QuestionAnswerText.questionKey(row.getText(1), options), row.getText(2)); checked++
+                    val options = db.prepare(
+                        "SELECT option_text FROM qa_options WHERE question_id=? ORDER BY position",
+                    ).use { o ->
+                        o.bindLong(1, row.getLong(0))
+                        buildList { while (o.step()) add(o.getText(0)) }
+                    }
+                    assertEquals(QuestionAnswerText.questionKey(row.getText(1), options), row.getText(2))
+                    checked++
                 }
             }
             assertEquals(1_230, checked)
             db.prepare("SELECT answer_text,answer_key,source FROM qa_answers").use { row ->
-                while (row.step()) { assertEquals(QuestionAnswerText.answerKey(row.getText(0)), row.getText(1)); assertEquals("compass", row.getText(2)) }
+                while (row.step()) {
+                    assertEquals(QuestionAnswerText.answerKey(row.getText(0)), row.getText(1))
+                    assertEquals("compass", row.getText(2))
+                }
             }
-            db.prepare("SELECT value FROM metadata WHERE key='qa_source'").use { row -> row.step(); assertEquals("cosmos", row.getText(0)) }
+            db.prepare("SELECT value FROM metadata WHERE key='qa_source'").use { row ->
+                row.step()
+                assertEquals("cosmos", row.getText(0))
+            }
         }
         // A second download has nothing to do.
         val before = setup.api.requests.size
         download(setup)
         assertEquals(before, setup.api.requests.size)
-        assertTrue(folder.listFiles()!!.none { it.name.endsWith(".tmp") || it.name.endsWith(".bak") || it.extension == "json" })
+        assertTrue(
+            folder.listFiles()!!.none {
+                it.name.endsWith(".tmp") || it.name.endsWith(".bak") ||
+                    it.extension == "json"
+            },
+        )
     }
 
     @Test fun an_interrupted_download_leaves_a_consistent_partial_file_and_continues_from_its_cursor() = runBlocking {
@@ -291,7 +395,10 @@ class QaFirstDownloadTest {
         assertEquals(List(3) { QaBankStatus.Ready }, restarted.engine.state.value.qaDatabases.banks.map { it.status })
         assertEquals(feed.getValue("smy")[1_999].revision, restarted.api.requests.first { it.first == "smy" }.second)
         BundledSQLiteDriver().open(File(folder, "smy.db").absolutePath).use { db ->
-            db.prepare("SELECT count(*) FROM qa_questions").use { row -> row.step(); assertEquals(2_500L, row.getLong(0)) }
+            db.prepare("SELECT count(*) FROM qa_questions").use { row ->
+                row.step()
+                assertEquals(2_500L, row.getLong(0))
+            }
         }
     }
 
@@ -340,7 +447,10 @@ class QaFirstDownloadTest {
         assertEquals(AmcSyncOutcome.Synced, setup.engine.state.value.lastOutcome)
         assertTrue(setup.api.requests.isNotEmpty() && setup.api.requests.all { it.third == 500 })
         BundledSQLiteDriver().open(File(folder, "smy.db").absolutePath).use { db ->
-            db.prepare("SELECT value FROM metadata WHERE key='qa_source'").use { row -> row.step(); assertEquals("bundled-legacy", row.getText(0)) }
+            db.prepare("SELECT value FROM metadata WHERE key='qa_source'").use { row ->
+                row.step()
+                assertEquals("bundled-legacy", row.getText(0))
+            }
         }
         // The download offer has nothing to do.
         val before = setup.api.requests.size
@@ -363,7 +473,11 @@ class QaFirstDownloadTest {
         assertEquals(total, setup.engine.state.value.qaDatabases.entriesDownloaded)
         assertEquals(List(3) { QaBankStatus.Ready }, setup.engine.state.value.qaDatabases.banks.map { it.status })
         val size = folder.listFiles()!!.filter { it.extension == "db" }.sumOf { it.length() }
-        println("QA_DOWNLOAD_TIMING entries=$total pages=${setup.api.requests.size} seconds=${"%.1f".format(seconds)} bytes=$size")
+        println(
+            "QA_DOWNLOAD_TIMING entries=$total pages=${setup.api.requests.size} seconds=${"%.1f".format(
+                seconds,
+            )} bytes=$size",
+        )
         assertTrue(seconds < 300, "Took $seconds s")
     }
 }

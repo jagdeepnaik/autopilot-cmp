@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:filename")
+
 package com.amc.autopilot.platform
 
 import com.amc.home.domain.amc.RunLogOutbox

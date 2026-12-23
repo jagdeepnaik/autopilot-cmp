@@ -1,18 +1,23 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.amc.autopilot.desktop
 
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.geometry.Rect
 import com.sun.jna.Native
 import com.sun.jna.platform.win32.User32
-import com.sun.jna.platform.win32.WinDef.*
+import com.sun.jna.platform.win32.WinDef.HWND
+import com.sun.jna.platform.win32.WinDef.LPARAM
+import com.sun.jna.platform.win32.WinDef.POINT
+import com.sun.jna.platform.win32.WinDef.WPARAM
 import com.sun.jna.win32.StdCallLibrary
 import com.sun.jna.win32.W32APIOptions
+import org.junit.Assume.assumeTrue
 import java.awt.EventQueue
 import javax.swing.SwingUtilities
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.junit.Assume.assumeTrue
 
 /** Runs against real HWNDs on Windows; never loads Windows libraries on other platforms. */
 class WindowsNativeCaptionTest {
@@ -43,8 +48,14 @@ class WindowsNativeCaptionTest {
                 c.install()
                 val hwnd = HWND(Native.getComponentPointer(w))
                 val style = User32.INSTANCE.GetWindowLong(hwnd, com.sun.jna.platform.win32.WinUser.GWL_STYLE)
-                assertTrue(style and com.sun.jna.platform.win32.WinUser.WS_THICKFRAME != 0, "Snap requires a resizable native frame")
-                assertTrue(style and com.sun.jna.platform.win32.WinUser.WS_CAPTION != 0, "Native caption capability must remain available")
+                assertTrue(
+                    style and com.sun.jna.platform.win32.WinUser.WS_THICKFRAME != 0,
+                    "Snap requires a resizable native frame",
+                )
+                assertTrue(
+                    style and com.sun.jna.platform.win32.WinUser.WS_CAPTION != 0,
+                    "Native caption capability must remain available",
+                )
                 fun point(x: Int, y: Int): LPARAM {
                     val origin = POINT()
                     assertTrue(api.ClientToScreen(hwnd, origin))
@@ -64,7 +75,10 @@ class WindowsNativeCaptionTest {
             }
             SwingUtilities.invokeAndWait { assertEquals(1, toggles) }
         } finally {
-            EventQueue.invokeAndWait { caption?.close(); window?.dispose() }
+            EventQueue.invokeAndWait {
+                caption?.close()
+                window?.dispose()
+            }
         }
     }
 }

@@ -18,8 +18,10 @@ import kotlinx.coroutines.launch
 enum class AmcGate {
     /** Signed in (or a platform without AMC): the app opens. */
     Open,
+
     /** The saved sign-in is still being read at start: show nothing yet, so the sign-in screen never flashes. */
     Waiting,
+
     /** The sign-in screen: sign in, choose a new password, or (no secure storage) what to install. */
     SignIn,
 }
@@ -64,12 +66,22 @@ class AmcSignInModel(private val sync: AmcSync, private val scope: CoroutineScop
         mutableState.update { it.copy(signingIn = true, signInProblem = null) }
         waiting = scope.launch {
             val result = signInWhenApproved(sync, email, password) {
-                mutableState.update { it.copy(signingIn = false, machinePending = true, signInProblem = amcSignInProblem(AmcSignInResult.MachinePending)) }
+                mutableState.update {
+                    it.copy(
+                        signingIn = false,
+                        machinePending = true,
+                        signInProblem = amcSignInProblem(AmcSignInResult.MachinePending),
+                    )
+                }
             }
             mutableState.update {
-                it.copy(signingIn = false, signInProblem = amcSignInProblem(result),
-                    machinePending = result == AmcSignInResult.MachinePending, passwordProblem = null,
-                    signInsFinished = it.signInsFinished + 1)
+                it.copy(
+                    signingIn = false,
+                    signInProblem = amcSignInProblem(result),
+                    machinePending = result == AmcSignInResult.MachinePending,
+                    passwordProblem = null,
+                    signInsFinished = it.signInsFinished + 1,
+                )
             }
         }
     }
@@ -77,17 +89,33 @@ class AmcSignInModel(private val sync: AmcSync, private val scope: CoroutineScop
     fun changePassword(currentPassword: String, newPassword: String) {
         if (state.value.changingPassword) return
         if (newPassword.length < AmcSync.MIN_PASSWORD_LENGTH || currentPassword.isEmpty()) {
-            val result = if (currentPassword.isEmpty()) AmcPasswordChangeResult.WrongCurrentPassword else AmcPasswordChangeResult.TooShort
+            val result =
+                if (currentPassword.isEmpty()) {
+                    AmcPasswordChangeResult.WrongCurrentPassword
+                } else {
+                    AmcPasswordChangeResult.TooShort
+                }
             mutableState.update { it.copy(passwordProblem = amcPasswordProblem(result)) }
             return
         }
         mutableState.update { it.copy(changingPassword = true, passwordProblem = null) }
         scope.launch {
-            val result = try { sync.changePassword(currentPassword, newPassword) }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { AmcPasswordChangeResult.ServerTrouble }
+            val result = try {
+                sync.changePassword(currentPassword, newPassword)
+            } catch (
+                cancelled: CancellationException,
+            ) {
+                throw cancelled
+            } catch (_: Exception) {
+                AmcPasswordChangeResult.ServerTrouble
+            }
             mutableState.update {
-                it.copy(changingPassword = false, passwordProblem = amcPasswordProblem(result), passwordChangesFinished = it.passwordChangesFinished + 1)
+                it.copy(
+                    changingPassword = false,
+                    passwordProblem = amcPasswordProblem(result),
+                    passwordChangesFinished =
+                    it.passwordChangesFinished + 1,
+                )
             }
         }
     }
@@ -95,7 +123,13 @@ class AmcSignInModel(private val sync: AmcSync, private val scope: CoroutineScop
     /** Continues as an account kept on this phone, without its password. */
     fun switchTo(id: String) {
         scope.launch {
-            try { sync.switchAccount(id) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
+            try {
+                sync.switchAccount(id)
+            } catch (
+                cancelled: CancellationException,
+            ) {
+                throw cancelled
+            } catch (_: Exception) { }
             mutableState.update { AmcSignInUiState() }
         }
     }
@@ -103,7 +137,13 @@ class AmcSignInModel(private val sync: AmcSync, private val scope: CoroutineScop
     /** Leaves adding an account: back to the account kept last. */
     fun cancelAdding() {
         scope.launch {
-            try { sync.cancelAddAccount() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
+            try {
+                sync.cancelAddAccount()
+            } catch (
+                cancelled: CancellationException,
+            ) {
+                throw cancelled
+            } catch (_: Exception) { }
             mutableState.update { AmcSignInUiState() }
         }
     }
@@ -111,7 +151,11 @@ class AmcSignInModel(private val sync: AmcSync, private val scope: CoroutineScop
     /** Back to the sign-in form, for example to use another account while a new password is asked for. */
     fun signOut() {
         scope.launch {
-            try { sync.signOut() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
+            try {
+                sync.signOut()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) { }
             mutableState.update { AmcSignInUiState() }
         }
     }
@@ -126,14 +170,27 @@ internal const val APPROVAL_WAIT_MILLIS = 60 * 60_000L
  * request, 4 December 2026), so it gets in by itself once approved, for up to an hour. AMC doesn't count these tries
  * against its sign-in limit. [onPending] is told each time it is still waiting. The password stays only in this call.
  */
-internal suspend fun signInWhenApproved(sync: AmcSync, email: String, password: String, onPending: () -> Unit): AmcSignInResult {
+internal suspend fun signInWhenApproved(
+    sync: AmcSync,
+    email: String,
+    password: String,
+    onPending: () -> Unit,
+): AmcSignInResult {
     var waited = 0L
     while (true) {
-        val result = try { sync.signIn(email, password) }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { AmcSignInResult.ServerTrouble }
+        val result = try {
+            sync.signIn(email, password)
+        } catch (
+            cancelled: CancellationException,
+        ) {
+            throw cancelled
+        } catch (_: Exception) {
+            AmcSignInResult.ServerTrouble
+        }
         // A dropped connection while waiting doesn't end the wait.
-        val keepWaiting = result == AmcSignInResult.MachinePending || (waited > 0 && result in setOf(AmcSignInResult.Offline, AmcSignInResult.ServerTrouble))
+        val keepWaiting =
+            result == AmcSignInResult.MachinePending ||
+                (waited > 0 && result in setOf(AmcSignInResult.Offline, AmcSignInResult.ServerTrouble))
         if (!keepWaiting || waited >= APPROVAL_WAIT_MILLIS) return result
         onPending()
         delay(APPROVAL_RETRY_MILLIS)

@@ -1,13 +1,9 @@
 package com.amc.home.domain
 
+import com.amc.autopilot.automation.InputAccess
 import com.amc.autopilot.automation.PointerButton
 import com.amc.autopilot.automation.ScreenPoint
-import com.amc.autopilot.automation.InputAccess
 import com.amc.shared.history.RunOutcome
-import kotlin.random.Random
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -15,6 +11,10 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ClickRunTest {
@@ -40,37 +40,60 @@ class ClickRunTest {
 
     @Test
     fun `given a duration limit when the time passes during a wait then the run ends on time`() = runTest {
-        val outcome = clickRun().execute(everySecond.copy(intervalMillis = 60_000, limit = RunLimit.Duration(1_500)), RunSafety()) { _, _ -> }
+        val outcome = clickRun().execute(
+            everySecond.copy(intervalMillis = 60_000, limit = RunLimit.Duration(1_500)),
+            RunSafety(),
+        ) {
+                _,
+                _,
+            ->
+        }
         assertEquals(RunOutcome.Completed, outcome)
         assertEquals(1, automation.clicks.size)
         assertTrue(currentTime in 1_500..1_550)
     }
 
     @Test
-    fun `given points with their own waits and buttons when run once then each waits after the click before it`() = runTest {
-        val routine = everySecond.copy(
-            target = ClickTarget.AtPoints(
-                listOf(
-                    ClickPoint(1, 1, delayMillis = 5_000, button = PointerButton.Right),
-                    ClickPoint(2, 2, delayMillis = 200, button = PointerButton.Middle),
-                    ClickPoint(3, 3, delayMillis = 3_000),
+    fun `given points with their own waits and buttons when run once then each waits after the click before it`() =
+        runTest {
+            val routine = everySecond.copy(
+                target = ClickTarget.AtPoints(
+                    listOf(
+                        ClickPoint(1, 1, delayMillis = 5_000, button = PointerButton.Right),
+                        ClickPoint(2, 2, delayMillis = 200, button = PointerButton.Middle),
+                        ClickPoint(3, 3, delayMillis = 3_000),
+                    ),
                 ),
-            ),
-            limit = RunLimit.Passes(1),
-        )
-        val clickedAt = mutableListOf<Long>()
-        val outcome = clickRun().execute(routine, RunSafety(stopWhenPointerMoves = false)) { _, _ -> clickedAt += currentTime }
-        assertEquals(RunOutcome.Completed, outcome)
-        assertEquals(listOf(PointerButton.Right, PointerButton.Middle, PointerButton.Left), automation.clicks.map { it.button })
-        assertEquals(listOf(ScreenPoint(1, 1), ScreenPoint(2, 2), ScreenPoint(3, 3)), automation.clicks.map { it.at })
-        // The first point clicks at once (after the start delay); then 200 ms, then 3 s.
-        assertEquals(listOf(0L, 200L, 3_200L), clickedAt.distinct())
-    }
+                limit = RunLimit.Passes(1),
+            )
+            val clickedAt = mutableListOf<Long>()
+            val outcome = clickRun().execute(routine, RunSafety(stopWhenPointerMoves = false)) { _, _ ->
+                clickedAt +=
+                    currentTime
+            }
+            assertEquals(RunOutcome.Completed, outcome)
+            assertEquals(
+                listOf(PointerButton.Right, PointerButton.Middle, PointerButton.Left),
+                automation.clicks.map {
+                    it.button
+                },
+            )
+            assertEquals(
+                listOf(ScreenPoint(1, 1), ScreenPoint(2, 2), ScreenPoint(3, 3)),
+                automation.clicks.map {
+                    it.at
+                },
+            )
+            // The first point clicks at once (after the start delay); then 200 ms, then 3 s.
+            assertEquals(listOf(0L, 200L, 3_200L), clickedAt.distinct())
+        }
 
     @Test
     fun `given points repeated for passes when run then the first point's wait follows the last click`() = runTest {
         val routine = everySecond.copy(
-            target = ClickTarget.AtPoints(listOf(ClickPoint(1, 1, delayMillis = 5_000), ClickPoint(2, 2, delayMillis = 100))),
+            target = ClickTarget.AtPoints(
+                listOf(ClickPoint(1, 1, delayMillis = 5_000), ClickPoint(2, 2, delayMillis = 100)),
+            ),
             limit = RunLimit.Passes(2),
         )
         clickRun().execute(routine, RunSafety(stopWhenPointerMoves = false)) { _, _ -> }
@@ -80,7 +103,10 @@ class ClickRunTest {
 
     @Test
     fun `given several points when run then they are clicked in order and repeat`() = runTest {
-        val routine = everySecond.copy(target = ClickTarget.AtPoints(listOf(ClickPoint(1, 1), ClickPoint(2, 2))), limit = RunLimit.Clicks(3))
+        val routine = everySecond.copy(
+            target = ClickTarget.AtPoints(listOf(ClickPoint(1, 1), ClickPoint(2, 2))),
+            limit = RunLimit.Clicks(3),
+        )
         clickRun().execute(routine, RunSafety()) { _, _ -> }
         assertEquals(listOf(ScreenPoint(1, 1), ScreenPoint(2, 2), ScreenPoint(1, 1)), automation.clicks.map { it.at })
     }
@@ -93,7 +119,14 @@ class ClickRunTest {
 
     @Test
     fun `given a right double click routine when run then that button and count are sent`() = runTest {
-        clickRun().execute(everySecond.copy(button = PointerButton.Right, clicksPerAction = 2, limit = RunLimit.Clicks(1)), RunSafety()) { _, _ -> }
+        clickRun().execute(
+            everySecond.copy(button = PointerButton.Right, clicksPerAction = 2, limit = RunLimit.Clicks(1)),
+            RunSafety(),
+        ) {
+                _,
+                _,
+            ->
+        }
         assertEquals(SentClick(null, PointerButton.Right, 2), automation.clicks.single())
     }
 
@@ -105,23 +138,30 @@ class ClickRunTest {
     }
 
     @Test
-    fun `given fixed points when the user moves the pointer during a long wait then the run stops promptly`() = runTest {
-        val routine = everySecond.copy(intervalMillis = 600_000, target = ClickTarget.AtPoints(listOf(ClickPoint(10, 10))))
-        var outcome: RunOutcome? = null
-        val run = clickRun()
-        launch { outcome = run.execute(routine, RunSafety()) { _, _ -> } }
-        runCurrent()
-        assertEquals(1, automation.clicks.size)
+    fun `given fixed points when the user moves the pointer during a long wait then the run stops promptly`() =
+        runTest {
+            val routine = everySecond.copy(
+                intervalMillis = 600_000,
+                target = ClickTarget.AtPoints(listOf(ClickPoint(10, 10))),
+            )
+            var outcome: RunOutcome? = null
+            val run = clickRun()
+            launch { outcome = run.execute(routine, RunSafety()) { _, _ -> } }
+            runCurrent()
+            assertEquals(1, automation.clicks.size)
 
-        automation.position = ScreenPoint(300, 300)
-        advanceTimeBy(100)
-        runCurrent()
-        assertEquals(RunOutcome.PointerMoved, outcome)
-    }
+            automation.position = ScreenPoint(300, 300)
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(RunOutcome.PointerMoved, outcome)
+        }
 
     @Test
     fun `given a pixel of rounding from display scaling when checking then the run keeps going`() = runTest {
-        val routine = everySecond.copy(target = ClickTarget.AtPoints(listOf(ClickPoint(10, 10))), limit = RunLimit.Clicks(2))
+        val routine = everySecond.copy(
+            target = ClickTarget.AtPoints(listOf(ClickPoint(10, 10))),
+            limit = RunLimit.Clicks(2),
+        )
         val run = clickRun()
         var outcome: RunOutcome? = null
         launch { outcome = run.execute(routine, RunSafety()) { _, _ -> } }
@@ -134,7 +174,10 @@ class ClickRunTest {
 
     @Test
     fun `given the move stop is off when the pointer moves then the run keeps clicking`() = runTest {
-        val routine = everySecond.copy(target = ClickTarget.AtPoints(listOf(ClickPoint(10, 10))), limit = RunLimit.Clicks(2))
+        val routine = everySecond.copy(
+            target = ClickTarget.AtPoints(listOf(ClickPoint(10, 10))),
+            limit = RunLimit.Clicks(2),
+        )
         val run = clickRun()
         var outcome: RunOutcome? = null
         launch { outcome = run.execute(routine, RunSafety(stopWhenPointerMoves = false)) { _, _ -> } }
@@ -161,14 +204,24 @@ class ClickRunTest {
     @Test
     fun `given the corner stop is off when the pointer is in a corner then clicking continues`() = runTest {
         automation.corners = setOf(automation.position!!)
-        val outcome = clickRun().execute(everySecond.copy(limit = RunLimit.Clicks(1)), RunSafety(stopAtScreenCorner = false)) { _, _ -> }
+        val outcome = clickRun().execute(
+            everySecond.copy(limit = RunLimit.Clicks(1)),
+            RunSafety(stopAtScreenCorner = false),
+        ) {
+                _,
+                _,
+            ->
+        }
         assertEquals(RunOutcome.Completed, outcome)
     }
 
     @Test
     fun `given a target point in a corner when clicked there then the run's own placement doesn't stop it`() = runTest {
         automation.corners = setOf(ScreenPoint(0, 0))
-        val routine = everySecond.copy(target = ClickTarget.AtPoints(listOf(ClickPoint(0, 0))), limit = RunLimit.Clicks(2))
+        val routine = everySecond.copy(
+            target = ClickTarget.AtPoints(listOf(ClickPoint(0, 0))),
+            limit = RunLimit.Clicks(2),
+        )
         assertEquals(RunOutcome.Completed, clickRun().execute(routine, RunSafety()) { _, _ -> })
     }
 
@@ -209,24 +262,29 @@ class ClickRunTest {
     }
 
     @Test
-    fun `given a pause with fixed points when the user moves the pointer then that isn't treated as interference`() = runTest {
-        val routine = everySecond.copy(target = ClickTarget.AtPoints(listOf(ClickPoint(10, 10))), onlyInApp = "Google Chrome", limit = RunLimit.Clicks(2))
-        val run = clickRun()
-        var outcome: RunOutcome? = null
-        launch { outcome = run.execute(routine, RunSafety()) { _, _ -> } }
-        runCurrent()
-        assertEquals(1, automation.clicks.size)
+    fun `given a pause with fixed points when the user moves the pointer then that isn't treated as interference`() =
+        runTest {
+            val routine = everySecond.copy(
+                target = ClickTarget.AtPoints(listOf(ClickPoint(10, 10))),
+                onlyInApp = "Google Chrome",
+                limit = RunLimit.Clicks(2),
+            )
+            val run = clickRun()
+            var outcome: RunOutcome? = null
+            launch { outcome = run.execute(routine, RunSafety()) { _, _ -> } }
+            runCurrent()
+            assertEquals(1, automation.clicks.size)
 
-        automation.front = "Finder"
-        advanceTimeBy(1_001)
-        runCurrent()
-        automation.position = ScreenPoint(300, 300)
-        advanceTimeBy(1_000)
-        automation.front = "Google Chrome"
-        advanceTimeBy(300)
-        runCurrent()
-        assertEquals(RunOutcome.Completed, outcome)
-    }
+            automation.front = "Finder"
+            advanceTimeBy(1_001)
+            runCurrent()
+            automation.position = ScreenPoint(300, 300)
+            advanceTimeBy(1_000)
+            automation.front = "Google Chrome"
+            advanceTimeBy(300)
+            runCurrent()
+            assertEquals(RunOutcome.Completed, outcome)
+        }
 
     @Test
     fun `given a click that can't be sent when run then the run reports the failure`() = runTest {

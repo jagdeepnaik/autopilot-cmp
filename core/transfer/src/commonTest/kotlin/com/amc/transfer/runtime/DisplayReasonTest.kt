@@ -8,7 +8,8 @@ import kotlin.test.assertTrue
 class DisplayReasonTest {
     @Test
     fun `given a raw Windows error with paths when shown then no path remains`() {
-        val raw = "C:\\Users\\jagdeep\\Downloads\\Zynk\\.zynk-partials\\video.mp4.part -> C:\\Users\\jagdeep\\Downloads\\Zynk\\video.mp4: Access is denied"
+        val raw = "C:\\Users\\jagdeep\\Downloads\\Zynk\\.zynk-partials\\video.mp4.part -> " +
+            "C:\\Users\\jagdeep\\Downloads\\Zynk\\video.mp4: Access is denied"
         val shown = TransferApprovalMessages.forDisplay(raw)
         assertFalse("Users" in shown || "\\" in shown || ".zynk-partials" in shown, shown)
         assertTrue("Access is denied" in shown, shown)
@@ -28,7 +29,10 @@ class DisplayReasonTest {
 
     @Test
     fun `given no reason or a huge one when shown then it is a short sentence`() {
-        assertEquals("The other device couldn't finish the transfer. Try again.", TransferApprovalMessages.forDisplay(null))
+        assertEquals(
+            "The other device couldn't finish the transfer. Try again.",
+            TransferApprovalMessages.forDisplay(null),
+        )
         assertTrue(TransferApprovalMessages.forDisplay("x ".repeat(500)).length <= 160)
     }
 }

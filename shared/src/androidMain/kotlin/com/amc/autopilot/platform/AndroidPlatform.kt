@@ -4,13 +4,13 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.os.Bundle
-import java.lang.ref.WeakReference
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import com.amc.autopilot.automation.AndroidAutomation
-import com.jagdeep.autopilot.platform.AppAccessibilityService
 import com.amc.logger.Log
 import com.amc.logger.initLoggerAndroid
+import com.jagdeep.autopilot.platform.AppAccessibilityService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.lang.ref.WeakReference
 
 /**
  * The Android application context for the shared code. androidApp's Application calls [init] once
@@ -52,7 +52,9 @@ object AndroidPlatform {
     fun init(applicationContext: Context, notificationIcon: Int) {
         context = applicationContext
         this.notificationIcon = notificationIcon
-        (applicationContext as? Application)?.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+        (
+            applicationContext as? Application
+            )?.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(activity: Activity) {
                 resumed = WeakReference(activity)
                 onResumed()
@@ -64,8 +66,15 @@ object AndroidPlatform {
 
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
             private var startedCount = 0
-            override fun onActivityStarted(activity: Activity) { startedCount++; mutableOnScreen.value = true }
-            override fun onActivityStopped(activity: Activity) { startedCount--; mutableOnScreen.value = startedCount > 0 }
+            override fun onActivityStarted(activity: Activity) {
+                startedCount++
+                mutableOnScreen.value = true
+            }
+            override fun onActivityStopped(activity: Activity) {
+                startedCount--
+                mutableOnScreen.value =
+                    startedCount > 0
+            }
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) = Unit
         })

@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:property-naming")
+
 package com.amc.logger
 
 import com.amc.common.config.AppConfig
@@ -24,7 +26,7 @@ public object DiagnosticReportBuilder {
                         name = "${AppConfig.APP_NAME_LOWERCASE}-diagnostic.log",
                         contentType = "text/plain",
                         content = redactAndLimit(LogFileRecorder.exportLogText(), MaxLogCharacters),
-                    )
+                    ),
                 )
             }
         }
@@ -87,8 +89,4 @@ public data class DiagnosticReportBundle(
 )
 
 /** One file of a diagnostic report, as text. */
-public data class DiagnosticReportAttachment(
-    val name: String,
-    val contentType: String,
-    val content: String,
-)
+public data class DiagnosticReportAttachment(val name: String, val contentType: String, val content: String)

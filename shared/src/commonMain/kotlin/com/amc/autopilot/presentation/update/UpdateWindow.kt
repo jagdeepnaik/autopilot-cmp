@@ -23,7 +23,8 @@ import com.amc.shared.update.UpdateInstall
 import com.amc.ui.navigation.MainNavigationItem
 
 /** The update's icon: a download arrow, or a warning when it failed. */
-fun updateIcon(install: UpdateInstall): ImageVector = if (install is UpdateInstall.Failed) Icons.Default.ErrorOutline else Icons.Default.Download
+fun updateIcon(install: UpdateInstall): ImageVector =
+    if (install is UpdateInstall.Failed) Icons.Default.ErrorOutline else Icons.Default.Download
 
 /**
  * The desktop sidebar's update entry above Help (owner request, 5 December 2026): only while an update is offered,
@@ -45,7 +46,11 @@ fun UpdateTopBarButton(update: UpdateCheck, onClick: () -> Unit) {
     val shown = offered ?: return
     IconButton(onClick = onClick) {
         BadgedBox(badge = { if (install is UpdateInstall.Downloaded || install is UpdateInstall.Failed) Badge() }) {
-            Icon(updateIcon(install), contentDescription = updateLabel(shown, install), tint = MaterialTheme.colorScheme.primary)
+            Icon(
+                updateIcon(install),
+                contentDescription = updateLabel(shown, install),
+                tint = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
@@ -63,13 +68,29 @@ fun UpdateWindow(update: UpdateCheck, desktop: Boolean, onDismiss: () -> Unit) {
         title = { Text("Update AutoPilot") },
         text = {
             if (update.installsInApp) {
-                UpdateRow(shown, install, desktop, onDownload = update::download, onInstall = update::installNow,
-                    onOpenPage = { runCatching { uriHandler.openUri(shown.downloadUrl) } })
+                UpdateRow(
+                    shown,
+                    install,
+                    desktop,
+                    onDownload = update::download,
+                    onInstall = update::installNow,
+                    onOpenPage = { runCatching { uriHandler.openUri(shown.downloadUrl) } },
+                )
             } else {
                 Text("Version ${shown.version} (${shown.build}) is available on AMC's Downloads page.")
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-        dismissButton = if (update.installsInApp) null else ({ TextButton(onClick = { runCatching { uriHandler.openUri(shown.downloadUrl) } }) { Text("Open Downloads") } }),
+        dismissButton = if (update.installsInApp) {
+            null
+        } else {
+            (
+                {
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri(shown.downloadUrl) }
+                    }) { Text("Open Downloads") }
+                }
+                )
+        },
     )
 }

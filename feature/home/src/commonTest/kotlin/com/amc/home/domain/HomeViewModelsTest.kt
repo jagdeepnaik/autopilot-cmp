@@ -1,16 +1,9 @@
 package com.amc.home.domain
 
+import com.amc.autopilot.automation.HotKey
 import com.amc.autopilot.automation.InputAccess
 import com.amc.autopilot.automation.ScreenPoint
-import com.amc.autopilot.automation.HotKey
 import com.amc.shared.preferences.AppPreferences
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertIs
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +15,13 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelsTest {
@@ -39,7 +39,15 @@ class HomeViewModelsTest {
     }
 
     private fun TestScope.controller(repository: RoutineRepository) = ClickController(
-        automation, repository, MutableStateFlow(AppPreferences()), FakeRunHistory(), backgroundScope, { currentTime }, { "run" },
+        automation,
+        repository,
+        MutableStateFlow(AppPreferences()),
+        FakeRunHistory(),
+        backgroundScope,
+        {
+            currentTime
+        },
+        { "run" },
     )
 
     @Test
@@ -127,7 +135,12 @@ class HomeViewModelsTest {
 
     @Test
     fun `given routines of a kind when a new one is named then it takes the kind's name and the next free number`() {
-        val existing = listOf(ClickRoutine("a", "Multi-point click 1"), ClickRoutine("b", "multi-point click 2"), CourseAutomationRoutine("c", "Sagar Mein Yog automation 1"))
+        val existing =
+            listOf(
+                ClickRoutine("a", "Multi-point click 1"),
+                ClickRoutine("b", "multi-point click 2"),
+                CourseAutomationRoutine("c", "Sagar Mein Yog automation 1"),
+            )
         assertEquals("Multi-point click 3", defaultRoutineName(RoutineKind.Sequence, existing))
         assertEquals("Scroll and click 1", defaultRoutineName(RoutineKind.ScrollClick, existing))
         assertEquals("Sagar Mein Yog automation 2", defaultRoutineName(RoutineKind.CourseAutomation, existing))
@@ -176,7 +189,10 @@ class HomeViewModelsTest {
         automation.position = ScreenPoint(30, 40)
         automation.keyPresses.emit(HotKey.F7)
         runCurrent()
-        assertEquals(listOf(PointDraft("10", "20", name = "Point 1"), PointDraft("30", "40", name = "Point 2")), viewModel.state.value.draft.points)
+        assertEquals(
+            listOf(PointDraft("10", "20", name = "Point 1"), PointDraft("30", "40", name = "Point 2")),
+            viewModel.state.value.draft.points,
+        )
         assertEquals(2, viewModel.state.value.capture?.added)
 
         advanceTimeBy(101)
@@ -191,29 +207,42 @@ class HomeViewModelsTest {
     }
 
     @Test
-    fun `given a new scroll and click routine when steps are picked then each is added the first clicking at once`() = test {
-        val repository = FakeRoutineRepository(RoutineLibrary())
-        val viewModel = RoutineEditorViewModel(null, controller(repository), repository, newId = { "new-id" }, newKind = RoutineKind.ScrollClick)
-        runCurrent()
-        assertEquals(RoutineKind.ScrollClick, viewModel.state.value.draft.kind)
-        viewModel.startCapture()
-        runCurrent()
-        listOf(ScreenPoint(10, 20), ScreenPoint(11, 20)).forEach {
-            automation.position = it
-            automation.keyPresses.emit(HotKey.F7)
+    fun `given a new scroll and click routine when steps are picked then each is added the first clicking at once`() =
+        test {
+            val repository = FakeRoutineRepository(RoutineLibrary())
+            val viewModel =
+                RoutineEditorViewModel(null, controller(repository), repository, newId = {
+                    "new-id"
+                }, newKind = RoutineKind.ScrollClick)
             runCurrent()
-        }
-        viewModel.finishCapture()
-        assertEquals(
-            listOf(PointDraft("10", "20", "0", IntervalUnit.Milliseconds, name = "Point 1"), PointDraft("11", "20", name = "Point 2")),
-            viewModel.state.value.draft.points,
-        )
+            assertEquals(RoutineKind.ScrollClick, viewModel.state.value.draft.kind)
+            viewModel.startCapture()
+            runCurrent()
+            listOf(ScreenPoint(10, 20), ScreenPoint(11, 20)).forEach {
+                automation.position = it
+                automation.keyPresses.emit(HotKey.F7)
+                runCurrent()
+            }
+            viewModel.finishCapture()
+            assertEquals(
+                listOf(
+                    PointDraft("10", "20", "0", IntervalUnit.Milliseconds, name = "Point 1"),
+                    PointDraft("11", "20", name = "Point 2"),
+                ),
+                viewModel.state.value.draft.points,
+            )
 
-        viewModel.save()
-        runCurrent()
-        val saved = repository.library.value!!.routines.single() as ScrollClickRoutine
-        assertEquals(listOf(ClickPoint(10, 20, 0, com.amc.autopilot.automation.PointerButton.Left, "Point 1"), ClickPoint(11, 20, 1_000, com.amc.autopilot.automation.PointerButton.Left, "Point 2")), saved.steps)
-    }
+            viewModel.save()
+            runCurrent()
+            val saved = repository.library.value!!.routines.single() as ScrollClickRoutine
+            assertEquals(
+                listOf(
+                    ClickPoint(10, 20, 0, com.amc.autopilot.automation.PointerButton.Left, "Point 1"),
+                    ClickPoint(11, 20, 1_000, com.amc.autopilot.automation.PointerButton.Left, "Point 2"),
+                ),
+                saved.steps,
+            )
+        }
 
     @Test
     fun `given a page helper routine selected when access is missing then it can still start`() = test {
@@ -226,7 +255,10 @@ class HomeViewModelsTest {
     @Test
     fun `given a new multi-point click when opened then it runs its steps once and saves as one`() = test {
         val repository = FakeRoutineRepository(RoutineLibrary())
-        val viewModel = RoutineEditorViewModel(null, controller(repository), repository, newId = { "seq" }, newKind = RoutineKind.Sequence)
+        val viewModel =
+            RoutineEditorViewModel(null, controller(repository), repository, newId = {
+                "seq"
+            }, newKind = RoutineKind.Sequence)
         runCurrent()
         val draft = viewModel.state.value.draft
         assertEquals(TargetMode.AtPoints, draft.targetMode)
@@ -245,14 +277,19 @@ class HomeViewModelsTest {
     fun `given routines with and without points when shown then they're different kinds`() {
         assertEquals(RoutineKind.Click, first.kind)
         assertEquals(RoutineKind.Sequence, first.copy(target = ClickTarget.AtPoints(listOf(ClickPoint(1, 2)))).kind)
-        assertEquals(RoutineKind.Sequence, first.copy(target = ClickTarget.AtPoints(listOf(ClickPoint(1, 2)))).toDraft().kind)
+        assertEquals(
+            RoutineKind.Sequence,
+            first.copy(target = ClickTarget.AtPoints(listOf(ClickPoint(1, 2)))).toDraft().kind,
+        )
     }
 
     @Test
     fun `given points when moved up or down then they swap and the ends don't move further`() = test {
         val viewModel = editor(FakeRoutineRepository(RoutineLibrary()))
         runCurrent()
-        viewModel.updateDraft { it.copy(points = listOf(PointDraft("1", "1"), PointDraft("2", "2"), PointDraft("3", "3"))) }
+        viewModel.updateDraft {
+            it.copy(points = listOf(PointDraft("1", "1"), PointDraft("2", "2"), PointDraft("3", "3")))
+        }
         viewModel.movePoint(2, -1)
         assertEquals(listOf("1", "3", "2"), viewModel.state.value.draft.points.map { it.x })
         viewModel.movePoint(0, -1)
@@ -261,13 +298,30 @@ class HomeViewModelsTest {
     }
 
     @Test
-    fun `given a routine with a 2 s interval and right button when a point is added then it starts with those`() = test {
-        val viewModel = editor(FakeRoutineRepository(RoutineLibrary()))
-        runCurrent()
-        viewModel.updateDraft { it.copy(interval = "2", intervalUnit = IntervalUnit.Seconds, button = com.amc.autopilot.automation.PointerButton.Right) }
-        viewModel.addEmptyPoint()
-        assertEquals(PointDraft("", "", "2", IntervalUnit.Seconds, com.amc.autopilot.automation.PointerButton.Right, "Point 1"), viewModel.state.value.draft.points.single())
-    }
+    fun `given a routine with a 2 s interval and right button when a point is added then it starts with those`() =
+        test {
+            val viewModel = editor(FakeRoutineRepository(RoutineLibrary()))
+            runCurrent()
+            viewModel.updateDraft {
+                it.copy(
+                    interval = "2",
+                    intervalUnit = IntervalUnit.Seconds,
+                    button = com.amc.autopilot.automation.PointerButton.Right,
+                )
+            }
+            viewModel.addEmptyPoint()
+            assertEquals(
+                PointDraft(
+                    "",
+                    "",
+                    "2",
+                    IntervalUnit.Seconds,
+                    com.amc.autopilot.automation.PointerButton.Right,
+                    "Point 1",
+                ),
+                viewModel.state.value.draft.points.single(),
+            )
+        }
 
     @Test
     fun `given points when one is edited or removed then only that one changes`() = test {

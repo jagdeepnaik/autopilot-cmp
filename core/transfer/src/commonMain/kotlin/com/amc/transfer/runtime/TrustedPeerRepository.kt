@@ -21,10 +21,11 @@ data class TrustedPeer(
     }
 }
 
-/**
+/*
  * Secure persistence boundary for pairing. Implementations must atomically replace a device's
  * prior trust record only after a new pairing has been explicitly verified by the user.
  */
+
 /**
  * Paired devices whose transfers are accepted without asking. Keyed by certificate fingerprint,
  * so it applies only to the exact certificate verified on the connection; stored in the same

@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:property-naming")
+
 package com.amc.network.connectivity
 
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +21,9 @@ actual object InternetConnectivityProbe {
                 }.getOrDefault(false)
             }
         }.fold(
-            onSuccess = { reachable -> if (reachable) InternetConnectivity.AVAILABLE else InternetConnectivity.UNAVAILABLE },
+            onSuccess = { reachable ->
+                if (reachable) InternetConnectivity.AVAILABLE else InternetConnectivity.UNAVAILABLE
+            },
             onFailure = { InternetConnectivity.UNAVAILABLE },
         )
     }

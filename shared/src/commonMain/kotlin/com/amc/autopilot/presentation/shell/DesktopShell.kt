@@ -1,6 +1,5 @@
 package com.amc.autopilot.presentation.shell
 
-import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,28 +36,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.vector.path
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.navigation3.runtime.NavKey
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.ui.navigation.MainNavigationItem
 import com.amc.ui.themes.AppColors
 import kotlinx.coroutines.delay
@@ -112,13 +112,25 @@ internal fun DesktopShell(
     Column(Modifier.fillMaxSize().background(colors.surfaceContainer)) {
         toolbarDragArea {
             Column {
-                Toolbar(toolbarStartInset, toolbarHeight, stripExpanded, { stripExpanded = !stripExpanded }, topBar, windowControls, windowIdentity, toolbarBlankAreaModifier)
+                Toolbar(toolbarStartInset, toolbarHeight, stripExpanded, {
+                    stripExpanded = !stripExpanded
+                }, topBar, windowControls, windowIdentity, toolbarBlankAreaModifier)
                 // A little more bar below a standard-height row, which stays in line with the Mac window buttons.
-                if (toolbarHeight <= DesktopToolbarHeight) Spacer(Modifier.fillMaxWidth().height(DesktopToolbarBottomSpace))
+                if (toolbarHeight <=
+                    DesktopToolbarHeight
+                ) {
+                    Spacer(Modifier.fillMaxWidth().height(DesktopToolbarBottomSpace))
+                }
             }
         }
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            ToolStripe(selectedRoute, navigationItems, footerItems, stripExpanded, onNavigate, appIcon, appName, updateItem, onUpdate) { stripExpanded = !stripExpanded }
+            ToolStripe(
+                selectedRoute, navigationItems, footerItems, stripExpanded,
+                onNavigate, appIcon, appName, updateItem, onUpdate,
+            ) {
+                stripExpanded =
+                    !stripExpanded
+            }
             // The page as a rounded panel on the darker frame.
             Column(
                 Modifier.weight(1f).fillMaxHeight().padding(end = 6.dp)
@@ -184,13 +196,23 @@ private fun Toolbar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        windowIdentity()
-        ToolbarIcon(SidebarIcon, if (sidebarExpanded) "Collapse sidebar from toolbar" else "Expand sidebar from toolbar", colors.onSurfaceVariant, selected = sidebarExpanded, onClick = onToggleSidebar)
-        Box(Modifier.weight(1f, fill = false).widthIn(max = 340.dp).height(height)) {
-            DesktopPageHeader(topBar)
-        }
-        Spacer(toolbarBlankAreaModifier.weight(1f).height(height))
+        Row(
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            windowIdentity()
+            ToolbarIcon(
+                SidebarIcon,
+                if (sidebarExpanded) "Collapse sidebar from toolbar" else "Expand sidebar from toolbar",
+                colors.onSurfaceVariant,
+                selected = sidebarExpanded,
+                onClick = onToggleSidebar,
+            )
+            Box(Modifier.weight(1f, fill = false).widthIn(max = 340.dp).height(height)) {
+                DesktopPageHeader(topBar)
+            }
+            Spacer(toolbarBlankAreaModifier.weight(1f).height(height))
         }
         windowControls()
     }
@@ -219,8 +241,12 @@ private fun ToolbarIcon(icon: ImageVector, label: String, tint: Color, selected:
 private fun ChromeStatus(state: ShellUiState) {
     val colors = MaterialTheme.colorScheme
     val (dot, label) = when {
-        state.chromeProblem != null -> colors.error to if (state.chromeConnected) "Check Chrome extension" else "Can't reach Chrome"
+        state.chromeProblem != null ->
+            colors.error to
+                if (state.chromeConnected) "Check Chrome extension" else "Can't reach Chrome"
+
         state.chromeConnected -> AppColors.live to "Chrome connected"
+
         else -> colors.outline to "Chrome not connected"
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -248,28 +274,44 @@ private fun ToolStripe(
         Modifier.width(width).fillMaxHeight().padding(top = 8.dp, bottom = 6.dp, start = 6.dp, end = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(Modifier.height(36.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp))
-            .clickable(role = Role.Button, onClickLabel = "Open Home") { onNavigate(TopLevel.Home) }
-            .semantics { contentDescription = "Open Home" },
+        Row(
+            Modifier.height(36.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                .clickable(role = Role.Button, onClickLabel = "Open Home") { onNavigate(TopLevel.Home) }
+                .semantics { contentDescription = "Open Home" },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { appIcon() }
-            if (expanded) Text(appName, style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (expanded) {
+                Text(
+                    appName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
         items.forEach { (route, item) -> StripEntry(item, route == selectedRoute, expanded) { onNavigate(route) } }
         SidebarToggleArea(expanded, onToggle, Modifier.weight(1f))
         updateItem?.let { StripEntry(it, isSelected = false, expanded = expanded, onClick = onUpdate, accent = true) }
-        footerItems.forEach { (route, item) -> StripEntry(item, route == selectedRoute, expanded) { onNavigate(route) } }
+        footerItems.forEach { (route, item) ->
+            StripEntry(item, route == selectedRoute, expanded) { onNavigate(route) }
+        }
     }
 }
 
 /** One page in the strip. Narrow, its name shows on hover, to the right as in Android Studio. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StripEntry(item: MainNavigationItem, isSelected: Boolean, expanded: Boolean, accent: Boolean = false, onClick: () -> Unit) {
+private fun StripEntry(
+    item: MainNavigationItem,
+    isSelected: Boolean,
+    expanded: Boolean,
+    accent: Boolean = false,
+    onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val entry = @Composable {
         Row(
@@ -285,10 +327,21 @@ private fun StripEntry(item: MainNavigationItem, isSelected: Boolean, expanded: 
                 item.icon,
                 contentDescription = if (expanded) null else item.title,
                 modifier = Modifier.size(20.dp),
-                tint = if (isSelected) colors.onSecondaryContainer else if (accent) colors.primary else colors.onSurfaceVariant,
+                tint = if (isSelected) {
+                    colors.onSecondaryContainer
+                } else if (accent) {
+                    colors.primary
+                } else {
+                    colors.onSurfaceVariant
+                },
             )
             if (expanded) {
-                Text(item.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, color = if (isSelected) colors.onSecondaryContainer else colors.onSurface)
+                Text(
+                    item.title,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    color = if (isSelected) colors.onSecondaryContainer else colors.onSurface,
+                )
             }
         }
     }
@@ -306,7 +359,12 @@ private fun StripEntry(item: MainNavigationItem, isSelected: Boolean, expanded: 
 
 /** Places a tooltip to the right of what it describes, centred on it, kept inside the window. */
 private class RightOfAnchor(private val spacing: Int) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
         val x = (anchorBounds.right + spacing).coerceAtMost(windowSize.width - popupContentSize.width).coerceAtLeast(0)
         val y = (anchorBounds.top + (anchorBounds.height - popupContentSize.height) / 2)
             .coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0))
@@ -341,7 +399,15 @@ private fun StatusBar(state: ShellUiState, appVersion: String, now: () -> Long) 
         Text(
             operation,
             style = style,
-            color = if (state.routineWarning != null) colors.error else if (state.isActive) colors.onSurface else colors.onSurfaceVariant,
+            color = if (state.routineWarning !=
+                null
+            ) {
+                colors.error
+            } else if (state.isActive) {
+                colors.onSurface
+            } else {
+                colors.onSurfaceVariant
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },

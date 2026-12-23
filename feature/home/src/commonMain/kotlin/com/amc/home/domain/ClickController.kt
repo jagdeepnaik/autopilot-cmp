@@ -18,7 +18,6 @@ import com.amc.shared.live.LiveSource
 import com.amc.shared.live.NoLiveLog
 import com.amc.shared.live.log
 import com.amc.shared.preferences.AppPreferences
-import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -35,6 +34,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 
 /** What the clicker is doing right now. */
 sealed interface RunState {
@@ -76,7 +76,11 @@ class ClickController(
     liveRuns: com.amc.home.domain.amc.LiveRuns = com.amc.home.domain.amc.NoLiveRuns,
 ) {
     private val run = ClickRun(automation.pointer, automation.apps, automation.access, now, random, runLog)
-    private val currentPreferences: StateFlow<AppPreferences> = preferences.stateIn(scope, SharingStarted.Eagerly, AppPreferences())
+    private val currentPreferences: StateFlow<AppPreferences> = preferences.stateIn(
+        scope,
+        SharingStarted.Eagerly,
+        AppPreferences(),
+    )
     private val mutableState = MutableStateFlow<RunState>(RunState.Idle)
     private val mutableLastRun = MutableStateFlow<RunRecord?>(null)
     private val mutableMessages = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -100,6 +104,7 @@ class ClickController(
     /** Short explanations for actions that couldn't happen, including from the hot key. */
     val messages: Flow<String> = mutableMessages.asSharedFlow()
     private val mutableQaDatabasesNeeded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     /**
      * A course routine didn't start because its Q&A database isn't downloaded yet
      * ([com.amc.shared.answers.QA_DATABASES_NEEDED]); the app explains it and offers to open the AMC sync section.
@@ -108,12 +113,18 @@ class ClickController(
 
     /** Browser routines waiting to start later in a chosen browser (owner request, 4 December 2026). */
     val delayedStarts: DelayedStarts? = browserRuns?.let { runs ->
-        DelayedStarts(scope, now, newId,
+        DelayedStarts(
+            scope,
+            now,
+            newId,
             ready = { browser -> runs.browsers.value.any { it.id == browser && it.connected } && !runs.busy(browser) },
             start = { routine, browser, runClientId -> startUnattended(runs, routine, browser, runClientId) },
-            tell = { message -> if (message.startsWith("Started ")) mutableMessages.tryEmit(message) else refused(message) },
+            tell = { message ->
+                if (message.startsWith("Started ")) mutableMessages.tryEmit(message) else refused(message)
+            },
             liveRuns = liveRuns,
-            identify = { browser -> runs.signedInSmyName(browser)?.let(::shownSmyName) })
+            identify = { browser -> runs.signedInSmyName(browser)?.let(::shownSmyName) },
+        )
     }
 
     private fun startUnattended(runs: BrowserRuns, routine: Routine, browser: String, runClientId: String): String? {
@@ -133,11 +144,22 @@ class ClickController(
             automation.hotKeys.presses.collect { key ->
                 live.log(LiveSource.Keys) { "${key.name} pressed" }
                 val prefs = currentPreferences.value
-                val job = when (key) { prefs.toggleHotKey -> "toggle"; prefs.captureHotKey -> "capture"; prefs.pageScrollHotKey -> "pageScroll"; else -> "other" }
+                val job = when (key) {
+                    prefs.toggleHotKey -> "toggle"
+                    prefs.captureHotKey -> "capture"
+                    prefs.pageScrollHotKey -> "pageScroll"
+                    else -> "other"
+                }
                 runLog.event(RunLogSource.Keys, "key.pressed", mapOf("key" to key.name, "action" to job))
                 when (key) {
                     prefs.toggleHotKey -> toggle()
-                    prefs.captureHotKey -> if (state.value == RunState.Idle) automation.pointer.position()?.let(mutableCaptures::tryEmit)
+
+                    prefs.captureHotKey -> if (state.value ==
+                        RunState.Idle
+                    ) {
+                        automation.pointer.position()?.let(mutableCaptures::tryEmit)
+                    }
+
                     else -> Unit
                 }
             }
@@ -149,7 +171,12 @@ class ClickController(
                 runLog.event(RunLogSource.Keys, "control.pressed", mapOf("control" to press.name))
                 when (press) {
                     ControlPress.Toggle -> toggle()
-                    ControlPress.Capture -> if (state.value == RunState.Idle) automation.pointer.position()?.let(mutableCaptures::tryEmit)
+
+                    ControlPress.Capture -> if (state.value ==
+                        RunState.Idle
+                    ) {
+                        automation.pointer.position()?.let(mutableCaptures::tryEmit)
+                    }
                 }
             }
         }
@@ -166,9 +193,11 @@ class ClickController(
 
     fun runningApps(): List<String> = automation.apps.running()
 
-    /** Stops whatever is happening, or starts the selected routine. */
+    /* Stops whatever is happening, or starts the selected routine. */
+
     /** True while any routine runs, of any kind. */
-    val isActive: Boolean get() = state.value != RunState.Idle || page.isActive || browserRuns?.others?.value?.isNotEmpty() == true
+    val isActive: Boolean get() = state.value != RunState.Idle || page.isActive ||
+        browserRuns?.others?.value?.isNotEmpty() == true
 
     fun toggle() {
         // This key stops everything: it never stops one routine and starts another in the same press.
@@ -188,34 +217,60 @@ class ClickController(
         val runs = browserRuns
         if (runs != null && runs.runsInParallel(routine) && state.value == RunState.Idle) {
             runs.start(routine, browser)?.let { refusal ->
-                if (refusal == com.amc.shared.answers.QA_DATABASES_NEEDED) mutableQaDatabasesNeeded.tryEmit(Unit) else refused(refusal)
+                if (refusal ==
+                    com.amc.shared.answers.QA_DATABASES_NEEDED
+                ) {
+                    mutableQaDatabasesNeeded.tryEmit(Unit)
+                } else {
+                    refused(refusal)
+                }
             }
             return
         }
         if (isActive) return
         if (routine !is ClickRoutine) {
             page.start(routine)?.let { refusal ->
-                if (refusal == com.amc.shared.answers.QA_DATABASES_NEEDED) mutableQaDatabasesNeeded.tryEmit(Unit) else refused(refusal)
+                if (refusal ==
+                    com.amc.shared.answers.QA_DATABASES_NEEDED
+                ) {
+                    mutableQaDatabasesNeeded.tryEmit(Unit)
+                } else {
+                    refused(refusal)
+                }
             }
             return
         }
-        live.log(LiveSource.Routine) { "Starting ${routine.name} (${routine.kind.label}) after ${routine.startDelaySeconds} s" }
+        live.log(LiveSource.Routine) {
+            "Starting ${routine.name} (${routine.kind.label}) after ${routine.startDelaySeconds} s"
+        }
         val access = automation.access.access()
         runLog.start(routine.kind.name, routine.name, runLogSettings(routine) + safetySettings())
         runLog.event(RunLogSource.Routine, "routine.access", mapOf("access" to access.name))
         when (access) {
             InputAccess.Granted -> Unit
+
             InputAccess.NeedsPermission -> {
                 // Asked only now, when a routine that clicks in other apps is started.
                 runCatching { automation.access.requestAccess() }
                 mutableMessages.tryEmit("Allow Accessibility access so clicks can reach other apps.")
-                runLog.event(RunLogSource.Routine, "routine.refused", mapOf("reason" to "accessibilityPermissionNeeded"), RunLogLevel.Warn)
+                runLog.event(
+                    RunLogSource.Routine,
+                    "routine.refused",
+                    mapOf("reason" to "accessibilityPermissionNeeded"),
+                    RunLogLevel.Warn,
+                )
                 runLog.end(NOT_STARTED)
                 return
             }
+
             InputAccess.Unsupported -> {
                 mutableMessages.tryEmit("Clicking in other apps works on Mac and Windows for now.")
-                runLog.event(RunLogSource.Routine, "routine.refused", mapOf("reason" to "clickingUnsupported"), RunLogLevel.Warn)
+                runLog.event(
+                    RunLogSource.Routine,
+                    "routine.refused",
+                    mapOf("reason" to "clickingUnsupported"),
+                    RunLogLevel.Warn,
+                )
                 runLog.end(NOT_STARTED)
                 return
             }
@@ -264,7 +319,11 @@ class ClickController(
         val prefs = currentPreferences.value
         val safety = RunSafety(prefs.stopWhenPointerMoves, prefs.stopAtScreenCorner)
         var outcome = RunOutcome.StoppedByUser
-        runLog.event(RunLogSource.Routine, "routine.started", mapOf("frontAppKnown" to (automation.apps.frontmost() != null)))
+        runLog.event(
+            RunLogSource.Routine,
+            "routine.started",
+            mapOf("frontAppKnown" to (automation.apps.frontmost() != null)),
+        )
         val sampler = ClickLogSampler(now)
         try {
             var lastPause: PauseReason? = null
@@ -280,13 +339,30 @@ class ClickController(
                 }
                 if (pause != lastPause) {
                     live.log(LiveSource.Routine) { if (pause == null) "Clicking again" else "Paused: $pause" }
-                    if (pause == null) runLog.event(RunLogSource.Routine, "routine.resumed", mapOf("pausedMs" to now() - pausedAt, "clicks" to count))
-                    else {
+                    if (pause ==
+                        null
+                    ) {
+                        runLog.event(
+                            RunLogSource.Routine,
+                            "routine.resumed",
+                            mapOf(
+                                "pausedMs" to now() - pausedAt,
+                                "clicks" to count,
+                            ),
+                        )
+                    } else {
                         pausedAt = now()
-                        runLog.event(RunLogSource.Routine, "routine.paused", mapOf("reason" to when (pause) {
-                            is PauseReason.WaitingForApp -> "waitingForApp"
-                            PauseReason.OverOwnWindow -> "overOwnWindow"
-                        }, "clicks" to count))
+                        runLog.event(
+                            RunLogSource.Routine,
+                            "routine.paused",
+                            mapOf(
+                                "reason" to when (pause) {
+                                    is PauseReason.WaitingForApp -> "waitingForApp"
+                                    PauseReason.OverOwnWindow -> "overOwnWindow"
+                                },
+                                "clicks" to count,
+                            ),
+                        )
                     }
                     lastPause = pause
                 }
@@ -303,7 +379,15 @@ class ClickController(
             withContext(NonCancellable) {
                 val record = RunRecord(newId(), routine.name, startedAt, now(), clicks, outcome)
                 live.log(LiveSource.Routine) { "Ended ${routine.name}: ${outcome.label}, $clicks clicks" }
-                runLog.event(RunLogSource.Routine, "routine.ended", mapOf("outcome" to outcome.name, "clicks" to clicks, "durationMs" to now() - startedAt))
+                runLog.event(
+                    RunLogSource.Routine,
+                    "routine.ended",
+                    mapOf(
+                        "outcome" to outcome.name,
+                        "clicks" to clicks,
+                        "durationMs" to now() - startedAt,
+                    ),
+                )
                 runLog.end(outcome.name)
                 mutableLastRun.value = record
                 mutableState.value = RunState.Idle

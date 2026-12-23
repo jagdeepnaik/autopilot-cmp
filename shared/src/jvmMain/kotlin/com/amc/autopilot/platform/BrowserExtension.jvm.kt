@@ -1,29 +1,42 @@
 package com.amc.autopilot.platform
 
 import com.amc.logger.Log
-import java.awt.Desktop
-import java.io.File
-import java.io.IOException
+import com.amc.shared.browser.BrowserExtensionStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import com.amc.shared.browser.BrowserExtensionStatus
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import java.awt.Desktop
+import java.io.File
+import java.io.IOException
 
-internal val BROWSER_EXTENSION_FILES = listOf("manifest.json", "background.js", "content.js", "course-automation.js", "course-automation-background.js", "dgs-elearning.js", "dgs-elearning-background.js", "dgs-browser-clicks.js", "oceantg.js", "oceantg-background.js", "icon-16.png", "icon-32.png", "icon-48.png", "icon-128.png")
+internal val BROWSER_EXTENSION_FILES =
+    listOf(
+        "manifest.json", "background.js", "content.js", "course-automation.js",
+        "course-automation-background.js", "dgs-elearning.js", "dgs-elearning-background.js",
+        "dgs-browser-clicks.js", "oceantg.js", "oceantg-background.js",
+        "icon-16.png", "icon-32.png", "icon-48.png", "icon-128.png",
+    )
 
 /** The worker's files: Chrome's service worker loads the rest with importScripts, Firefox lists them all. */
-internal val BROWSER_EXTENSION_BACKGROUND = listOf("background.js", "course-automation-background.js", "dgs-elearning-background.js", "dgs-browser-clicks.js", "oceantg-background.js")
+internal val BROWSER_EXTENSION_BACKGROUND =
+    listOf(
+        "background.js",
+        "course-automation-background.js",
+        "dgs-elearning-background.js",
+        "dgs-browser-clicks.js",
+        "oceantg-background.js",
+    )
 
 /**
  * The Firefox copy's folder, next to the Chrome one in `extensions/` (owner request, 4 December 2026; until then it sat
@@ -46,23 +59,49 @@ internal fun firefoxManifest(chrome: String): String {
         source.forEach { (name, value) ->
             when (name) {
                 "key" -> Unit
-                "permissions" -> put(name, JsonArray(value.jsonArray.filter { it.jsonPrimitive.content !in setOf("debugger", "contentSettings") }))
-                "background" -> put(name, buildJsonObject { put("scripts", JsonArray(BROWSER_EXTENSION_BACKGROUND.map(::JsonPrimitive))) })
+
+                "permissions" -> put(
+                    name,
+                    JsonArray(
+                        value.jsonArray.filter {
+                            it.jsonPrimitive.content !in
+                                setOf("debugger", "contentSettings")
+                        },
+                    ),
+                )
+
+                "background" -> put(
+                    name,
+                    buildJsonObject {
+                        put("scripts", JsonArray(BROWSER_EXTENSION_BACKGROUND.map(::JsonPrimitive)))
+                    },
+                )
+
                 else -> put(name, value)
             }
         }
-        put("browser_specific_settings", buildJsonObject {
-            put("gecko", buildJsonObject { put("id", "page-helper@autopilot.local"); put("strict_min_version", "128.0") })
-        })
+        put(
+            "browser_specific_settings",
+            buildJsonObject {
+                put(
+                    "gecko",
+                    buildJsonObject {
+                        put("id", "page-helper@autopilot.local")
+                        put("strict_min_version", "128.0")
+                    },
+                )
+            },
+        )
     }
     return json.encodeToString(JsonObject.serializer(), result) + "\n"
 }
 
 internal fun bundledBrowserExtensionVersion(): String = object {}.javaClass
     .getResourceAsStream("/chrome-extension/manifest.json")!!.use {
-        Json.parseToJsonElement(it.bufferedReader().readText()).jsonObject.getValue("version").jsonPrimitive.content
-    }
-private val mutableExtensionStatus = MutableStateFlow(BrowserExtensionStatus(latestVersion = bundledBrowserExtensionVersion()))
+    Json.parseToJsonElement(it.bufferedReader().readText()).jsonObject.getValue("version").jsonPrimitive.content
+}
+private val mutableExtensionStatus =
+    MutableStateFlow(BrowserExtensionStatus(latestVersion = bundledBrowserExtensionVersion()))
 actual val browserExtensionStatus = mutableExtensionStatus.asStateFlow()
 
 /** Chrome loads an unpacked extension from a folder, so the app's bundled copy is written to one. */
@@ -96,11 +135,20 @@ internal fun syncBrowserExtension(folder: File): Int {
     // The same files for Firefox, with its own manifest (written last for the same reason).
     val firefox = firefoxExtensionFolder(folder).apply { mkdirs() }
     // The copy older versions wrote inside the Chrome folder: only AutoPilot's own files, so it is removed.
-    File(folder, FIREFOX_EXTENSION_FOLDER).takeIf { old -> old.isDirectory && old.listFiles().orEmpty().all { it.isFile && it.name in BROWSER_EXTENSION_FILES } }
+    File(folder, FIREFOX_EXTENSION_FOLDER).takeIf { old ->
+        old.isDirectory &&
+            old.listFiles().orEmpty().all { it.isFile && it.name in BROWSER_EXTENSION_FILES }
+    }
         ?.deleteRecursively()
     BROWSER_EXTENSION_FILES.sortedBy { it == "manifest.json" }.forEach { name ->
         val bundled = File(folder, name).readBytes()
-        val content = if (name == "manifest.json") firefoxManifest(bundled.decodeToString()).encodeToByteArray() else bundled
+        val content = if (name ==
+            "manifest.json"
+        ) {
+            firefoxManifest(bundled.decodeToString()).encodeToByteArray()
+        } else {
+            bundled
+        }
         val target = File(firefox, name)
         if (!target.isFile || !target.readBytes().contentEquals(content)) {
             target.writeBytes(content)
@@ -117,7 +165,12 @@ internal fun syncBrowserExtensionInBackground() {
             mutableExtensionStatus.update { it.copy(folderProblem = null) }
             if (written > 0) Log.i("Extension folder updated ($written files)", "BrowserExtension")
         } catch (e: Exception) {
-            mutableExtensionStatus.update { it.copy(folderProblem = "Couldn't update the Chrome extension files. Open Settings → Browser connection and choose Show extension folder to try again.") }
+            mutableExtensionStatus.update {
+                it.copy(
+                    folderProblem = "Couldn't update the Chrome extension files. Open Settings → Browser connection " +
+                        "and choose Show extension folder to try again.",
+                )
+            }
             Log.w("Extension folder not updated: ${e.message}", "BrowserExtension")
         }
     }, "extension-sync").apply { isDaemon = true }.start()
@@ -129,7 +182,12 @@ actual suspend fun installBrowserExtension(): String? = withContext(Dispatchers.
         syncBrowserExtension(folder)
         mutableExtensionStatus.update { it.copy(folderProblem = null) }
     } catch (e: Exception) {
-        mutableExtensionStatus.update { it.copy(folderProblem = "Couldn't update the Chrome extension files. Check folder permissions and free disk space, then try again.") }
+        mutableExtensionStatus.update {
+            it.copy(
+                folderProblem = "Couldn't update the Chrome extension files. Check folder permissions and free disk " +
+                    "space, then try again.",
+            )
+        }
         Log.w("Extension copy failed: ${e.message}", "BrowserExtension")
         return@withContext "Couldn't create the extension folder. Check there's free disk space, then try again."
     }

@@ -1,5 +1,7 @@
 package com.amc.home.domain.amc
 
+import com.amc.autopilot.database.room.learning.LearningAccount
+import com.amc.autopilot.database.room.learning.LearningRecord
 import com.amc.autopilot.network.AmcApi
 import com.amc.autopilot.network.AmcApiException
 import com.amc.autopilot.network.AmcCredentials
@@ -15,12 +17,6 @@ import com.amc.autopilot.network.AmcUser
 import com.amc.home.domain.CourseProgressRepository
 import com.amc.home.domain.NoCourseCertificateStore
 import com.amc.persistence.preferences.SecurePreferencesStore
-import com.amc.autopilot.database.room.learning.LearningAccount
-import com.amc.autopilot.database.room.learning.LearningRecord
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -33,14 +29,29 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** SMY progress for AMC (08_SMY_PROGRESS_API.md): the summary, and when the sync engine sends it. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SmyProgressTest {
     private val anu = LearningAccount("sagarmeinyog:anu", "Anu", 1_796_000_000_000)
 
-    private fun record(course: String, kind: String, status: String, key: String, score: Double? = null, account: String = anu.key) =
-        LearningRecord(account, key, course, kind, "title $key", status, score, details = "Attempt Number: 3\ndurationMillis=90000", observedAt = 1_795_000_000_000)
+    private fun record(
+        course: String,
+        kind: String,
+        status: String,
+        key: String,
+        score: Double? = null,
+        account: String = anu.key,
+    ) = LearningRecord(
+        account, key, course, kind, "title $key", status, score,
+        details = "Attempt Number: " +
+            "3\ndurationMillis=90000",
+        observedAt = 1_795_000_000_000,
+    )
 
     private val records = listOf(
         record("Emotional Wellness", "lesson", "completed", "l1"),
@@ -67,21 +78,38 @@ class SmyProgressTest {
         assertEquals("2026-11-30T00:53:20Z", profile.checkedAt)
         assertEquals(listOf("Emotional Wellness", "Physical Wellness"), profile.modules.map { it.module })
         assertEquals(
-            AmcSmyModule("Emotional Wellness", 2, 16, 2, 3, assessmentPassed = true, assessmentBestScore = 90.0, certificateSaved = true,
-                assessmentAttempts = 3),
+            AmcSmyModule(
+                "Emotional Wellness", 2, 16, 2, 3, assessmentPassed = true,
+                assessmentBestScore =
+                90.0,
+                certificateSaved = true,
+                assessmentAttempts = 3,
+            ),
             profile.modules[0],
         )
         assertEquals(
-            AmcSmyModule("Physical Wellness", 24, 24, 0, 0, assessmentPassed = false, assessmentBestScore = null, certificateSaved = false,
-                assessmentAttempts = 1),
+            AmcSmyModule(
+                "Physical Wellness", 24, 24, 0, 0, assessmentPassed = false,
+                assessmentBestScore =
+                null,
+                certificateSaved = false,
+                assessmentAttempts = 1,
+            ),
             profile.modules[1],
         )
     }
 
     @Test fun given_the_module_page_counts_and_learned_answers_then_the_real_totals_are_sent() {
-        fun counts(total: Int, done: Int, quizzes: Int, at: Long) = LearningRecord(anu.key, "module-counts:/dashboard/courses/1", "Module 1: Emotional Wellness",
-            "module-counts", "Module counts", "completed", details = "/dashboard/courses/1\nvideosTotal=$total\nvideosCompleted=$done\nquizzesTotal=$quizzes",
-            observedAt = at)
+        fun counts(total: Int, done: Int, quizzes: Int, at: Long) = LearningRecord(
+            anu.key,
+            "module-counts:/dashboard/courses/1",
+            "Module 1: Emotional Wellness",
+            "module-counts",
+            "Module counts",
+            "completed",
+            details = "/dashboard/courses/1\nvideosTotal=$total\nvideosCompleted=$done\nquizzesTotal=$quizzes",
+            observedAt = at,
+        )
         val rows = listOf(
             counts(12, 4, 3, 1_795_000_000_000),
             counts(12, 7, 3, 1_795_000_100_000),
@@ -92,8 +120,13 @@ class SmyProgressTest {
             record("Emotional Wellness", "assessment", "failed", "a1", 40.0),
         )
         val module = smyProfileSummary(anu, rows) { false }!!.modules.single()
-        assertEquals(AmcSmyModule("Emotional Wellness", 7, 16, 1, 3, assessmentPassed = false, assessmentBestScore = 40.0,
-            certificateSaved = false, quizAnswersLearned = 2, assessmentAttempts = 1), module)
+        assertEquals(
+            AmcSmyModule(
+                "Emotional Wellness", 7, 16, 1, 3, assessmentPassed = false, assessmentBestScore = 40.0,
+                certificateSaved = false, quizAnswersLearned = 2, assessmentAttempts = 1,
+            ),
+            module,
+        )
     }
 
     @Test fun the_catalogue_has_172_videos() = assertEquals(172, com.amc.home.domain.SMY_MODULE_VIDEOS.values.sum())
@@ -111,7 +144,14 @@ class SmyProgressTest {
 
     @Test fun given_a_dgs_profile_or_one_without_smy_records_then_there_is_no_summary() {
         assertNull(smyProfileSummary(LearningAccount("dgs:94c24394", "D", 1), records) { false })
-        assertNull(smyProfileSummary(anu, records.filter { it.kind == "dgs-study" || it.kind == "profile-use" }) { false })
+        assertNull(
+            smyProfileSummary(
+                anu,
+                records.filter {
+                    it.kind == "dgs-study" || it.kind == "profile-use"
+                },
+            ) { false },
+        )
     }
 
     @Test fun given_no_check_time_then_the_newest_record_time_is_used() {
@@ -122,7 +162,9 @@ class SmyProgressTest {
     @Test fun given_a_summary_then_its_fingerprint_changes_only_with_its_content() {
         val one = smyProfileSummary(anu, records) { false }!!
         assertEquals(one.fingerprint, smyProfileSummary(anu, records) { false }!!.fingerprint)
-        val more = smyProfileSummary(anu, records + record("Emotional Wellness", "lesson", "completed", "l4")) { false }!!
+        val more = smyProfileSummary(anu, records + record("Emotional Wellness", "lesson", "completed", "l4")) {
+            false
+        }!!
         assertTrue(one.fingerprint != more.fingerprint)
     }
 
@@ -131,19 +173,31 @@ class SmyProgressTest {
     private class Credentials : SecurePreferencesStore<AmcCredentials> {
         val value = MutableStateFlow<AmcCredentials?>(null)
         override val data = value
-        override suspend fun save(value: AmcCredentials) { this.value.value = value }
-        override suspend fun clear() { value.value = null }
+        override suspend fun save(value: AmcCredentials) {
+            this.value.value = value
+        }
+        override suspend fun clear() {
+            value.value = null
+        }
     }
 
     private class Api : AmcApi {
         val sent = mutableListOf<List<AmcSmyProfile>>()
         val failures = ArrayDeque<AmcApiException>()
-        override suspend fun login(email: String, password: String, deviceName: String, machineId: String, platform: String) =
+        override suspend fun login(
+            email: String,
+            password: String,
+            deviceName: String,
+            machineId: String,
+            platform: String,
+        ) = AmcSession("access-1", 900, "refresh-1", null, AmcUser("u1", "Rita"))
+        override suspend fun refresh(refreshToken: String) =
             AmcSession("access-1", 900, "refresh-1", null, AmcUser("u1", "Rita"))
-        override suspend fun refresh(refreshToken: String) = AmcSession("access-1", 900, "refresh-1", null, AmcUser("u1", "Rita"))
         override suspend fun logout(refreshToken: String) = Unit
-        override suspend fun entries(accessToken: String, bank: String, after: Long, limit: Int) = AmcEntriesPage(emptyList(), after, false)
-        override suspend fun submit(accessToken: String, bank: String, submissions: List<AmcSubmission>) = emptyList<AmcSubmissionResult>()
+        override suspend fun entries(accessToken: String, bank: String, after: Long, limit: Int) =
+            AmcEntriesPage(emptyList(), after, false)
+        override suspend fun submit(accessToken: String, bank: String, submissions: List<AmcSubmission>) =
+            emptyList<AmcSubmissionResult>()
         override suspend fun uploadRun(accessToken: String, body: String) = "stored"
         override suspend fun sendSmyProgress(accessToken: String, profiles: List<AmcSmyProfile>): Int {
             failures.removeFirstOrNull()?.let { throw it }
@@ -170,26 +224,41 @@ class SmyProgressTest {
         override val available = true
         override fun accounts() = flowOf(stored.keys.toList())
         override suspend fun records(account: String) = stored.entries.first { it.key.key == account }.value
-        override suspend fun save(account: LearningAccount, records: List<LearningRecord>) { stored = stored + (account to records) }
+        override suspend fun save(account: LearningAccount, records: List<LearningRecord>) {
+            stored =
+                stored + (account to records)
+        }
     }
 
     private inner class Setup(test: TestScope) {
         val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(test.testScheduler))
         val api = Api()
-        val progress = Progress(mapOf(
-            anu to records,
-            LearningAccount("dgs:94c24394", "D", 1) to listOf(record("94c24394", "dgs-study", "stopped", "d1", account = "dgs:94c24394")),
-        ))
+        val progress = Progress(
+            mapOf(
+                anu to records,
+                LearningAccount("dgs:94c24394", "D", 1) to
+                    listOf(record("94c24394", "dgs-study", "stopped", "d1", account = "dgs:94c24394")),
+            ),
+        )
         val sentStore = MemorySmyProgressSentStore()
         val logs = mutableListOf<String>()
-        val engine = AmcSyncEngine(api, NoBanks, Credentials(), scope, now = { test.testScheduler.currentTime }, deviceName = "AutoPilot on test",
-            log = { logs += it }, debounceMillis = 1_000, machine = Machine,
-            smyProgress = RepositorySmyProgressOutbox(progress, NoCourseCertificateStore, sentStore))
+        val engine =
+            AmcSyncEngine(
+                api, NoBanks, Credentials(), scope, now = {
+                    test.testScheduler.currentTime
+                }, deviceName = "AutoPilot on test",
+                log = { logs += it }, debounceMillis = 1_000, machine = Machine,
+                smyProgress = RepositorySmyProgressOutbox(progress, NoCourseCertificateStore, sentStore),
+            )
     }
 
     private fun syncTest(block: suspend TestScope.(Setup) -> Unit): TestResult = runTest {
         val setup = Setup(this)
-        try { block(setup) } finally { setup.scope.cancel() }
+        try {
+            block(setup)
+        } finally {
+            setup.scope.cancel()
+        }
     }
 
     @Test fun given_signed_in_when_syncing_then_each_smy_profile_is_sent_once_and_never_dgs() = syncTest { setup ->
@@ -204,7 +273,8 @@ class SmyProgressTest {
         assertTrue(setup.logs.none { "test-password" in it || "access-1" in it })
     }
 
-    @Test fun given_progress_saved_when_signed_in_then_the_changed_profile_is_sent_after_the_debounce() = syncTest { setup ->
+    @Test
+    fun given_progress_saved_when_signed_in_then_the_changed_profile_is_sent_after_the_debounce() = syncTest { setup ->
         setup.engine.start()
         setup.engine.signIn("rita@example.com", "test-password")
         advanceUntilIdle()
@@ -214,7 +284,12 @@ class SmyProgressTest {
         assertEquals(1, setup.api.sent.size)
         advanceUntilIdle()
         assertEquals(2, setup.api.sent.size)
-        assertEquals(true, setup.api.sent.last().single().modules.single { it.module == "Physical Wellness" }.assessmentPassed)
+        assertEquals(
+            true,
+            setup.api.sent.last().single().modules.single {
+                it.module == "Physical Wellness"
+            }.assessmentPassed,
+        )
     }
 
     @Test fun given_amc_unreachable_when_sending_then_it_is_sent_on_a_later_sync() = syncTest { setup ->

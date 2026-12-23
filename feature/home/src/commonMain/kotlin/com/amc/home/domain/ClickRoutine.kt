@@ -8,11 +8,26 @@ import kotlinx.serialization.Serializable
 /** The kinds of routine the Routines page can create. Names are saved, so keep them stable. */
 enum class RoutineKind(val label: String, val description: String) {
     Click("Click routine", "Clicks wherever the pointer is, in any app, at a set interval."),
-    Sequence("Multi-point click", "Clicks a list of spots in order. Each has its own wait and button, and the list can run once or repeat."),
-    ScrollClick("Scroll and click", "Scrolls a Chrome page to the bottom, plays any videos, clicks your spot, and repeats."),
-    DgsELearning("DGS E-Learning", "Reads DGS e-book pages, watches videos and reviews until your active study-time target."),
-    CourseAutomation("Sagar Mein Yog automation", "Automatically opens unfinished courses and video lessons on sagarmeinyog.com, watches videos, and follows the selected assessment mode."),
-    OceanTG("Ocean Learning Platform (OLP)", "Works through Ocean Learning Platform chapters in order, watches media and answers saved practice questions. It stops before the final assessment."),
+    Sequence(
+        "Multi-point click",
+        "Clicks a list of spots in order. Each has its own wait and button, and the list can run once or repeat.",
+    ),
+    ScrollClick(
+        "Scroll and click",
+        "Scrolls a Chrome page to the bottom, plays any videos, clicks your spot, and repeats.",
+    ),
+    DgsELearning(
+        "DGS E-Learning",
+        "Reads DGS e-book pages, watches videos and reviews until your active study-time target.",
+    ),
+    CourseAutomation(
+        "Sagar Mein Yog automation",
+        "Automatically opens unfinished courses and video lessons on sagarmeinyog.com, watches videos, and follows the selected assessment mode.",
+    ),
+    OceanTG(
+        "Ocean Learning Platform (OLP)",
+        "Works through Ocean Learning Platform chapters in order, watches media and answers saved practice questions. It stops before the final assessment.",
+    ),
 }
 
 /** Something the Routines page can save and run. Only one routine runs at a time. */
@@ -99,7 +114,8 @@ data class ClickRoutine(
     /** Time to get the pointer and the right window in place after pressing Start. */
     val startDelaySeconds: Int = 3,
 ) : Routine {
-    override val kind: RoutineKind get() = if (target is ClickTarget.AtPoints) RoutineKind.Sequence else RoutineKind.Click
+    override val kind: RoutineKind get() =
+        if (target is ClickTarget.AtPoints) RoutineKind.Sequence else RoutineKind.Click
 }
 
 /** Scrolls a Chrome page to the bottom, stopping for videos, clicks its [steps] in order, and repeats. */
@@ -133,10 +149,7 @@ const val MAX_SCROLL_CLICK_ROUNDS = 9_999
 const val DEFAULT_SCROLL_CLICK_ROUNDS = 20
 
 /** The saved routines and which one Start and the hot key act on. */
-data class RoutineLibrary(
-    val routines: List<Routine> = emptyList(),
-    val selectedId: String? = null,
-) {
+data class RoutineLibrary(val routines: List<Routine> = emptyList(), val selectedId: String? = null) {
     /** The selected routine, or the first one when the selection no longer exists. */
     val selected: Routine?
         get() = routines.firstOrNull { it.id == selectedId } ?: routines.firstOrNull()

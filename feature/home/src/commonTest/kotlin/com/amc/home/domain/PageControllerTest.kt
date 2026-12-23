@@ -13,13 +13,6 @@ import com.amc.autopilot.automation.UnsupportedDesktopAutomation
 import com.amc.autopilot.localbridge.LocalBridge
 import com.amc.shared.history.RunOutcome
 import com.amc.shared.preferences.AppPreferences
-import kotlin.test.Test
-import kotlin.test.Ignore
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -30,6 +23,13 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlin.test.Ignore
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private val SPOT = ScreenPoint(640, 880)
 
@@ -38,68 +38,148 @@ class PageControllerTest {
     // Ignored: Website progress verification was intentionally removed; local records are authoritative.
     @Ignore
     @Test fun `final completion waits for its database save and then verifies website history`() = runTest {
-        val localBridge=FakeBridge()
-        val saveGate=kotlinx.coroutines.CompletableDeferred<Unit>()
-        val saved=mutableMapOf<String,com.amc.autopilot.database.room.learning.LearningRecord>()
-        val account=com.amc.autopilot.database.room.learning.LearningAccount("sagarmeinyog:u","Person",100)
-        val repo=object:CourseProgressRepository {
-            override val available=true
-            override fun accounts()=kotlinx.coroutines.flow.flowOf(listOf(account))
-            override suspend fun records(account:String)=saved.values.toList()
-            override suspend fun save(account:com.amc.autopilot.database.room.learning.LearningAccount,records:List<com.amc.autopilot.database.room.learning.LearningRecord>) {
-                if(records.any {it.kind=="module-videos"}) saveGate.await()
-                records.forEach {saved[it.key]=it}
+        val localBridge = FakeBridge()
+        val saveGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val saved = mutableMapOf<String, com.amc.autopilot.database.room.learning.LearningRecord>()
+        val account = com.amc.autopilot.database.room.learning.LearningAccount("sagarmeinyog:u", "Person", 100)
+        val repo = object : CourseProgressRepository {
+            override val available = true
+            override fun accounts() = kotlinx.coroutines.flow.flowOf(listOf(account))
+            override suspend fun records(account: String) = saved.values.toList()
+            override suspend fun save(
+                account: com.amc.autopilot.database.room.learning.LearningAccount,
+                records: List<com.amc.autopilot.database.room.learning.LearningRecord>,
+            ) {
+                if (records.any { it.kind == "module-videos" }) saveGate.await()
+                records.forEach { saved[it.key] = it }
             }
         }
-        val controller=PageController(FakeDesktop(),localBridge,MutableStateFlow(AppPreferences()),backgroundScope,FakeRunHistory(),{currentTime},{"r"},progressRepository=repo)
-        runCurrent();controller.start(CourseAutomationRoutine("r","Course",waitAfterClickMillis=0));runCurrent()
-        fun command()=Json.decodeFromString(HelperCommand.serializer(),localBridge.published.last())
-        val session=command().courseAutomation!!.session
-        var sequence=0
-        suspend fun send(value:CourseSnapshot) {
-            val chunks=Json.encodeToString(CourseSnapshot.serializer(),value).chunked(1000)
-            val id="snapshot-${++sequence}"
-            chunks.forEachIndexed {index,chunk->localBridge.messages.emit(Json.encodeToString(CourseWireEvent.serializer(),CourseWireEvent("courseChunk",session,id,index,chunks.size,chunk)));runCurrent()}
-        }
-        val complete=CourseSnapshot(session,"doc","/dashboard/courses/a",profileName="Person",elements=listOf(CourseElement("done",label="Rewatch video",context="Part:1 Completed")))
-        send(complete)
-        controller.confirmProgressProfile((controller.state.value.activity as PageActivity.Automation).progressProfile!!.token,"u")
+        val controller =
+            PageController(
+                FakeDesktop(),
+                localBridge,
+                MutableStateFlow(
+                    AppPreferences(),
+                ),
+                backgroundScope,
+                FakeRunHistory(),
+                {
+                    currentTime
+                },
+                { "r" },
+                progressRepository = repo,
+            )
         runCurrent()
-        val progress=complete.copy(path="/dashboard/progress",elements=listOf(CourseElement("home",href="/dashboard")),
-            progress=ProgressTable(true,page=1,pages=1,total=0,unfiltered=true))
-        send(progress);send(progress)
-        val back=command().courseAutomation!!.action!!
-        localBridge.messages.emit(Json.encodeToString(CourseWireEvent.serializer(),CourseWireEvent("courseAction",session,request=back.request,success=true)));runCurrent()
+        controller.start(CourseAutomationRoutine("r", "Course", waitAfterClickMillis = 0))
+        runCurrent()
+        fun command() = Json.decodeFromString(HelperCommand.serializer(), localBridge.published.last())
+        val session = command().courseAutomation!!.session
+        var sequence = 0
+        suspend fun send(value: CourseSnapshot) {
+            val chunks = Json.encodeToString(CourseSnapshot.serializer(), value).chunked(1000)
+            val id = "snapshot-${++sequence}"
+            chunks.forEachIndexed { index, chunk ->
+                localBridge.messages.emit(
+                    Json.encodeToString(
+                        CourseWireEvent.serializer(),
+                        CourseWireEvent("courseChunk", session, id, index, chunks.size, chunk),
+                    ),
+                )
+                runCurrent()
+            }
+        }
+        val complete =
+            CourseSnapshot(
+                session,
+                "doc",
+                "/dashboard/courses/a",
+                profileName = "Person",
+                elements = listOf(CourseElement("done", label = "Rewatch video", context = "Part:1 Completed")),
+            )
+        send(complete)
+        controller.confirmProgressProfile(
+            (controller.state.value.activity as PageActivity.Automation).progressProfile!!.token,
+            "u",
+        )
+        runCurrent()
+        val progress = complete.copy(
+            path = "/dashboard/progress",
+            elements = listOf(CourseElement("home", href = "/dashboard")),
+            progress = ProgressTable(true, page = 1, pages = 1, total = 0, unfiltered = true),
+        )
+        send(progress)
+        send(progress)
+        val back = command().courseAutomation!!.action!!
+        localBridge.messages.emit(
+            Json.encodeToString(
+                CourseWireEvent.serializer(),
+                CourseWireEvent("courseAction", session, request = back.request, success = true),
+            ),
+        )
+        runCurrent()
         advanceTimeBy(1000)
-        send(complete);advanceTimeBy(2000);send(complete)
-        advanceTimeBy(1000);runCurrent()
-        assertNotNull(controller.state.value.activity,"Do not end before the durable completion write")
-        assertFalse(saved.values.any {it.kind=="module-videos"})
-        saveGate.complete(Unit);runCurrent()
-        assertTrue(saved.values.any {it.kind=="module-videos"})
-        send(complete.copy(path="/dashboard",elements=listOf(CourseElement("progress",tag="a",href="/dashboard/progress"))))
-        assertEquals("progress",command().courseAutomation!!.action?.element,"One final website verification is required")
-        controller.stop();runCurrent()
+        send(complete)
+        advanceTimeBy(2000)
+        send(complete)
+        advanceTimeBy(1000)
+        runCurrent()
+        assertNotNull(controller.state.value.activity, "Do not end before the durable completion write")
+        assertFalse(saved.values.any { it.kind == "module-videos" })
+        saveGate.complete(Unit)
+        runCurrent()
+        assertTrue(saved.values.any { it.kind == "module-videos" })
+        send(
+            complete.copy(
+                path = "/dashboard",
+                elements = listOf(CourseElement("progress", tag = "a", href = "/dashboard/progress")),
+            ),
+        )
+        assertEquals(
+            "progress",
+            command().courseAutomation!!.action?.element,
+            "One final website verification is required",
+        )
+        controller.stop()
+        runCurrent()
     }
 
     private class SharedLiveRuns : com.amc.home.domain.amc.LiveRuns {
         val reported = mutableListOf<com.amc.home.domain.amc.LiveRunStatus>()
         val results = mutableListOf<Pair<String, String?>>()
-        val refreshes = kotlinx.coroutines.flow.MutableSharedFlow<com.amc.home.domain.amc.LiveRefreshRequest>(extraBufferCapacity = 4)
-        val approvals = kotlinx.coroutines.flow.MutableSharedFlow<com.amc.home.domain.amc.LiveApprovalRequest>(extraBufferCapacity = 4)
-        override val refreshRequests: kotlinx.coroutines.flow.Flow<com.amc.home.domain.amc.LiveRefreshRequest> = refreshes
-        override val approvalRequests: kotlinx.coroutines.flow.Flow<com.amc.home.domain.amc.LiveApprovalRequest> = approvals
-        override fun report(status: com.amc.home.domain.amc.LiveRunStatus) { reported += status }
+        val refreshes = kotlinx.coroutines.flow.MutableSharedFlow<com.amc.home.domain.amc.LiveRefreshRequest>(
+            extraBufferCapacity = 4,
+        )
+        val approvals = kotlinx.coroutines.flow.MutableSharedFlow<com.amc.home.domain.amc.LiveApprovalRequest>(
+            extraBufferCapacity = 4,
+        )
+        override val refreshRequests: kotlinx.coroutines.flow.Flow<com.amc.home.domain.amc.LiveRefreshRequest> =
+            refreshes
+        override val approvalRequests: kotlinx.coroutines.flow.Flow<com.amc.home.domain.amc.LiveApprovalRequest> =
+            approvals
+        override fun report(status: com.amc.home.domain.amc.LiveRunStatus) {
+            reported += status
+        }
         override fun end(clientId: String) = Unit
-        override fun result(commandId: String, done: Boolean, reason: String?) { results += commandId to reason }
+        override fun result(commandId: String, done: Boolean, reason: String?) {
+            results += commandId to reason
+        }
     }
 
     /** Phone requests reach every run's controller; only the run they're for answers (owner request, 5 December 2026). */
     @Test fun `only the run a phone request is for answers it`() = runTest {
         val live = SharedLiveRuns()
-        fun controller(id: String) = PageController(FakeDesktop(), FakeBridge(), kotlinx.coroutines.flow.MutableStateFlow(com.amc.shared.preferences.AppPreferences()),
-            backgroundScope, FakeRunHistory(), { currentTime }, { "run-$id" }, liveRuns = live)
-        val first = controller("a"); val second = controller("b")
+        fun controller(id: String) = PageController(
+            FakeDesktop(),
+            FakeBridge(),
+            kotlinx.coroutines.flow.MutableStateFlow(com.amc.shared.preferences.AppPreferences()),
+            backgroundScope,
+            FakeRunHistory(),
+            { currentTime },
+            { "run-$id" },
+            liveRuns = live,
+        )
+        val first = controller("a")
+        val second = controller("b")
         runCurrent()
         assertEquals(null, first.start(CourseAutomationRoutine("r", "Course", waitAfterClickMillis = 0)))
         assertEquals(null, second.start(CourseAutomationRoutine("r", "Course", waitAfterClickMillis = 0)))
@@ -110,23 +190,37 @@ class PageControllerTest {
         live.approvals.emit(com.amc.home.domain.amc.LiveApprovalRequest("c2", ids[1], "token", "choice"))
         runCurrent()
         assertEquals(1, live.results.count { it.first == "c2" }, "The approval is answered once, by its own run")
-        assertTrue(live.results.count { it.first == "c1" } <= 1, "The refresh is answered at most once (its own run accepted it and waits for Chrome)")
+        assertTrue(
+            live.results.count {
+                it.first == "c1"
+            } <= 1,
+            "The refresh is answered at most once (its own run accepted it and waits for Chrome)",
+        )
         assertTrue(live.results.none { it.second == "That run has ended" }, "${live.results}")
-        first.stop(); second.stop(); runCurrent()
+        first.stop()
+        second.stop()
+        runCurrent()
     }
 
     @Test fun `an old Page Helper is named by its browser profile`() = runTest {
         val bridge = FakeBridge()
-        val a = "aaaaaaaa-0000-0000-0000-000000000001"; val b = "bbbbbbbb-0000-0000-0000-000000000002"
+        val a = "aaaaaaaa-0000-0000-0000-000000000001"
+        val b = "bbbbbbbb-0000-0000-0000-000000000002"
         val names = MutableStateFlow(mapOf(a to "Your Chrome", b to "Test-1"))
         val directory = BrowserDirectory(MutableStateFlow(setOf(a, b)), names, { names.value = it }, backgroundScope)
         val status = MutableStateFlow(com.amc.shared.browser.BrowserExtensionStatus(latestVersion = "1.19.3"))
         var bound: String? = null
-        val controller = PageController(FakeDesktop(), bridge, MutableStateFlow(AppPreferences()), backgroundScope,
-            FakeRunHistory(), { currentTime }, { "named-version" }, extensionStatus = status, browserDirectory = directory, browserId = { bound })
+        val controller = PageController(
+            FakeDesktop(), bridge, MutableStateFlow(AppPreferences()), backgroundScope,
+            FakeRunHistory(), {
+                currentTime
+            }, { "named-version" }, extensionStatus = status, browserDirectory = directory, browserId = { bound },
+        )
         runCurrent()
-        bridge.messages.emit("""{"type":"extensionVersion","version":"1.19.3","browser":"$a"}"""); runCurrent()
-        bridge.messages.emit("""{"type":"extensionVersion","version":"1.19.2","browser":"$b"}"""); runCurrent()
+        bridge.messages.emit("""{"type":"extensionVersion","version":"1.19.3","browser":"$a"}""")
+        runCurrent()
+        bridge.messages.emit("""{"type":"extensionVersion","version":"1.19.2","browser":"$b"}""")
+        runCurrent()
         val routine = CourseAutomationRoutine("r", "Course")
         bound = b
         val refusal = controller.start(routine)!!
@@ -134,94 +228,178 @@ class PageControllerTest {
         assertFalse("Your Chrome" in refusal)
         bound = a
         assertNull(controller.start(routine), "A run in the up-to-date profile starts; the old one doesn't matter")
-        controller.stop(); runCurrent()
+        controller.stop()
+        runCurrent()
         bound = null
         assertNull(controller.start(routine), "Unbound: one up-to-date browser is enough")
-        controller.stop(); runCurrent()
-        bridge.messages.emit("""{"type":"extensionVersion","version":"1.19.2","browser":"$a"}"""); runCurrent()
+        controller.stop()
+        runCurrent()
+        bridge.messages.emit("""{"type":"extensionVersion","version":"1.19.2","browser":"$a"}""")
+        runCurrent()
         val both = controller.start(routine)!!
-        assertTrue(both.startsWith("Reload AutoPilot Page Helper in") && "Your Chrome (1.19.2)" in both && "Test-1 (1.19.2)" in both,
-            "Every browser is out of date: refused, naming them: $both")
+        assertTrue(
+            both.startsWith("Reload AutoPilot Page Helper in") && "Your Chrome (1.19.2)" in both &&
+                "Test-1 (1.19.2)" in both,
+            "Every browser is out of date: refused, naming them: $both",
+        )
     }
 
     @Test fun `browser routines require the bundled extension version and report folder failures`() = runTest {
         val bridge = FakeBridge()
         val status = MutableStateFlow(com.amc.shared.browser.BrowserExtensionStatus(latestVersion = "1.14.1"))
-        val controller = PageController(FakeDesktop(), bridge, MutableStateFlow(AppPreferences()), backgroundScope,
-            FakeRunHistory(), { currentTime }, { "version-test" }, extensionStatus = status)
+        val controller = PageController(
+            FakeDesktop(),
+            bridge,
+            MutableStateFlow(AppPreferences()),
+            backgroundScope,
+            FakeRunHistory(),
+            { currentTime },
+            { "version-test" },
+            extensionStatus = status,
+        )
         runCurrent()
         val routine = CourseAutomationRoutine("r", "Course")
         assertTrue(controller.start(routine)!!.contains("version"))
         assertFalse(controller.isActive)
-        bridge.messages.emit("""{"type":"extensionVersion","version":"1.14.0"}"""); runCurrent()
+        bridge.messages.emit("""{"type":"extensionVersion","version":"1.14.0"}""")
+        runCurrent()
         assertTrue(controller.start(routine)!!.contains("out of date"))
-        bridge.messages.emit("""{"type":"extensionVersion","version":"1.14.1"}"""); runCurrent()
+        bridge.messages.emit("""{"type":"extensionVersion","version":"1.14.1"}""")
+        runCurrent()
         assertNull(controller.state.value.extension.warning)
-        status.value = status.value.copy(folderProblem = "Extension folder is read-only."); runCurrent()
+        status.value = status.value.copy(folderProblem = "Extension folder is read-only.")
+        runCurrent()
         assertEquals("Extension folder is read-only.", controller.start(routine))
-        status.value = status.value.copy(folderProblem = null); runCurrent()
+        status.value = status.value.copy(folderProblem = null)
+        runCurrent()
         assertNull(controller.start(routine))
-        controller.stop(); runCurrent()
-        bridge.connected.value = false; runCurrent()
+        controller.stop()
+        runCurrent()
+        bridge.connected.value = false
+        runCurrent()
         assertNull(controller.state.value.extension.connectedVersion)
     }
 
     @Test fun `DGS native clicks require the exact pending command and foreground Chrome and ignore duplicates`() = runTest {
-        val bridge=FakeBridge();val desktop=FakeDesktop().apply {frontApp=BROWSER_APP_NAME}
-        val controller=PageController(desktop,bridge,MutableStateFlow(AppPreferences()),backgroundScope,FakeRunHistory(),{currentTime},{"dgs"})
-        runCurrent();assertNull(controller.start(DgsELearningRoutine("r","DGS")));runCurrent()
-        fun command()=Json.decodeFromString(HelperCommand.serializer(),bridge.published.last()).dgs!!
-        val session=command().session
-        val home=DgsReading(session=session,page="home",title="DGS course list",courses=listOf(DgsCourseChoice("a","Example",available=true)))
-        bridge.messages.emit(Json.encodeToString(DgsReading.serializer(),home));runCurrent()
-        controller.selectDgsCourse("a");runCurrent()
-        val pending=command();assertTrue(pending.nativeClicks)
-        val event=DgsClickEvent("dgsClick",session,pending.request!!,"home","selectCourse",200,300)
-        bridge.messages.emit(Json.encodeToString(DgsClickEvent.serializer(),event.copy(session="old")));runCurrent()
-        bridge.messages.emit(Json.encodeToString(DgsClickEvent.serializer(),event.copy(x=100001)));runCurrent()
+        val bridge = FakeBridge()
+        val desktop = FakeDesktop().apply { frontApp = BROWSER_APP_NAME }
+        val controller =
+            PageController(desktop, bridge, MutableStateFlow(AppPreferences()), backgroundScope, FakeRunHistory(), {
+                currentTime
+            }, { "dgs" })
+        runCurrent()
+        assertNull(controller.start(DgsELearningRoutine("r", "DGS")))
+        runCurrent()
+        fun command() = Json.decodeFromString(HelperCommand.serializer(), bridge.published.last()).dgs!!
+        val session = command().session
+        val home =
+            DgsReading(
+                session = session,
+                page = "home",
+                title = "DGS course list",
+                courses = listOf(DgsCourseChoice("a", "Example", available = true)),
+            )
+        bridge.messages.emit(Json.encodeToString(DgsReading.serializer(), home))
+        runCurrent()
+        controller.selectDgsCourse("a")
+        runCurrent()
+        val pending = command()
+        assertTrue(pending.nativeClicks)
+        val event = DgsClickEvent("dgsClick", session, pending.request!!, "home", "selectCourse", 200, 300)
+        bridge.messages.emit(Json.encodeToString(DgsClickEvent.serializer(), event.copy(session = "old")))
+        runCurrent()
+        bridge.messages.emit(Json.encodeToString(DgsClickEvent.serializer(), event.copy(x = 100001)))
+        runCurrent()
         assertTrue(desktop.clicks.isEmpty())
-        bridge.messages.emit(Json.encodeToString(DgsClickEvent.serializer(),event));runCurrent()
-        bridge.messages.emit(Json.encodeToString(DgsClickEvent.serializer(),event));runCurrent()
-        assertEquals(listOf<ScreenPoint?>(ScreenPoint(200,300)),desktop.clicks.toList())
-        assertEquals(1,(controller.state.value.activity as PageActivity.Dgs).progress.clicks)
-        controller.stop();runCurrent()
-        bridge.messages.emit(Json.encodeToString(DgsClickEvent.serializer(),event));runCurrent()
-        assertEquals(1,desktop.clicks.size)
-    }
-    @Test fun `DGS refuses native mouse input while another app is foreground`() = runTest {
-        val bridge=FakeBridge();val desktop=FakeDesktop().apply {frontApp="Another app"}
-        val controller=PageController(desktop,bridge,MutableStateFlow(AppPreferences()),backgroundScope,FakeRunHistory(),{currentTime},{"dgs"})
-        runCurrent();controller.start(DgsELearningRoutine("r","DGS"));runCurrent()
-        val session=Json.decodeFromString(HelperCommand.serializer(),bridge.published.last()).dgs!!.session
-        bridge.messages.emit(Json.encodeToString(DgsReading.serializer(),DgsReading(session=session,page="home",courses=listOf(DgsCourseChoice("a","Example",available=true)))));runCurrent()
-        controller.selectDgsCourse("a");runCurrent()
-        val pending=Json.decodeFromString(HelperCommand.serializer(),bridge.published.last()).dgs!!
-        bridge.messages.emit(Json.encodeToString(DgsClickEvent.serializer(),DgsClickEvent("dgsClick",session,pending.request!!,"home","selectCourse",200,300)));runCurrent()
-        assertTrue(desktop.clicks.isEmpty());assertTrue((controller.state.value.activity as PageActivity.Dgs).progress.needsAttention)
-        controller.stop();runCurrent()
+        bridge.messages.emit(Json.encodeToString(DgsClickEvent.serializer(), event))
+        runCurrent()
+        bridge.messages.emit(Json.encodeToString(DgsClickEvent.serializer(), event))
+        runCurrent()
+        assertEquals(listOf<ScreenPoint?>(ScreenPoint(200, 300)), desktop.clicks.toList())
+        assertEquals(1, (controller.state.value.activity as PageActivity.Dgs).progress.clicks)
+        controller.stop()
+        runCurrent()
+        bridge.messages.emit(Json.encodeToString(DgsClickEvent.serializer(), event))
+        runCurrent()
+        assertEquals(1, desktop.clicks.size)
     }
 
-    @Test fun `DGS manual opening needs no input access and isolates stale sessions and removes its commands on stop`() = runTest {
-        val bridge=FakeBridge()
-        val desktop=FakeDesktop().apply {inputAccess=InputAccess.NeedsPermission}
-        val controller=PageController(desktop,bridge,MutableStateFlow(AppPreferences()),backgroundScope,FakeRunHistory(),{currentTime},{"dgs"})
+    @Test fun `DGS refuses native mouse input while another app is foreground`() = runTest {
+        val bridge = FakeBridge()
+        val desktop = FakeDesktop().apply { frontApp = "Another app" }
+        val controller =
+            PageController(desktop, bridge, MutableStateFlow(AppPreferences()), backgroundScope, FakeRunHistory(), {
+                currentTime
+            }, { "dgs" })
         runCurrent()
-        assertNull(controller.start(DgsELearningRoutine("r","DGS")))
+        controller.start(DgsELearningRoutine("r", "DGS"))
         runCurrent()
-        val command=Json.parseToJsonElement(bridge.published.last()) as kotlinx.serialization.json.JsonObject
-        val session=(command["dgs"] as kotlinx.serialization.json.JsonObject)["session"]!!.let { (it as kotlinx.serialization.json.JsonPrimitive).content }
-        bridge.messages.emit("""{"type":"dgsReading","session":"old","page":"one","title":"Wrong","ready":true,"focused":true}""")
+        val session = Json.decodeFromString(HelperCommand.serializer(), bridge.published.last()).dgs!!.session
+        bridge.messages.emit(
+            Json.encodeToString(
+                DgsReading.serializer(),
+                DgsReading(
+                    session = session,
+                    page = "home",
+                    courses = listOf(DgsCourseChoice("a", "Example", available = true)),
+                ),
+            ),
+        )
         runCurrent()
-        assertEquals("Waiting for course selection",(controller.state.value.activity as PageActivity.Dgs).progress.page)
-        bridge.messages.emit("""{"type":"dgsReading","session":"$session","page":"one","title":"Selected lesson","ready":true,"focused":true,"previous":false}""")
+        controller.selectDgsCourse("a")
         runCurrent()
+        val pending = Json.decodeFromString(HelperCommand.serializer(), bridge.published.last()).dgs!!
+        bridge.messages.emit(
+            Json.encodeToString(
+                DgsClickEvent.serializer(),
+                DgsClickEvent("dgsClick", session, pending.request!!, "home", "selectCourse", 200, 300),
+            ),
+        )
+        runCurrent()
+        assertTrue(desktop.clicks.isEmpty())
         assertTrue((controller.state.value.activity as PageActivity.Dgs).progress.needsAttention)
-        assertEquals("pause",Json.decodeFromString(HelperCommand.serializer(),bridge.published.last()).dgs!!.action)
-        assertTrue(controller.stop());runCurrent()
-        assertNull(controller.state.value.activity)
-        val stopped=Json.parseToJsonElement(bridge.published.last()) as kotlinx.serialization.json.JsonObject
-        assertEquals(kotlinx.serialization.json.JsonNull,stopped["dgs"])
+        controller.stop()
+        runCurrent()
     }
+
+    @Test fun `DGS manual opening needs no input access and isolates stale sessions and removes its commands on stop`() =
+        runTest {
+            val bridge = FakeBridge()
+            val desktop = FakeDesktop().apply { inputAccess = InputAccess.NeedsPermission }
+            val controller =
+                PageController(desktop, bridge, MutableStateFlow(AppPreferences()), backgroundScope, FakeRunHistory(), {
+                    currentTime
+                }, { "dgs" })
+            runCurrent()
+            assertNull(controller.start(DgsELearningRoutine("r", "DGS")))
+            runCurrent()
+            val command = Json.parseToJsonElement(bridge.published.last()) as kotlinx.serialization.json.JsonObject
+            val session = (command["dgs"] as kotlinx.serialization.json.JsonObject)["session"]!!.let {
+                (it as kotlinx.serialization.json.JsonPrimitive).content
+            }
+            bridge.messages.emit(
+                """{"type":"dgsReading","session":"old","page":"one","title":"Wrong","ready":true,"focused":true}""",
+            )
+            runCurrent()
+            assertEquals(
+                "Waiting for course selection",
+                (controller.state.value.activity as PageActivity.Dgs).progress.page,
+            )
+            bridge.messages.emit(
+                """{"type":"dgsReading","session":"$session","page":"one","title":"Selected lesson","ready":true,"focused":true,"previous":false}""",
+            )
+            runCurrent()
+            assertTrue((controller.state.value.activity as PageActivity.Dgs).progress.needsAttention)
+            assertEquals(
+                "pause",
+                Json.decodeFromString(HelperCommand.serializer(), bridge.published.last()).dgs!!.action,
+            )
+            assertTrue(controller.stop())
+            runCurrent()
+            assertNull(controller.state.value.activity)
+            val stopped = Json.parseToJsonElement(bridge.published.last()) as kotlinx.serialization.json.JsonObject
+            assertEquals(kotlinx.serialization.json.JsonNull, stopped["dgs"])
+        }
 
     @Test fun `routine binds the named answer bank before loading assessment answers`() = runTest {
         var selected: String? = null
@@ -230,17 +408,28 @@ class PageControllerTest {
             override suspend fun load(): CourseAnswerBank? = error("Must bind the routine's named file")
             override fun forName(name: String): CourseAnswerBankStore {
                 selected = name
-                return object : CourseAnswerBankStore { override suspend fun load(): CourseAnswerBank? { loaded=true; return null } }
+                return object : CourseAnswerBankStore {
+                    override suspend fun load(): CourseAnswerBank? {
+                        loaded = true
+                        return null
+                    }
+                }
             }
         }
-        val controller = PageController(desktop,bridge,MutableStateFlow(AppPreferences()),backgroundScope,history,{currentTime},{"run"},answerBankStore=files)
+        val controller =
+            PageController(desktop, bridge, MutableStateFlow(AppPreferences()), backgroundScope, history, {
+                currentTime
+            }, { "run" }, answerBankStore = files)
         runCurrent()
         // An older saved routine naming another bank still runs on the SMY bank (owner decision, 2 December 2026).
-        assertNull(controller.start(CourseAutomationRoutine("r","Named",answerAssessments=true,answerBank="fleet-v1")))
+        assertNull(
+            controller.start(CourseAutomationRoutine("r", "Named", answerAssessments = true, answerBank = "fleet-v1")),
+        )
         runCurrent()
-        assertEquals("sagarmeinyog-v1",selected)
+        assertEquals("sagarmeinyog-v1", selected)
         assertTrue(loaded)
-        controller.stop(); runCurrent()
+        controller.stop()
+        runCurrent()
     }
 
     @Test fun `course routines refuse to start until their Q and A database is downloaded, then start`() = runTest {
@@ -248,25 +437,35 @@ class PageControllerTest {
         val asked = mutableListOf<String>()
         val files = object : CourseAnswerBankStore {
             override suspend fun load(): CourseAnswerBank? = null
-            override fun databaseReady(name: String): Boolean { asked += name; return downloaded }
+            override fun databaseReady(name: String): Boolean {
+                asked += name
+                return downloaded
+            }
         }
-        val controller = PageController(desktop,bridge,MutableStateFlow(AppPreferences()),backgroundScope,history,{currentTime},{"run"},answerBankStore=files)
+        val controller =
+            PageController(desktop, bridge, MutableStateFlow(AppPreferences()), backgroundScope, history, {
+                currentTime
+            }, { "run" }, answerBankStore = files)
         runCurrent()
         listOf<Routine>(
-            CourseAutomationRoutine("smy","Sagar Mein Yog"),
-            OceanTGRoutine("olp","Ocean Learning Platform"),
+            CourseAutomationRoutine("smy", "Sagar Mein Yog"),
+            OceanTGRoutine("olp", "Ocean Learning Platform"),
         ).forEach { routine ->
             assertEquals(com.amc.shared.answers.QA_DATABASES_NEEDED, controller.start(routine), routine.name)
             assertNull(controller.state.value.activity)
         }
         assertEquals(listOf("sagarmeinyog-v1", "oceantg-v1"), asked)
         // DGS uses no bank, so it starts whether or not the databases are downloaded.
-        assertNull(controller.start(DgsELearningRoutine("dgs","DGS"))); runCurrent()
-        controller.stop(); runCurrent()
+        assertNull(controller.start(DgsELearningRoutine("dgs", "DGS")))
+        runCurrent()
+        controller.stop()
+        runCurrent()
         downloaded = true
-        assertNull(controller.start(CourseAutomationRoutine("smy","Sagar Mein Yog"))); runCurrent()
+        assertNull(controller.start(CourseAutomationRoutine("smy", "Sagar Mein Yog")))
+        runCurrent()
         assertTrue(controller.state.value.activity is PageActivity.Automation)
-        controller.stop(); runCurrent()
+        controller.stop()
+        runCurrent()
     }
 
     private class FakeBridge : LocalBridge {
@@ -328,65 +527,127 @@ class PageControllerTest {
     private val helper = CourseAutomationRoutine("h", "Course pages")
 
     private fun TestScope.controller() =
-        PageController(desktop, bridge, MutableStateFlow(AppPreferences()), backgroundScope, history, { currentTime }, { "run" }).also { runCurrent() }
+        PageController(desktop, bridge, MutableStateFlow(AppPreferences()), backgroundScope, history, {
+            currentTime
+        }, { "run" }).also { runCurrent() }
 
     private fun lastCommand() = json.decodeFromString(HelperCommand.serializer(), bridge.published.last())
 
     // Ignored: Website progress verification was intentionally removed; local records are authoritative.
     @Ignore
     @Test
-    fun `given a completed module then save it locally before selecting another course without another scan`() = runTest {
-        var imports = 0
-        val profiles = MutableStateFlow(emptyList<com.amc.autopilot.database.room.learning.LearningAccount>())
-        val repository = object : CourseProgressRepository {
-            override val available = true
-            override fun accounts() = profiles
-            override suspend fun records(account: String) = emptyList<com.amc.autopilot.database.room.learning.LearningRecord>()
-            override suspend fun save(account: com.amc.autopilot.database.room.learning.LearningAccount, records: List<com.amc.autopilot.database.room.learning.LearningRecord>) {
-                if(records.isEmpty()) imports++
-                profiles.value = listOf(account)
+    fun `given a completed module then save it locally before selecting another course without another scan`() =
+        runTest {
+            var imports = 0
+            val profiles = MutableStateFlow(emptyList<com.amc.autopilot.database.room.learning.LearningAccount>())
+            val repository = object : CourseProgressRepository {
+                override val available = true
+                override fun accounts() = profiles
+                override suspend fun records(account: String) =
+                    emptyList<com.amc.autopilot.database.room.learning.LearningRecord>()
+                override suspend fun save(
+                    account: com.amc.autopilot.database.room.learning.LearningAccount,
+                    records: List<com.amc.autopilot.database.room.learning.LearningRecord>,
+                ) {
+                    if (records.isEmpty()) imports++
+                    profiles.value = listOf(account)
+                }
             }
-        }
-        val controller = PageController(desktop,bridge,MutableStateFlow(AppPreferences()),backgroundScope,history,{currentTime},{"run"},progressRepository=repository)
-        runCurrent(); controller.start(CourseAutomationRoutine("course","Course",waitAfterClickMillis=0)); runCurrent()
-        val session=lastCommand().courseAutomation!!.session
-        var counter=0
-        suspend fun send(snapshot: CourseSnapshot) {
-            val chunks=json.encodeToString(CourseSnapshot.serializer(),snapshot).chunked(1000)
-            val id="snapshot-${++counter}"
-            chunks.forEachIndexed { index, chunk ->
-                bridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(),CourseWireEvent("courseChunk",session,id,index,chunks.size,chunk)))
+            val controller =
+                PageController(desktop, bridge, MutableStateFlow(AppPreferences()), backgroundScope, history, {
+                    currentTime
+                }, { "run" }, progressRepository = repository)
+            runCurrent()
+            controller.start(CourseAutomationRoutine("course", "Course", waitAfterClickMillis = 0))
+            runCurrent()
+            val session = lastCommand().courseAutomation!!.session
+            var counter = 0
+            suspend fun send(snapshot: CourseSnapshot) {
+                val chunks = json.encodeToString(CourseSnapshot.serializer(), snapshot).chunked(1000)
+                val id = "snapshot-${++counter}"
+                chunks.forEachIndexed { index, chunk ->
+                    bridge.messages.emit(
+                        json.encodeToString(
+                            CourseWireEvent.serializer(),
+                            CourseWireEvent("courseChunk", session, id, index, chunks.size, chunk),
+                        ),
+                    )
+                    runCurrent()
+                }
+            }
+            suspend fun ack() {
+                val action = lastCommand().courseAutomation!!.action!!
+                bridge.messages.emit(
+                    json.encodeToString(
+                        CourseWireEvent.serializer(),
+                        CourseWireEvent("courseAction", session, request = action.request, success = true),
+                    ),
+                )
                 runCurrent()
             }
-        }
-        suspend fun ack() {
-            val action=lastCommand().courseAutomation!!.action!!
-            bridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(),CourseWireEvent("courseAction",session,request=action.request,success=true)))
+            val links =
+                listOf(
+                    CourseElement("home", tag = "a", href = "/dashboard"),
+                    CourseElement("progress", tag = "a", href = "/dashboard/progress"),
+                )
+            val dashboard = CourseSnapshot(session, "doc", "/dashboard", profileName = "Person", elements = links)
+            val progress = dashboard.copy(
+                path = "/dashboard/progress",
+                progress = ProgressTable(true, page = 1, pages = 1, total = 0, unfiltered = true),
+            )
+            send(dashboard)
+            val profile = (controller.state.value.activity as PageActivity.Automation).progressProfile!!
+            controller.confirmProgressProfile(profile.token, "Person")
+            send(progress)
+            assertEquals(1, imports)
+            send(progress)
+            assertEquals("home", lastCommand().courseAutomation!!.action?.element)
+            ack()
+            advanceTimeBy(1000)
+            val finishedLesson = dashboard.copy(
+                path = "/dashboard/courses/abc/lesson",
+                elements = links + listOf(
+                    CourseElement("video", tag = "video", ended = true),
+                    CourseElement("course-back", tag = "a", href = "/dashboard/courses/abc", label = "Back to Course"),
+                ),
+            )
+            send(finishedLesson)
+            assertEquals("course-back", lastCommand().courseAutomation!!.action?.element)
+            ack()
+            advanceTimeBy(1000)
+            val course = dashboard.copy(
+                path = "/dashboard/courses/abc",
+                elements =
+                links + CourseElement("done", label = "Rewatch video", context = "Part:1 Completed"),
+            )
+            send(course)
+            advanceTimeBy(2000)
+            send(course)
+            assertEquals("home", lastCommand().courseAutomation!!.action?.element)
+            val beforeNext = imports
+            ack()
+            send(
+                dashboard.copy(
+                    elements =
+                    links +
+                        CourseElement(
+                            "next-module",
+                            tag = "a",
+                            href = "/dashboard/courses/next",
+                            courseTitle = "Next module",
+                            context = "Next module Min. Pass 75% Duration 20min",
+                        ),
+                ),
+            )
+            assertEquals(
+                "next-module",
+                lastCommand().courseAutomation!!.action?.element,
+                "A completed module must not trigger another website progress scan",
+            )
+            assertEquals(beforeNext, imports)
+            controller.stop()
             runCurrent()
         }
-        val links=listOf(CourseElement("home",tag="a",href="/dashboard"),CourseElement("progress",tag="a",href="/dashboard/progress"))
-        val dashboard=CourseSnapshot(session,"doc","/dashboard",profileName="Person",elements=links)
-        val progress=dashboard.copy(path="/dashboard/progress",progress=ProgressTable(true,page=1,pages=1,total=0,unfiltered=true))
-        send(dashboard)
-        val profile=(controller.state.value.activity as PageActivity.Automation).progressProfile!!
-        controller.confirmProgressProfile(profile.token,"Person")
-        send(progress); assertEquals(1,imports)
-        send(progress); assertEquals("home",lastCommand().courseAutomation!!.action?.element)
-        ack(); advanceTimeBy(1000)
-        val finishedLesson = dashboard.copy(path="/dashboard/courses/abc/lesson",elements=links+listOf(
-            CourseElement("video",tag="video",ended=true),CourseElement("course-back",tag="a",href="/dashboard/courses/abc",label="Back to Course")))
-        send(finishedLesson)
-        assertEquals("course-back",lastCommand().courseAutomation!!.action?.element)
-        ack(); advanceTimeBy(1000)
-        val course=dashboard.copy(path="/dashboard/courses/abc",elements=links+CourseElement("done",label="Rewatch video",context="Part:1 Completed"))
-        send(course); advanceTimeBy(2000); send(course)
-        assertEquals("home",lastCommand().courseAutomation!!.action?.element)
-        val beforeNext = imports
-        ack(); send(dashboard.copy(elements = links + CourseElement("next-module", tag="a", href="/dashboard/courses/next", courseTitle="Next module", context="Next module Min. Pass 75% Duration 20min")))
-        assertEquals("next-module",lastCommand().courseAutomation!!.action?.element,"A completed module must not trigger another website progress scan")
-        assertEquals(beforeNext, imports)
-        controller.stop(); runCurrent()
-    }
 
     @Test
     fun `given course automation starts from the app then bring Chrome forward for page updates`() = runTest {
@@ -397,234 +658,513 @@ class PageControllerTest {
     }
 
     @Test
-    fun `given a failed assessment then use a distinct alert honor mute and allow manual takeover without a retry click`() = runTest {
-        val preferences = MutableStateFlow(AppPreferences(assessmentSoundsEnabled = false))
-        val kinds = mutableListOf<AssessmentAlertKind>()
-        val controller = PageController(desktop, bridge, preferences, backgroundScope, history, { currentTime }, { "run" },
-            assessmentAlerts = AssessmentAlerts { kinds += it })
-        runCurrent()
-        controller.start(CourseAutomationRoutine("auto", "Course"))
-        runCurrent()
-        val session = lastCommand().courseAutomation!!.session
-        val failed = CourseSnapshot(session, "result-doc", "/dashboard/courses/abc/assessment/result/result1", elements = listOf(CourseElement("retry", label = "Re-attempt")),
-            assessment = CourseAssessment("Wellness", result = "failed", retry = "retry"))
-        suspend fun send(id: String) {
-            val text = json.encodeToString(CourseSnapshot.serializer(), failed)
-            val chunks = text.chunked(1000)
-            chunks.forEachIndexed { index, chunk ->
-                bridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(), CourseWireEvent("courseChunk", session, id, index, chunks.size, chunk)))
-                runCurrent()
+    fun `given a failed assessment then use a distinct alert honor mute and allow manual takeover without a retry click`() =
+        runTest {
+            val preferences = MutableStateFlow(AppPreferences(assessmentSoundsEnabled = false))
+            val kinds = mutableListOf<AssessmentAlertKind>()
+            val controller =
+                PageController(
+                    desktop,
+                    bridge,
+                    preferences,
+                    backgroundScope,
+                    history,
+                    { currentTime },
+                    { "run" },
+                    assessmentAlerts = AssessmentAlerts { kinds += it },
+                )
+            runCurrent()
+            controller.start(CourseAutomationRoutine("auto", "Course"))
+            runCurrent()
+            val session = lastCommand().courseAutomation!!.session
+            val failed =
+                CourseSnapshot(
+                    session,
+                    "result-doc",
+                    "/dashboard/courses/abc/assessment/result/result1",
+                    elements = listOf(CourseElement("retry", label = "Re-attempt")),
+                    assessment = CourseAssessment("Wellness", result = "failed", retry = "retry"),
+                )
+            suspend fun send(id: String) {
+                val text = json.encodeToString(CourseSnapshot.serializer(), failed)
+                val chunks = text.chunked(1000)
+                chunks.forEachIndexed { index, chunk ->
+                    bridge.messages.emit(
+                        json.encodeToString(
+                            CourseWireEvent.serializer(),
+                            CourseWireEvent("courseChunk", session, id, index, chunks.size, chunk),
+                        ),
+                    )
+                    runCurrent()
+                }
             }
+            send("first")
+            assertTrue(kinds.isEmpty())
+            assertNotNull((controller.state.value.activity as PageActivity.Automation).failure)
+            preferences.value = preferences.value.copy(assessmentSoundsEnabled = true)
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(listOf(AssessmentAlertKind.Failure), kinds)
+            send("repeat")
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(1, kinds.size, "Failure gets one distinct sound; question reminders alone repeat")
+            val token = (controller.state.value.activity as PageActivity.Automation).failure!!.token
+            controller.retryAssessment("old-token", automatic = true)
+            assertNull(lastCommand().courseAutomation!!.action)
+            controller.retryAssessment(token, automatic = false)
+            runCurrent()
+            assertNull(controller.state.value.activity)
+            assertNull(lastCommand().courseAutomation)
         }
-        send("first")
-        assertTrue(kinds.isEmpty())
-        assertNotNull((controller.state.value.activity as PageActivity.Automation).failure)
-        preferences.value = preferences.value.copy(assessmentSoundsEnabled = true)
-        advanceTimeBy(100)
-        runCurrent()
-        assertEquals(listOf(AssessmentAlertKind.Failure), kinds)
-        send("repeat")
-        advanceTimeBy(60_000)
-        runCurrent()
-        assertEquals(1, kinds.size, "Failure gets one distinct sound; question reminders alone repeat")
-        val token = (controller.state.value.activity as PageActivity.Automation).failure!!.token
-        controller.retryAssessment("old-token", automatic = true)
-        assertNull(lastCommand().courseAutomation!!.action)
-        controller.retryAssessment(token, automatic = false)
-        runCurrent()
-        assertNull(controller.state.value.activity)
-        assertNull(lastCommand().courseAutomation)
-    }
 
     // Ignored: Website progress verification was intentionally removed; local records are authoritative.
     @Ignore
     @Test fun `every start verifies website history even when selected profile was previously checked`() = runTest {
-        val localBridge=FakeBridge()
-        val account=com.amc.autopilot.database.room.learning.LearningAccount("sagarmeinyog:user","User",999)
-        val saved=mutableMapOf<String,com.amc.autopilot.database.room.learning.LearningRecord>()
-        saved["videos"]=com.amc.autopilot.database.room.learning.LearningRecord(account.key,"videos","Wellness","module-videos","Videos","completed",details="/dashboard/courses/module",observedAt=999)
-        val repository=object:CourseProgressRepository {
-            override val available=true
-            override fun accounts()=kotlinx.coroutines.flow.flowOf(listOf(account))
-            override suspend fun records(account:String)=saved.values.filter {it.account==account}
-            override suspend fun save(account:com.amc.autopilot.database.room.learning.LearningAccount,rows:List<com.amc.autopilot.database.room.learning.LearningRecord>) {rows.forEach {saved[it.key]=it}}
+        val localBridge = FakeBridge()
+        val account = com.amc.autopilot.database.room.learning.LearningAccount("sagarmeinyog:user", "User", 999)
+        val saved = mutableMapOf<String, com.amc.autopilot.database.room.learning.LearningRecord>()
+        saved["videos"] =
+            com.amc.autopilot.database.room.learning.LearningRecord(
+                account.key,
+                "videos",
+                "Wellness",
+                "module-videos",
+                "Videos",
+                "completed",
+                details = "/dashboard/courses/module",
+                observedAt = 999,
+            )
+        val repository = object : CourseProgressRepository {
+            override val available = true
+            override fun accounts() = kotlinx.coroutines.flow.flowOf(listOf(account))
+            override suspend fun records(account: String) = saved.values.filter { it.account == account }
+            override suspend fun save(
+                account: com.amc.autopilot.database.room.learning.LearningAccount,
+                rows: List<com.amc.autopilot.database.room.learning.LearningRecord>,
+            ) {
+                rows.forEach {
+                    saved[it.key] =
+                        it
+                }
+            }
         }
-        val controller=PageController(FakeDesktop(),localBridge,MutableStateFlow(AppPreferences()),backgroundScope,
-            FakeRunHistory(),{currentTime},{"start-check"},progressRepository=repository)
-        runCurrent();controller.start(CourseAutomationRoutine("r","Course",waitAfterClickMillis=0));runCurrent()
-        fun command()=Json.decodeFromString(HelperCommand.serializer(),localBridge.published.last())
-        val session=command().courseAutomation!!.session
-        val request=(controller.state.value.activity as PageActivity.Automation).progressProfile!!
-        controller.confirmProgressProfile(request.token,account.key);runCurrent()
-        var index=0
-        suspend fun send(snapshot:CourseSnapshot) {
-            val chunks=json.encodeToString(CourseSnapshot.serializer(),snapshot).chunked(1000)
-            val id="check-${++index}"
-            chunks.forEachIndexed {i,chunk->localBridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(),CourseWireEvent("courseChunk",session,id,i,chunks.size,chunk)));runCurrent()}
+        val controller = PageController(
+            FakeDesktop(),
+            localBridge,
+            MutableStateFlow(AppPreferences()),
+            backgroundScope,
+            FakeRunHistory(),
+            { currentTime },
+            { "start-check" },
+            progressRepository = repository,
+        )
+        runCurrent()
+        controller.start(CourseAutomationRoutine("r", "Course", waitAfterClickMillis = 0))
+        runCurrent()
+        fun command() = Json.decodeFromString(HelperCommand.serializer(), localBridge.published.last())
+        val session = command().courseAutomation!!.session
+        val request = (controller.state.value.activity as PageActivity.Automation).progressProfile!!
+        controller.confirmProgressProfile(request.token, account.key)
+        runCurrent()
+        var index = 0
+        suspend fun send(snapshot: CourseSnapshot) {
+            val chunks = json.encodeToString(CourseSnapshot.serializer(), snapshot).chunked(1000)
+            val id = "check-${++index}"
+            chunks.forEachIndexed { i, chunk ->
+                localBridge.messages.emit(
+                    json.encodeToString(
+                        CourseWireEvent.serializer(),
+                        CourseWireEvent("courseChunk", session, id, i, chunks.size, chunk),
+                    ),
+                )
+                runCurrent()
+            }
         }
-        val dashboard=CourseSnapshot(session,"doc","/dashboard",elements=listOf(
-            CourseElement("progress",tag="a",href="/dashboard/progress"),
-            CourseElement("course",tag="a",href="/dashboard/courses/module",courseTitle="Wellness",context="Wellness In Progress Min. Pass 75% Duration 20min")))
+        val dashboard = CourseSnapshot(
+            session,
+            "doc",
+            "/dashboard",
+            elements = listOf(
+                CourseElement("progress", tag = "a", href = "/dashboard/progress"),
+                CourseElement(
+                    "course",
+                    tag = "a",
+                    href = "/dashboard/courses/module",
+                    courseTitle = "Wellness",
+                    context = "Wellness In Progress Min. Pass 75% Duration 20min",
+                ),
+            ),
+        )
         send(dashboard)
-        assertEquals("progress",command().courseAutomation!!.action?.element,"Refresh history before opening any course")
-        val action=command().courseAutomation!!.action!!
-        localBridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(),CourseWireEvent("courseAction",session,request=action.request,success=true)));runCurrent()
+        assertEquals(
+            "progress",
+            command().courseAutomation!!.action?.element,
+            "Refresh history before opening any course",
+        )
+        val action = command().courseAutomation!!.action!!
+        localBridge.messages.emit(
+            json.encodeToString(
+                CourseWireEvent.serializer(),
+                CourseWireEvent("courseAction", session, request = action.request, success = true),
+            ),
+        )
+        runCurrent()
         advanceTimeBy(1000)
-        val row=mapOf("Course Name" to "Wellness","Test Title" to "Course Assessment","Test Type" to "ASSESSMENT",
-            "Attempt Number" to "1","Started At" to "today","Completed At" to "today","Passed" to "YES","Percentage" to "90%")
-        val table=dashboard.copy(path="/dashboard/progress",elements=dashboard.elements+CourseElement("home",href="/dashboard"),progress=ProgressTable(true,page=1,pages=1,total=1,rows=listOf(row),unfiltered=true))
+        val row = mapOf(
+            "Course Name" to "Wellness",
+            "Test Title" to "Course Assessment",
+            "Test Type" to "ASSESSMENT",
+            "Attempt Number" to "1",
+            "Started At" to "today",
+            "Completed At" to "today",
+            "Passed" to "YES",
+            "Percentage" to "90%",
+        )
+        val table = dashboard.copy(
+            path = "/dashboard/progress",
+            elements =
+            dashboard.elements + CourseElement("home", href = "/dashboard"),
+            progress = ProgressTable(true, page = 1, pages = 1, total = 1, rows = listOf(row), unfiltered = true),
+        )
         send(table)
-        assertTrue(saved.values.any {it.account==account.key && it.course=="Wellness" && it.status=="passed"})
-        val summary=(controller.state.value.activity as PageActivity.Automation).progressSummary!!
-        assertEquals(90.0,summary.records.single {it.kind=="assessment"}.score)
-        assertEquals(1000,summary.checkedAt)
+        assertTrue(saved.values.any { it.account == account.key && it.course == "Wellness" && it.status == "passed" })
+        val summary = (controller.state.value.activity as PageActivity.Automation).progressSummary!!
+        assertEquals(90.0, summary.records.single { it.kind == "assessment" }.score)
+        assertEquals(1000, summary.checkedAt)
         send(table)
-        val home=command().courseAutomation!!.action!!
-        assertEquals("home",home.element)
-        localBridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(),CourseWireEvent("courseAction",session,request=home.request,success=true)));runCurrent()
-        advanceTimeBy(1000);send(dashboard)
-        advanceTimeBy(2000);send(dashboard)
-        advanceTimeBy(100);runCurrent()
-        assertNull(controller.state.value.activity,"Everything is already completed; finish without a second progress scan")
-        val progressClicks=localBridge.published.map {Json.decodeFromString(HelperCommand.serializer(),it).courseAutomation?.action}
-            .filterNotNull().filter {it.element=="progress"}.distinctBy {it.request}
-        assertEquals(1,progressClicks.size)
+        val home = command().courseAutomation!!.action!!
+        assertEquals("home", home.element)
+        localBridge.messages.emit(
+            json.encodeToString(
+                CourseWireEvent.serializer(),
+                CourseWireEvent("courseAction", session, request = home.request, success = true),
+            ),
+        )
+        runCurrent()
+        advanceTimeBy(1000)
+        send(dashboard)
+        advanceTimeBy(2000)
+        send(dashboard)
+        advanceTimeBy(100)
+        runCurrent()
+        assertNull(
+            controller.state.value.activity,
+            "Everything is already completed; finish without a second progress scan",
+        )
+        val progressClicks = localBridge.published.map {
+            Json.decodeFromString(HelperCommand.serializer(), it).courseAutomation?.action
+        }
+            .filterNotNull().filter { it.element == "progress" }.distinctBy { it.request }
+        assertEquals(1, progressClicks.size)
     }
 
-    @Test fun `a run started by a timer confirms the signed-in profile only when it is exactly one saved profile`() = runTest {
-        for ((shown, expected) in listOf("Saved User" to true, "Someone Else" to false)) {
-            val localBridge=FakeBridge()
-            val account=com.amc.autopilot.database.room.learning.LearningAccount("sagarmeinyog:saved user","Saved user",1)
-            val repository=object : CourseProgressRepository {
-                override val available=true
-                override fun accounts()=kotlinx.coroutines.flow.flowOf(listOf(account))
-                override suspend fun records(account:String)=emptyList<com.amc.autopilot.database.room.learning.LearningRecord>()
-                override suspend fun save(account:com.amc.autopilot.database.room.learning.LearningAccount,rows:List<com.amc.autopilot.database.room.learning.LearningRecord>) = Unit
+    @Test fun `a run started by a timer confirms the signed-in profile only when it is exactly one saved profile`() =
+        runTest {
+            for ((shown, expected) in listOf("Saved User" to true, "Someone Else" to false)) {
+                val localBridge = FakeBridge()
+                val account = com.amc.autopilot.database.room.learning.LearningAccount(
+                    "sagarmeinyog:saved user",
+                    "Saved user",
+                    1,
+                )
+                val repository = object : CourseProgressRepository {
+                    override val available = true
+                    override fun accounts() = kotlinx.coroutines.flow.flowOf(listOf(account))
+                    override suspend fun records(account: String) =
+                        emptyList<com.amc.autopilot.database.room.learning.LearningRecord>()
+                    override suspend fun save(
+                        account: com.amc.autopilot.database.room.learning.LearningAccount,
+                        rows: List<com.amc.autopilot.database.room.learning.LearningRecord>,
+                    ) = Unit
+                }
+                val controller =
+                    PageController(
+                        FakeDesktop(),
+                        localBridge,
+                        MutableStateFlow(AppPreferences()),
+                        backgroundScope,
+                        FakeRunHistory(),
+                        { currentTime },
+                        { "timer-$shown" },
+                        progressRepository = repository,
+                    )
+                controller.confirmSignedInProfile = true
+                runCurrent()
+                assertNull(controller.start(CourseAutomationRoutine("r", "Course", waitAfterClickMillis = 0)))
+                runCurrent()
+                val session = Json.decodeFromString(
+                    HelperCommand.serializer(),
+                    localBridge.published.last(),
+                ).courseAutomation!!.session
+                val snapshot =
+                    CourseSnapshot(
+                        session,
+                        "doc",
+                        "/dashboard",
+                        profileName = shown,
+                        elements = listOf(CourseElement("home", href = "/dashboard")),
+                    )
+                val chunks = json.encodeToString(CourseSnapshot.serializer(), snapshot).chunked(1000)
+                chunks.forEachIndexed { i, chunk ->
+                    localBridge.messages.emit(
+                        json.encodeToString(
+                            CourseWireEvent.serializer(),
+                            CourseWireEvent("courseChunk", session, "c", i, chunks.size, chunk),
+                        ),
+                    )
+                    runCurrent()
+                }
+                val activity = controller.state.value.activity as PageActivity.Automation
+                if (expected) {
+                    assertNull(activity.progressProfile, "The saved person is signed in: confirmed without asking")
+                } else {
+                    assertEquals(
+                        "Someone Else",
+                        activity.progressProfile?.detectedProfileName,
+                        "Someone else: still asked",
+                    )
+                }
+                controller.stop()
+                runCurrent()
             }
-            val controller=PageController(FakeDesktop(),localBridge,MutableStateFlow(AppPreferences()),backgroundScope,
-                FakeRunHistory(),{currentTime},{"timer-$shown"},progressRepository=repository)
-            controller.confirmSignedInProfile=true
-            runCurrent()
-            assertNull(controller.start(CourseAutomationRoutine("r","Course",waitAfterClickMillis=0)))
-            runCurrent()
-            val session=Json.decodeFromString(HelperCommand.serializer(),localBridge.published.last()).courseAutomation!!.session
-            val snapshot=CourseSnapshot(session,"doc","/dashboard",profileName=shown,elements=listOf(CourseElement("home",href="/dashboard")))
-            val chunks=json.encodeToString(CourseSnapshot.serializer(),snapshot).chunked(1000)
-            chunks.forEachIndexed {i,chunk->localBridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(),CourseWireEvent("courseChunk",session,"c",i,chunks.size,chunk)));runCurrent()}
-            val activity=controller.state.value.activity as PageActivity.Automation
-            if (expected) assertNull(activity.progressProfile, "The saved person is signed in: confirmed without asking")
-            else assertEquals("Someone Else", activity.progressProfile?.detectedProfileName, "Someone else: still asked")
-            controller.stop();runCurrent()
         }
-    }
 
     @Test
     fun `chosen profile unlocks username-less questions and each mode controls answering and submission`() = runTest {
         for (mode in AssessmentMode.entries) {
-            val localBridge=FakeBridge()
-            val account=com.amc.autopilot.database.room.learning.LearningAccount("sagarmeinyog:user","Saved user",1)
-            val records=mutableMapOf<String,com.amc.autopilot.database.room.learning.LearningRecord>()
-            val repository=object : CourseProgressRepository {
-                override val available=true
-                override fun accounts()=kotlinx.coroutines.flow.flowOf(listOf(account))
-                override suspend fun records(account:String)=records.values.filter {it.account==account}
-                override suspend fun save(account:com.amc.autopilot.database.room.learning.LearningAccount,rows:List<com.amc.autopilot.database.room.learning.LearningRecord>) {rows.forEach {records[it.key]=it}}
+            val localBridge = FakeBridge()
+            val account = com.amc.autopilot.database.room.learning.LearningAccount("sagarmeinyog:user", "Saved user", 1)
+            val records = mutableMapOf<String, com.amc.autopilot.database.room.learning.LearningRecord>()
+            val repository = object : CourseProgressRepository {
+                override val available = true
+                override fun accounts() = kotlinx.coroutines.flow.flowOf(listOf(account))
+                override suspend fun records(account: String) = records.values.filter { it.account == account }
+                override suspend fun save(
+                    account: com.amc.autopilot.database.room.learning.LearningAccount,
+                    rows: List<com.amc.autopilot.database.room.learning.LearningRecord>,
+                ) {
+                    rows.forEach {
+                        records[it.key] =
+                            it
+                    }
+                }
             }
-            val store=object : CourseAnswerBankStore {override suspend fun load()=testBank("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")}
-            val controller=PageController(FakeDesktop(),localBridge,MutableStateFlow(AppPreferences()),backgroundScope,
-                FakeRunHistory(),{currentTime},{"profile-$mode"},answerBankStore=store,progressRepository=repository)
+            val store = object : CourseAnswerBankStore {
+                override suspend fun load() =
+                    testBank("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")
+            }
+            val controller =
+                PageController(
+                    FakeDesktop(), localBridge, MutableStateFlow(AppPreferences()), backgroundScope,
+                    FakeRunHistory(), {
+                        currentTime
+                    }, { "profile-$mode" }, answerBankStore = store, progressRepository = repository,
+                )
             runCurrent()
-            assertNull(controller.start(CourseAutomationRoutine("r","Course",waitAfterClickMillis=0,
-                answerAssessments=true,assessmentMode=mode,learningOrder=LearningOrder.VideosFirst)))
+            assertNull(
+                controller.start(
+                    CourseAutomationRoutine(
+                        "r",
+                        "Course",
+                        waitAfterClickMillis = 0,
+                        answerAssessments = true,
+                        assessmentMode = mode,
+                        learningOrder = LearningOrder.VideosFirst,
+                    ),
+                ),
+            )
             runCurrent()
-            fun command()=Json.decodeFromString(HelperCommand.serializer(),localBridge.published.last())
-            val session=command().courseAutomation!!.session
-            assertNull((controller.state.value.activity as PageActivity.Automation).progressProfile,"The picker waits for the SMY page")
+            fun command() = Json.decodeFromString(HelperCommand.serializer(), localBridge.published.last())
+            val session = command().courseAutomation!!.session
+            assertNull(
+                (controller.state.value.activity as PageActivity.Automation).progressProfile,
+                "The picker waits for the SMY page",
+            )
             assertNull(command().courseAutomation!!.action)
-            var index=0
-            suspend fun send(snapshot:CourseSnapshot) {
-                val chunks=json.encodeToString(CourseSnapshot.serializer(),snapshot).chunked(1000)
-                val id="sample-${++index}"
-                chunks.forEachIndexed {i,chunk->localBridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(),CourseWireEvent("courseChunk",session,id,i,chunks.size,chunk)));runCurrent()}
+            var index = 0
+            suspend fun send(snapshot: CourseSnapshot) {
+                val chunks = json.encodeToString(CourseSnapshot.serializer(), snapshot).chunked(1000)
+                val id = "sample-${++index}"
+                chunks.forEachIndexed { i, chunk ->
+                    localBridge.messages.emit(
+                        json.encodeToString(
+                            CourseWireEvent.serializer(),
+                            CourseWireEvent("courseChunk", session, id, i, chunks.size, chunk),
+                        ),
+                    )
+                    runCurrent()
+                }
             }
             suspend fun acknowledge() {
-                val action=command().courseAutomation!!.action!!
-                localBridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(),CourseWireEvent("courseAction",session,request=action.request,success=true)));runCurrent()
+                val action = command().courseAutomation!!.action!!
+                localBridge.messages.emit(
+                    json.encodeToString(
+                        CourseWireEvent.serializer(),
+                        CourseWireEvent("courseAction", session, request = action.request, success = true),
+                    ),
+                )
+                runCurrent()
             }
-            send(CourseSnapshot(session,"doc","/dashboard"))
-            val request=(controller.state.value.activity as PageActivity.Automation).progressProfile!!
-            assertEquals(account,request.profiles.single(),"Show picker once the SMY page is found")
+            send(CourseSnapshot(session, "doc", "/dashboard"))
+            val request = (controller.state.value.activity as PageActivity.Automation).progressProfile!!
+            assertEquals(account, request.profiles.single(), "Show picker once the SMY page is found")
             assertNull(command().courseAutomation!!.action)
-            controller.confirmProgressProfile(request.token,account.key);runCurrent()
-            val question=CourseQuestion("q0","Known?",listOf(CourseOption("a","A"),CourseOption("b","B")))
-            val snapshot=CourseSnapshot(session,"doc","/dashboard/courses/module/test/active",
-                elements=listOf(CourseElement("submit",label="Submit Assessment"),CourseElement("confirm",label="End Test"),CourseElement("home",href="/dashboard")),
-                assessment=CourseAssessment("Wellness",listOf(question),submit="submit",totalQuestions=1))
+            controller.confirmProgressProfile(request.token, account.key)
+            runCurrent()
+            val question = CourseQuestion("q0", "Known?", listOf(CourseOption("a", "A"), CourseOption("b", "B")))
+            val snapshot = CourseSnapshot(
+                session,
+                "doc",
+                "/dashboard/courses/module/test/active",
+                elements = listOf(
+                    CourseElement("submit", label = "Submit Assessment"),
+                    CourseElement("confirm", label = "End Test"),
+                    CourseElement("home", href = "/dashboard"),
+                ),
+                assessment = CourseAssessment("Wellness", listOf(question), submit = "submit", totalQuestions = 1),
+            )
             send(snapshot)
             assertNull((controller.state.value.activity as PageActivity.Automation).progressProfile)
-            if(mode!=AssessmentMode.Manual) {assertEquals("assessmentAnswer",command().courseAutomation!!.action?.kind);acknowledge()}
-            else assertNull(command().courseAutomation!!.action)
-            val selected=snapshot.copy(assessment=snapshot.assessment!!.copy(questions=listOf(question.copy(options=question.options.map {it.copy(selected=it.id=="b")}))))
+            if (mode !=
+                AssessmentMode.Manual
+            ) {
+                assertEquals("assessmentAnswer", command().courseAutomation!!.action?.kind)
+                acknowledge()
+            } else {
+                assertNull(command().courseAutomation!!.action)
+            }
+            val selected = snapshot.copy(
+                assessment = snapshot.assessment!!.copy(
+                    questions = listOf(
+                        question.copy(
+                            options = question.options.map {
+                                it.copy(
+                                    selected =
+                                    it.id == "b",
+                                )
+                            },
+                        ),
+                    ),
+                ),
+            )
             send(selected)
-            when(mode) {
-                AssessmentMode.Automatic->assertEquals("assessmentSubmit",command().courseAutomation!!.action?.kind)
-                AssessmentMode.Review->{
+            when (mode) {
+                AssessmentMode.Automatic -> assertEquals("assessmentSubmit", command().courseAutomation!!.action?.kind)
+
+                AssessmentMode.Review -> {
                     assertNull(command().courseAutomation!!.action)
-                    val approval=(controller.state.value.activity as PageActivity.Automation).approval!!
-                    assertEquals(CourseApprovalKind.SubmitAssessment,approval.kind)
-                    controller.approveAssessment(approval.token);runCurrent();send(selected)
-                    assertEquals("assessmentSubmit",command().courseAutomation!!.action?.kind)
+                    val approval = (controller.state.value.activity as PageActivity.Automation).approval!!
+                    assertEquals(CourseApprovalKind.SubmitAssessment, approval.kind)
+                    controller.approveAssessment(approval.token)
+                    runCurrent()
+                    send(selected)
+                    assertEquals("assessmentSubmit", command().courseAutomation!!.action?.kind)
                 }
-                AssessmentMode.Manual->{assertNull(command().courseAutomation!!.action);assertNull((controller.state.value.activity as PageActivity.Automation).approval)}
+
+                AssessmentMode.Manual -> {
+                    assertNull(command().courseAutomation!!.action)
+                    assertNull((controller.state.value.activity as PageActivity.Automation).approval)
+                }
             }
-            if(mode!=AssessmentMode.Manual) {
+            if (mode != AssessmentMode.Manual) {
                 acknowledge()
-                send(selected.copy(assessment=selected.assessment!!.copy(confirmSubmit="confirm")))
-                assertEquals("assessmentConfirmSubmit",command().courseAutomation!!.action?.kind)
+                send(selected.copy(assessment = selected.assessment!!.copy(confirmSubmit = "confirm")))
+                assertEquals("assessmentConfirmSubmit", command().courseAutomation!!.action?.kind)
                 acknowledge()
             }
-            send(selected.copy(path="/dashboard/courses/module/assessment/result/result",assessment=CourseAssessment("Wellness",result="passed")))
-            assertTrue(records.values.any {it.account==account.key && it.kind=="assessment" && it.status=="passed"})
-            assertTrue(records.values.none {it.account!=account.key})
-            controller.stop();runCurrent()
+            send(
+                selected.copy(
+                    path = "/dashboard/courses/module/assessment/result/result",
+                    assessment = CourseAssessment("Wellness", result = "passed"),
+                ),
+            )
+            assertTrue(
+                records.values.any {
+                    it.account == account.key && it.kind == "assessment" && it.status == "passed"
+                },
+            )
+            assertTrue(records.values.none { it.account != account.key })
+            controller.stop()
+            runCurrent()
         }
     }
 
     @Test
     fun `automatic open assessment flows through extension inventory to answer command`() = runTest {
         val store = object : CourseAnswerBankStore {
-            override suspend fun load() = testBank("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")
+            override suspend fun load() =
+                testBank("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")
         }
-        val controller = PageController(desktop, bridge, MutableStateFlow(AppPreferences()), backgroundScope, history,
-            { currentTime }, { "resume" }, answerBankStore = store)
+        val controller = PageController(
+            desktop,
+            bridge,
+            MutableStateFlow(AppPreferences()),
+            backgroundScope,
+            history,
+            { currentTime },
+            { "resume" },
+            answerBankStore = store,
+        )
         runCurrent()
-        assertNull(controller.start(CourseAutomationRoutine("auto", "Course", waitAfterClickMillis = 0,
-            answerAssessments = true, assessmentMode = AssessmentMode.Automatic)))
+        assertNull(
+            controller.start(
+                CourseAutomationRoutine(
+                    "auto",
+                    "Course",
+                    waitAfterClickMillis = 0,
+                    answerAssessments = true,
+                    assessmentMode = AssessmentMode.Automatic,
+                ),
+            ),
+        )
         runCurrent()
         val session = lastCommand().courseAutomation!!.session
-        val snapshot = CourseSnapshot(session, "test-doc", "/dashboard/courses/abc/test/active",
-            assessment = CourseAssessment("Wellness", listOf(CourseQuestion("q0", "Known?",
-                listOf(CourseOption("a", "A"), CourseOption("b", "B")))), totalQuestions = 1))
+        val snapshot = CourseSnapshot(
+            session,
+            "test-doc",
+            "/dashboard/courses/abc/test/active",
+            assessment = CourseAssessment(
+                "Wellness",
+                listOf(
+                    CourseQuestion(
+                        "q0",
+                        "Known?",
+                        listOf(CourseOption("a", "A"), CourseOption("b", "B")),
+                    ),
+                ),
+                totalQuestions = 1,
+            ),
+        )
         val chunks = json.encodeToString(CourseSnapshot.serializer(), snapshot).chunked(1000)
         chunks.forEachIndexed { index, chunk ->
-            bridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(),
-                CourseWireEvent("courseChunk", session, "resumed-snapshot", index, chunks.size, chunk)))
+            bridge.messages.emit(
+                json.encodeToString(
+                    CourseWireEvent.serializer(),
+                    CourseWireEvent("courseChunk", session, "resumed-snapshot", index, chunks.size, chunk),
+                ),
+            )
             runCurrent()
         }
         val action = lastCommand().courseAutomation!!.action!!
         assertEquals("assessmentAnswer", action.kind)
         assertEquals("b", action.element)
         assertNull((controller.state.value.activity as PageActivity.Automation).approval)
-        controller.stop(); runCurrent()
+        controller.stop()
+        runCurrent()
     }
 
     @Test
     fun `given unmatched assessment questions then alert once per question show status and never guess`() = runTest {
         val store = object : CourseAnswerBankStore {
-            override suspend fun load() = testBank("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")
+            override suspend fun load() =
+                testBank("""{"Wellness":[{"question":"Known?","options":["A","B"],"answer":"B"}]}""")
         }
         val preferences = MutableStateFlow(AppPreferences())
-        val controller = PageController(desktop, bridge, preferences, backgroundScope, history, { currentTime }, { "run" }, answerBankStore = store)
+        val controller =
+            PageController(desktop, bridge, preferences, backgroundScope, history, {
+                currentTime
+            }, { "run" }, answerBankStore = store)
         runCurrent()
         controller.start(CourseAutomationRoutine("auto", "Course", waitAfterClickMillis = 0, answerAssessments = true))
         runCurrent()
@@ -635,13 +1175,25 @@ class PageControllerTest {
             val chunks = encoded.chunked(1000)
             val id = "snapshot-${++snapshotNumber}"
             chunks.forEachIndexed { index, chunk ->
-                bridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(), CourseWireEvent("courseChunk", session, id, index, chunks.size, chunk)))
+                bridge.messages.emit(
+                    json.encodeToString(
+                        CourseWireEvent.serializer(),
+                        CourseWireEvent("courseChunk", session, id, index, chunks.size, chunk),
+                    ),
+                )
                 runCurrent()
             }
         }
-        val course = CourseSnapshot(session, "doc", "/dashboard/courses/abc", elements = listOf(
-            CourseElement("title", tag = "a", label = "Wellness", href = "/dashboard/courses/abc"),
-            CourseElement("done", label = "Rewatch video", context = "Part:1 Completed"), CourseElement("assessment", label = "Assessment")))
+        val course = CourseSnapshot(
+            session,
+            "doc",
+            "/dashboard/courses/abc",
+            elements = listOf(
+                CourseElement("title", tag = "a", label = "Wellness", href = "/dashboard/courses/abc"),
+                CourseElement("done", label = "Rewatch video", context = "Part:1 Completed"),
+                CourseElement("assessment", label = "Assessment"),
+            ),
+        )
         send(course)
         advanceTimeBy(2000)
         send(course)
@@ -652,16 +1204,32 @@ class PageControllerTest {
         runCurrent()
         send(course)
         val action = lastCommand().courseAutomation!!.action!!
-        bridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(), CourseWireEvent("courseAction", session, request = action.request, success = true)))
+        bridge.messages.emit(
+            json.encodeToString(
+                CourseWireEvent.serializer(),
+                CourseWireEvent("courseAction", session, request = action.request, success = true),
+            ),
+        )
         runCurrent()
         // A manually selected answer opens the save-to-bank dialog, but must not suppress the
         // audible missing-answer warning.
-        val question = CourseQuestion("q0", "Unknown question?", listOf(CourseOption("a", "A"), CourseOption("b", "B", selected = true)))
-        val test = course.copy(path = "/dashboard/courses/abc/test/test1", assessment = CourseAssessment("Wellness", listOf(question), totalQuestions = 1))
+        val question =
+            CourseQuestion(
+                "q0",
+                "Unknown question?",
+                listOf(CourseOption("a", "A"), CourseOption("b", "B", selected = true)),
+            )
+        val test = course.copy(
+            path = "/dashboard/courses/abc/test/test1",
+            assessment = CourseAssessment("Wellness", listOf(question), totalQuestions = 1),
+        )
         send(test)
         assertEquals(2, desktop.alerts)
         assertNotNull((controller.state.value.activity as PageActivity.Automation).manualAnswer)
-        assertEquals("No saved answer. Answer it in Chrome.", (controller.state.value.activity as PageActivity.Automation).detail)
+        assertEquals(
+            "No saved answer. Answer it in Chrome.",
+            (controller.state.value.activity as PageActivity.Automation).detail,
+        )
         assertEquals("Unknown question?", (controller.state.value.activity as PageActivity.Automation).context.question)
         assertTrue((controller.state.value.activity as PageActivity.Automation).detailIsAlert)
         assertNull(lastCommand().courseAutomation!!.action)
@@ -669,10 +1237,24 @@ class PageControllerTest {
         assertEquals(2, desktop.alerts, "Repeated inventories must not beep continuously")
         advanceTimeBy(6000)
         runCurrent()
-        assertEquals("No saved answer. Answer it in Chrome.", (controller.state.value.activity as PageActivity.Automation).detail, "A missing page update must not hide an unanswered-question warning")
+        assertEquals(
+            "No saved answer. Answer it in Chrome.",
+            (controller.state.value.activity as PageActivity.Automation).detail,
+            "A missing page update must not hide an unanswered-question warning",
+        )
         assertEquals("Unknown question?", (controller.state.value.activity as PageActivity.Automation).context.question)
-        send(test.copy(assessment = test.assessment!!.copy(questions = listOf(question.copy(id = "rerendered", options = question.options.reversed())))))
-        assertEquals(2, desktop.alerts, "Recreated controls and reordered options are still the same unanswered question")
+        send(
+            test.copy(
+                assessment = test.assessment!!.copy(
+                    questions = listOf(question.copy(id = "rerendered", options = question.options.reversed())),
+                ),
+            ),
+        )
+        assertEquals(
+            2,
+            desktop.alerts,
+            "Recreated controls and reordered options are still the same unanswered question",
+        )
         advanceTimeBy(23_999)
         runCurrent()
         assertEquals(2, desktop.alerts, "No reminder before 30 seconds")
@@ -688,18 +1270,40 @@ class PageControllerTest {
         advanceTimeBy(100)
         runCurrent()
         assertEquals(4, desktop.alerts)
-        send(test.copy(assessment = test.assessment!!.copy(questions = listOf(question.copy(id = "q1", text = "Another unknown?")))))
+        send(
+            test.copy(
+                assessment = test.assessment!!.copy(
+                    questions = listOf(question.copy(id = "q1", text = "Another unknown?")),
+                ),
+            ),
+        )
         assertEquals(5, desktop.alerts)
         desktop.alertFails = true
-        val audioFailure = test.copy(assessment = test.assessment.copy(questions = listOf(question.copy(id = "q2", text = "Needs another answer?"))))
+        val audioFailure = test.copy(
+            assessment = test.assessment.copy(
+                questions = listOf(question.copy(id = "q2", text = "Needs another answer?")),
+            ),
+        )
         send(audioFailure)
         assertEquals(6, desktop.alerts)
-        assertEquals("Sound unavailable. Check the audio output.", (controller.state.value.activity as PageActivity.Automation).note)
-        assertEquals("No saved answer. Answer it in Chrome.", (controller.state.value.activity as PageActivity.Automation).detail)
+        assertEquals(
+            "Sound unavailable. Check the audio output.",
+            (controller.state.value.activity as PageActivity.Automation).note,
+        )
+        assertEquals(
+            "No saved answer. Answer it in Chrome.",
+            (controller.state.value.activity as PageActivity.Automation).detail,
+        )
         send(audioFailure)
         assertEquals(6, desktop.alerts)
-        assertEquals("Sound unavailable. Check the audio output.", (controller.state.value.activity as PageActivity.Automation).note)
-        assertEquals("No saved answer. Answer it in Chrome.", (controller.state.value.activity as PageActivity.Automation).detail)
+        assertEquals(
+            "Sound unavailable. Check the audio output.",
+            (controller.state.value.activity as PageActivity.Automation).note,
+        )
+        assertEquals(
+            "No saved answer. Answer it in Chrome.",
+            (controller.state.value.activity as PageActivity.Automation).detail,
+        )
         controller.stop()
         runCurrent()
         send(test)
@@ -707,33 +1311,62 @@ class PageControllerTest {
     }
 
     @Test
-    fun `given course automation when a snapshot arrives then it commands a target and stop immediately revokes the session`() = runTest {
-        val controller = controller()
-        assertNull(controller.start(CourseAutomationRoutine("auto", "Automatic course", playbackSpeed = 2.0)))
-        runCurrent()
-        val session = lastCommand().courseAutomation!!.session
-        advanceTimeBy(5100)
-        runCurrent()
-        assertEquals("Looking for the Sagar Mein Yog page. Open it in Chrome.", (controller.state.value.activity as PageActivity.Automation).detail)
-        assertEquals(1.0, lastCommand().courseAutomation!!.playbackSpeed)
-        assertFalse(lastCommand().course)
-        assertFalse(lastCommand().autoRun)
-        val snapshot = CourseSnapshot(session, "doc", "/dashboard/courses/abc", elements = listOf(CourseElement("watch", label = "Watch video", context = "Part 1 Not started")))
-        val encoded = json.encodeToString(CourseSnapshot.serializer(), snapshot)
-        encoded.chunked(1000).forEachIndexed { index, chunk ->
-            bridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(), CourseWireEvent("courseChunk", session, "snapshot", index, encoded.chunked(1000).size, chunk)))
+    fun `given course automation when a snapshot arrives then it commands a target and stop immediately revokes the session`() =
+        runTest {
+            val controller = controller()
+            assertNull(controller.start(CourseAutomationRoutine("auto", "Automatic course", playbackSpeed = 2.0)))
             runCurrent()
+            val session = lastCommand().courseAutomation!!.session
+            advanceTimeBy(5100)
+            runCurrent()
+            assertEquals(
+                "Looking for the Sagar Mein Yog page. Open it in Chrome.",
+                (controller.state.value.activity as PageActivity.Automation).detail,
+            )
+            assertEquals(1.0, lastCommand().courseAutomation!!.playbackSpeed)
+            assertFalse(lastCommand().course)
+            assertFalse(lastCommand().autoRun)
+            val snapshot =
+                CourseSnapshot(
+                    session,
+                    "doc",
+                    "/dashboard/courses/abc",
+                    elements = listOf(CourseElement("watch", label = "Watch video", context = "Part 1 Not started")),
+                )
+            val encoded = json.encodeToString(CourseSnapshot.serializer(), snapshot)
+            encoded.chunked(1000).forEachIndexed { index, chunk ->
+                bridge.messages.emit(
+                    json.encodeToString(
+                        CourseWireEvent.serializer(),
+                        CourseWireEvent("courseChunk", session, "snapshot", index, encoded.chunked(1000).size, chunk),
+                    ),
+                )
+                runCurrent()
+            }
+            assertEquals("watch", lastCommand().courseAutomation?.action?.element)
+            assertFalse(
+                (controller.state.value.activity as PageActivity.Automation).detail.contains(
+                    "Waiting for the course page",
+                ),
+            )
+            bridge.messages.emit(
+                json.encodeToString(
+                    CourseWireEvent.serializer(),
+                    CourseWireEvent(
+                        "courseAction",
+                        session,
+                        request = lastCommand().courseAutomation!!.action!!.request,
+                        success = true,
+                    ),
+                ),
+            )
+            runCurrent()
+            assertTrue(controller.stop())
+            assertNull(lastCommand().courseAutomation)
+            runCurrent()
+            assertFalse(lastCommand().enabled)
+            assertEquals(1, history.records.value.single().clicks)
         }
-        assertEquals("watch", lastCommand().courseAutomation?.action?.element)
-        assertFalse((controller.state.value.activity as PageActivity.Automation).detail.contains("Waiting for the course page"))
-        bridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(), CourseWireEvent("courseAction", session, request = lastCommand().courseAutomation!!.action!!.request, success = true)))
-        runCurrent()
-        assertTrue(controller.stop())
-        assertNull(lastCommand().courseAutomation)
-        runCurrent()
-        assertFalse(lastCommand().enabled)
-        assertEquals(1, history.records.value.single().clicks)
-    }
 
     @Test
     fun `given a course run that stops moving then reload the tab once and continue on the new page`() = runTest {
@@ -746,32 +1379,60 @@ class PageControllerTest {
             val chunks = json.encodeToString(CourseSnapshot.serializer(), snapshot).chunked(1000)
             val id = "snapshot-${++sent}"
             chunks.forEachIndexed { index, chunk ->
-                bridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(), CourseWireEvent("courseChunk", session, id, index, chunks.size, chunk)))
+                bridge.messages.emit(
+                    json.encodeToString(
+                        CourseWireEvent.serializer(),
+                        CourseWireEvent("courseChunk", session, id, index, chunks.size, chunk),
+                    ),
+                )
                 runCurrent()
             }
         }
-        val watch = CourseElement("watch", label = "Watch video", href = "/dashboard/courses/abc/def", context = "Part:1 Not Started")
+        val watch =
+            CourseElement(
+                "watch",
+                label = "Watch video",
+                href = "/dashboard/courses/abc/def",
+                context = "Part:1 Not Started",
+            )
         val page = CourseSnapshot(session, "spa", "/dashboard/courses/abc", elements = listOf(watch))
         send(page)
         assertEquals("watch", lastCommand().courseAutomation!!.action?.element)
         // The reply to that click never arrives (it was lost), so the document is blocked: this used to
         // stay put until someone refreshed the page by hand.
-        advanceTimeBy(16_000); send(page)
+        advanceTimeBy(16_000)
+        send(page)
         assertNull(lastCommand().courseAutomation!!.action)
         assertEquals(0, lastCommand().courseAutomation!!.reloadPageRequest)
-        advanceTimeBy(4 * 60_000L); runCurrent()
-        assertEquals(0, lastCommand().courseAutomation!!.reloadPageRequest, "No reload before 5 minutes without progress")
-        advanceTimeBy(45_000); runCurrent()
+        advanceTimeBy(4 * 60_000L)
+        runCurrent()
+        assertEquals(
+            0,
+            lastCommand().courseAutomation!!.reloadPageRequest,
+            "No reload before 5 minutes without progress",
+        )
+        advanceTimeBy(45_000)
+        runCurrent()
         val request = lastCommand().courseAutomation!!.reloadPageRequest
         assertTrue(request > 0, "No progress for 5 minutes on a module page asks the extension to reload the tab")
 
-        bridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(), CourseWireEvent("smyPageReloaded", session, request = request, success = true)))
+        bridge.messages.emit(
+            json.encodeToString(
+                CourseWireEvent.serializer(),
+                CourseWireEvent("smyPageReloaded", session, request = request, success = true),
+            ),
+        )
         runCurrent()
         assertEquals(0, lastCommand().courseAutomation!!.reloadPageRequest)
         send(page.copy(document = "after-reload"))
         assertEquals("watch", lastCommand().courseAutomation!!.action?.element)
-        assertEquals("after-reload", lastCommand().courseAutomation!!.action?.document, "Actions go only to the page now showing")
-        controller.stop(); runCurrent()
+        assertEquals(
+            "after-reload",
+            lastCommand().courseAutomation!!.action?.document,
+            "Actions go only to the page now showing",
+        )
+        controller.stop()
+        runCurrent()
     }
 
     @Test
@@ -780,17 +1441,30 @@ class PageControllerTest {
         assertNull(controller.start(CourseAutomationRoutine("auto", "Course", answerAssessments = true)))
         runCurrent()
         val session = lastCommand().courseAutomation!!.session
-        val failed = CourseSnapshot(session, "result-doc", "/dashboard/courses/abc/assessment/result/result1", elements = listOf(CourseElement("retry", label = "Re-attempt")),
-            assessment = CourseAssessment("Wellness", result = "failed", retry = "retry"))
+        val failed =
+            CourseSnapshot(
+                session,
+                "result-doc",
+                "/dashboard/courses/abc/assessment/result/result1",
+                elements = listOf(CourseElement("retry", label = "Re-attempt")),
+                assessment = CourseAssessment("Wellness", result = "failed", retry = "retry"),
+            )
         val chunks = json.encodeToString(CourseSnapshot.serializer(), failed).chunked(1000)
         chunks.forEachIndexed { index, chunk ->
-            bridge.messages.emit(json.encodeToString(CourseWireEvent.serializer(), CourseWireEvent("courseChunk", session, "s", index, chunks.size, chunk)))
+            bridge.messages.emit(
+                json.encodeToString(
+                    CourseWireEvent.serializer(),
+                    CourseWireEvent("courseChunk", session, "s", index, chunks.size, chunk),
+                ),
+            )
             runCurrent()
         }
         assertNotNull((controller.state.value.activity as PageActivity.Automation).failure)
-        advanceTimeBy(600_000); runCurrent()
+        advanceTimeBy(600_000)
+        runCurrent()
         assertEquals(0, lastCommand().courseAutomation!!.reloadPageRequest)
-        controller.stop(); runCurrent()
+        controller.stop()
+        runCurrent()
     }
 
     private fun TestScope.found(label: String?) {
@@ -804,9 +1478,16 @@ class PageControllerTest {
         runCurrent()
     }
 
-    private fun TestScope.page(atBottom: Boolean, signature: String? = "a", focused: Boolean = true, video: String = "none") {
+    private fun TestScope.page(
+        atBottom: Boolean,
+        signature: String? = "a",
+        focused: Boolean = true,
+        video: String = "none",
+    ) {
         val quoted = if (signature == null) "null" else "\"$signature\""
-        bridge.messages.tryEmit("""{"type":"page","focused":$focused,"atBottom":$atBottom,"signature":$quoted,"video":"$video"}""")
+        bridge.messages.tryEmit(
+            """{"type":"page","focused":$focused,"atBottom":$atBottom,"signature":$quoted,"video":"$video"}""",
+        )
         runCurrent()
     }
 
@@ -837,7 +1518,10 @@ class PageControllerTest {
     @Test
     fun `given developer mode when automation runs then the log shows commands and messages`() = runTest {
         val live = RecordingLog()
-        val controller = PageController(desktop, bridge, MutableStateFlow(AppPreferences()), backgroundScope, history, { currentTime }, { "run" }, live)
+        val controller =
+            PageController(desktop, bridge, MutableStateFlow(AppPreferences()), backgroundScope, history, {
+                currentTime
+            }, { "run" }, live)
         runCurrent()
         controller.start(helper)
         found("Next")
@@ -887,13 +1571,14 @@ class PageControllerTest {
     }
 
     @Test
-    fun `given no input permission when started then scroll and click refuses but the page helper doesn't need it`() = runTest {
-        desktop.inputAccess = InputAccess.NeedsPermission
-        val controller = controller()
-        assertNotNull(controller.start(scrollRoutine()))
-        assertNull(controller.start(helper))
-        finish(controller)
-    }
+    fun `given no input permission when started then scroll and click refuses but the page helper doesn't need it`() =
+        runTest {
+            desktop.inputAccess = InputAccess.NeedsPermission
+            val controller = controller()
+            assertNotNull(controller.start(scrollRoutine()))
+            assertNull(controller.start(helper))
+            finish(controller)
+        }
 
     @Test
     fun `given a routine running when another is started then it's ignored`() = runTest {
@@ -907,11 +1592,6 @@ class PageControllerTest {
 
     // Page helper routine
 
-
-
-
-
-
     @Test
     fun `given a lost connection when shown then nothing counts as highlighted`() = runTest {
         val controller = controller()
@@ -921,7 +1601,6 @@ class PageControllerTest {
         runCurrent()
         assertNull(controller.state.value.foundLabel)
     }
-
 
     @Test
     fun `given malformed or unknown messages when received then they're ignored`() = runTest {
@@ -934,29 +1613,32 @@ class PageControllerTest {
 
     // Course helper routine
 
-
+    @Test
+    fun `given a run starts when no page has reported then Chrome is brought forward and it's reading the page`() =
+        runTest {
+            val controller = startedRun()
+            advanceTimeBy(1_000)
+            assertEquals(listOf(BROWSER_APP_NAME), desktop.broughtForward)
+            assertEquals(
+                ScrollClickPhase.ReadingPage,
+                (controller.state.value.activity as PageActivity.ScrollClick).progress.phase,
+            )
+            assertTrue(desktop.clicks.isEmpty())
+            finish(controller)
+        }
 
     @Test
-    fun `given a run starts when no page has reported then Chrome is brought forward and it's reading the page`() = runTest {
-        val controller = startedRun()
-        advanceTimeBy(1_000)
-        assertEquals(listOf(BROWSER_APP_NAME), desktop.broughtForward)
-        assertEquals(ScrollClickPhase.ReadingPage, (controller.state.value.activity as PageActivity.ScrollClick).progress.phase)
-        assertTrue(desktop.clicks.isEmpty())
-        finish(controller)
-    }
-
-    @Test
-    fun `given a run when started then it scrolls and tells the extension and doesn't click before the bottom`() = runTest {
-        val controller = startedRun()
-        assertTrue(lastCommand().scrolling)
-        assertTrue(lastCommand().autoRun)
-        assertTrue(lastCommand().watchVideos)
-        page(atBottom = false)
-        advanceTimeBy(60_000)
-        assertTrue(desktop.clicks.isEmpty())
-        finish(controller)
-    }
+    fun `given a run when started then it scrolls and tells the extension and doesn't click before the bottom`() =
+        runTest {
+            val controller = startedRun()
+            assertTrue(lastCommand().scrolling)
+            assertTrue(lastCommand().autoRun)
+            assertTrue(lastCommand().watchVideos)
+            page(atBottom = false)
+            advanceTimeBy(60_000)
+            assertTrue(desktop.clicks.isEmpty())
+            finish(controller)
+        }
 
     @Test
     fun `given the bottom when it holds then one click lands on the spot and scrolling pauses`() = runTest {
@@ -971,89 +1653,111 @@ class PageControllerTest {
     }
 
     @Test
-    fun `given the page changes after each click when rounds run out then it finishes and records the run by name`() = runTest {
-        val controller = startedRun(rounds = 2)
-        page(atBottom = true, signature = "one")
-        advanceTimeBy(2_200)
-        page(atBottom = false, signature = null)
-        advanceTimeBy(200)
-        assertTrue(lastCommand().scrolling, "It scrolls again on the new page")
-        page(atBottom = true, signature = "two")
-        advanceTimeBy(2_200)
-        runCurrent()
+    fun `given the page changes after each click when rounds run out then it finishes and records the run by name`() =
+        runTest {
+            val controller = startedRun(rounds = 2)
+            page(atBottom = true, signature = "one")
+            advanceTimeBy(2_200)
+            page(atBottom = false, signature = null)
+            advanceTimeBy(200)
+            assertTrue(lastCommand().scrolling, "It scrolls again on the new page")
+            page(atBottom = true, signature = "two")
+            advanceTimeBy(2_200)
+            runCurrent()
 
-        assertEquals(2, desktop.clicks.size)
-        assertNull(controller.state.value.activity)
-        assertFalse(lastCommand().autoRun)
-        val record = history.added.single()
-        assertEquals(RunOutcome.Completed, record.outcome)
-        assertEquals("Next pages", record.routineName)
-    }
+            assertEquals(2, desktop.clicks.size)
+            assertNull(controller.state.value.activity)
+            assertFalse(lastCommand().autoRun)
+            val record = history.added.single()
+            assertEquals(RunOutcome.Completed, record.outcome)
+            assertEquals("Next pages", record.routineName)
+        }
 
     @Test
-    fun `given several steps when the bottom is reached then they're clicked in order each after its wait and with its button`() = runTest {
-        val routine = ScrollClickRoutine(
-            "s", "Next pages", rounds = 1,
-            points = listOf(
-                ClickPoint(1, 1, 0, PointerButton.Left, "Play"),
-                ClickPoint(2, 2, 1_000, PointerButton.Right, "Next"),
-            ),
-        )
-        val buttons = mutableListOf<PointerButton>()
-        val controller = PageController(
-            object : DesktopAutomation by desktop {
-                override val pointer = object : PointerDevice by desktop.pointer {
-                    override fun click(at: ScreenPoint?, button: PointerButton, count: Int): Boolean {
-                        buttons += button
-                        return desktop.pointer.click(at, button, count)
+    fun `given several steps when the bottom is reached then they're clicked in order each after its wait and with its button`() =
+        runTest {
+            val routine = ScrollClickRoutine(
+                "s",
+                "Next pages",
+                rounds = 1,
+                points = listOf(
+                    ClickPoint(1, 1, 0, PointerButton.Left, "Play"),
+                    ClickPoint(2, 2, 1_000, PointerButton.Right, "Next"),
+                ),
+            )
+            val buttons = mutableListOf<PointerButton>()
+            val controller = PageController(
+                object : DesktopAutomation by desktop {
+                    override val pointer = object : PointerDevice by desktop.pointer {
+                        override fun click(at: ScreenPoint?, button: PointerButton, count: Int): Boolean {
+                            buttons += button
+                            return desktop.pointer.click(at, button, count)
+                        }
                     }
-                }
-            },
-            bridge, MutableStateFlow(AppPreferences()), backgroundScope, history, { currentTime }, { "run" },
-        )
-        runCurrent()
-        controller.start(routine)
-        runCurrent()
-        page(atBottom = true)
-        advanceTimeBy(2_200)
-        assertEquals(listOf<ScreenPoint?>(ScreenPoint(1, 1)), desktop.clicks, "The first step clicks once the page settles")
-        advanceTimeBy(500)
-        assertEquals(1, desktop.clicks.size, "The second waits its second")
-        advanceTimeBy(600)
-        runCurrent()
-        assertEquals(listOf<ScreenPoint?>(ScreenPoint(1, 1), ScreenPoint(2, 2)), desktop.clicks)
-        assertEquals(listOf(PointerButton.Left, PointerButton.Right), buttons)
-        assertEquals(RunOutcome.Completed, history.added.single().outcome)
-    }
+                },
+                bridge,
+                MutableStateFlow(AppPreferences()),
+                backgroundScope,
+                history,
+                { currentTime },
+                { "run" },
+            )
+            runCurrent()
+            controller.start(routine)
+            runCurrent()
+            page(atBottom = true)
+            advanceTimeBy(2_200)
+            assertEquals(
+                listOf<ScreenPoint?>(ScreenPoint(1, 1)),
+                desktop.clicks,
+                "The first step clicks once the page settles",
+            )
+            advanceTimeBy(500)
+            assertEquals(1, desktop.clicks.size, "The second waits its second")
+            advanceTimeBy(600)
+            runCurrent()
+            assertEquals(listOf<ScreenPoint?>(ScreenPoint(1, 1), ScreenPoint(2, 2)), desktop.clicks)
+            assertEquals(listOf(PointerButton.Left, PointerButton.Right), buttons)
+            assertEquals(RunOutcome.Completed, history.added.single().outcome)
+        }
 
     @Test
-    fun `given a button step when its button is clicked in Chrome then the run goes on without moving the pointer`() = runTest {
-        val routine = ScrollClickRoutine(
-            "s", "Lessons", rounds = 1,
-            points = listOf(ClickPoint(0, 0, 0, null, "Back", text = "Back to Course")),
-        )
-        val controller = controller()
-        controller.start(routine)
-        runCurrent()
-        page(atBottom = true)
-        advanceTimeBy(2_200)
-        assertEquals("Back to Course", lastCommand().clickText)
-        val request = lastCommand().clickRequest
-        assertTrue(request > 0)
-        assertTrue(desktop.clicks.isEmpty(), "A button step doesn't click through the pointer")
+    fun `given a button step when its button is clicked in Chrome then the run goes on without moving the pointer`() =
+        runTest {
+            val routine = ScrollClickRoutine(
+                "s",
+                "Lessons",
+                rounds = 1,
+                points = listOf(ClickPoint(0, 0, 0, null, "Back", text = "Back to Course")),
+            )
+            val controller = controller()
+            controller.start(routine)
+            runCurrent()
+            page(atBottom = true)
+            advanceTimeBy(2_200)
+            assertEquals("Back to Course", lastCommand().clickText)
+            val request = lastCommand().clickRequest
+            assertTrue(request > 0)
+            assertTrue(desktop.clicks.isEmpty(), "A button step doesn't click through the pointer")
 
-        bridge.messages.tryEmit("""{"type":"textClicked","request":$request,"label":"Back to Course"}""")
-        runCurrent()
-        advanceTimeBy(100)
-        runCurrent()
-        assertEquals(null, lastCommand().clickText, "Asked once, then cleared")
-        assertEquals(RunOutcome.Completed, history.added.single().outcome)
-        assertEquals(1, history.added.single().clicks)
-    }
+            bridge.messages.tryEmit("""{"type":"textClicked","request":$request,"label":"Back to Course"}""")
+            runCurrent()
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(null, lastCommand().clickText, "Asked once, then cleared")
+            assertEquals(RunOutcome.Completed, history.added.single().outcome)
+            assertEquals(1, history.added.single().clicks)
+        }
 
     @Test
     fun `given a button that never appears when waited for then the run stops and says so`() = runTest {
-        val routine = ScrollClickRoutine("s", "Lessons", rounds = 1, points = listOf(ClickPoint(0, 0, 0, null, "Back", text = "Back to Course")))
+        val routine =
+            ScrollClickRoutine(
+                "s",
+                "Lessons",
+                rounds = 1,
+                points = listOf(ClickPoint(0, 0, 0, null, "Back", text = "Back to Course")),
+            )
         val controller = controller()
         controller.start(routine)
         runCurrent()
@@ -1067,7 +1771,13 @@ class PageControllerTest {
 
     @Test
     fun `given a click report for an older request when heard then it isn't taken for the current one`() = runTest {
-        val routine = ScrollClickRoutine("s", "Lessons", rounds = 1, points = listOf(ClickPoint(0, 0, 0, null, "Back", text = "Back to Course")))
+        val routine =
+            ScrollClickRoutine(
+                "s",
+                "Lessons",
+                rounds = 1,
+                points = listOf(ClickPoint(0, 0, 0, null, "Back", text = "Back to Course")),
+            )
         val controller = controller()
         controller.start(routine)
         runCurrent()
@@ -1091,21 +1801,22 @@ class PageControllerTest {
     }
 
     @Test
-    fun `given another app in front when at the bottom then it never clicks and goes on when Chrome returns`() = runTest {
-        val controller = startedRun()
-        page(atBottom = true, focused = false)
-        advanceTimeBy(60_000)
-        assertTrue(desktop.clicks.isEmpty())
-        // Scrolling went on in the background; only the screen-spot click asks for the page in front, once.
-        assertTrue(lastCommand().frontRequest > 0, "Asks the extension to bring the page forward")
-        val asked = lastCommand().frontRequest
-        advanceTimeBy(10_000)
-        assertEquals(asked, lastCommand().frontRequest)
-        page(atBottom = true, focused = true)
-        advanceTimeBy(2_200)
-        assertEquals(1, desktop.clicks.size)
-        finish(controller)
-    }
+    fun `given another app in front when at the bottom then it never clicks and goes on when Chrome returns`() =
+        runTest {
+            val controller = startedRun()
+            page(atBottom = true, focused = false)
+            advanceTimeBy(60_000)
+            assertTrue(desktop.clicks.isEmpty())
+            // Scrolling went on in the background; only the screen-spot click asks for the page in front, once.
+            assertTrue(lastCommand().frontRequest > 0, "Asks the extension to bring the page forward")
+            val asked = lastCommand().frontRequest
+            advanceTimeBy(10_000)
+            assertEquals(asked, lastCommand().frontRequest)
+            page(atBottom = true, focused = true)
+            advanceTimeBy(2_200)
+            assertEquals(1, desktop.clicks.size)
+            finish(controller)
+        }
 
     @Test
     fun `given a video playing at the bottom then it never clicks until the video ends`() = runTest {
@@ -1173,11 +1884,12 @@ class PageControllerTest {
     }
 
     @Test
-    fun `given a scroll and click run when the click key is pressed then it doesn't click a highlighted button`() = runTest {
-        val controller = startedRun()
-        found("Next")
-        press(HotKey.F8)
-        assertEquals(0, lastCommand().advance)
-        finish(controller)
-    }
+    fun `given a scroll and click run when the click key is pressed then it doesn't click a highlighted button`() =
+        runTest {
+            val controller = startedRun()
+            found("Next")
+            press(HotKey.F8)
+            assertEquals(0, lastCommand().advance)
+            finish(controller)
+        }
 }

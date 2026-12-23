@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:filename")
+
 package com.amc.autopilot.platform
 
 import android.app.PendingIntent
@@ -8,15 +10,15 @@ import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import com.jagdeep.autopilot.platform.UpdateInstallReceiver
 import com.amc.shared.update.InstallStart
 import com.amc.shared.update.UpdatePlatform
 import com.amc.shared.update.UpdateSink
+import com.jagdeep.autopilot.platform.UpdateInstallReceiver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * Android's in-app update (02_DIAGNOSTICS_AND_DOWNLOADS_API.md, "In-app update"): the APK in the app's own
@@ -40,25 +42,40 @@ internal class AndroidUpdatePlatform(private val context: Context) : UpdatePlatf
         return runCatching {
             file.inputStream().use { input ->
                 val buffer = ByteArray(64 * 1024)
-                while (true) { val count = input.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
             }
             digest.digest().joinToString("") { "%02x".format(it) } == sha256
         }.getOrDefault(false)
     }
 
     override suspend fun install(fileName: String): InstallStart = withContext(Dispatchers.IO) {
-        val file = File(folder, fileName).takeIf { it.isFile } ?: return@withContext InstallStart.Problem("The downloaded update is missing. Download it again.")
+        val file =
+            File(folder, fileName).takeIf { it.isFile }
+                ?: return@withContext InstallStart.Problem("The downloaded update is missing. Download it again.")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-            val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+            val settings = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}"),
+            )
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { (AndroidPlatform.activity ?: context).startActivity(settings) }
-            return@withContext InstallStart.Problem("Allow AutoPilot to install apps in the settings that opened, then tap Install again.")
+            return@withContext InstallStart.Problem(
+                "Allow AutoPilot to install apps in the settings that opened, then tap Install again.",
+            )
         }
         try {
             val installer = context.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(context.packageName)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
+                if (Build.VERSION.SDK_INT >=
+                    Build.VERSION_CODES.S
+                ) {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
+                }
             }
             val id = installer.createSession(params)
             installer.openSession(id).use { session ->
@@ -67,7 +84,9 @@ internal class AndroidUpdatePlatform(private val context: Context) : UpdatePlatf
                     session.fsync(out)
                 }
                 val intent = Intent(context, UpdateInstallReceiver::class.java).setPackage(context.packageName)
-                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                val flags =
+                    PendingIntent.FLAG_UPDATE_CURRENT or
+                        (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
                 session.commit(PendingIntent.getBroadcast(context, id, intent, flags).intentSender)
             }
             InstallStart.HandedOver
@@ -76,13 +95,26 @@ internal class AndroidUpdatePlatform(private val context: Context) : UpdatePlatf
         }
     }
 
-    override fun takeLastProblem(): String? = UpdateInstallReceiver.lastProblem.also { UpdateInstallReceiver.lastProblem = null }
+    override fun takeLastProblem(): String? = UpdateInstallReceiver.lastProblem.also {
+        UpdateInstallReceiver.lastProblem =
+            null
+    }
 
     private class ApkSink(private val file: File) : UpdateSink {
         private val out = FileOutputStream(file)
         private val digest = MessageDigest.getInstance("SHA-256")
-        override fun write(bytes: ByteArray, count: Int) { out.write(bytes, 0, count); digest.update(bytes, 0, count) }
-        override fun finish(): String { out.fd.sync(); out.close(); return digest.digest().joinToString("") { "%02x".format(it) } }
-        override fun abort() { runCatching { out.close() }; file.delete() }
+        override fun write(bytes: ByteArray, count: Int) {
+            out.write(bytes, 0, count)
+            digest.update(bytes, 0, count)
+        }
+        override fun finish(): String {
+            out.fd.sync()
+            out.close()
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+        override fun abort() {
+            runCatching { out.close() }
+            file.delete()
+        }
     }
 }

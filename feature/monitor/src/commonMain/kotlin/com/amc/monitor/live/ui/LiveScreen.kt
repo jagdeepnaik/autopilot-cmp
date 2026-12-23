@@ -1,38 +1,38 @@
 package com.amc.monitor.live.ui
 
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.Autorenew
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Cast
-import androidx.compose.material.icons.outlined.Quiz
-import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -60,24 +60,24 @@ import com.amc.monitor.kit.StatusBadge
 import com.amc.monitor.kit.SupportingText
 import com.amc.monitor.live.domain.LiveCommand
 import com.amc.monitor.live.domain.LiveMonitor
-import com.amc.monitor.live.domain.LiveRun
-import com.amc.monitor.live.domain.LiveRunApproval
-import com.amc.monitor.live.domain.approvalText
-import com.amc.monitor.live.domain.byComputer
-import com.amc.monitor.live.domain.sourcesText
-import com.amc.monitor.live.domain.text
 import com.amc.monitor.live.domain.LiveMonitorState
 import com.amc.monitor.live.domain.LiveQuestion
+import com.amc.monitor.live.domain.LiveRun
+import com.amc.monitor.live.domain.LiveRunApproval
 import com.amc.monitor.live.domain.LiveSend
 import com.amc.monitor.live.domain.LiveSession
+import com.amc.monitor.live.domain.approvalText
+import com.amc.monitor.live.domain.byComputer
 import com.amc.monitor.live.domain.phaseText
 import com.amc.monitor.live.domain.resultText
+import com.amc.monitor.live.domain.sourcesText
 import com.amc.monitor.live.domain.summary
+import com.amc.monitor.live.domain.text
 import com.amc.shared.notifications.BackgroundMonitoring
 import com.amc.ui.components.LocalTopAppBarManager
 import com.amc.ui.components.TopAppBarState
 
-/**
+/*
  * This account's routines and assessments, live (redesigned on owner request, 4 December 2026): questions waiting for
  * an answer first, then one card per running routine with what it needs, its progress and where its answers came from.
  */
@@ -95,13 +95,20 @@ fun LiveHubScreen(
     val bars = LocalTopAppBarManager.current
     val state by monitor.state.collectAsStateWithLifecycle()
     val connected = state.connected
-    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Live", onBack) {
-        androidx.compose.material3.IconButton(onClick = onOpenActivity) {
-            Icon(Icons.Outlined.History, contentDescription = "Activity")
-        }
-        StatusBadge(if (connected) "Live" else "Offline", if (connected) BadgeTone.Positive else BadgeTone.Attention,
-            Modifier.padding(end = 12.dp))
-    } }) }
+    SideEffect {
+        bars.value = TopAppBarState(content = {
+            MonitorTopBar("Live", onBack) {
+                androidx.compose.material3.IconButton(onClick = onOpenActivity) {
+                    Icon(Icons.Outlined.History, contentDescription = "Activity")
+                }
+                StatusBadge(
+                    if (connected) "Live" else "Offline",
+                    if (connected) BadgeTone.Positive else BadgeTone.Attention,
+                    Modifier.padding(end = 12.dp),
+                )
+            }
+        })
+    }
     LiveContent(state, background, monitor::answer, monitor::refresh, monitor::approve)
 }
 
@@ -111,10 +118,17 @@ fun LiveScreen(monitor: LiveMonitor, background: BackgroundMonitoring, onBack: (
     val state by monitor.state.collectAsStateWithLifecycle()
     // The connection is a badge in the top bar, not a card (owner request, 5 December 2026).
     val connected = state.connected
-    SideEffect { bars.value = TopAppBarState(content = { MonitorTopBar("Live", onBack) {
-        StatusBadge(if (connected) "Live" else "Offline", if (connected) BadgeTone.Positive else BadgeTone.Attention,
-            Modifier.padding(end = 12.dp))
-    } }) }
+    SideEffect {
+        bars.value = TopAppBarState(content = {
+            MonitorTopBar("Live", onBack) {
+                StatusBadge(
+                    if (connected) "Live" else "Offline",
+                    if (connected) BadgeTone.Positive else BadgeTone.Attention,
+                    Modifier.padding(end = 12.dp),
+                )
+            }
+        })
+    }
     LiveContent(state, background, monitor::answer, monitor::refresh, monitor::approve)
 }
 
@@ -135,7 +149,12 @@ fun LiveContent(
         ConnectionNotice(state, kept)?.let { notice -> item(key = "connection") { notice() } }
         // A question shows in its run's card; only one with no running card to sit in shows on its own.
         val inCards = running.mapNotNull { state.questionFor(it)?.id }.toSet()
-        items(state.asking.filterNot { it.id in inCards }, key = { "ask-${it.id}" }) { question -> AskCard(question, state.sending[question.id], onAnswer) }
+        items(
+            state.asking.filterNot {
+                it.id in inCards
+            },
+            key = { "ask-${it.id}" },
+        ) { question -> AskCard(question, state.sending[question.id], onAnswer) }
         // By computer, then one tab per browser; computers and browsers that need the person first (owner request,
         // 5 December 2026).
         items(running.byComputer(), key = { "computer-${it.computer}" }) { group ->
@@ -170,17 +189,32 @@ private fun History(session: LiveSession, answered: List<LiveQuestion>) {
  * One line, only when something is wrong (owner request, 5 December 2026): offline, or questions and approvals waiting
  * while monitoring with the app closed is off. The switch itself is in Settings → Notifications.
  */
-private fun ConnectionNotice(state: LiveMonitorState, kept: com.amc.shared.notifications.BackgroundMonitoringState): (@Composable () -> Unit)? {
+@Suppress("ktlint:standard:function-naming")
+private fun ConnectionNotice(
+    state: LiveMonitorState,
+    kept: com.amc.shared.notifications.BackgroundMonitoringState,
+): (@Composable () -> Unit)? {
     val waiting = state.asking.isNotEmpty() || state.runs.any { !it.ended && it.approval != null }
     val keptOff = kept.offered && !kept.enabled
     val text = when {
         !state.connected -> "Offline. Questions and approvals reach this phone once it reconnects."
-        waiting && keptOff -> "Keep this app open until you answer. To get them with the app closed, turn it on in Settings → Notifications."
+
+        waiting && keptOff ->
+            "Keep this app open until you answer. To get them with the app closed, turn it on in " +
+                "Settings → Notifications."
+
         else -> return null
     }
     return {
-        Text(text, Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text,
+            Modifier.fillMaxWidth().padding(horizontal = ContentSidePadding, vertical = 8.dp).semantics {
+                liveRegion =
+                    LiveRegionMode.Polite
+            },
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
@@ -201,7 +235,10 @@ private fun AskCard(question: LiveQuestion, sending: LiveSend?, onAnswer: (Strin
             question.options.forEachIndexed { index, option ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .selectable(selected = chosen == index, enabled = !busy, role = Role.RadioButton, onClick = { chosen = index }),
+                        .selectable(selected = chosen == index, enabled = !busy, role = Role.RadioButton, onClick = {
+                            chosen =
+                                index
+                        }),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -213,7 +250,9 @@ private fun AskCard(question: LiveQuestion, sending: LiveSend?, onAnswer: (Strin
         (sending as? LiveSend.Failed)?.let {
             Text(it.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
-        Button(onClick = { chosen?.let { onAnswer(question.id, it) } }, enabled = chosen != null && !busy, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = {
+            chosen?.let { onAnswer(question.id, it) }
+        }, enabled = chosen != null && !busy, modifier = Modifier.fillMaxWidth()) {
             Text(if (busy) "Sending…" else "Send answer")
         }
     }
@@ -233,7 +272,12 @@ private fun QuestionRow(question: LiveQuestion) {
         Text(question.question, style = MaterialTheme.typography.bodyLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             question.chosenText?.let {
-                Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    it,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
             val (label, tone) = outcome(question)
             StatusBadge(label, tone)

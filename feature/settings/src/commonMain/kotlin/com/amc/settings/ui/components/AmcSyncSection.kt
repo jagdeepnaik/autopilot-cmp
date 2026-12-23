@@ -27,8 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -72,8 +72,15 @@ internal fun AmcSyncSection(
 ) {
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     if (!state.available) {
-        ListItem(colors = transparent, headlineContent = { Text("AMC sync") },
-            supportingContent = { Text("Not available on this computer. Sync needs the system's secure storage to keep your session safe.") })
+        ListItem(
+            colors = transparent,
+            headlineContent = { Text("AMC sync") },
+            supportingContent = {
+                Text(
+                    "Not available on this computer. Sync needs the system's secure storage to keep your session safe.",
+                )
+            },
+        )
         RunLogsRow(state, runLogsAvailable, onOpenRunLogs)
         return
     }
@@ -85,25 +92,70 @@ internal fun AmcSyncSection(
         // Cleared once a request finishes, unless Try again will need it.
         LaunchedEffect(signingIn, machinePending) { if (!signingIn && !machinePending) password = "" }
         ListItem(colors = transparent, headlineContent = { Text("AMC sync") }, supportingContent = {
-            Text(when {
-                state.sessionEnd == AmcSessionEnd.MachineRevoked -> "The admin removed this computer from your AMC account, so you were signed out. Ask the admin to approve it again."
-                state.sessionEnd == AmcSessionEnd.AccountDisabled -> "Your AMC account was disabled, so you were signed out. Ask the admin to enable it."
-                state.signInExpired -> "Your AMC session ended. Sign in again to keep syncing."
-                else -> "Off. Sign in to get answers approved on AMC and share the answers you confirm. Only questions, options, chosen answers and an anonymous ID for this computer are sent."
-            } + if (state.qaDatabases.needed.isNotEmpty()) " Course routines need the Q&A databases from AMC: sign in, then download them." else "")
+            Text(
+                when {
+                    state.sessionEnd == AmcSessionEnd.MachineRevoked ->
+                        "The admin removed this computer from your " +
+                            "AMC account, so you were signed out. Ask the admin to approve it again."
+
+                    state.sessionEnd == AmcSessionEnd.AccountDisabled ->
+                        "Your AMC account was disabled, so you were " +
+                            "signed out. Ask the admin to enable it."
+
+                    state.signInExpired -> "Your AMC session ended. Sign in again to keep syncing."
+
+                    else ->
+                        "Off. Sign in to get answers approved on AMC and share the answers you confirm. Only " +
+                            "questions, options, chosen answers and an anonymous ID for this computer are sent."
+                } +
+                    if (state.qaDatabases.needed.isNotEmpty()) {
+                        " Course routines need the Q&A databases from AMC: " +
+                            "sign in, then download them."
+                    } else {
+                        ""
+                    },
+            )
         })
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true, enabled = !signingIn,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
-            PasswordField(password, { password = it }, "Password", enabled = !signingIn, imeAction = ImeAction.Done, modifier = Modifier.fillMaxWidth(),
-        onDone = { if (!signingIn) submit() })
+            OutlinedTextField(
+                email,
+                {
+                    email = it
+                },
+                Modifier.fillMaxWidth(),
+                label = { Text("Email") },
+                singleLine = true,
+                enabled = !signingIn,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+            )
+            PasswordField(
+                password,
+                {
+                    password = it
+                },
+                "Password",
+                enabled = !signingIn,
+                imeAction = ImeAction.Done,
+                modifier = Modifier.fillMaxWidth(),
+                onDone = { if (!signingIn) submit() },
+            )
             signInProblem?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
             Row(Modifier.padding(bottom = 8.dp)) {
                 Button(onClick = submit, enabled = !signingIn && email.isNotBlank() && password.isNotEmpty()) {
-                    Text(when { signingIn -> "Signing in…"; machinePending -> "Waiting for approval…"; else -> "Sign in" })
+                    Text(
+                        when {
+                            signingIn -> "Signing in…"
+                            machinePending -> "Waiting for approval…"
+                            else -> "Sign in"
+                        },
+                    )
                 }
             }
         }
@@ -116,46 +168,120 @@ internal fun AmcSyncSection(
     }
     // Re-reads the clock every minute so "5 minutes ago" stays true while Settings is open.
     var clock by remember { mutableLongStateOf(now()) }
-    LaunchedEffect(state) { while (true) { clock = now(); delay(60_000) } }
-    ListItem(colors = transparent, headlineContent = { Text("Signed in to AMC as ${account.name}") },
-        supportingContent = { Text(amcStatusText(state, clock), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
-        trailingContent = { TextButton(onClick = onSignOut) { Text("Sign out") } })
-    ListItem(colors = transparent, headlineContent = { Text("Your answers") },
+    LaunchedEffect(state) {
+        while (true) {
+            clock = now()
+            delay(60_000)
+        }
+    }
+    ListItem(
+        colors = transparent,
+        headlineContent = { Text("Signed in to AMC as ${account.name}") },
+        supportingContent = {
+            Text(amcStatusText(state, clock), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        },
+        trailingContent = { TextButton(onClick = onSignOut) { Text("Sign out") } },
+    )
+    ListItem(
+        colors = transparent,
+        headlineContent = { Text("Your answers") },
         supportingContent = { Text(amcPendingText(state.pendingUploads)) },
-        trailingContent = { TextButton(onClick = onSyncNow, enabled = !state.syncing) { Text(if (state.syncing) "Syncing…" else "Sync now") } })
+        trailingContent = {
+            TextButton(onClick = onSyncNow, enabled = !state.syncing) {
+                Text(if (state.syncing) "Syncing…" else "Sync now")
+            }
+        },
+    )
     QaDatabasesRow(state, onDownloadQa, onCancelQaDownload)
-    ListItem(colors = transparent, headlineContent = { Text("AMC website") },
+    ListItem(
+        colors = transparent,
+        headlineContent = { Text("AMC website") },
         supportingContent = { Text("Signs your default browser in to AMC on this computer.") },
-        trailingContent = { TextButton(onClick = onOpenAmc, enabled = !openingAmc) { Text(if (openingAmc) "Opening…" else "Open AMC") } })
+        trailingContent = {
+            TextButton(onClick = onOpenAmc, enabled = !openingAmc) { Text(if (openingAmc) "Opening…" else "Open AMC") }
+        },
+    )
     if (account.isAdmin) {
-        ListItem(modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Open accounts", onClick = onOpenAccounts), colors = transparent,
-            headlineContent = { Text("Accounts") }, supportingContent = { Text("Create accounts, set machine limits, disable accounts and reset passwords.") },
-            trailingContent = { Icon(Icons.Default.ChevronRight, contentDescription = null) })
-        ListItem(modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Open machines", onClick = onOpenMachines), colors = transparent,
-            headlineContent = { Text("Machines") }, supportingContent = { Text("Approve or revoke the computers people sign in from.") },
-            trailingContent = { Icon(Icons.Default.ChevronRight, contentDescription = null) })
+        ListItem(
+            modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Open accounts", onClick = onOpenAccounts),
+            colors = transparent,
+            headlineContent = {
+                Text("Accounts")
+            },
+            supportingContent = {
+                Text("Create accounts, set machine limits, disable accounts and reset passwords.")
+            },
+            trailingContent = { Icon(Icons.Default.ChevronRight, contentDescription = null) },
+        )
+        ListItem(
+            modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Open machines", onClick = onOpenMachines),
+            colors = transparent,
+            headlineContent = {
+                Text("Machines")
+            },
+            supportingContent = { Text("Approve or revoke the computers people sign in from.") },
+            trailingContent = { Icon(Icons.Default.ChevronRight, contentDescription = null) },
+        )
     }
     RunLogsRow(state, runLogsAvailable, onOpenRunLogs)
 }
 
 /** The first sign-in with a temporary password: choose a new one before anything syncs. */
 @Composable
-private fun PasswordChangeRows(name: String, changing: Boolean, problem: String?, onChange: (String, String) -> Unit, onSignOut: () -> Unit) {
+private fun PasswordChangeRows(
+    name: String,
+    changing: Boolean,
+    problem: String?,
+    onChange: (String, String) -> Unit,
+    onSignOut: () -> Unit,
+) {
     var current by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
     val canSubmit = !changing && current.isNotEmpty() && new.length >= AmcSync.MIN_PASSWORD_LENGTH
     val submit = { if (canSubmit) onChange(current, new) }
     // Both fields are emptied once the request finishes, whatever its result.
-    LaunchedEffect(changing) { if (!changing) { current = ""; new = "" } }
-    ListItem(colors = ListItemDefaults.colors(containerColor = Color.Transparent), headlineContent = { Text("Choose a new AMC password") },
-        supportingContent = { Text("Signed in as $name with a temporary password. Choose your own password to start syncing.") },
-        trailingContent = { TextButton(onClick = onSignOut) { Text("Sign out") } })
+    LaunchedEffect(changing) {
+        if (!changing) {
+            current = ""
+            new = ""
+        }
+    }
+    ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        headlineContent = {
+            Text("Choose a new AMC password")
+        },
+        supportingContent = {
+            Text("Signed in as $name with a temporary password. Choose your own password to start syncing.")
+        },
+        trailingContent = { TextButton(onClick = onSignOut) { Text("Sign out") } },
+    )
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PasswordField(current, { current = it }, "Current password", enabled = !changing, imeAction = ImeAction.Next, modifier = Modifier.fillMaxWidth())
-        PasswordField(new, { new = it }, "New password", enabled = !changing, imeAction = ImeAction.Done, modifier = Modifier.fillMaxWidth(),
-        supportingText = "At least ${AmcSync.MIN_PASSWORD_LENGTH} characters.", onDone = { submit() })
+        PasswordField(current, {
+            current = it
+        }, "Current password", enabled = !changing, imeAction = ImeAction.Next, modifier = Modifier.fillMaxWidth())
+        PasswordField(
+            new,
+            {
+                new = it
+            },
+            "New password",
+            enabled = !changing,
+            imeAction = ImeAction.Done,
+            modifier = Modifier.fillMaxWidth(),
+            supportingText = "At least ${AmcSync.MIN_PASSWORD_LENGTH} characters.",
+            onDone = { submit() },
+        )
         problem?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.semantics {
+                    liveRegion =
+                        LiveRegionMode.Polite
+                },
+            )
         }
         Row(Modifier.padding(bottom = 8.dp)) {
             Button(onClick = submit, enabled = canSubmit) { Text(if (changing) "Changing…" else "Change password") }
@@ -168,21 +294,42 @@ private fun PasswordChangeRows(name: String, changing: Boolean, problem: String?
 private fun QaDatabasesRow(state: AmcSyncState, onDownload: () -> Unit, onCancel: () -> Unit) {
     val qa = state.qaDatabases
     if (qa.banks.isEmpty()) return
-    ListItem(colors = ListItemDefaults.colors(containerColor = Color.Transparent), headlineContent = { Text("Q&A databases") },
+    ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        headlineContent = {
+            Text("Q&A databases")
+        },
         supportingContent = { Text(qaDatabasesText(qa), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
         trailingContent = {
             when {
                 qa.downloading -> TextButton(onClick = onCancel) { Text("Cancel") }
-                qa.needed.isNotEmpty() -> TextButton(onClick = onDownload) { Text(if (qa.partial || qa.banksReady > 0) "Continue download" else "Download Q&A databases") }
+
+                qa.needed.isNotEmpty() -> TextButton(onClick = onDownload) {
+                    Text(
+                        if (qa.partial ||
+                            qa.banksReady > 0
+                        ) {
+                            "Continue download"
+                        } else {
+                            "Download Q&A databases"
+                        },
+                    )
+                }
             }
-        })
+        },
+    )
 }
 
 /** The routine run logs kept on this computer, and the folder they're in. */
 @Composable
 private fun RunLogsRow(state: AmcSyncState, available: Boolean, onOpen: () -> Unit) {
     if (!available) return
-    ListItem(colors = ListItemDefaults.colors(containerColor = Color.Transparent), headlineContent = { Text("Routine run logs") },
+    ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        headlineContent = {
+            Text("Routine run logs")
+        },
         supportingContent = { Text(runLogsText(state.runLogsWaiting, state.account != null, state.available)) },
-        trailingContent = { TextButton(onClick = onOpen) { Text("Open logs folder") } })
+        trailingContent = { TextButton(onClick = onOpen) { Text("Open logs folder") } },
+    )
 }

@@ -8,7 +8,8 @@ class DiagnosticReportBuilderTest {
     @Test
     fun redactsCredentialsFromHeadersAndUrls() {
         val report = DiagnosticReportBuilder.redactAndLimit(
-            value = "Authorization: Bearer private-token\\nCookie: session=private\\nhttps://example.com?a=1&token=secret",
+            value = "Authorization: Bearer private-token\\nCookie: " +
+                "session=private\\nhttps://example.com?a=1&token=secret",
             maximumCharacters = 1_000,
         )
 

@@ -1,9 +1,12 @@
 package com.amc.autopilot.integration
-import com.amc.autopilot.platform.BROWSER_LINK_PORT
-
 import com.amc.autopilot.localbridge.createLocalBridge
+import com.amc.autopilot.platform.BROWSER_LINK_PORT
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -14,10 +17,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * Runs the extension's real scripts and the real local link in a real headless Chrome, using a
@@ -174,7 +173,8 @@ class LiveChromeExtensionTest {
         responseBody.use { it.write(body) }
     }
 
-    private fun bundled(name: String) = javaClass.getResourceAsStream("/chrome-extension/$name")!!.bufferedReader().readText()
+    private fun bundled(name: String) =
+        javaClass.getResourceAsStream("/chrome-extension/$name")!!.bufferedReader().readText()
 
     @Test
     fun `given a scroll and click run in Chrome when it reaches a video then it plays it, holds the page, and goes on only after it ends`() =
@@ -183,13 +183,23 @@ class LiveChromeExtensionTest {
             waitFor("the app to hear it's playing") { incoming.any { "\"video\":\"playing\"" in it } }
             Thread.sleep(1_500)
             assertFalse("main-ended" in reports, "Still playing")
-            assertFalse(incoming.any { "\"atBottom\":true" in it && "\"video\":\"none\"" in it }, "It must not report a clear bottom during the video")
+            assertFalse(
+                incoming.any {
+                    "\"atBottom\":true" in it && "\"video\":\"none\"" in it
+                },
+                "It must not report a clear bottom during the video",
+            )
             val heldAt = reports.last { it.startsWith("y-") }
             Thread.sleep(1_000)
             assertEquals(heldAt, reports.last { it.startsWith("y-") }, "It must not scroll during the video")
 
             waitFor("the video to end") { "main-ended" in reports }
-            waitFor("the bottom after the video") { incoming.any { "\"atBottom\":true" in it && "\"video\":\"none\"" in it } }
+            waitFor("the bottom after the video") {
+                incoming.any {
+                    "\"atBottom\":true" in it &&
+                        "\"video\":\"none\"" in it
+                }
+            }
             assertEquals(1, reports.count { it == "main-play" }, "It plays a video once")
             assertFalse("deco-play" in reports, "A looping video is decoration")
         }
@@ -200,10 +210,20 @@ class LiveChromeExtensionTest {
             waitFor("the play button to be pressed") { "play-pressed" in reports }
             Thread.sleep(1_500)
             assertFalse("video-ended" in reports, "Still playing")
-            assertFalse(incoming.any { "\"atBottom\":true" in it && "\"video\":\"none\"" in it }, "It must wait for the video")
+            assertFalse(
+                incoming.any {
+                    "\"atBottom\":true" in it && "\"video\":\"none\"" in it
+                },
+                "It must wait for the video",
+            )
 
             waitFor("the video to end") { "video-ended" in reports }
-            waitFor("the bottom after the video") { incoming.any { "\"atBottom\":true" in it && "\"video\":\"none\"" in it } }
+            waitFor("the bottom after the video") {
+                incoming.any {
+                    "\"atBottom\":true" in it &&
+                        "\"video\":\"none\"" in it
+                }
+            }
             assertEquals(1, reports.count { it == "play-pressed" }, "It presses a play button once")
             assertFalse("pause-pressed" in reports, "A pause button isn't a play button")
         }
@@ -250,7 +270,8 @@ class LiveChromeExtensionTest {
     fun `given a button step in Chrome when its button appears late then it's clicked exactly once and reported`() =
         videoRun(
             lateButtonPage,
-            command = """{"enabled":true,"scrolling":false,"pixelsPerSecond":60,"words":[],"advance":0,"autoRun":true,"watchVideos":true,"clickText":"Back to Course","clickRequest":1}""",
+            command = """{"enabled":true,"scrolling":false,"pixelsPerSecond":60,"words":[],"advance":0,""" +
+                """"autoRun":true,"watchVideos":true,"clickText":"Back to Course","clickRequest":1}""",
         ) { reports, incoming ->
             waitFor("the button to be pressed") { "back-pressed" in reports }
             waitFor("the app to hear it") { incoming.any { "\"type\":\"textClicked\"" in it && "\"request\":1" in it } }
@@ -262,7 +283,8 @@ class LiveChromeExtensionTest {
     private fun videoRun(
         page: String,
         path: String = "/",
-        command: String = """{"enabled":true,"scrolling":true,"pixelsPerSecond":2000,"words":[],"advance":0,"autoRun":true,"watchVideos":true}""",
+        command: String = """{"enabled":true,"scrolling":true,"pixelsPerSecond":2000,"words":[],"advance":0,""" +
+            """"autoRun":true,"watchVideos":true}""",
         checks: (ConcurrentLinkedQueue<String>, ConcurrentLinkedQueue<String>) -> Unit,
     ) {
         if (chrome == null) return
@@ -275,7 +297,9 @@ class LiveChromeExtensionTest {
                 exchange.close()
             }
             createContext("/stub.js") { it.send("text/javascript", stub) }
-            createContext("/background.js") { it.send("text/javascript", bundled("background.js").replace("$BROWSER_LINK_PORT", "$linkPort")) }
+            createContext("/background.js") {
+                it.send("text/javascript", bundled("background.js").replace("$BROWSER_LINK_PORT", "$linkPort"))
+            }
             createContext("/content.js") { it.send("text/javascript", bundled("content.js")) }
             createContext("/") { it.send("text/html", page) }
             start()
@@ -286,7 +310,13 @@ class LiveChromeExtensionTest {
         scope.launch { bridge.incoming.collect { incoming += it } }
         bridge.publish(command)
         val profile = Files.createTempDirectory("autopilot-chrome").toFile()
-        val process = ProcessBuilder(chrome, "--headless=new", "--no-first-run", "--user-data-dir=${profile.absolutePath}", "http://127.0.0.1:${server.address.port}$path")
+        val process = ProcessBuilder(
+            chrome,
+            "--headless=new",
+            "--no-first-run",
+            "--user-data-dir=${profile.absolutePath}",
+            "http://127.0.0.1:${server.address.port}$path",
+        )
             .redirectErrorStream(true).redirectOutput(File(profile, "chrome.log")).start()
         try {
             checks(reports, incoming)
@@ -312,7 +342,9 @@ class LiveChromeExtensionTest {
                 exchange.close()
             }
             createContext("/stub.js") { it.send("text/javascript", stub) }
-            createContext("/background.js") { it.send("text/javascript", bundled("background.js").replace("$BROWSER_LINK_PORT", "$linkPort")) }
+            createContext("/background.js") {
+                it.send("text/javascript", bundled("background.js").replace("$BROWSER_LINK_PORT", "$linkPort"))
+            }
             createContext("/content.js") { it.send("text/javascript", bundled("content.js")) }
             createContext("/") { it.send("text/html", page) }
             start()
@@ -322,12 +354,19 @@ class LiveChromeExtensionTest {
         val incoming = ConcurrentLinkedQueue<String>()
         val scope = CoroutineScope(Dispatchers.Default)
         scope.launch { bridge.incoming.collect { incoming += it } }
-        fun command(scrolling: Boolean, advance: Int) =
-            bridge.publish("""{"enabled":true,"scrolling":$scrolling,"pixelsPerSecond":200,"words":["Next","Play"],"advance":$advance}""")
+        fun command(scrolling: Boolean, advance: Int) = bridge.publish(
+            """{"enabled":true,"scrolling":$scrolling,"pixelsPerSecond":200,"words":["Next","Play"],"advance":$advance}""",
+        )
         command(scrolling = false, advance = 0)
 
         val profile = Files.createTempDirectory("autopilot-chrome").toFile()
-        val process = ProcessBuilder(chrome, "--headless=new", "--no-first-run", "--user-data-dir=${profile.absolutePath}", "$origin/")
+        val process = ProcessBuilder(
+            chrome,
+            "--headless=new",
+            "--no-first-run",
+            "--user-data-dir=${profile.absolutePath}",
+            "$origin/",
+        )
             .redirectErrorStream(true).redirectOutput(File(profile, "chrome.log")).start()
         try {
             waitFor("the link to connect") { bridge.connected.value }
@@ -340,8 +379,15 @@ class LiveChromeExtensionTest {
 
             // A scroll and click run: fast enough to reach the bottom of the 5000px page.
             incoming.clear()
-            bridge.publish("""{"enabled":true,"scrolling":true,"pixelsPerSecond":2000,"words":["Next"],"advance":1,"autoRun":true}""")
-            waitFor("the bottom to be reported") { incoming.any { "\"type\":\"page\"" in it && "\"atBottom\":true" in it && "\"focused\":true" in it } }
+            bridge.publish(
+                """{"enabled":true,"scrolling":true,"pixelsPerSecond":2000,"words":["Next"],"advance":1,"autoRun":true}""",
+            )
+            waitFor("the bottom to be reported") {
+                incoming.any {
+                    "\"type\":\"page\"" in it && "\"atBottom\":true" in it &&
+                        "\"focused\":true" in it
+                }
+            }
             assertFalse(incoming.any { "127.0.0.1" in it }, "The address must not reach the app")
             assertTrue("next" !in reports, "Reaching the bottom must not make the extension click")
         } finally {

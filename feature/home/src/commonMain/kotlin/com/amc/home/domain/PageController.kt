@@ -24,11 +24,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -215,9 +215,10 @@ class PageController(
     private val assessmentAlerts: AssessmentAlerts = AssessmentAlerts { automation.playAlert() },
     private val progressRepository: CourseProgressRepository = NoCourseProgressRepository,
     private val certificateStore: CourseCertificateStore = NoCourseCertificateStore,
-    private val dgsStudyRepository:DgsStudyRepository = NoDgsStudyRepository,
-    private val dgsElapsedMillis:()->Long = now,
-    extensionStatus: StateFlow<com.amc.shared.browser.BrowserExtensionStatus> = MutableStateFlow(com.amc.shared.browser.BrowserExtensionStatus()),
+    private val dgsStudyRepository: DgsStudyRepository = NoDgsStudyRepository,
+    private val dgsElapsedMillis: () -> Long = now,
+    extensionStatus: StateFlow<com.amc.shared.browser.BrowserExtensionStatus> =
+        MutableStateFlow(com.amc.shared.browser.BrowserExtensionStatus()),
     /** The always-on run log (desktop): every Chrome routine run, its messages, videos, waits and decisions. */
     private val runLog: RunLog = NoRunLog,
     /** Shows assessments live on the account's phones and brings their answers back. */
@@ -247,8 +248,20 @@ class PageController(
     private val progressMarkers = mutableMapOf<String, String>()
     private fun observeProgress(channel: String, marker: String) {
         if (progressMarkers[channel] == marker) return
-        if (state.value.inactivityWarning != null) runLog.event(RunLogSource.Routine, "routine.stallCleared", mapOf("channel" to channel.substringBefore(':')))
-        if (channel !in progressMarkers && progressMarkers.size >= 32) progressMarkers.remove(progressMarkers.keys.first())
+        if (state.value.inactivityWarning !=
+            null
+        ) {
+            runLog.event(
+                RunLogSource.Routine,
+                "routine.stallCleared",
+                mapOf("channel" to channel.substringBefore(':')),
+            )
+        }
+        if (channel !in progressMarkers &&
+            progressMarkers.size >= 32
+        ) {
+            progressMarkers.remove(progressMarkers.keys.first())
+        }
         progressMarkers[channel] = marker
         runMovedAt = now()
         mutableState.update { it.copy(progressRevision = it.progressRevision + 1, inactivityWarning = null) }
@@ -258,9 +271,22 @@ class PageController(
         val previous = state.value.inactivityWarning
         if (previous == message) return
         if (previous == null && message != null) {
-            runLog.event(RunLogSource.Routine, "routine.stalled", mapOf("noProgressMs" to STALL_MILLIS, "soundUnavailable" to message.contains("unavailable"),
-                "connected" to state.value.isConnected, "messagesReceived" to bridgeStats.received), RunLogLevel.Warn)
-        } else if (previous != null && message == null) runLog.event(RunLogSource.Routine, "routine.stallCleared", mapOf("channel" to "monitor"))
+            runLog.event(
+                RunLogSource.Routine,
+                "routine.stalled",
+                mapOf(
+                    "noProgressMs" to STALL_MILLIS,
+                    "soundUnavailable" to message.contains("unavailable"),
+                    "connected" to state.value.isConnected,
+                    "messagesReceived" to bridgeStats.received,
+                ),
+                RunLogLevel.Warn,
+            )
+        } else if (previous != null &&
+            message == null
+        ) {
+            runLog.event(RunLogSource.Routine, "routine.stallCleared", mapOf("channel" to "monitor"))
+        }
         mutableState.update { it.copy(inactivityWarning = message) }
     }
     override fun refreshCourseProgress() {
@@ -276,9 +302,31 @@ class PageController(
         scope.launch {
             try {
                 val rows = progressRepository.records(account).filter { it.kind != "profile-use" }
-                if (historySelection == account) mutableState.update { it.copy(savedProgress = CourseProgressSummary(account,profile.displayName,profile.checkedAt,rows), savedProgressProfiles = emptyList(), progressHistoryError = null) }
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { mutableState.update { it.copy(progressHistoryError = "Could not load saved progress.") } }
+                if (historySelection ==
+                    account
+                ) {
+                    mutableState.update {
+                        it.copy(
+                            savedProgress = CourseProgressSummary(
+                                account,
+                                profile.displayName,
+                                profile.checkedAt,
+                                rows,
+                            ),
+                            savedProgressProfiles = emptyList(),
+                            progressHistoryError = null,
+                        )
+                    }
+                }
+            } catch (
+                cancelled: CancellationException,
+            ) {
+                throw cancelled
+            } catch (
+                _: Exception,
+            ) {
+                mutableState.update { it.copy(progressHistoryError = "Could not load saved progress.") }
+            }
         }
     }
     override fun loadAllProgressHistory() {
@@ -287,14 +335,26 @@ class PageController(
                 val accounts = progressRepository.accounts().first()
                     .filter { it.key.startsWith("sagarmeinyog:") }
                 val summaries = accounts.map { profile ->
-                    CourseProgressSummary(profile.key, profile.displayName, profile.checkedAt,
-                        progressRepository.records(profile.key).filter { it.kind != "profile-use" })
+                    CourseProgressSummary(
+                        profile.key,
+                        profile.displayName,
+                        profile.checkedAt,
+                        progressRepository.records(profile.key).filter { it.kind != "profile-use" },
+                    )
                 }
                 mutableState.update { it.copy(savedProgressProfiles = summaries, progressHistoryError = null) }
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { mutableState.update { it.copy(progressHistoryError = "Could not load saved profiles.") } }
+            } catch (
+                cancelled: CancellationException,
+            ) {
+                throw cancelled
+            } catch (
+                _: Exception,
+            ) {
+                mutableState.update { it.copy(progressHistoryError = "Could not load saved profiles.") }
+            }
         }
     }
+
     /**
      * Set for a run started later by a timer (owner request, 4 December 2026): nobody may be at the computer, so when
      * the signed-in Sagar Mein Yog person is exactly one saved profile, that profile is confirmed without asking.
@@ -310,7 +370,11 @@ class PageController(
         val shown = request.detectedProfileName ?: return
         val match = request.profiles.singleOrNull { sameSmyPerson(it.displayName, shown) } ?: return
         autoConfirmedToken = request.token
-        runLog.event(RunLogSource.Routine, "approval.profileAutoConfirmed", mapOf("savedProfiles" to request.profiles.size))
+        runLog.event(
+            RunLogSource.Routine,
+            "approval.profileAutoConfirmed",
+            mapOf("savedProfiles" to request.profiles.size),
+        )
         confirmProgressProfile(request.token, match.key)
     }
 
@@ -323,8 +387,13 @@ class PageController(
                 runLog.event(RunLogSource.Routine, "approval.profileConfirmed", mapOf("accepted" to accepted))
                 mutableState.update { state ->
                     val activity = state.activity as? PageActivity.Automation ?: return@update state
-                    state.copy(activity = activity.copy(progressProfile = tracking.request,
-                        progressSummary = tracking.summary, detail = tracking.detail))
+                    state.copy(
+                        activity = activity.copy(
+                            progressProfile = tracking.request,
+                            progressSummary = tracking.summary,
+                            detail = tracking.detail,
+                        ),
+                    )
                 }
                 publish()
                 if (accepted) automation.apps.bringToFront(BROWSER_APP_NAME)
@@ -339,26 +408,61 @@ class PageController(
         if (activity.savingAnswer) return
         mutableState.update { it.copy(activity = activity.copy(savingAnswer = save, answerSaveError = null)) }
         scope.launch {
-            val result = if (save) try {
-                bankStore.saveConfirmed(request.module, listOf(ReviewedAnswer(CourseAnswer(request.question, request.options, request.answer), request.previousAnswer,
-                    AnswerOrigin(AnswerOrigin.BROWSER, "${request.module} assessment"))))
-            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { AnswerBankSaveResult.Unavailable }
-            else null
+            val result = if (save) {
+                try {
+                    bankStore.saveConfirmed(
+                        request.module,
+                        listOf(
+                            ReviewedAnswer(
+                                CourseAnswer(request.question, request.options, request.answer),
+                                request.previousAnswer,
+                                AnswerOrigin(AnswerOrigin.BROWSER, "${request.module} assessment"),
+                            ),
+                        ),
+                    )
+                } catch (
+                    cancelled: kotlinx.coroutines.CancellationException,
+                ) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    AnswerBankSaveResult.Unavailable
+                }
+            } else {
+                null
+            }
             if (courseAutomation !== runner || runner.manualAnswer?.token != token) return@launch
-            runLog.event(RunLogSource.Answers, "answers.manualConfirmed", mapOf("questionKey" to runLogQuestionKey(request.question, request.options),
-                "moduleIndex" to moduleIndex(request.module), "save" to save, "result" to result?.let { it::class.simpleName }))
+            runLog.event(
+                RunLogSource.Answers,
+                "answers.manualConfirmed",
+                mapOf(
+                    "questionKey" to runLogQuestionKey(request.question, request.options),
+                    "moduleIndex" to moduleIndex(request.module),
+                    "save" to save,
+                    "result" to result?.let { it::class.simpleName },
+                ),
+            )
             val problem = when (result) {
                 AnswerBankSaveResult.Conflict -> "The bank has a different answer. Review it first."
+
                 AnswerBankSaveResult.Invalid -> "The answer bank needs review first."
-                AnswerBankSaveResult.Unavailable -> "Couldn't save. Check the answer-bank file, or continue without saving."
+
+                AnswerBankSaveResult.Unavailable ->
+                    "Couldn't save. Check the answer-bank file, or continue without " +
+                        "saving."
+
                 else -> null
             }
             if (problem == null) runner.acceptManualAnswer(token, (result as? AnswerBankSaveResult.Saved)?.bank)
             if (result is AnswerBankSaveResult.Saved) learnedAnswer("browser", "${request.module} assessment")
             mutableState.update { state ->
                 val current = state.activity as? PageActivity.Automation ?: return@update state
-                state.copy(activity = current.copy(manualAnswer = runner.manualAnswer, savingAnswer = false, answerSaveError = problem))
+                state.copy(
+                    activity = current.copy(
+                        manualAnswer = runner.manualAnswer,
+                        savingAnswer = false,
+                        answerSaveError = problem,
+                    ),
+                )
             }
             if (problem == null) automation.apps.bringToFront(BROWSER_APP_NAME)
         }
@@ -373,23 +477,53 @@ class PageController(
         val reviewed = answers.map { (id, answer) ->
             val question = failure.questions.singleOrNull { it.id == id } ?: return
             if (question.options.count { it == answer } != 1) return
-            ReviewedAnswer(CourseAnswer(question.question, question.options, answer), question.bankAnswer,
-                AnswerOrigin(AnswerOrigin.ASSESSMENT, "${failure.module} assessment"))
+            ReviewedAnswer(
+                CourseAnswer(question.question, question.options, answer),
+                question.bankAnswer,
+                AnswerOrigin(AnswerOrigin.ASSESSMENT, "${failure.module} assessment"),
+            )
         }
         mutableState.update { it.copy(activity = activity.copy(savingAnswer = true, answerSaveError = null)) }
         scope.launch {
-            val result = try { bankStore.saveConfirmed(failure.module, reviewed) }
-            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { AnswerBankSaveResult.Unavailable }
+            val result = try {
+                bankStore.saveConfirmed(failure.module, reviewed)
+            } catch (
+                cancelled: kotlinx.coroutines.CancellationException,
+            ) {
+                throw cancelled
+            } catch (_: Exception) {
+                AnswerBankSaveResult.Unavailable
+            }
             if (courseAutomation !== runner || runner.failure?.token != token) return@launch
-            runLog.event(RunLogSource.Answers, "answers.reviewSaved", mapOf("count" to reviewed.size, "moduleIndex" to moduleIndex(failure.module),
-                "result" to result::class.simpleName, "questionKeys" to reviewed.joinToString(",") { runLogQuestionKey(it.answer.question, it.answer.options).take(16) }))
-            if (result is AnswerBankSaveResult.Saved) { runner.configureAnswers(result.bank); learnedAnswer("assessment", "${failure.module} assessment", reviewed.size) }
+            runLog.event(
+                RunLogSource.Answers,
+                "answers.reviewSaved",
+                mapOf(
+                    "count" to reviewed.size,
+                    "moduleIndex" to moduleIndex(failure.module),
+                    "result" to result::class.simpleName,
+                    "questionKeys" to
+                        reviewed.joinToString(",") {
+                            runLogQuestionKey(it.answer.question, it.answer.options).take(16)
+                        },
+                ),
+            )
+            if (result is AnswerBankSaveResult.Saved) {
+                runner.configureAnswers(result.bank)
+                learnedAnswer("assessment", "${failure.module} assessment", reviewed.size)
+            }
             mutableState.update { state ->
                 val current = state.activity as? PageActivity.Automation ?: return@update state
-                state.copy(activity = current.copy(savingAnswer = false,
-                    answerSaveError = if (result is AnswerBankSaveResult.Saved) "Reviewed corrections saved."
-                        else "Corrections not saved. Review and try again."))
+                state.copy(
+                    activity = current.copy(
+                        savingAnswer = false,
+                        answerSaveError = if (result is AnswerBankSaveResult.Saved) {
+                            "Reviewed corrections saved."
+                        } else {
+                            "Corrections not saved. Review and try again."
+                        },
+                    ),
+                )
             }
         }
     }
@@ -397,20 +531,36 @@ class PageController(
     override fun retryAssessment(token: String, automatic: Boolean) {
         val runner = courseAutomation ?: return
         if (runner.failure?.token != token) return
-        runLog.event(RunLogSource.Routine, "approval.retry", mapOf("automatic" to automatic, "canRetry" to runner.failure?.canRetry))
+        runLog.event(
+            RunLogSource.Routine,
+            "approval.retry",
+            mapOf(
+                "automatic" to automatic,
+                "canRetry" to runner.failure?.canRetry,
+            ),
+        )
         if (automatic) {
             if (!runner.retryAssessment(token)) return
             mutableState.update { state ->
                 val activity = state.activity as? PageActivity.Automation ?: return@update state
                 state.copy(activity = activity.copy(failure = null, detail = "Starting the approved retry."))
             }
-        } else stop()
+        } else {
+            stop()
+        }
         automation.apps.bringToFront(BROWSER_APP_NAME)
     }
     override fun approveAssessment(token: String) {
         val runner = courseAutomation ?: return
         if (runner.approval?.token != token) return
-        runLog.event(RunLogSource.Routine, "approval.granted", mapOf("kind" to runner.approval?.kind?.name, "moduleIndex" to moduleIndex(runner.approval?.module)))
+        runLog.event(
+            RunLogSource.Routine,
+            "approval.granted",
+            mapOf(
+                "kind" to runner.approval?.kind?.name,
+                "moduleIndex" to moduleIndex(runner.approval?.module),
+            ),
+        )
         runner.approveAssessment(token)
         mutableState.update { state ->
             val activity = state.activity as? PageActivity.Automation ?: return@update state
@@ -421,7 +571,14 @@ class PageController(
 
     override fun runCourseModule(module: String, action: CourseModuleAction) {
         val runner = courseAutomation ?: return
-        runLog.event(RunLogSource.Routine, "routine.moduleRun", mapOf("action" to action.name, "moduleIndex" to moduleIndex(module)))
+        runLog.event(
+            RunLogSource.Routine,
+            "routine.moduleRun",
+            mapOf(
+                "action" to action.name,
+                "moduleIndex" to moduleIndex(module),
+            ),
+        )
         runner.runModule(module, action)
         mutableState.update { state ->
             val activity = state.activity as? PageActivity.Automation ?: return@update state
@@ -442,16 +599,20 @@ class PageController(
         publish()
     }
     private var questionAlertKey: String? = null
+
     /** The last "needs you" moment shown as a system notification, so each is shown once. */
     private var notifiedAttention: String? = null
+
     /** This SMY run's id on AMC's run list (a UUID), its last status sent, and when the page last moved. */
     private var runClientId: String? = null
     private var lastRunStatus: com.amc.home.domain.amc.LiveRunStatus? = null
     private var lastRunStatusAt = 0L
     private var runMovedAt: Long? = null
+
     /** A phone's refresh being carried out: its command, the reload request and when it was sent. */
     private var pendingRefresh: Triple<String, Long, Long>? = null
     private var lastRefreshAt: Long? = null
+
     /** The answer bank file this run reads, to know which saves by other runs concern it. */
     private var activeBankName: String? = null
 
@@ -462,8 +623,16 @@ class PageController(
     private suspend fun useSharedAnswers(saved: AnswerBankSaved) {
         if (saved.by == turnId) return
         if (saved.by != AnswerBankChanges.FROM_AMC && saved.bank != activeBankName) return
-        if (reloadAnswers()) live.log(LiveSource.Routine) {
-            if (saved.by == AnswerBankChanges.FROM_AMC) "Using the answers just downloaded from AMC" else "Using an answer another browser's routine saved"
+        if (reloadAnswers()) {
+            live.log(LiveSource.Routine) {
+                if (saved.by ==
+                    AnswerBankChanges.FROM_AMC
+                ) {
+                    "Using the answers just downloaded from AMC"
+                } else {
+                    "Using an answer another browser's routine saved"
+                }
+            }
         }
     }
 
@@ -473,10 +642,19 @@ class PageController(
         val banks = try {
             when (activity) {
                 is PageActivity.Automation -> activeAnswerBankStore.load()
-                is PageActivity.Ocean -> activeAnswerBankStore.loadAll(OLP_BUNDLED_ANSWER_BANKS + activity.routine.answerBank)
+
+                is PageActivity.Ocean -> activeAnswerBankStore.loadAll(
+                    OLP_BUNDLED_ANSWER_BANKS + activity.routine.answerBank,
+                )
+
                 else -> return false
             }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { null } ?: return false
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+            ?: return false
         courseProgressMutex.withLock {
             courseAutomation?.refreshSavedAnswers(banks)
             oceanTG?.configureAnswers(banks)
@@ -494,11 +672,21 @@ class PageController(
         val runner = courseAutomation
         runner?.answersChecking = true
         scope.launch {
-            val synced = try { sync() } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { false }
+            val synced = try {
+                sync()
+            } catch (
+                cancelled: kotlinx.coroutines.CancellationException,
+            ) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
             if (synced) reloadAnswers()
             runner?.answersChecking = false
             runLog.event(RunLogSource.Answers, "answers.syncedBeforeRun", mapOf("synced" to synced))
-            live.log(LiveSource.Routine) { if (synced) "Answers checked with AMC" else "Couldn't reach AMC; using the answers on this computer" }
+            live.log(LiveSource.Routine) {
+                if (synced) "Answers checked with AMC" else "Couldn't reach AMC; using the answers on this computer"
+            }
         }
     }
 
@@ -515,13 +703,35 @@ class PageController(
         assessmentSyncRunning = true
         live.log(LiveSource.Routine) { "Getting the latest answers from AMC before the $module assessment" }
         scope.launch {
-            val synced = try { sync() } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { false }
+            val synced = try {
+                sync()
+            } catch (
+                cancelled: kotlinx.coroutines.CancellationException,
+            ) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
             if (synced) reloadAnswers()
             runner.freshAnswersAt = now()
             runner.freshAnswersNeeded = null
             assessmentSyncRunning = false
-            runLog.event(RunLogSource.Answers, "answers.syncedBeforeAssessment", mapOf("synced" to synced, "moduleIndex" to moduleIndex(module)))
-            live.log(LiveSource.Routine) { if (synced) "Answers checked with AMC for $module" else "Couldn't reach AMC; $module uses the answers on this computer" }
+            runLog.event(
+                RunLogSource.Answers,
+                "answers.syncedBeforeAssessment",
+                mapOf(
+                    "synced" to synced,
+                    "moduleIndex" to moduleIndex(module),
+                ),
+            )
+            live.log(LiveSource.Routine) {
+                if (synced) {
+                    "Answers checked with AMC for $module"
+                } else {
+                    "Couldn't reach AMC; $module uses the " +
+                        "answers on this computer"
+                }
+            }
         }
     }
 
@@ -533,6 +743,7 @@ class PageController(
     private val courseProgressMutex = Mutex()
     private val savedQuizFeedback = mutableSetOf<String>()
     private var quizLearningProblem: String? = null
+
     /** Newest first; capped at [QUIZ_LOG_SIZE]. */
     private val quizLog = ArrayDeque<QuizLogEntry>()
     private var quizLogDetail: String? = null
@@ -553,10 +764,20 @@ class PageController(
     private var failedAudioAttention: String? = null
     private var lastCourseInventoryAt = 0L
     private val pageReading = MutableStateFlow<PageReading?>(null)
-    private val currentPreferences: StateFlow<AppPreferences> = preferences.stateIn(scope, SharingStarted.Eagerly, AppPreferences())
-    private val mutableState = MutableStateFlow(PageState(isSupported = automation.access.access() != InputAccess.Unsupported, extension = extensionStatus.value,
-        // A run made for a browser that is already there can start at once (several browsers, 4 December 2026).
-        isConnected = bridge.connected.value))
+    private val currentPreferences: StateFlow<AppPreferences> = preferences.stateIn(
+        scope,
+        SharingStarted.Eagerly,
+        AppPreferences(),
+    )
+    private val mutableState = MutableStateFlow(
+        PageState(
+            isSupported =
+            automation.access.access() != InputAccess.Unsupported,
+            extension = extensionStatus.value,
+            // A run made for a browser that is already there can start at once (several browsers, 4 December 2026).
+            isConnected = bridge.connected.value,
+        ),
+    )
     private val mutableLastRun = MutableStateFlow<RunRecord?>(null)
     private val scrollClickRun = ScrollClickRun(automation.pointer, automation.access) {
         if (!state.value.isConnected) RunOutcome.BrowserDisconnected else null
@@ -572,11 +793,14 @@ class PageController(
     private val oceanProgressMutex = Mutex()
     private var activeAnswerBankStore: CourseAnswerBankStore = answerBankStore
     private var courseProgress: CourseProgressSession? = null
+
     /** Reloads the Sagar Mein Yog tab once when a run stops moving; null outside such a run. */
     private var stallRecovery: CourseStallRecovery? = null
+
     /** Shown instead of the usual status while the course tab is coming to the front, or waits for the user. */
     private var courseFrontNotice: String? = null
     private val courseChunks = CourseSnapshotAssembler()
+
     /**
      * Messages from Chrome wait here, so a slow step (a database write, an answer-bank save) never
      * holds up the bridge: its own buffer is small and drops what doesn't fit, which used to lose
@@ -586,6 +810,7 @@ class PageController(
     private var inboxDropped = 0L
     private var courseRunSequence = 0L
     private var lastCourseSnapshotSummary: String? = null
+
     // Run-log state: reset when each Chrome routine starts.
     private val videoSampler = VideoLogSampler()
     private val bridgeStats = BridgeLogStats()
@@ -602,12 +827,22 @@ class PageController(
     private val loggedLookups = mutableSetOf<String>()
 
     private fun bridgeData(): Map<String, Any?> = state.value.let {
-        mapOf("connected" to it.isConnected, "bridgeProblem" to (it.problem != null), "extensionVersion" to it.extension.connectedVersion,
-            "bundledVersion" to it.extension.latestVersion, "extensionWarning" to (it.extension.warning != null))
+        mapOf(
+            "connected" to it.isConnected,
+            "bridgeProblem" to (it.problem != null),
+            "extensionVersion" to it.extension.connectedVersion,
+            "bundledVersion" to it.extension.latestVersion,
+            "extensionWarning" to (it.extension.warning != null),
+        )
     }
 
     private fun moduleIndex(module: String?): Int? = module?.let { name ->
-        SAGAR_MEIN_YOG_MODULES.indexOfFirst { CourseAnswerBank.normalize(it) == CourseAnswerBank.normalize(name) }.takeIf { it >= 0 }
+        SAGAR_MEIN_YOG_MODULES.indexOfFirst {
+            CourseAnswerBank.normalize(it) == CourseAnswerBank.normalize(name)
+        }.takeIf {
+            it >=
+                0
+        }
     }
 
     /** Logs a routine's status line as a reason template when it changes (see [reasonTemplate]). */
@@ -621,8 +856,17 @@ class PageController(
     private fun logLookup(question: CourseQuestion, found: Boolean, module: String?) {
         val key = runLogQuestionKey(question.text, question.options.map { it.text })
         if (!loggedLookups.add("$key:$found") || loggedLookups.size > 5_000) return
-        runLog.event(RunLogSource.Answers, "answers.lookup", mapOf("questionKey" to key, "found" to found, "options" to question.options.size,
-            "moduleIndex" to moduleIndex(module)), if (found) RunLogLevel.Info else RunLogLevel.Warn)
+        runLog.event(
+            RunLogSource.Answers,
+            "answers.lookup",
+            mapOf(
+                "questionKey" to key,
+                "found" to found,
+                "options" to question.options.size,
+                "moduleIndex" to moduleIndex(module),
+            ),
+            if (found) RunLogLevel.Info else RunLogLevel.Warn,
+        )
     }
 
     private fun refusalCode(refusal: String): String = when {
@@ -663,7 +907,11 @@ class PageController(
     init {
         publish()
         scope.launch {
-            extensionStatus.collect { status -> mutableState.update { it.copy(extension = status.copy(connectedVersion = it.extension.connectedVersion)) } }
+            extensionStatus.collect { status ->
+                mutableState.update {
+                    it.copy(extension = status.copy(connectedVersion = it.extension.connectedVersion))
+                }
+            }
         }
         scope.launch { liveAssessment.answers.collect(::useRemoteAnswer) }
         scope.launch { liveRuns.refreshRequests.collect(::refreshFromPhone) }
@@ -672,33 +920,67 @@ class PageController(
         scope.launch {
             bridge.connected.collect { connected ->
                 live.log(LiveSource.Chrome) { if (connected) "Extension connected" else "Extension not connected" }
-                runLog.event(RunLogSource.Bridge, if (connected) "bridge.connected" else "bridge.disconnected", emptyMap(),
-                    if (connected) RunLogLevel.Info else RunLogLevel.Warn)
+                runLog.event(
+                    RunLogSource.Bridge,
+                    if (connected) "bridge.connected" else "bridge.disconnected",
+                    emptyMap(),
+                    if (connected) RunLogLevel.Info else RunLogLevel.Warn,
+                )
                 // Nothing is highlighted, as far as anyone knows, without a connection.
-                mutableState.update { it.copy(isConnected = connected, foundLabel = it.foundLabel.takeIf { connected }, extension = if (connected) it.extension else it.extension.copy(connectedVersion = null)) }
+                mutableState.update {
+                    it.copy(
+                        isConnected = connected,
+                        foundLabel = it.foundLabel.takeIf {
+                            connected
+                        },
+                        extension = if (connected) it.extension else it.extension.copy(connectedVersion = null),
+                    )
+                }
             }
         }
         scope.launch {
             bridge.problem.collect { problem ->
                 if (problem != null) live.log(LiveSource.Chrome) { "Link problem: $problem" }
-                if (problem != null) runLog.event(RunLogSource.Bridge, "bridge.problem", mapOf("problem" to problem), RunLogLevel.Error)
+                if (problem !=
+                    null
+                ) {
+                    runLog.event(
+                        RunLogSource.Bridge,
+                        "bridge.problem",
+                        mapOf("problem" to problem),
+                        RunLogLevel.Error,
+                    )
+                }
                 mutableState.update { it.copy(problem = problem) }
             }
         }
-        scope.launch { progressRepository.accounts().collect { accounts -> mutableState.update { it.copy(progressAccounts = accounts) } } }
+        scope.launch {
+            progressRepository.accounts().collect { accounts ->
+                mutableState.update { it.copy(progressAccounts = accounts) }
+            }
+        }
         scope.launch {
             bridge.incoming.collect { raw ->
                 if (inbox.trySend(raw).isFailure && inboxDropped++ == 0L) {
-                    runLog.event(RunLogSource.Bridge, "bridge.inboxFull", mapOf("capacity" to INBOX_CAPACITY), RunLogLevel.Warn)
+                    runLog.event(
+                        RunLogSource.Bridge,
+                        "bridge.inboxFull",
+                        mapOf("capacity" to INBOX_CAPACITY),
+                        RunLogLevel.Warn,
+                    )
                 }
             }
         }
         scope.launch {
             for (raw in inbox) {
                 // One bad message must not stop every later one, which would freeze the run.
-                try { onMessage(raw) }
-                catch (cancelled: CancellationException) { throw cancelled }
-                catch (e: Exception) {
+                try {
+                    onMessage(raw)
+                } catch (
+                    cancelled: CancellationException,
+                ) {
+                    throw cancelled
+                } catch (e: Exception) {
                     Log.w("Chrome message failed: ${e.message}", TAG)
                     runLog.error(RunLogSource.Bridge, "bridge.messageFailed", e)
                 }
@@ -716,15 +998,24 @@ class PageController(
     }
 
     override fun selectDgsCourse(id: String) {
-        val runner=dgsSession ?: return
-        runner.selectCourse(id,dgsElapsedMillis())
-        runLog.event(RunLogSource.Routine, "routine.courseSelected", mapOf("courseIndex" to runner.progress.courses.indexOfFirst { it.id == id }.takeIf { it >= 0 }))
-        val activity=state.value.activity as? PageActivity.Dgs ?: return
-        mutableState.update { it.copy(activity=activity.copy(progress=runner.progress)) }; publish()
+        val runner = dgsSession ?: return
+        runner.selectCourse(id, dgsElapsedMillis())
+        runLog.event(
+            RunLogSource.Routine,
+            "routine.courseSelected",
+            mapOf(
+                "courseIndex" to runner.progress.courses.indexOfFirst {
+                    it.id == id
+                }.takeIf { it >= 0 },
+            ),
+        )
+        val activity = state.value.activity as? PageActivity.Dgs ?: return
+        mutableState.update { it.copy(activity = activity.copy(progress = runner.progress)) }
+        publish()
         automation.apps.bringToFront(BROWSER_APP_NAME)
     }
 
-    private var dgsStudy:DgsStudyCoordinator? = null
+    private var dgsStudy: DgsStudyCoordinator? = null
     private var dgsSession: DgsSession? = null
     private var dgsLastReading = 0L
 
@@ -743,12 +1034,23 @@ class PageController(
         observeProgress("run", newId())
         val refusal = startOrRefuse(routine, handedClientId)
         live.log(LiveSource.Routine) {
-            if (refusal == null) "Started ${routine.name} (${routine.kind.label})" else "Didn't start ${routine.name}: $refusal"
+            if (refusal ==
+                null
+            ) {
+                "Started ${routine.name} (${routine.kind.label})"
+            } else {
+                "Didn't start ${routine.name}: $refusal"
+            }
         }
         if (refusal != null) {
             // A start that was refused is logged too: "Chrome isn't connected" is often why a routine seems stuck.
             runLog.start(routine.kind.name, routine.name, runLogSettings(routine))
-            runLog.event(RunLogSource.Routine, "routine.refused", mapOf("reason" to refusalCode(refusal)) + bridgeData(), RunLogLevel.Warn)
+            runLog.event(
+                RunLogSource.Routine,
+                "routine.refused",
+                mapOf("reason" to refusalCode(refusal)) + bridgeData(),
+                RunLogLevel.Warn,
+            )
             runLog.end(NOT_STARTED)
         }
         return refusal
@@ -764,31 +1066,47 @@ class PageController(
         val extension = state.value.extension
         extension.folderProblem?.let { return it }
         val latest = extension.latestVersion ?: return null
-        val reported = browserDirectory?.browsers?.value.orEmpty().filter { it.connected && it.extensionVersion != null }
+        val reported = browserDirectory?.browsers?.value.orEmpty().filter {
+            it.connected && it.extensionVersion != null
+        }
         val bound = browserId()
         val relevant = if (bound != null) reported.filter { it.id == bound } else reported
         if (relevant.isEmpty()) return extension.warning
         val old = relevant.filter { it.extensionVersion != latest }
         if (old.size < relevant.size) return null
         val where = old.joinToString(", ") { "${it.name} (${it.extensionVersion})" }
-        return "$RELOAD_PAGE_HELPER $where: open chrome://extensions in that profile, press reload, then refresh the course tab. This app needs $latest."
+        return "$RELOAD_PAGE_HELPER $where: open chrome://extensions in that profile, press reload, then refresh the " +
+            "course tab. This app needs $latest."
     }
 
     private fun startOrRefuse(routine: Routine, handedClientId: String? = null): String? {
         // No Q&A file ships with the app: a course routine waits until its bank's database is downloaded from AMC.
-        courseAnswerBank(routine)?.let { bank -> if (!answerBankStore.databaseReady(bank)) return com.amc.shared.answers.QA_DATABASES_NEEDED }
+        courseAnswerBank(routine)?.let { bank ->
+            if (!answerBankStore.databaseReady(bank)) return com.amc.shared.answers.QA_DATABASES_NEEDED
+        }
         state.value.problem?.let { return it }
         if (!state.value.isConnected) return NOT_CONNECTED
         extensionRefusal()?.let { return it }
         return when (routine) {
             is DgsELearningRoutine -> {
-                val runner = DgsSession("${newId()}:${now()}",routine,nativeClicks=automation.access.access()==InputAccess.Granted)
-                dgsSession=runner; dgsStudy=DgsStudyCoordinator(dgsStudyRepository,runner,routine,now()); dgsLastReading=dgsElapsedMillis()
-                launchActivity(PageActivity.Dgs(routine,runner.progress),scrolling=false) { performDgs(routine,runner) }
+                val runner = DgsSession(
+                    "${newId()}:${now()}",
+                    routine,
+                    nativeClicks =
+                    automation.access.access() == InputAccess.Granted,
+                )
+                dgsSession = runner
+                dgsStudy = DgsStudyCoordinator(dgsStudyRepository, runner, routine, now())
+                dgsLastReading =
+                    dgsElapsedMillis()
+                launchActivity(PageActivity.Dgs(routine, runner.progress), scrolling = false) {
+                    performDgs(routine, runner)
+                }
                 syncAnswersFirst()
                 automation.apps.bringToFront(BROWSER_APP_NAME)
                 null
             }
+
             is CourseAutomationRoutine -> {
                 // Always the SMY bank, whatever an older saved routine named (owner decision, 2 December 2026).
                 val bankFile = com.amc.shared.answers.DEFAULT_ANSWER_BANK
@@ -813,12 +1131,28 @@ class PageController(
                 quizSavedAnswers = 0
                 learnedCounts.clear()
                 lastCourseSnapshot = null
-                courseAutomation = CourseAutomationSession("${newId()}:${now()}:${++courseRunSequence}", routine.waitAfterClickMillis, routine.playbackSpeed, routine.answerAssessments, routine.assessmentMode, routine.learningOrder, bankFile, routine.answerQuizzes, routine.autoDownloadCertificates, routine.remoteAssist, routine.submitsAutomatically)
-                    .also { session ->
-                        session.onAnswerLookup = { question, found -> logLookup(question, found, session.currentModule) }
-                        session.assessmentTurnBusy = { turn?.busyFor(turnId) == true }
+                courseAutomation =
+                    CourseAutomationSession(
+                        "${newId()}:${now()}:${++courseRunSequence}", routine.waitAfterClickMillis,
+                        routine.playbackSpeed, routine.answerAssessments, routine.assessmentMode,
+                        routine.learningOrder, bankFile, routine.answerQuizzes,
+                        routine.autoDownloadCertificates, routine.remoteAssist, routine.submitsAutomatically,
+                    )
+                        .also { session ->
+                            session.onAnswerLookup =
+                                { question, found -> logLookup(question, found, session.currentModule) }
+                            session.assessmentTurnBusy = { turn?.busyFor(turnId) == true }
+                        }
+                courseProgress =
+                    if (progressRepository.available) {
+                        CourseProgressSession(
+                            progressRepository,
+                            courseAutomation!!.session,
+                            routine.waitAfterClickMillis,
+                        )
+                    } else {
+                        null
                     }
-                courseProgress = if (progressRepository.available) CourseProgressSession(progressRepository, courseAutomation!!.session, routine.waitAfterClickMillis) else null
                 courseChunks.clear()
                 stallRecovery = CourseStallRecovery()
                 courseFrontNotice = null
@@ -837,27 +1171,40 @@ class PageController(
                 automation.apps.bringToFront(BROWSER_APP_NAME)
                 null
             }
+
             is OceanTGRoutine -> {
                 val bankFile = com.amc.autopilot.database.qa.QuestionAnswerBankNames.current(routine.answerBank)
                 activeAnswerBankStore = answerBankStore.forName(bankFile)
                 activeBankName = bankFile
-                val runner = OceanTGSession("${newId()}:${now()}", routine.answerPracticeQuestions, routine.courseCodes, now)
+                val runner =
+                    OceanTGSession("${newId()}:${now()}", routine.answerPracticeQuestions, routine.courseCodes, now)
                 runner.onAnswerLookup = { question, found -> logLookup(question, found, null) }
                 oceanTG = runner
-                launchActivity(PageActivity.Ocean(routine.copy(answerBank = bankFile), runner.progress), scrolling = false) {
+                launchActivity(
+                    PageActivity.Ocean(routine.copy(answerBank = bankFile), runner.progress),
+                    scrolling = false,
+                ) {
                     performOceanTG(routine, runner)
                 }
                 syncAnswersFirst()
                 automation.apps.bringToFront(BROWSER_APP_NAME)
                 null
             }
+
             is ScrollClickRoutine -> {
-                if (automation.access.access() != InputAccess.Granted) return "Allow Accessibility access so clicks can reach Chrome."
+                if (automation.access.access() !=
+                    InputAccess.Granted
+                ) {
+                    return "Allow Accessibility access so clicks can reach Chrome."
+                }
                 pageReading.value = null
                 val progress = ScrollClickProgress(1, routine.rounds, 0, ScrollClickPhase.ReadingPage)
-                launchActivity(PageActivity.ScrollClick(routine, progress), scrolling = true) { performScrollClick(routine) }
+                launchActivity(PageActivity.ScrollClick(routine, progress), scrolling = true) {
+                    performScrollClick(routine)
+                }
                 null
             }
+
             is ClickRoutine -> "A click routine doesn't run in Chrome."
         }
     }
@@ -877,7 +1224,10 @@ class PageController(
 
     override fun stop(): Boolean {
         val active = isActive
-        if(dgsSession!=null) { dgsSession=null; publish() }
+        if (dgsSession != null) {
+            dgsSession = null
+            publish()
+        }
         if (state.value.activity is PageActivity.Automation) {
             courseAutomation = null
             courseProgress = null
@@ -885,7 +1235,10 @@ class PageController(
             courseChunks.clear()
             publish()
         }
-        if (state.value.activity is PageActivity.Ocean) { oceanTG = null; publish() }
+        if (state.value.activity is PageActivity.Ocean) {
+            oceanTG = null
+            publish()
+        }
         if (active) job?.cancel()
         return active
     }
@@ -897,6 +1250,7 @@ class PageController(
                 live.log(LiveSource.Keys) { "Scroll key: stopping scroll and click" }
                 stop()
             }
+
             is PageActivity.Automation, is PageActivity.Ocean, is PageActivity.Dgs, null -> Unit
         }
     }
@@ -907,22 +1261,51 @@ class PageController(
         // sees this as a fresh request; keep it monotonic if two runs start in one millisecond.
         focusBrowserRequest = maxOf(now(), focusBrowserRequest + 1)
         runStartedAt = now()
-        runLog.start(activity.routine.kind.name, activity.routine.name, runLogSettings(activity.routine) +
-            mapOf("stopAtScreenCorner" to currentPreferences.value.stopAtScreenCorner, "stopWhenPointerMoves" to currentPreferences.value.stopWhenPointerMoves))
+        runLog.start(
+            activity.routine.kind.name,
+            activity.routine.name,
+            runLogSettings(activity.routine) +
+                mapOf(
+                    "stopAtScreenCorner" to currentPreferences.value.stopAtScreenCorner,
+                    "stopWhenPointerMoves" to currentPreferences.value.stopWhenPointerMoves,
+                ),
+        )
         // Which browser profile ran it, by its AutoPilot name, for the records (owner request, 4 December 2026).
-        runLog.event(RunLogSource.Routine, "routine.started", bridgeData() + mapOf("accessibility" to automation.access.access().name,
-            "browser" to browserLabel()))
-        videoSampler.reset(); bridgeStats.reset(runStartedAt); clickSampler = ClickLogSampler(now)
-        lastReason = null; lastActionKey = null; lastDecisionKey = null; lastPageState = null; lastPhase = null; phaseSince = runStartedAt
-        dgsStaleLogged = false; loggedLookups.clear()
+        runLog.event(
+            RunLogSource.Routine,
+            "routine.started",
+            bridgeData() + mapOf(
+                "accessibility" to automation.access.access().name,
+                "browser" to browserLabel(),
+            ),
+        )
+        videoSampler.reset()
+        bridgeStats.reset(runStartedAt)
+        clickSampler = ClickLogSampler(now)
+        lastReason = null
+        lastActionKey = null
+        lastDecisionKey = null
+        lastPageState = null
+        lastPhase = null
+        phaseSince =
+            runStartedAt
+        dgsStaleLogged = false
+        loggedLookups.clear()
         ticker?.cancel()
-        ticker = scope.launch { while (true) { kotlinx.coroutines.delay(TICK_MILLIS); tick() } }
+        ticker = scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(TICK_MILLIS)
+                tick()
+            }
+        }
         mutableState.update { it.copy(activity = activity, isScrolling = scrolling) }
         publish()
         job = scope.launch {
-            try { body() }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (e: Exception) {
+            try {
+                body()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
                 // Logged before the run's end line, which the routine's own finally block writes.
                 Log.w("Chrome routine failed: ${e.message}", TAG)
                 throw e
@@ -963,17 +1346,37 @@ class PageController(
                 onProgress = { progress ->
                     val previous = (state.value.activity as? PageActivity.ScrollClick)?.progress
                     if (progress.clicks > clicks) {
-                        live.log(LiveSource.Click) { "Clicked step ${progress.step} of ${progress.steps} (round ${progress.round} of ${progress.rounds})" }
+                        live.log(LiveSource.Click) {
+                            "Clicked step ${progress.step} of ${progress.steps} (round ${progress.round} of ${progress.rounds})"
+                        }
                         clickSampler.clicked(progress.clicks, runLog)
                     }
-                    if (progress.phase != lastPhase || previous?.round != progress.round || (progress.phase == ScrollClickPhase.ClickingSteps && previous?.step != progress.step)) {
+                    if (progress.phase != lastPhase || previous?.round != progress.round ||
+                        (progress.phase == ScrollClickPhase.ClickingSteps && previous?.step != progress.step)
+                    ) {
                         val at = now()
-                        runLog.event(RunLogSource.Routine, "routine.phase", mapOf("phase" to progress.phase.name, "round" to progress.round, "rounds" to progress.rounds,
-                            "step" to progress.step, "steps" to progress.steps, "previousPhase" to lastPhase?.name, "previousPhaseMs" to at - phaseSince))
-                        if (progress.phase != lastPhase) { lastPhase = progress.phase; phaseSince = at }
+                        runLog.event(
+                            RunLogSource.Routine,
+                            "routine.phase",
+                            mapOf(
+                                "phase" to progress.phase.name,
+                                "round" to progress.round,
+                                "rounds" to progress.rounds,
+                                "step" to progress.step,
+                                "steps" to progress.steps,
+                                "previousPhase" to lastPhase?.name,
+                                "previousPhaseMs" to at - phaseSince,
+                            ),
+                        )
+                        if (progress.phase != lastPhase) {
+                            lastPhase = progress.phase
+                            phaseSince = at
+                        }
                     }
                     if (previous == null || previous.phase != progress.phase || previous.round != progress.round) {
-                        live.log(LiveSource.Routine) { "Round ${progress.round} of ${progress.rounds}: ${progress.phase.name}" }
+                        live.log(LiveSource.Routine) {
+                            "Round ${progress.round} of ${progress.rounds}: ${progress.phase.name}"
+                        }
                     }
                     clicks = progress.clicks
                     mutableState.update { it.copy(activity = PageActivity.ScrollClick(routine, progress)) }
@@ -993,26 +1396,59 @@ class PageController(
     }
 
     private suspend fun performDgs(routine: DgsELearningRoutine, runner: DgsSession) {
-        val started=now()
-        val study=dgsStudy
-        var outcome=RunOutcome.StoppedByUser
+        val started = now()
+        val study = dgsStudy
+        var outcome = RunOutcome.StoppedByUser
         try {
-            while(true) {
-                if(!state.value.isConnected) { outcome=RunOutcome.BrowserDisconnected; break }
-                if(runner.completed) { outcome=RunOutcome.Completed; break }
-                if(dgsElapsedMillis()-dgsLastReading>4_000) {
-                    if(!dgsStaleLogged) { dgsStaleLogged=true; runLog.event(RunLogSource.Page, "page.stale", mapOf("sinceReadingMs" to dgsElapsedMillis()-dgsLastReading), RunLogLevel.Warn) }
-                    runner.stale(dgsElapsedMillis()-dgsLastReading)
-                    mutableState.update { it.copy(activity=PageActivity.Dgs(routine,runner.progress)) }; publish()
+            while (true) {
+                if (!state.value.isConnected) {
+                    outcome = RunOutcome.BrowserDisconnected
+                    break
                 }
-                study?.checkpoint(now(),elapsed=dgsElapsedMillis())
-                val position=automation.pointer.position()
-                if(currentPreferences.value.stopAtScreenCorner && position!=null && automation.pointer.isScreenCorner(position)) { outcome=RunOutcome.ScreenCorner; break }
+                if (runner.completed) {
+                    outcome = RunOutcome.Completed
+                    break
+                }
+                if (dgsElapsedMillis() - dgsLastReading > 4_000) {
+                    if (!dgsStaleLogged) {
+                        dgsStaleLogged = true
+                        runLog.event(
+                            RunLogSource.Page,
+                            "page.stale",
+                            mapOf("sinceReadingMs" to dgsElapsedMillis() - dgsLastReading),
+                            RunLogLevel.Warn,
+                        )
+                    }
+                    runner.stale(dgsElapsedMillis() - dgsLastReading)
+                    mutableState.update { it.copy(activity = PageActivity.Dgs(routine, runner.progress)) }
+                    publish()
+                }
+                study?.checkpoint(now(), elapsed = dgsElapsedMillis())
+                val position = automation.pointer.position()
+                if (currentPreferences.value.stopAtScreenCorner && position != null &&
+                    automation.pointer.isScreenCorner(position)
+                ) {
+                    outcome = RunOutcome.ScreenCorner
+                    break
+                }
                 kotlinx.coroutines.delay(250)
             }
-        } catch (e: CancellationException) { throw e }
-        catch (e: Exception) { outcome = failed(e); throw e }
-        finally { withContext(NonCancellable) { study?.checkpoint(now(),if(runner.completed) "completed" else "stopped",dgsElapsedMillis()); endActivity(); record(routine.name,started,runner.progress.clicks,outcome) } }
+        } catch (
+            e: CancellationException,
+        ) {
+            throw e
+        } catch (
+            e: Exception,
+        ) {
+            outcome = failed(e)
+            throw e
+        } finally {
+            withContext(NonCancellable) {
+                study?.checkpoint(now(), if (runner.completed) "completed" else "stopped", dgsElapsedMillis())
+                endActivity()
+                record(routine.name, started, runner.progress.clicks, outcome)
+            }
+        }
     }
 
     private suspend fun performCourseAutomation(routine: CourseAutomationRoutine) {
@@ -1024,46 +1460,94 @@ class PageController(
             // the profile prompt or allowing course actions.
             automation.apps.bringToFront(BROWSER_APP_NAME)
             if (routine.answerAssessments || routine.answerQuizzes) {
-                val bank = try { activeAnswerBankStore.load() }
-                catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                catch (e: Exception) { runLog.error(RunLogSource.Answers, "answers.loadFailed", e); null }
-                runLog.event(RunLogSource.Answers, "answers.loaded", mapOf("loaded" to (bank != null), "questions" to bank?.questionCount),
-                    if (bank == null) RunLogLevel.Warn else RunLogLevel.Info)
+                val bank = try {
+                    activeAnswerBankStore.load()
+                } catch (
+                    cancelled: kotlinx.coroutines.CancellationException,
+                ) {
+                    throw cancelled
+                } catch (
+                    e: Exception,
+                ) {
+                    runLog.error(RunLogSource.Answers, "answers.loadFailed", e)
+                    null
+                }
+                runLog.event(
+                    RunLogSource.Answers,
+                    "answers.loaded",
+                    mapOf(
+                        "loaded" to (bank != null),
+                        "questions" to bank?.questionCount,
+                    ),
+                    if (bank == null) RunLogLevel.Warn else RunLogLevel.Info,
+                )
                 runner?.configureAnswers(bank)
             }
             while (true) {
-                if (!state.value.isConnected) { outcome = RunOutcome.BrowserDisconnected; break }
+                if (!state.value.isConnected) {
+                    outcome = RunOutcome.BrowserDisconnected
+                    break
+                }
                 runner?.certificateDownload?.let { target ->
                     if (certificateStore.collectDownloaded(target)) {
                         runner.certificateDownloaded(target)
-                        runLog.event(RunLogSource.Routine, "routine.certificateSaved", mapOf("moduleIndex" to moduleIndex(target.module)))
+                        runLog.event(
+                            RunLogSource.Routine,
+                            "routine.certificateSaved",
+                            mapOf("moduleIndex" to moduleIndex(target.module)),
+                        )
                         live.log(LiveSource.Routine) { "Saved ${target.module} certificate for ${target.profileName}" }
                     }
                 }
                 if (runner != null) updateAssessmentAlerts(runner)
-                if (runner != null) courseProgressMutex.withLock { followTurn(runner); reportRun(runner); expireRefresh() }
-                if (runner != null && now() - lastCourseInventoryAt > 5_000 && runner.approval == null && runner.attention == null && runner.failure == null && runner.manualAnswer == null && courseProgress?.request == null) {
+                if (runner !=
+                    null
+                ) {
+                    courseProgressMutex.withLock {
+                        followTurn(runner)
+                        reportRun(runner)
+                        expireRefresh()
+                    }
+                }
+                if (runner != null && now() - lastCourseInventoryAt > 5_000 && runner.approval == null &&
+                    runner.attention == null &&
+                    runner.failure == null &&
+                    runner.manualAnswer == null &&
+                    courseProgress?.request == null
+                ) {
                     mutableState.update { state ->
                         val activity = state.activity as? PageActivity.Automation ?: return@update state
                         val detail = if (lastCourseSnapshot == null || courseProgress?.needsProfileSelection == true) {
                             "Looking for the Sagar Mein Yog page. Open it in Chrome."
-                        } else "Waiting for the course page."
+                        } else {
+                            "Waiting for the course page."
+                        }
                         state.copy(activity = activity.copy(detail = detail))
                     }
                 }
                 val prefs = currentPreferences.value
                 val position = automation.pointer.position()
                 if (prefs.stopAtScreenCorner && position != null && automation.pointer.isScreenCorner(position)) {
-                    outcome = RunOutcome.ScreenCorner; break
+                    outcome = RunOutcome.ScreenCorner
+                    break
                 }
-                val finished = courseProgressMutex.withLock { runner?.completed == true && courseProgress?.isChecking != true }
-                if (finished) { outcome = RunOutcome.Completed; break }
+                val finished = courseProgressMutex.withLock {
+                    runner?.completed == true &&
+                        courseProgress?.isChecking != true
+                }
+                if (finished) {
+                    outcome = RunOutcome.Completed
+                    break
+                }
                 if (runner != null) checkStallRecovery(runner)
                 kotlinx.coroutines.delay(100)
             }
-        } catch (e: CancellationException) { throw e }
-        catch (e: Exception) { outcome = failed(e); throw e }
-        finally {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            outcome = failed(e)
+            throw e
+        } finally {
             withContext(NonCancellable) {
                 val clicks = runner?.clicks ?: 0
                 if (quizSavedAnswers > 0) {
@@ -1081,26 +1565,60 @@ class PageController(
         val startedAt = now()
         var outcome = RunOutcome.StoppedByUser
         try {
-            val banks = try { activeAnswerBankStore.loadAll(OLP_BUNDLED_ANSWER_BANKS + routine.answerBank) } catch (e: Exception) { runLog.error(RunLogSource.Answers, "answers.loadFailed", e); null }
-            runLog.event(RunLogSource.Answers, "answers.loaded", mapOf("loaded" to (banks != null), "questions" to banks?.questionCount))
+            val banks = try {
+                activeAnswerBankStore.loadAll(OLP_BUNDLED_ANSWER_BANKS + routine.answerBank)
+            } catch (
+                e: Exception,
+            ) {
+                runLog.error(RunLogSource.Answers, "answers.loadFailed", e)
+                null
+            }
+            runLog.event(
+                RunLogSource.Answers,
+                "answers.loaded",
+                mapOf(
+                    "loaded" to (banks != null),
+                    "questions" to banks?.questionCount,
+                ),
+            )
             runner.configureAnswers(banks)
             while (true) {
-                if (!state.value.isConnected) { outcome = RunOutcome.BrowserDisconnected; break }
-                if (runner.progress.completed) { outcome = RunOutcome.Completed; break }
+                if (!state.value.isConnected) {
+                    outcome = RunOutcome.BrowserDisconnected
+                    break
+                }
+                if (runner.progress.completed) {
+                    outcome = RunOutcome.Completed
+                    break
+                }
                 kotlinx.coroutines.delay(200)
             }
-        } catch (e: CancellationException) { throw e }
-        catch (e: Exception) { outcome = failed(e); throw e }
-        finally {
-            withContext(NonCancellable) { endActivity(); record(routine.name, startedAt, 0, outcome) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            outcome = failed(e)
+            throw e
+        } finally {
+            withContext(NonCancellable) {
+                endActivity()
+                record(routine.name, startedAt, 0, outcome)
+            }
         }
     }
 
     private suspend fun record(name: String, startedAt: Long, clicks: Long, outcome: RunOutcome) {
         val record = RunRecord(newId(), name, startedAt, now(), clicks, outcome)
         live.log(LiveSource.Routine) { "Ended $name: ${outcome.label}, $clicks clicks" }
-        runLog.event(RunLogSource.Routine, "routine.ended", mapOf("outcome" to outcome.name, "clicks" to clicks, "durationMs" to now() - startedAt,
-            "messagesReceived" to bridgeStats.received) + bridgeData())
+        runLog.event(
+            RunLogSource.Routine,
+            "routine.ended",
+            mapOf(
+                "outcome" to outcome.name,
+                "clicks" to clicks,
+                "durationMs" to now() - startedAt,
+                "messagesReceived" to bridgeStats.received,
+            ) + bridgeData(),
+        )
         runLog.end(outcome.name)
         mutableLastRun.value = record
         history.add(record)
@@ -1122,8 +1640,8 @@ class PageController(
         runClientId?.let(liveRuns::end)
         runClientId = null
         lastRunStatus = null
-        dgsSession=null
-        dgsStudy=null
+        dgsSession = null
+        dgsStudy = null
         courseAutomation = null
         liveAssessment.end()
         liveAsked = null
@@ -1142,53 +1660,144 @@ class PageController(
 
     private suspend fun onMessage(raw: String) {
         if (runLog.isOpen) bridgeStats.incoming(now(), messageType(raw), raw.length, runLog)
-        if(raw.length<=4_000) {
-            val event=runCatching {json.decodeFromString(DgsBrowserAction.serializer(),raw)}.getOrNull()
-            if(event?.type=="dgsBrowserAction") {
-                val runner=dgsSession ?: return
-                runLog.event(RunLogSource.Extension, "extension.ack", mapOf("routine" to "dgs", "success" to event.success, "problem" to event.problem),
-                    if (event.success) RunLogLevel.Debug else RunLogLevel.Warn)
+        if (raw.length <= 4_000) {
+            val event = runCatching { json.decodeFromString(DgsBrowserAction.serializer(), raw) }.getOrNull()
+            if (event?.type == "dgsBrowserAction") {
+                val runner = dgsSession ?: return
+                runLog.event(
+                    RunLogSource.Extension,
+                    "extension.ack",
+                    mapOf(
+                        "routine" to "dgs",
+                        "success" to event.success,
+                        "problem" to event.problem,
+                    ),
+                    if (event.success) RunLogLevel.Debug else RunLogLevel.Warn,
+                )
                 runner.acknowledgeBrowserAction(event)
-                val activity=state.value.activity as? PageActivity.Dgs ?: return
-                mutableState.update {it.copy(activity=activity.copy(progress=runner.progress))};publish();return
+                val activity = state.value.activity as? PageActivity.Dgs ?: return
+                mutableState.update { it.copy(activity = activity.copy(progress = runner.progress)) }
+                publish()
+                return
             }
         }
 
-        if(raw.length<=4_000) {
-            val event=runCatching { json.decodeFromString(DgsClickEvent.serializer(),raw) }.getOrNull()
-            if(event?.type=="dgsClick") {
-                val runner=dgsSession ?: return
-                if(event.x !in -100_000..100_000 || event.y !in -100_000..100_000 || !runner.claimNativeClick(event)) return
-                val point=ScreenPoint(event.x,event.y)
-                val safe=state.value.isConnected && automation.access.access()==InputAccess.Granted && automation.apps.frontmost()==BROWSER_APP_NAME && !automation.pointer.isOverOwnFocusedWindow(point)
-                val clicked = safe && automation.pointer.click(point,com.amc.autopilot.automation.PointerButton.Left,1)
-                runLog.event(RunLogSource.Click, "click.native", mapOf("action" to event.action, "safe" to safe, "clicked" to clicked), if (clicked) RunLogLevel.Info else RunLogLevel.Warn)
-                if(!clicked) runner.nativeClickFailed("Couldn't click DGS. Bring Chrome to the front and check Accessibility access.")
-                else {runner.nativeClickSucceeded(); live.log(LiveSource.Click) { "DGS native click: ${event.action}" }}
-                val activity=state.value.activity as? PageActivity.Dgs ?: return
-                mutableState.update { it.copy(activity=activity.copy(progress=runner.progress)) }; publish(); return
+        if (raw.length <= 4_000) {
+            val event = runCatching { json.decodeFromString(DgsClickEvent.serializer(), raw) }.getOrNull()
+            if (event?.type == "dgsClick") {
+                val runner = dgsSession ?: return
+                if (event.x !in -100_000..100_000 || event.y !in -100_000..100_000 ||
+                    !runner.claimNativeClick(event)
+                ) {
+                    return
+                }
+                val point = ScreenPoint(event.x, event.y)
+                val safe =
+                    state.value.isConnected && automation.access.access() == InputAccess.Granted &&
+                        automation.apps.frontmost() == BROWSER_APP_NAME &&
+                        !automation.pointer.isOverOwnFocusedWindow(point)
+                val clicked = safe && automation.pointer.click(
+                    point,
+                    com.amc.autopilot.automation.PointerButton.Left,
+                    1,
+                )
+                runLog.event(
+                    RunLogSource.Click,
+                    "click.native",
+                    mapOf(
+                        "action" to event.action,
+                        "safe" to safe,
+                        "clicked" to clicked,
+                    ),
+                    if (clicked) RunLogLevel.Info else RunLogLevel.Warn,
+                )
+                if (!clicked) {
+                    runner.nativeClickFailed(
+                        "Couldn't click DGS. Bring Chrome to the front and check Accessibility access.",
+                    )
+                } else {
+                    runner.nativeClickSucceeded()
+                    live.log(LiveSource.Click) { "DGS native click: ${event.action}" }
+                }
+                val activity = state.value.activity as? PageActivity.Dgs ?: return
+                mutableState.update { it.copy(activity = activity.copy(progress = runner.progress)) }
+                publish()
+                return
             }
         }
 
-        if(raw.length<=16_000) {
-            val reading=runCatching { json.decodeFromString(DgsReading.serializer(),raw) }.getOrNull()
-            if(reading?.type=="dgsReading") {
-                val runner=dgsSession ?: return
-                if(reading.session!=runner.session) return
-                observeProgress("dgs", listOf(reading.page, reading.courseId, reading.scroll.toInt(), reading.atBottom,
-                    reading.videos.map { listOf(it.id, it.position.toLong(), it.ended) }).toString())
-                if (dgsStaleLogged) { dgsStaleLogged = false; runLog.event(RunLogSource.Page, "page.fresh") }
-                dgsLastReading=dgsElapsedMillis(); dgsStudy?.read(reading,now(),dgsElapsedMillis())
-                videoSampler.observe(now(), reading.videos.map { video ->
-                    VideoSample(video.id, state = reading.media.takeIf { reading.videos.size == 1 }, ended = video.ended, currentTime = video.position, duration = video.duration)
-                }, runLog, "dgs")
-                logPageState("dgs", mapOf("ready" to reading.ready, "focused" to reading.focused, "atBottom" to reading.atBottom, "media" to reading.media,
-                    "next" to reading.next, "previous" to reading.previous, "problem" to (reading.problem != null)))
-                val activity=state.value.activity as? PageActivity.Dgs ?: return
-                if(activity.progress.detail!=runner.progress.detail) live.log(LiveSource.Chrome) { "DGS · ${runner.progress.page}: ${runner.progress.detail}" }
-                logReason(runner.progress.detail, listOf(runner.progress.page, runner.progress.courseName, runner.progress.accountName, runner.progress.username, reading.title, reading.course, reading.courseName, reading.accountName),
-                    mapOf("needsAttention" to runner.progress.needsAttention))
-                mutableState.update { it.copy(activity=activity.copy(progress=runner.progress)) }; publish(); return
+        if (raw.length <= 16_000) {
+            val reading = runCatching { json.decodeFromString(DgsReading.serializer(), raw) }.getOrNull()
+            if (reading?.type == "dgsReading") {
+                val runner = dgsSession ?: return
+                if (reading.session != runner.session) return
+                observeProgress(
+                    "dgs",
+                    listOf(
+                        reading.page,
+                        reading.courseId,
+                        reading.scroll.toInt(),
+                        reading.atBottom,
+                        reading.videos.map { listOf(it.id, it.position.toLong(), it.ended) },
+                    ).toString(),
+                )
+                if (dgsStaleLogged) {
+                    dgsStaleLogged = false
+                    runLog.event(RunLogSource.Page, "page.fresh")
+                }
+                dgsLastReading = dgsElapsedMillis()
+                dgsStudy?.read(reading, now(), dgsElapsedMillis())
+                videoSampler.observe(
+                    now(),
+                    reading.videos.map { video ->
+                        VideoSample(
+                            video.id,
+                            state = reading.media.takeIf {
+                                reading.videos.size == 1
+                            },
+                            ended = video.ended,
+                            currentTime = video.position,
+                            duration = video.duration,
+                        )
+                    },
+                    runLog,
+                    "dgs",
+                )
+                logPageState(
+                    "dgs",
+                    mapOf(
+                        "ready" to reading.ready,
+                        "focused" to reading.focused,
+                        "atBottom" to reading.atBottom,
+                        "media" to reading.media,
+                        "next" to reading.next,
+                        "previous" to reading.previous,
+                        "problem" to (reading.problem != null),
+                    ),
+                )
+                val activity = state.value.activity as? PageActivity.Dgs ?: return
+                if (activity.progress.detail !=
+                    runner.progress.detail
+                ) {
+                    live.log(LiveSource.Chrome) { "DGS · ${runner.progress.page}: ${runner.progress.detail}" }
+                }
+                logReason(
+                    runner.progress.detail,
+                    listOf(
+                        runner.progress.page,
+                        runner.progress.courseName,
+                        runner.progress.accountName,
+                        runner.progress.username,
+                        reading.title,
+                        reading.course,
+                        reading.courseName,
+                        reading.accountName,
+                    ),
+                    mapOf("needsAttention" to runner.progress.needsAttention),
+                )
+                mutableState.update { it.copy(activity = activity.copy(progress = runner.progress)) }
+                publish()
+                return
             }
         }
         if (handleOceanMessage(raw)) return
@@ -1198,47 +1807,155 @@ class PageController(
             json.decodeFromString(HelperEvent.serializer(), raw)
         } catch (_: SerializationException) {
             live.log(LiveSource.Chrome) { "Ignored a message that isn't valid" }
-            runLog.event(RunLogSource.Extension, "extension.invalidMessage", mapOf("bytes" to raw.length, "type" to messageType(raw)), RunLogLevel.Warn)
+            runLog.event(
+                RunLogSource.Extension,
+                "extension.invalidMessage",
+                mapOf(
+                    "bytes" to raw.length,
+                    "type" to messageType(raw),
+                ),
+                RunLogLevel.Warn,
+            )
             return
         } catch (_: IllegalArgumentException) {
             live.log(LiveSource.Chrome) { "Ignored a message that isn't valid" }
-            runLog.event(RunLogSource.Extension, "extension.invalidMessage", mapOf("bytes" to raw.length, "type" to messageType(raw)), RunLogLevel.Warn)
+            runLog.event(
+                RunLogSource.Extension,
+                "extension.invalidMessage",
+                mapOf(
+                    "bytes" to raw.length,
+                    "type" to messageType(raw),
+                ),
+                RunLogLevel.Warn,
+            )
             return
         }
         when (event.type) {
             "extensionVersion" -> {
                 val version = event.version?.takeIf { Regex("[0-9]{1,5}(?:\\.[0-9]{1,5}){0,3}").matches(it) }
-                if (version != state.value.extension.connectedVersion) runLog.event(RunLogSource.Extension, "extension.version",
-                    mapOf("extensionVersion" to version, "bundledVersion" to state.value.extension.latestVersion))
+                if (version !=
+                    state.value.extension.connectedVersion
+                ) {
+                    runLog.event(
+                        RunLogSource.Extension,
+                        "extension.version",
+                        mapOf("extensionVersion" to version, "bundledVersion" to state.value.extension.latestVersion),
+                    )
+                }
                 browserDirectory?.observeVersion(event.browser, version)
                 mutableState.update { it.copy(extension = it.extension.copy(connectedVersion = version)) }
             }
+
             "found" -> {
-                if (event.label != state.value.foundLabel) runLog.event(RunLogSource.Page, "page.targetFound", mapOf("found" to (event.label != null), "label" to event.label))
+                if (event.label !=
+                    state.value.foundLabel
+                ) {
+                    runLog.event(
+                        RunLogSource.Page,
+                        "page.targetFound",
+                        mapOf("found" to (event.label != null), "label" to event.label),
+                    )
+                }
                 mutableState.update { it.copy(foundLabel = event.label?.take(MAX_LABEL_LENGTH)) }
             }
+
             "textClicked" -> {
-                runLog.event(RunLogSource.Click, "click.text", mapOf("request" to event.request, "current" to (event.request == textRequest)))
+                runLog.event(
+                    RunLogSource.Click,
+                    "click.text",
+                    mapOf(
+                        "request" to event.request,
+                        "current" to (event.request == textRequest),
+                    ),
+                )
                 if (event.request == textRequest) textClicks.done.value = textRequest
             }
+
             "pageFront" -> {
-                runLog.event(RunLogSource.Extension, "extension.pageFront", mapOf("request" to event.request, "success" to event.success), if (event.success) RunLogLevel.Info else RunLogLevel.Warn)
-                live.log(LiveSource.Chrome) { if (event.success) "The page is in front" else "Couldn't bring the page forward; select its tab" }
-            }
-            "browserFocus" -> {
-                runLog.event(RunLogSource.Extension, "extension.browserFocus", mapOf("success" to event.success), if (event.success) RunLogLevel.Info else RunLogLevel.Warn)
+                runLog.event(
+                    RunLogSource.Extension,
+                    "extension.pageFront",
+                    mapOf(
+                        "request" to event.request,
+                        "success" to event.success,
+                    ),
+                    if (event.success) RunLogLevel.Info else RunLogLevel.Warn,
+                )
                 live.log(LiveSource.Chrome) {
-                    if (event.success) "Chrome window brought to the front" else "Chrome could not be brought to the front; select its window to continue"
+                    if (event.success) "The page is in front" else "Couldn't bring the page forward; select its tab"
                 }
             }
+
+            "browserFocus" -> {
+                runLog.event(
+                    RunLogSource.Extension,
+                    "extension.browserFocus",
+                    mapOf("success" to event.success),
+                    if (event.success) RunLogLevel.Info else RunLogLevel.Warn,
+                )
+                live.log(LiveSource.Chrome) {
+                    if (event.success) {
+                        "Chrome window brought to the front"
+                    } else {
+                        "Chrome could not be brought to the " +
+                            "front; select its window to continue"
+                    }
+                }
+            }
+
             "page" -> {
-                observeProgress("scroll", "${event.signature}:${event.progress?.take(4000)}:${event.atBottom}:${event.video}")
-                pageReading.value = PageReading(event.focused, event.atBottom, event.signature?.take(MAX_SIGNATURE_LENGTH), pageVideo(event.video))
-                logPageState("scroll", mapOf("focused" to event.focused, "atBottom" to event.atBottom, "video" to event.video))
+                observeProgress(
+                    "scroll",
+                    "${event.signature}:${event.progress?.take(4000)}:${event.atBottom}:${event.video}",
+                )
+                pageReading.value =
+                    PageReading(
+                        event.focused,
+                        event.atBottom,
+                        event.signature?.take(MAX_SIGNATURE_LENGTH),
+                        pageVideo(event.video),
+                    )
+                logPageState(
+                    "scroll",
+                    mapOf(
+                        "focused" to event.focused,
+                        "atBottom" to event.atBottom,
+                        "video" to event.video,
+                    ),
+                )
                 val detail = event.videoDetail
-                videoSampler.observe(now(), if (detail == null && event.video.isNullOrEmpty()) emptyList() else listOf(VideoSample("page", state = event.video?.takeIf { detail == null },
-                    paused = detail?.paused, ended = detail?.ended, currentTime = detail?.currentTime, duration = detail?.duration, readyState = detail?.readyState,
-                    networkState = detail?.networkState, errorCode = detail?.errorCode, muted = detail?.muted, buffering = detail?.buffering)).filter { detail != null || it.state != "none" }, runLog, "scroll")
+                videoSampler.observe(
+                    now(),
+                    if (detail == null &&
+                        event.video.isNullOrEmpty()
+                    ) {
+                        emptyList()
+                    } else {
+                        listOf(
+                            VideoSample(
+                                "page",
+                                state = event.video?.takeIf {
+                                    detail ==
+                                        null
+                                },
+                                paused = detail?.paused, ended = detail?.ended,
+                                currentTime =
+                                detail?.currentTime,
+                                duration = detail?.duration, readyState = detail?.readyState,
+                                networkState = detail?.networkState, errorCode = detail?.errorCode,
+                                muted =
+                                detail?.muted,
+                                buffering = detail?.buffering,
+                            ),
+                        ).filter {
+                            detail !=
+                                null ||
+                                it.state != "none"
+                        }
+                    },
+                    runLog,
+                    "scroll",
+                )
             }
         }
     }
@@ -1260,8 +1977,16 @@ class PageController(
     private suspend fun handleOceanMessage(raw: String): Boolean {
         val action = runCatching { json.decodeFromString(OceanActionAck.serializer(), raw) }.getOrNull()
         if (action?.type == "oceanAction") {
-            runLog.event(RunLogSource.Extension, "extension.ack", mapOf("routine" to "oceanTG", "request" to action.request, "success" to action.success),
-                if (action.success) RunLogLevel.Debug else RunLogLevel.Warn)
+            runLog.event(
+                RunLogSource.Extension,
+                "extension.ack",
+                mapOf(
+                    "routine" to "oceanTG",
+                    "request" to action.request,
+                    "success" to action.success,
+                ),
+                if (action.success) RunLogLevel.Debug else RunLogLevel.Warn,
+            )
             oceanTG?.takeIf { it.session == action.session }?.acknowledge(action.request, action.success)
             publish()
             return true
@@ -1272,33 +1997,90 @@ class PageController(
         if (reading.session != runner.session) return true
         if (reading.practice?.correctAnswer != null && reading.chapterTitle != null) {
             val question = reading.practice
-            val correct = question.options.singleOrNull { CourseAnswerBank.optionText(it.text) == CourseAnswerBank.optionText(question.correctAnswer) }
+            val correct = question.options.singleOrNull {
+                CourseAnswerBank.optionText(it.text) ==
+                    CourseAnswerBank.optionText(question.correctAnswer)
+            }
             if (correct != null) {
-                val current = try { activeAnswerBankStore.load() } catch (_: Exception) { null }
-                val saved = activeAnswerBankStore.save(reading.chapterTitle, CourseAnswer(question.text, question.options.map { it.text }, correct.text))
-                runLog.event(RunLogSource.Answers, "answers.learned", mapOf("questionKey" to runLogQuestionKey(question.text, question.options.map { it.text }),
-                    "result" to saved::class.simpleName, "routine" to "oceanTG"))
+                val current = try {
+                    activeAnswerBankStore.load()
+                } catch (_: Exception) {
+                    null
+                }
+                val saved = activeAnswerBankStore.save(
+                    reading.chapterTitle,
+                    CourseAnswer(
+                        question.text,
+                        question.options.map {
+                            it.text
+                        },
+                        correct.text,
+                    ),
+                )
+                runLog.event(
+                    RunLogSource.Answers,
+                    "answers.learned",
+                    mapOf(
+                        "questionKey" to runLogQuestionKey(question.text, question.options.map { it.text }),
+                        "result" to saved::class.simpleName,
+                        "routine" to "oceanTG",
+                    ),
+                )
                 if (saved is AnswerBankSaveResult.Saved) runner.configureAnswers(saved.bank)
             }
         }
         reading.profileName?.let { name ->
             val key = "olp:" + CourseAnswerBank.normalize(name)
-            val saved = try { progressRepository.records(key).filter { it.kind == "olp-chapter" && it.status == "completed" }.map { it.key } } catch (_: Exception) { emptyList() }
+            val saved = try {
+                progressRepository.records(key).filter {
+                    it.kind == "olp-chapter" &&
+                        it.status == "completed"
+                }.map { it.key }
+            } catch (_: Exception) {
+                emptyList()
+            }
             runner.configureProfile(name, saved)
         }
         runner.read(reading)
         oceanProgressMutex.withLock {
             val account = runner.account
-            if (account != null && runner.pendingRecords.isNotEmpty()) try {
-                val rows = runner.pendingRecords.values.map { value ->
-                    com.amc.autopilot.database.room.learning.LearningRecord(account.key, value.key, value.course, "olp-chapter", value.chapter, "completed", details = "courseCode=${value.course.substringBefore(" · ")}", observedAt = now())
+            if (account != null && runner.pendingRecords.isNotEmpty()) {
+                try {
+                    val rows = runner.pendingRecords.values.map { value ->
+                        com.amc.autopilot.database.room.learning.LearningRecord(
+                            account.key,
+                            value.key,
+                            value.course,
+                            "olp-chapter",
+                            value.chapter,
+                            "completed",
+                            details = "courseCode=${value.course.substringBefore(" · ")}",
+                            observedAt = now(),
+                        )
+                    }
+                    progressRepository.save(account.copy(checkedAt = now()), rows)
+                    runner.pendingRecords.clear()
+                } catch (
+                    e: Exception,
+                ) {
+                    runLog.error(
+                        RunLogSource.Routine,
+                        "routine.progressSaveFailed",
+                        e,
+                    ) /* Retry after the next OLP page update. */
                 }
-                progressRepository.save(account.copy(checkedAt = now()), rows)
-                runner.pendingRecords.clear()
-            } catch (e: Exception) { runLog.error(RunLogSource.Routine, "routine.progressSaveFailed", e) /* Retry after the next OLP page update. */ }
+            }
         }
-        logReason(runner.progress.detail, listOf(runner.progress.chapter, reading.chapterTitle, reading.profileName),
-            mapOf("slide" to runner.progress.slide, "slides" to runner.progress.slideCount, "actionKind" to runner.action?.kind, "actionRequest" to runner.action?.request))
+        logReason(
+            runner.progress.detail,
+            listOf(runner.progress.chapter, reading.chapterTitle, reading.profileName),
+            mapOf(
+                "slide" to runner.progress.slide,
+                "slides" to runner.progress.slideCount,
+                "actionKind" to runner.action?.kind,
+                "actionRequest" to runner.action?.request,
+            ),
+        )
         val activity = state.value.activity as? PageActivity.Ocean ?: return true
         mutableState.update { it.copy(activity = activity.copy(progress = runner.progress)) }
         publish()
@@ -1328,20 +2110,35 @@ class PageController(
             dgs = dgsSession?.command,
             courseAutomation = courseAutomation?.let {
                 val wanted = if (courseProgress?.blocksActions == true) null else courseProgress?.action ?: it.action
-                CourseCommand(it.session, wanted?.takeIf { action -> turnAllows(action) },
-                    it.playbackSpeed, focusBrowserRequest, stallRecovery?.pendingRequest ?: 0,
-                    frontAllowed = turn?.busyFor(turnId) != true, practiceInBackground = parallel())
+                CourseCommand(
+                    it.session,
+                    wanted?.takeIf { action -> turnAllows(action) },
+                    it.playbackSpeed,
+                    focusBrowserRequest,
+                    stallRecovery?.pendingRequest ?: 0,
+                    frontAllowed = turn?.busyFor(turnId) != true,
+                    practiceInBackground = parallel(),
+                )
             },
             oceanTG = oceanTG?.let { OceanCommand(it.session, it.action) },
         )
         val encoded = json.encodeToString(HelperCommand.serializer(), command)
         if (encoded != lastPublished) {
             live.log(LiveSource.Chrome) { "→ $encoded" }
-            runLog.event(RunLogSource.Bridge, "bridge.publish", mapOf("bytes" to encoded.length, "enabled" to command.enabled, "scrolling" to command.scrolling,
-                "autoRun" to command.autoRun, "clickRequest" to command.clickRequest, "clickPending" to (command.clickText != null),
-                "courseActionKind" to command.courseAutomation?.action?.kind, "courseActionRequest" to command.courseAutomation?.action?.request,
-                "dgsAction" to command.dgs?.action, "oceanActionKind" to command.oceanTG?.action?.kind),
-                RunLogLevel.Debug)
+            runLog.event(
+                RunLogSource.Bridge,
+                "bridge.publish",
+                mapOf(
+                    "bytes" to encoded.length,
+                    "enabled" to command.enabled, "scrolling" to command.scrolling,
+                    "autoRun" to command.autoRun, "clickRequest" to command.clickRequest,
+                    "clickPending" to (command.clickText != null),
+                    "courseActionKind" to command.courseAutomation?.action?.kind,
+                    "courseActionRequest" to command.courseAutomation?.action?.request,
+                    "dgsAction" to command.dgs?.action, "oceanActionKind" to command.oceanTG?.action?.kind,
+                ),
+                RunLogLevel.Debug,
+            )
         }
         lastPublished = encoded
         bridge.publish(encoded)
@@ -1349,28 +2146,81 @@ class PageController(
 
     private suspend fun handleCourseMessage(raw: String): Boolean {
         val event = runCatching { json.decodeFromString(CourseWireEvent.serializer(), raw) }.getOrNull() ?: return false
-        if (event.type !in setOf("courseChunk", "courseAction", "smyPageFound", "smyPageReloaded", "smyScriptInjected", "smyFrontSoon", "smyFront", "smyFrontWaiting")) return false
+        if (event.type !in
+            setOf(
+                "courseChunk",
+                "courseAction",
+                "smyPageFound",
+                "smyPageReloaded",
+                "smyScriptInjected",
+                "smyFrontSoon",
+                "smyFront",
+                "smyFrontWaiting",
+            )
+        ) {
+            return false
+        }
         val runner = courseAutomation ?: return true
         if (event.session != runner.session) return true
         if (event.type in setOf("smyFrontSoon", "smyFront", "smyFrontWaiting")) {
             val forVideo = event.reason == "video"
             val (notice, level) = when {
-                event.type == "smyFrontSoon" -> (if (forVideo) "Bringing the course to the front in 5 s to start the video." else "Bringing the course to the front in 5 s to answer.") to RunLogLevel.Info
-                event.type == "smyFrontWaiting" -> "Bring the course tab to the front to continue answering." to RunLogLevel.Warn
+                event.type == "smyFrontSoon" -> (
+                    if (forVideo) {
+                        "Bringing the course to the front in 5 s to start the " +
+                            "video."
+                    } else {
+                        "Bringing the course to the front in 5 s to answer."
+                    }
+                    ) to
+                    RunLogLevel.Info
+
+                event.type == "smyFrontWaiting" ->
+                    "Bring the course tab to the front to continue answering." to
+                        RunLogLevel.Warn
+
                 event.success -> null to RunLogLevel.Info
+
                 else -> "Couldn't bring the course to the front. Click its Chrome window." to RunLogLevel.Warn
             }
             courseFrontNotice = notice
-            runLog.event(RunLogSource.Extension, "extension.${event.type}", mapOf("reason" to event.reason, "success" to event.success, "problem" to event.problem), level)
+            runLog.event(
+                RunLogSource.Extension,
+                "extension.${event.type}",
+                mapOf(
+                    "reason" to event.reason,
+                    "success" to event.success,
+                    "problem" to event.problem,
+                ),
+                level,
+            )
             live.log(LiveSource.Chrome) { notice ?: "The course tab is in front" }
-            updateDetail(notice ?: runner.detail, isAlert = notice == null && runner.attention != null && (runner.remoteQuestion == null || phoneSilent(runner)))
+            updateDetail(
+                notice ?: runner.detail,
+                isAlert =
+                notice == null && runner.attention != null && (runner.remoteQuestion == null || phoneSilent(runner)),
+            )
             publish()
             return true
         }
         if (event.type == "smyScriptInjected") {
-            runLog.event(RunLogSource.Extension, "extension.scriptInjected", mapOf("success" to event.success, "problem" to event.problem),
-                if (event.success) RunLogLevel.Info else RunLogLevel.Warn)
-            live.log(LiveSource.Chrome) { if (event.success) "The extension reattached to the course tab" else "The extension couldn't reattach to the course tab" }
+            runLog.event(
+                RunLogSource.Extension,
+                "extension.scriptInjected",
+                mapOf(
+                    "success" to event.success,
+                    "problem" to event.problem,
+                ),
+                if (event.success) RunLogLevel.Info else RunLogLevel.Warn,
+            )
+            live.log(LiveSource.Chrome) {
+                if (event.success) {
+                    "The extension reattached to the course tab"
+                } else {
+                    "The extension couldn't " +
+                        "reattach to the course tab"
+                }
+            }
             return true
         }
         if (event.type == "smyPageReloaded") {
@@ -1379,12 +2229,35 @@ class PageController(
                 if (recovery.pendingRequest != event.request) return true
                 pendingRefresh?.takeIf { it.second == event.request }?.let { refresh ->
                     pendingRefresh = null
-                    liveRuns.result(refresh.first, event.success, if (event.success) null else "Chrome couldn't reload the page")
-                    quizEvent(if (event.success) "Refreshed the page from your phone." else "Couldn't refresh the page from your phone.", !event.success)
+                    liveRuns.result(
+                        refresh.first,
+                        event.success,
+                        if (event.success) null else "Chrome couldn't reload the page",
+                    )
+                    quizEvent(
+                        if (event.success) {
+                            "Refreshed the page from your phone."
+                        } else {
+                            "Couldn't refresh the page " +
+                                "from your phone."
+                        },
+                        !event.success,
+                    )
                 }
-                runLog.event(RunLogSource.Routine, if (event.success) "recovery.reloaded" else "recovery.reloadRefused",
-                    mapOf("request" to event.request, "problem" to event.problem), if (event.success) RunLogLevel.Info else RunLogLevel.Warn)
-                live.log(LiveSource.Chrome) { if (event.success) "Reloaded the course tab" else "Couldn't reload the course tab (${event.problem})" }
+                runLog.event(
+                    RunLogSource.Routine,
+                    if (event.success) "recovery.reloaded" else "recovery.reloadRefused",
+                    mapOf("request" to event.request, "problem" to event.problem),
+                    if (event.success) RunLogLevel.Info else RunLogLevel.Warn,
+                )
+                live.log(LiveSource.Chrome) {
+                    if (event.success) {
+                        "Reloaded the course tab"
+                    } else {
+                        "Couldn't reload the course tab " +
+                            "(${event.problem})"
+                    }
+                }
                 if (event.success) {
                     runner.pageReloaded()
                     courseChunks.clear()
@@ -1397,246 +2270,521 @@ class PageController(
             return true
         }
         if (event.type == "smyPageFound") {
-            runLog.event(RunLogSource.Page, "page.smyFound", mapOf("success" to event.success), if (event.success) RunLogLevel.Info else RunLogLevel.Warn)
+            runLog.event(
+                RunLogSource.Page,
+                "page.smyFound",
+                mapOf("success" to event.success),
+                if (event.success) RunLogLevel.Info else RunLogLevel.Warn,
+            )
             if (event.success) {
                 val activity = state.value.activity as? PageActivity.Automation
                 if (activity != null) {
-                    mutableState.update { it.copy(activity = activity.copy(detail = "Found the page. Reading the profile…")) }
+                    mutableState.update {
+                        it.copy(activity = activity.copy(detail = "Found the page. Reading the profile…"))
+                    }
                     publish()
                 }
             }
             return true
         }
         courseProgressMutex.withLock {
-        if (event.type == "courseAction") {
-            live.log(LiveSource.Chrome) { "Course action ${event.request}: ${if (event.success) "accepted" else "refused"}" }
-            runLog.event(RunLogSource.Extension, "extension.ack", mapOf("routine" to "courseAutomation", "request" to event.request, "success" to event.success,
-                "progressAction" to (courseProgress?.action?.request == event.request), "problem" to event.problem), if (event.success) RunLogLevel.Info else RunLogLevel.Warn)
-            if (courseProgress?.acknowledge(event.request, event.success, now()) != true) runner.acknowledge(event.request, event.success, now(), event.problem)
-        } else courseChunks.accept(event)?.let { snapshot ->
-            lastCourseSnapshot = snapshot
-            browserDirectory?.observeUser(event.browser, snapshot.profileName)
-            lastCourseInventoryAt = now()
-            if (snapshot.top) videoSampler.observe(now(), snapshot.elements.filter { it.tag == "video" && !it.decorative }.map { video ->
-                VideoSample(video.id, paused = video.paused, ended = video.ended, currentTime = video.mediaPosition, duration = video.duration,
-                    readyState = video.readyState, networkState = video.networkState, errorCode = video.errorCode, muted = video.muted, buffering = video.buffering)
-            }, runLog, "course")
-            // Normal SMY pages show the signed-in account, while assessment pages do not.
-            // Capture it before the profile dialog is prepared so the user can confirm the
-            // actual Chrome account instead of creating it by hand.
-            courseProgress?.observeProfileName(snapshot.profileName)
-            courseProgress?.takeIf { snapshot.top && it.needsProfileSelection }?.let { tracking ->
-                tracking.prepareProfiles()
-                mutableState.update { state ->
-                    val activity = state.activity as? PageActivity.Automation ?: return@update state
-                    state.copy(activity = activity.copy(progressProfile = tracking.request, detail = tracking.detail))
+            if (event.type == "courseAction") {
+                live.log(LiveSource.Chrome) {
+                    "Course action ${event.request}: ${if (event.success) "accepted" else "refused"}"
                 }
-                publish()
-            }
-            confirmSignedInProfileIfKnown()
-            observeProgress("course:${snapshot.document}", snapshot.progressMarker())
-            val summary = "Course page ${snapshot.path} top=${snapshot.top} · " + snapshot.elements
-                .filter { it.visible && (it.tag in setOf("h1", "h2", "h3", "h4") || it.expanded != null) }
-                .joinToString(" | ") { "${it.tag}:${it.label.take(100)} expanded=${it.expanded}" }.take(1200) +
-                (snapshot.assessment?.let { assessment -> " · Assessment ${assessment.module}: " + assessment.questions.joinToString { "${it.id} ${it.text.take(140)}" } + " total=${assessment.totalQuestions} start=${assessment.start != null} result=${assessment.result}" } ?: "")
-            if (summary != lastCourseSnapshotSummary) {
-                lastCourseSnapshotSummary = summary
-                live.log(LiveSource.Chrome) { summary }
-                runLog.event(RunLogSource.Page, "page.snapshot", mapOf("top" to snapshot.top, "ready" to snapshot.ready, "truncated" to snapshot.truncated,
-                    "elements" to snapshot.elements.size, "visibleElements" to snapshot.elements.count { it.visible },
-                    "videos" to snapshot.elements.count { it.tag == "video" && !it.decorative }, "pathHash" to summary.substringBefore(" top=").hashCode().toString(16),
-                    "assessment" to (snapshot.assessment != null), "practice" to snapshot.assessment?.practice, "questions" to snapshot.assessment?.questions?.size,
-                    "totalQuestions" to snapshot.assessment?.totalQuestions, "resultKind" to snapshot.assessment?.result?.let { if (it.contains("pass", true)) "passed" else if (it.contains("fail", true)) "failed" else "other" },
-                    "profileFound" to (snapshot.profileName != null), "progressTable" to (snapshot.progress != null)), RunLogLevel.Debug)
-            }
-            if (snapshot.top) mutableState.update { state ->
-                val current = state.activity as? PageActivity.Automation ?: return@update state
-                val modulePath = snapshot.path.split('/').take(4).joinToString("/")
-                val module = snapshot.assessment?.module?.takeIf { it.isNotBlank() }
-                    ?: snapshot.elements.firstOrNull { Regex("/dashboard/courses/[A-Za-z0-9_-]+").matches(modulePath) && it.href == modulePath && it.label.isNotBlank() }?.label
-                    ?: current.context.module.takeIf { snapshot.path.startsWith("/dashboard/courses/") }
-                val lesson = snapshot.elements.firstOrNull { it.tag in setOf("h1","h2","h3","h4") && Regex("^Part\\s*:",RegexOption.IGNORE_CASE).containsMatchIn(it.label) }?.label
-                val question = snapshot.assessment?.questions?.firstOrNull { q -> q.options.none { it.selected } }?.text
-                state.copy(activity = current.copy(context = CourseRunContext(module,lesson,question)))
-            }
-            val previousAction = runner.action
-            val tracking = courseProgress
-            val progressHandled = tracking?.process(snapshot, now(), learningActionPending = runner.action != null) == true
-            if (courseAutomation !== runner) return true
-            if (!progressHandled) {
-                snapshot.assessment?.takeIf { it.practice && it.practiceFeedback }?.let { practice ->
-                    val question = practice.questions.singleOrNull()
-                    val chosen = question?.options?.singleOrNull { it.selected }?.text
-                    val right = practice.practiceCorrectAnswer
-                    val key = "${question?.text}|$chosen|$right"
-                    if (key != quizLogFeedback) {
-                        quizLogFeedback = key
-                        when {
-                            right == null -> quizEvent("The site didn't show the right answer, so nothing was learned.", problem = true)
-                            chosen != null && CourseAnswerBank.optionText(chosen) == CourseAnswerBank.optionText(right) -> quizEvent("Correct: $right")
-                            else -> quizEvent("Wrong${chosen?.let { " ($it)" }.orEmpty()}. The right answer is: $right", problem = true)
+                runLog.event(
+                    RunLogSource.Extension,
+                    "extension.ack",
+                    mapOf(
+                        "routine" to "courseAutomation",
+                        "request" to event.request,
+                        "success" to event.success,
+                        "progressAction" to (courseProgress?.action?.request == event.request),
+                        "problem" to event.problem,
+                    ),
+                    if (event.success) RunLogLevel.Info else RunLogLevel.Warn,
+                )
+                if (courseProgress?.acknowledge(event.request, event.success, now()) !=
+                    true
+                ) {
+                    runner.acknowledge(event.request, event.success, now(), event.problem)
+                }
+            } else {
+                courseChunks.accept(event)?.let { snapshot ->
+                    lastCourseSnapshot = snapshot
+                    browserDirectory?.observeUser(event.browser, snapshot.profileName)
+                    lastCourseInventoryAt = now()
+                    if (snapshot.top) {
+                        videoSampler.observe(
+                            now(),
+                            snapshot.elements.filter {
+                                it.tag == "video" && !it.decorative
+                            }.map { video ->
+                                VideoSample(
+                                    video.id, paused = video.paused, ended = video.ended,
+                                    currentTime =
+                                    video.mediaPosition,
+                                    duration = video.duration,
+                                    readyState = video.readyState, networkState = video.networkState,
+                                    errorCode =
+                                    video.errorCode,
+                                    muted = video.muted, buffering = video.buffering,
+                                )
+                            },
+                            runLog,
+                            "course",
+                        )
+                    }
+                    // Normal SMY pages show the signed-in account, while assessment pages do not.
+                    // Capture it before the profile dialog is prepared so the user can confirm the
+                    // actual Chrome account instead of creating it by hand.
+                    courseProgress?.observeProfileName(snapshot.profileName)
+                    courseProgress?.takeIf { snapshot.top && it.needsProfileSelection }?.let { tracking ->
+                        tracking.prepareProfiles()
+                        mutableState.update { state ->
+                            val activity = state.activity as? PageActivity.Automation ?: return@update state
+                            state.copy(
+                                activity = activity.copy(progressProfile = tracking.request, detail = tracking.detail),
+                            )
+                        }
+                        publish()
+                    }
+                    confirmSignedInProfileIfKnown()
+                    observeProgress("course:${snapshot.document}", snapshot.progressMarker())
+                    val summary = "Course page ${snapshot.path} top=${snapshot.top} · " + snapshot.elements
+                        .filter { it.visible && (it.tag in setOf("h1", "h2", "h3", "h4") || it.expanded != null) }
+                        .joinToString(" | ") { "${it.tag}:${it.label.take(100)} expanded=${it.expanded}" }.take(1200) +
+                        (
+                            snapshot.assessment?.let { assessment ->
+                                " · Assessment ${assessment.module}: " +
+                                    assessment.questions.joinToString { "${it.id} ${it.text.take(140)}" } +
+                                    " total=${assessment.totalQuestions} start=${assessment.start != null} result=${assessment.result}"
+                            }
+                                ?: ""
+                            )
+                    if (summary != lastCourseSnapshotSummary) {
+                        lastCourseSnapshotSummary = summary
+                        live.log(LiveSource.Chrome) { summary }
+                        runLog.event(
+                            RunLogSource.Page,
+                            "page.snapshot",
+                            mapOf(
+                                "top" to snapshot.top, "ready" to snapshot.ready,
+                                "truncated" to snapshot.truncated,
+                                "elements" to snapshot.elements.size,
+                                "visibleElements" to snapshot.elements.count { it.visible },
+                                "videos" to snapshot.elements.count { it.tag == "video" && !it.decorative },
+                                "pathHash" to summary.substringBefore(" top=").hashCode().toString(16),
+                                "assessment" to (snapshot.assessment != null),
+                                "practice" to snapshot.assessment?.practice,
+                                "questions" to snapshot.assessment?.questions?.size,
+                                "totalQuestions" to snapshot.assessment?.totalQuestions,
+                                "resultKind" to
+                                    snapshot.assessment?.result?.let {
+                                        if (it.contains("pass", true)) {
+                                            "passed"
+                                        } else if (it.contains("fail", true)) {
+                                            "failed"
+                                        } else {
+                                            "other"
+                                        }
+                                    },
+                                "profileFound" to (snapshot.profileName != null),
+                                "progressTable" to (snapshot.progress != null),
+                            ),
+                            RunLogLevel.Debug,
+                        )
+                    }
+                    if (snapshot.top) {
+                        mutableState.update { state ->
+                            val current = state.activity as? PageActivity.Automation ?: return@update state
+                            val modulePath = snapshot.path.split('/').take(4).joinToString("/")
+                            val module = snapshot.assessment?.module?.takeIf { it.isNotBlank() }
+                                ?: snapshot.elements.firstOrNull {
+                                    Regex("/dashboard/courses/[A-Za-z0-9_-]+").matches(modulePath) &&
+                                        it.href == modulePath &&
+                                        it.label.isNotBlank()
+                                }?.label
+                                ?: current.context.module.takeIf { snapshot.path.startsWith("/dashboard/courses/") }
+                            val lesson = snapshot.elements.firstOrNull {
+                                it.tag in setOf("h1", "h2", "h3", "h4") &&
+                                    Regex("^Part\\s*:", RegexOption.IGNORE_CASE).containsMatchIn(it.label)
+                            }?.label
+                            val question = snapshot.assessment?.questions?.firstOrNull { q ->
+                                q.options.none { it.selected }
+                            }?.text
+                            state.copy(activity = current.copy(context = CourseRunContext(module, lesson, question)))
                         }
                     }
-                }
-                if (snapshot.assessment?.practice == true && snapshot.assessment.practiceFeedback && snapshot.assessment.practiceCorrectAnswer == null) {
-                    quizLearningProblem = "Quiz answer not shown, so not saved. Review it in Chrome."
-                }
-                snapshot.assessment?.takeIf { it.practice && it.practiceCorrectAnswer != null }?.let { practice ->
-                    val question = practice.questions.singleOrNull()
-                    val correct = question?.options?.singleOrNull { CourseAnswerBank.optionText(it.text) == CourseAnswerBank.optionText(practice.practiceCorrectAnswer.orEmpty()) }
-                    val module = practice.module.ifBlank { runner.currentModule.orEmpty() }
-                    if (question != null && correct != null && module.isNotBlank()) {
-                        quizLearningProblem = null
-                        val key = "${runner.session}:${CourseAnswerBank.normalize(module)}:${CourseAnswerBank.normalize(question.text)}:${CourseAnswerBank.optionText(correct.text)}"
-                        if (savedQuizFeedback.add(key)) {
-                            val currentBank = try { activeAnswerBankStore.load() } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { null }
-                            val existing = currentBank?.entry(module, question)
-                            val previous = existing?.answer
-                            if (previous == null || CourseAnswerBank.optionText(previous) != CourseAnswerBank.optionText(correct.text)) {
-                                val result = try {
-                                    // The site's own feedback is the correct answer (owner decision, 2 December 2026): it
-                                    // replaces the saved one, an AMC answer included, and goes to AMC for review.
-                                    activeAnswerBankStore.saveConfirmed(module, listOf(ReviewedAnswer(
-                                        CourseAnswer(question.text, question.options.map { it.text }, correct.text), previous,
-                                        AnswerOrigin(AnswerOrigin.QUIZ, "$module quiz"))))
-                                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                                catch (_: Exception) { AnswerBankSaveResult.Unavailable }
-                                runLog.event(RunLogSource.Answers, "answers.learned", mapOf("questionKey" to runLogQuestionKey(question.text, question.options.map { it.text }),
-                                    "kind" to if (existing == null) "new" else "corrected", "result" to result::class.simpleName, "moduleIndex" to moduleIndex(module)))
-                                if (result is AnswerBankSaveResult.Saved) {
-                                    runner.configureAnswers(result.bank)
-                                    learnedAnswer("quiz", "$module quiz")
-                                    quizLearningProblem = null
-                                    quizLearningStatus = if (existing == null) "Quiz answer learned for $module." else "Quiz answer corrected for $module."
-                                    quizLearningStatusUntil = now() + 5_000
-                                    if (existing == null) quizNewQuestions++ else quizUpdatedQuestions++
-                                    quizSavedAnswers++
-                                    // Counted per module for the progress sent to AMC (quizAnswersLearned).
-                                    val learnedKey = "quiz-learned:" + runLogQuestionKey(question.text, question.options.map { it.text })
-                                    runner.pendingCompletions[learnedKey] = CourseCompletion(learnedKey, module, "quiz-learned",
-                                        if (existing == null) "New quiz answer" else "Corrected quiz answer", "")
-                                    live.log(LiveSource.Routine) { "Saved practice quiz answer for $module: ${question.text.take(120)}" }
-                                    quizEvent(if (existing == null) "Learned the answer and saved it to the answer bank." else "Corrected the saved answer (was: $previous).")
-                                } else {
-                                    quizEvent("Couldn't save the right answer to the answer bank.", problem = true)
-                                    quizLearningProblem = "Couldn't save the quiz answer. Check the answer bank."
-                                    live.log(LiveSource.Routine) { "Could not save practice quiz answer for $module: $result" }
+                    val previousAction = runner.action
+                    val tracking = courseProgress
+                    val progressHandled =
+                        tracking?.process(snapshot, now(), learningActionPending = runner.action != null) == true
+                    if (courseAutomation !== runner) return true
+                    if (!progressHandled) {
+                        snapshot.assessment?.takeIf { it.practice && it.practiceFeedback }?.let { practice ->
+                            val question = practice.questions.singleOrNull()
+                            val chosen = question?.options?.singleOrNull { it.selected }?.text
+                            val right = practice.practiceCorrectAnswer
+                            val key = "${question?.text}|$chosen|$right"
+                            if (key != quizLogFeedback) {
+                                quizLogFeedback = key
+                                when {
+                                    right == null -> quizEvent(
+                                        "The site didn't show the right answer, so nothing was learned.",
+                                        problem = true,
+                                    )
+
+                                    chosen != null && CourseAnswerBank.optionText(
+                                        chosen,
+                                    ) == CourseAnswerBank.optionText(right) -> quizEvent("Correct: $right")
+
+                                    else -> quizEvent(
+                                        "Wrong${chosen?.let {
+                                            " ($it)"
+                                        }.orEmpty()}. The right answer is: $right",
+                                        problem = true,
+                                    )
                                 }
                             }
                         }
+                        if (snapshot.assessment?.practice == true && snapshot.assessment.practiceFeedback &&
+                            snapshot.assessment.practiceCorrectAnswer == null
+                        ) {
+                            quizLearningProblem = "Quiz answer not shown, so not saved. Review it in Chrome."
+                        }
+                        snapshot.assessment?.takeIf {
+                            it.practice && it.practiceCorrectAnswer != null
+                        }?.let { practice ->
+                            val question = practice.questions.singleOrNull()
+                            val correct = question?.options?.singleOrNull {
+                                CourseAnswerBank.optionText(it.text) ==
+                                    CourseAnswerBank.optionText(practice.practiceCorrectAnswer.orEmpty())
+                            }
+                            val module = practice.module.ifBlank { runner.currentModule.orEmpty() }
+                            if (question != null && correct != null && module.isNotBlank()) {
+                                quizLearningProblem = null
+                                val key = "${runner.session}:${CourseAnswerBank.normalize(
+                                    module,
+                                )}:${CourseAnswerBank.normalize(
+                                    question.text,
+                                )}:${CourseAnswerBank.optionText(correct.text)}"
+                                if (savedQuizFeedback.add(key)) {
+                                    val currentBank = try {
+                                        activeAnswerBankStore.load()
+                                    } catch (
+                                        cancelled: kotlinx.coroutines.CancellationException,
+                                    ) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+                                    val existing = currentBank?.entry(module, question)
+                                    val previous = existing?.answer
+                                    if (previous == null ||
+                                        CourseAnswerBank.optionText(previous) !=
+                                        CourseAnswerBank.optionText(correct.text)
+                                    ) {
+                                        val result = try {
+                                            // The site's own feedback is the correct answer (owner decision, 2 December 2026): it
+                                            // replaces the saved one, an AMC answer included, and goes to AMC for review.
+                                            activeAnswerBankStore.saveConfirmed(
+                                                module,
+                                                listOf(
+                                                    ReviewedAnswer(
+                                                        CourseAnswer(
+                                                            question.text,
+                                                            question.options.map {
+                                                                it.text
+                                                            },
+                                                            correct.text,
+                                                        ),
+                                                        previous,
+                                                        AnswerOrigin(AnswerOrigin.QUIZ, "$module quiz"),
+                                                    ),
+                                                ),
+                                            )
+                                        } catch (
+                                            cancelled: kotlinx.coroutines.CancellationException,
+                                        ) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            AnswerBankSaveResult.Unavailable
+                                        }
+                                        runLog.event(
+                                            RunLogSource.Answers,
+                                            "answers.learned",
+                                            mapOf(
+                                                "questionKey" to
+                                                    runLogQuestionKey(question.text, question.options.map { it.text }),
+                                                "kind" to if (existing ==
+                                                    null
+                                                ) {
+                                                    "new"
+                                                } else {
+                                                    "corrected"
+                                                },
+                                                "result" to result::class.simpleName,
+                                                "moduleIndex" to moduleIndex(module),
+                                            ),
+                                        )
+                                        if (result is AnswerBankSaveResult.Saved) {
+                                            runner.configureAnswers(result.bank)
+                                            learnedAnswer("quiz", "$module quiz")
+                                            quizLearningProblem = null
+                                            quizLearningStatus =
+                                                if (existing ==
+                                                    null
+                                                ) {
+                                                    "Quiz answer learned for $module."
+                                                } else {
+                                                    "Quiz answer corrected for $module."
+                                                }
+                                            quizLearningStatusUntil = now() + 5_000
+                                            if (existing == null) quizNewQuestions++ else quizUpdatedQuestions++
+                                            quizSavedAnswers++
+                                            // Counted per module for the progress sent to AMC (quizAnswersLearned).
+                                            val learnedKey =
+                                                "quiz-learned:" +
+                                                    runLogQuestionKey(question.text, question.options.map { it.text })
+                                            runner.pendingCompletions[learnedKey] =
+                                                CourseCompletion(
+                                                    learnedKey,
+                                                    module,
+                                                    "quiz-learned",
+                                                    if (existing ==
+                                                        null
+                                                    ) {
+                                                        "New quiz answer"
+                                                    } else {
+                                                        "Corrected quiz answer"
+                                                    },
+                                                    "",
+                                                )
+                                            live.log(LiveSource.Routine) {
+                                                "Saved practice quiz answer for $module: ${question.text.take(120)}"
+                                            }
+                                            quizEvent(
+                                                if (existing ==
+                                                    null
+                                                ) {
+                                                    "Learned the answer and saved it to the answer bank."
+                                                } else {
+                                                    "Corrected the saved answer (was: $previous)."
+                                                },
+                                            )
+                                        } else {
+                                            quizEvent(
+                                                "Couldn't save the right answer to the answer bank.",
+                                                problem = true,
+                                            )
+                                            quizLearningProblem =
+                                                "Couldn't save the quiz answer. Check the answer bank."
+                                            live.log(LiveSource.Routine) {
+                                                "Could not save practice quiz answer for $module: $result"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        runner.configureCertificates(courseProgress?.summary?.displayName, certificateStore)
+                        runner.configureProgress(tracking?.summary)
+                        runner.remoteBlocked = liveAssessment.state.value.blocked
+                        runner.syncAnswersBeforeAssessment = syncAnswers != null
+                        runner.turnBusy = turn?.busyFor(turnId) == true
+                        runner.read(snapshot, now())
+                        // Waiting to begin or start an assessment while another browser answers: queue for the turn.
+                        if (runner.wantsTurn) turn?.request(turnId)
+                        runner.freshAnswersNeeded?.let { module -> syncBeforeAssessment(runner, module) }
+                        syncLive(runner)
+                        tracking?.capture(snapshot, runner, now())
+                        runner.configureProgress(tracking?.summary)
+                    }
+                    updateAssessmentAlerts(runner)
+                    if (runner.action != null && runner.action != previousAction) {
+                        if (runner.action?.kind == "certificateDownload") {
+                            runner.certificateDownload?.let(certificateStore::prepareDownload)
+                        }
+                        val target = snapshot.elements.firstOrNull { it.id == runner.action?.element }
+                        runner.action?.let { action ->
+                            val actionKey = "${action.request}:${action.kind}"
+                            if (actionKey != lastActionKey) {
+                                lastActionKey = actionKey
+                                runLog.event(
+                                    RunLogSource.Routine,
+                                    "routine.action",
+                                    mapOf(
+                                        "kind" to action.kind,
+                                        "request" to action.request, "elementId" to action.element,
+                                        "targetFound" to (target != null), "tag" to target?.tag,
+                                        "label" to (action.expectedLabel ?: target?.label),
+                                        "targetEnabled" to target?.enabled,
+                                        "targetVisible" to target?.visible,
+                                        "moduleIndex" to moduleIndex(runner.currentModule),
+                                    ),
+                                )
+                            }
+                        }
+                        live.log(LiveSource.Chrome) {
+                            "Course target ${target?.id}: ${target?.tag} '${target?.label}' · ${target?.context?.take(
+                                180,
+                            )}"
+                        }
+                        runner.action?.takeIf {
+                            it.kind.startsWith("assessment") || it.kind.startsWith("quiz")
+                        }?.let { action ->
+                            val label = action.expectedLabel ?: target?.label
+                            val question = snapshot.assessment?.questions?.firstOrNull { q ->
+                                q.options.any {
+                                    it.id ==
+                                        action.element
+                                }
+                            }?.text
+                            quizEvent(
+                                when (action.kind) {
+                                    "assessmentAnswer" -> "${question?.let {
+                                        "$it → "
+                                    }.orEmpty()}Chose: ${label.orEmpty()}"
+
+                                    else -> runner.detail.trimEnd('.') +
+                                        (label?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty())
+                                },
+                            )
+                        }
                     }
                 }
-                runner.configureCertificates(courseProgress?.summary?.displayName, certificateStore)
-                runner.configureProgress(tracking?.summary)
-                runner.remoteBlocked = liveAssessment.state.value.blocked
-                runner.syncAnswersBeforeAssessment = syncAnswers != null
-                runner.turnBusy = turn?.busyFor(turnId) == true
-                runner.read(snapshot, now())
-                // Waiting to begin or start an assessment while another browser answers: queue for the turn.
-                if (runner.wantsTurn) turn?.request(turnId)
-                runner.freshAnswersNeeded?.let { module -> syncBeforeAssessment(runner, module) }
-                syncLive(runner)
-                tracking?.capture(snapshot, runner, now())
-                runner.configureProgress(tracking?.summary)
             }
-            updateAssessmentAlerts(runner)
-            if (runner.action != null && runner.action != previousAction) {
-                if (runner.action?.kind == "certificateDownload") {
-                    runner.certificateDownload?.let(certificateStore::prepareDownload)
-                }
-                val target = snapshot.elements.firstOrNull { it.id == runner.action?.element }
-                runner.action?.let { action ->
-                    val actionKey = "${action.request}:${action.kind}"
-                    if (actionKey != lastActionKey) {
-                        lastActionKey = actionKey
-                        runLog.event(RunLogSource.Routine, "routine.action", mapOf("kind" to action.kind, "request" to action.request, "elementId" to action.element,
-                            "targetFound" to (target != null), "tag" to target?.tag, "label" to (action.expectedLabel ?: target?.label), "targetEnabled" to target?.enabled,
-                            "targetVisible" to target?.visible, "moduleIndex" to moduleIndex(runner.currentModule)))
+            val decision = listOf(
+                runner.approval?.kind?.name,
+                runner.attention?.hashCode(),
+                runner.manualAnswer?.token?.hashCode(),
+                runner.failure?.token?.hashCode(),
+                courseProgress?.request != null,
+                courseProgress?.isChecking,
+            ).joinToString("|")
+            if (decision != lastDecisionKey) {
+                lastDecisionKey = decision
+                runLog.event(
+                    RunLogSource.Routine,
+                    "routine.decision",
+                    mapOf(
+                        "approvalKind" to runner.approval?.kind?.name, "attention" to (runner.attention != null),
+                        "manualAnswerQuestionKey" to
+                            runner.manualAnswer?.let { runLogQuestionKey(it.question, it.options) },
+                        "failure" to (runner.failure != null), "canRetry" to runner.failure?.canRetry,
+                        "failedQuestions" to runner.failure?.questions?.size,
+                        "profileChoiceNeeded" to (courseProgress?.request != null),
+                        "checkingProgress" to courseProgress?.isChecking,
+                        "moduleIndex" to moduleIndex(runner.currentModule),
+                    ),
+                    if (runner.attention != null || runner.failure != null) RunLogLevel.Warn else RunLogLevel.Info,
+                )
+            }
+            logReason(
+                courseProgress?.takeIf {
+                    it.action != null || it.request != null || it.isChecking
+                }?.detail ?: runner.detail,
+                listOf(
+                    runner.currentModule,
+                    courseProgress?.summary?.displayName,
+                    lastCourseSnapshot?.profileName,
+                    (state.value.activity as? PageActivity.Automation)?.routine?.answerBank,
+                ),
+                mapOf("moduleIndex" to moduleIndex(runner.currentModule), "clicks" to runner.clicks),
+            )
+            lastCourseSnapshot?.assessment?.let { assessment ->
+                if (runner.detail != quizLogDetail && runner.action == null) {
+                    quizLogDetail = runner.detail
+                    if (runner.attention != null || runner.detail.contains("quiz", true) ||
+                        runner.detail.contains("assessment", true) ||
+                        runner.detail.contains("answer", true)
+                    ) {
+                        quizEvent(runner.detail, problem = runner.attention != null)
                     }
                 }
-                live.log(LiveSource.Chrome) {
-                    "Course target ${target?.id}: ${target?.tag} '${target?.label}' · ${target?.context?.take(180)}"
-                }
-                runner.action?.takeIf { it.kind.startsWith("assessment") || it.kind.startsWith("quiz") }?.let { action ->
-                    val label = action.expectedLabel ?: target?.label
-                    val question = snapshot.assessment?.questions?.firstOrNull { q -> q.options.any { it.id == action.element } }?.text
-                    quizEvent(when (action.kind) {
-                        "assessmentAnswer" -> "${question?.let { "$it → " }.orEmpty()}Chose: ${label.orEmpty()}"
-                        else -> runner.detail.trimEnd('.') + (label?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty())
-                    })
-                }
-            }
-        }
-        val decision = listOf(runner.approval?.kind?.name, runner.attention?.hashCode(), runner.manualAnswer?.token?.hashCode(), runner.failure?.token?.hashCode(),
-            courseProgress?.request != null, courseProgress?.isChecking).joinToString("|")
-        if (decision != lastDecisionKey) {
-            lastDecisionKey = decision
-            runLog.event(RunLogSource.Routine, "routine.decision", mapOf(
-                "approvalKind" to runner.approval?.kind?.name, "attention" to (runner.attention != null),
-                "manualAnswerQuestionKey" to runner.manualAnswer?.let { runLogQuestionKey(it.question, it.options) },
-                "failure" to (runner.failure != null), "canRetry" to runner.failure?.canRetry, "failedQuestions" to runner.failure?.questions?.size,
-                "profileChoiceNeeded" to (courseProgress?.request != null), "checkingProgress" to courseProgress?.isChecking,
-                "moduleIndex" to moduleIndex(runner.currentModule)),
-                if (runner.attention != null || runner.failure != null) RunLogLevel.Warn else RunLogLevel.Info)
-        }
-        logReason(courseProgress?.takeIf { it.action != null || it.request != null || it.isChecking }?.detail ?: runner.detail,
-            listOf(runner.currentModule, courseProgress?.summary?.displayName, lastCourseSnapshot?.profileName, (state.value.activity as? PageActivity.Automation)?.routine?.answerBank),
-            mapOf("moduleIndex" to moduleIndex(runner.currentModule), "clicks" to runner.clicks))
-        lastCourseSnapshot?.assessment?.let { assessment ->
-            if (runner.detail != quizLogDetail && runner.action == null) {
-                quizLogDetail = runner.detail
-                if (runner.attention != null || runner.detail.contains("quiz", true) || runner.detail.contains("assessment", true) ||
-                    runner.detail.contains("answer", true)) quizEvent(runner.detail, problem = runner.attention != null)
-            }
-            assessment.result?.takeIf { it != "completed" || assessment.practice }?.let { result ->
-                val key = "${assessment.module}|$result|${assessment.score}"
-                if (key != quizLogResult) {
-                    quizLogResult = key
-                    val score = assessment.score?.let { " with ${it.toString().removeSuffix(".0")}%" }.orEmpty()
-                    val name = assessment.module.ifBlank { runner.currentModule.orEmpty() }
-                    when (result) {
-                        "passed" -> quizEvent("Assessment passed$score${name.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()}.")
-                        "failed" -> quizEvent("Assessment not cleared$score${name.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()}.", problem = true)
-                        "completed" -> quizEvent("Practice quiz finished.")
+                assessment.result?.takeIf { it != "completed" || assessment.practice }?.let { result ->
+                    val key = "${assessment.module}|$result|${assessment.score}"
+                    if (key != quizLogResult) {
+                        quizLogResult = key
+                        val score = assessment.score?.let { " with ${it.toString().removeSuffix(".0")}%" }.orEmpty()
+                        val name = assessment.module.ifBlank { runner.currentModule.orEmpty() }
+                        when (result) {
+                            "passed" -> quizEvent(
+                                "Assessment passed$score${name.takeIf {
+                                    it.isNotBlank()
+                                }?.let { ": $it" }.orEmpty()}.",
+                            )
+
+                            "failed" -> quizEvent(
+                                "Assessment not cleared$score${name.takeIf {
+                                    it.isNotBlank()
+                                }?.let { ": $it" }.orEmpty()}.",
+                                problem = true,
+                            )
+
+                            "completed" -> quizEvent("Practice quiz finished.")
+                        }
                     }
                 }
             }
-        }
-        val activity = state.value.activity as? PageActivity.Automation ?: return true
-        val progressDetail = courseProgress?.takeIf { it.action != null || it.request != null || it.isChecking }?.detail
-        val detail = courseFrontNotice ?: progressDetail ?: turnWait() ?: runner.detail
-        mutableState.update { it.copy(activity = activity.copy(detail = detail, note = courseNote(runner),
-            detailIsAlert = courseFrontNotice == null && progressDetail == null && runner.attention != null && (runner.remoteQuestion == null || phoneSilent(runner)),
-            clicks = runner.clicks, approval = runner.approval,
-            context = activity.context.copy(module = runner.currentModule ?: activity.context.module,
-                question = runner.attentionQuestion ?: activity.context.question),
-            manualAnswer = runner.manualAnswer, failure = runner.failure,
-            progressProfile = courseProgress?.request, progressSummary = courseProgress?.summary,
-            modules = moduleStatuses(courseProgress?.summary), moduleAction = runner.moduleAction,
-            liveStatus = liveStatus(runner), quizLog = quizLog.toList(), answers = answerCounts(runner, now()),
-            savingAnswer = activity.savingAnswer && activity.manualAnswer?.token == runner.manualAnswer?.token,
-            answerSaveError = activity.answerSaveError.takeIf { activity.manualAnswer?.token == runner.manualAnswer?.token })) }
-        // An answer picked in Chrome is saved at once and queued for AMC (owner request, 4 December 2026); the prompt
-        // stays only when saving fails, for example when the bank has a different answer.
-        runner.manualAnswer?.token?.takeIf { it != autoSavedManualAnswer }?.let { token ->
-            autoSavedManualAnswer = token
-            confirmManualAnswer(token, save = true)
-        }
-        publish()
-        return true
+            val activity = state.value.activity as? PageActivity.Automation ?: return true
+            val progressDetail = courseProgress?.takeIf {
+                it.action != null || it.request != null || it.isChecking
+            }?.detail
+            val detail = courseFrontNotice ?: progressDetail ?: turnWait() ?: runner.detail
+            mutableState.update {
+                it.copy(
+                    activity = activity.copy(
+                        detail = detail, note = courseNote(runner),
+                        detailIsAlert =
+                        courseFrontNotice == null && progressDetail == null && runner.attention != null &&
+                            (runner.remoteQuestion == null || phoneSilent(runner)),
+                        clicks = runner.clicks, approval = runner.approval,
+                        context = activity.context.copy(
+                            module = runner.currentModule ?: activity.context.module,
+                            question = runner.attentionQuestion ?: activity.context.question,
+                        ),
+                        manualAnswer = runner.manualAnswer, failure = runner.failure,
+                        progressProfile = courseProgress?.request, progressSummary = courseProgress?.summary,
+                        modules = moduleStatuses(courseProgress?.summary), moduleAction = runner.moduleAction,
+                        liveStatus = liveStatus(
+                            runner,
+                        ),
+                        quizLog = quizLog.toList(), answers = answerCounts(runner, now()),
+                        savingAnswer =
+                        activity.savingAnswer && activity.manualAnswer?.token == runner.manualAnswer?.token,
+                        answerSaveError = activity.answerSaveError.takeIf {
+                            activity.manualAnswer?.token ==
+                                runner.manualAnswer?.token
+                        },
+                    ),
+                )
+            }
+            // An answer picked in Chrome is saved at once and queued for AMC (owner request, 4 December 2026); the prompt
+            // stays only when saving fails, for example when the bank has a different answer.
+            runner.manualAnswer?.token?.takeIf { it != autoSavedManualAnswer }?.let { token ->
+                autoSavedManualAnswer = token
+                confirmManualAnswer(token, save = true)
+            }
+            publish()
+            return true
         }
     }
 
     private var liveAsked: String? = null
+
     /** Answers this run saved to its bank, by where they came from (source, quiz or assessment): for the phones and here. */
     private val learnedCounts = linkedMapOf<Pair<String, String>, Int>()
     private fun learnedAnswer(source: String, from: String, count: Int = 1) {
         val key = source to from.trim()
         learnedCounts[key] = (learnedCounts[key] ?: 0) + count
     }
+
     /** What [learnedCounts] holds, most first. */
-    internal fun learnedSoFar(): List<com.amc.home.domain.amc.LiveLearned> =
-        learnedCounts.entries.sortedByDescending { it.value }.map { (key, count) -> com.amc.home.domain.amc.LiveLearned(key.first, key.second, count) }
+    internal fun learnedSoFar(): List<com.amc.home.domain.amc.LiveLearned> = learnedCounts.entries.sortedByDescending {
+        it.value
+    }.map { (key, count) -> com.amc.home.domain.amc.LiveLearned(key.first, key.second, count) }
 
     /** The Chrome answer last saved without asking, so a failed save is tried once and then left to the person. */
     private var autoSavedManualAnswer: String? = null
@@ -1644,16 +2792,35 @@ class PageController(
     /** Tells the phones what the assessment page shows now. */
     private fun syncLive(runner: CourseAutomationSession) {
         val (module, open) = runner.remoteModule ?: return
-        liveAssessment.begin((courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName)?.let(::shownSmyName) ?: "Sagar Mein Yog", module)
+        liveAssessment.begin(
+            (courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName)?.let(::shownSmyName)
+                ?: "Sagar Mein Yog",
+            module,
+        )
         liveAssessment.update(module, open)
         runner.remoteAnswered.values.forEach { liveAssessment.answered(it.question, it.option, it.source) }
         val waiting = runner.remoteQuestion
         // The page moved on without an answer; a page still loading shows no questions and decides nothing.
-        liveAsked?.let { asked -> if (asked != waiting?.key && runner.remoteOnPage.isNotEmpty() && asked !in runner.remoteOnPage) { liveAssessment.withdraw(asked); liveAsked = null } }
+        liveAsked?.let { asked ->
+            if (asked != waiting?.key && runner.remoteOnPage.isNotEmpty() &&
+                asked !in runner.remoteOnPage
+            ) {
+                liveAssessment.withdraw(asked)
+                liveAsked = null
+            }
+        }
         if (waiting != null && waiting.key != liveAsked) {
             liveAsked = waiting.key
             liveAssessment.ask(waiting)
-            runLog.event(RunLogSource.Answers, "answers.remoteAsked", mapOf("questionKey" to waiting.questionKey, "options" to waiting.options.size, "moduleIndex" to moduleIndex(waiting.module)))
+            runLog.event(
+                RunLogSource.Answers,
+                "answers.remoteAsked",
+                mapOf(
+                    "questionKey" to waiting.questionKey,
+                    "options" to waiting.options.size,
+                    "moduleIndex" to moduleIndex(waiting.module),
+                ),
+            )
         }
     }
 
@@ -1666,18 +2833,47 @@ class PageController(
     /** A phone answered: saved like an answer confirmed here (and sent to AMC for review), then selected on the page. */
     private suspend fun useRemoteAnswer(answer: com.amc.home.domain.amc.LiveAnswer) = courseProgressMutex.withLock {
         val runner = courseAutomation ?: return@withLock
-        val question = runner.remoteQuestion?.takeIf { it.key == answer.key && answer.option in it.options } ?: return@withLock
+        val question =
+            runner.remoteQuestion?.takeIf { it.key == answer.key && answer.option in it.options } ?: return@withLock
         val saved = try {
-            activeAnswerBankStore.saveConfirmed(question.module, listOf(ReviewedAnswer(CourseAnswer(question.text, question.options, answer.option), null,
-                AnswerOrigin(AnswerOrigin.PHONE, "${question.module} assessment"))))
-        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { AnswerBankSaveResult.Unavailable }
+            activeAnswerBankStore.saveConfirmed(
+                question.module,
+                listOf(
+                    ReviewedAnswer(
+                        CourseAnswer(question.text, question.options, answer.option),
+                        null,
+                        AnswerOrigin(AnswerOrigin.PHONE, "${question.module} assessment"),
+                    ),
+                ),
+            )
+        } catch (
+            cancelled: kotlinx.coroutines.CancellationException,
+        ) {
+            throw cancelled
+        } catch (_: Exception) {
+            AnswerBankSaveResult.Unavailable
+        }
         // Not saved (for example a conflict): still used for this assessment, as "continue without saving" does.
         val used = runner.acceptRemoteAnswer(answer.key, answer.option, (saved as? AnswerBankSaveResult.Saved)?.bank)
         if (saved is AnswerBankSaveResult.Saved) learnedAnswer("phone", "${question.module} assessment")
-        runLog.event(RunLogSource.Answers, "answers.remoteAnswered", mapOf("questionKey" to question.questionKey, "used" to used,
-            "result" to saved::class.simpleName, "moduleIndex" to moduleIndex(question.module)))
-        live.log(LiveSource.Routine) { if (used) "A phone answered the question" else "A phone's answer wasn't used: the question changed or was answered in Chrome" }
+        runLog.event(
+            RunLogSource.Answers,
+            "answers.remoteAnswered",
+            mapOf(
+                "questionKey" to question.questionKey,
+                "used" to used,
+                "result" to saved::class.simpleName,
+                "moduleIndex" to moduleIndex(question.module),
+            ),
+        )
+        live.log(LiveSource.Routine) {
+            if (used) {
+                "A phone answered the question"
+            } else {
+                "A phone's answer wasn't used: the question changed or " +
+                    "was answered in Chrome"
+            }
+        }
         updateDetail(runner.detail)
     }
 
@@ -1695,26 +2891,51 @@ class PageController(
         }
         val step = recovery.check(at, blocker != null)
         if (step is CourseStallRecovery.Step.Reload) {
-            runLog.event(RunLogSource.Routine, "recovery.reloadRequested", mapOf("request" to step.request, "reload" to step.reload,
-                "stalledMs" to step.stalledMillis, "sinceSnapshotMs" to at - lastCourseInventoryAt, "actionKind" to runner.action?.kind,
-                "actionRequest" to runner.action?.request, "snapshotSeen" to (lastCourseSnapshot != null)) + bridgeData(), RunLogLevel.Warn)
-            live.log(LiveSource.Routine) { "No progress for ${step.stalledMillis / 1000} seconds: reloading the course tab (reload ${step.reload})" }
+            runLog.event(
+                RunLogSource.Routine,
+                "recovery.reloadRequested",
+                mapOf(
+                    "request" to step.request,
+                    "reload" to step.reload,
+                    "stalledMs" to step.stalledMillis,
+                    "sinceSnapshotMs" to at - lastCourseInventoryAt,
+                    "actionKind" to runner.action?.kind,
+                    "actionRequest" to runner.action?.request,
+                    "snapshotSeen" to (lastCourseSnapshot != null),
+                ) +
+                    bridgeData(),
+                RunLogLevel.Warn,
+            )
+            live.log(LiveSource.Routine) {
+                "No progress for ${step.stalledMillis / 1000} seconds: reloading the course tab (reload ${step.reload})"
+            }
             updateDetail("No progress for ${step.stalledMillis / 60_000} min. Reloading the page.")
             publish()
-        } else onRecoveryStep(step)
+        } else {
+            onRecoveryStep(step)
+        }
     }
 
     private fun onRecoveryStep(step: CourseStallRecovery.Step) {
         when (step) {
             CourseStallRecovery.Step.None, is CourseStallRecovery.Step.Reload -> Unit
-            is CourseStallRecovery.Step.PageFound -> runLog.event(RunLogSource.Routine, "recovery.pageFound", mapOf("afterMs" to step.afterMillis))
+
+            is CourseStallRecovery.Step.PageFound -> runLog.event(
+                RunLogSource.Routine,
+                "recovery.pageFound",
+                mapOf("afterMs" to step.afterMillis),
+            )
+
             is CourseStallRecovery.Step.Recovered -> {
                 runLog.event(RunLogSource.Routine, "recovery.recovered", mapOf("afterMs" to step.afterMillis))
                 live.log(LiveSource.Routine) { "The run is moving again after the reload" }
             }
+
             is CourseStallRecovery.Step.GaveUp -> {
                 runLog.event(RunLogSource.Routine, "recovery.gaveUp", mapOf("reason" to step.reason), RunLogLevel.Warn)
-                live.log(LiveSource.Routine) { "The reload didn't help (${step.reason}); reloading again after another stall period" }
+                live.log(LiveSource.Routine) {
+                    "The reload didn't help (${step.reason}); reloading again after another stall period"
+                }
                 publish()
             }
         }
@@ -1726,13 +2947,16 @@ class PageController(
     }
 
     /** A question went to the phones but none is answering now (it dropped mid-assessment, or never connected). */
-    private fun phoneSilent(runner: CourseAutomationSession) = runner.remoteQuestion != null && liveAssessment.state.value.blocked != null
+    private fun phoneSilent(runner: CourseAutomationSession) =
+        runner.remoteQuestion != null && liveAssessment.state.value.blocked != null
 
     /** The secondary line under the status: quiz learning news (for 5 s), a quiz answer not saved, sound unavailable. */
     private fun courseNote(runner: CourseAutomationSession): String? {
         val key = runner.attention ?: runner.failure?.token
         return listOfNotNull(
-            liveAssessment.state.value.blocked?.takeIf { phoneSilent(runner) }?.let { "No phone is answering: $it. Answer in Chrome." },
+            liveAssessment.state.value.blocked?.takeIf {
+                phoneSilent(runner)
+            }?.let { "No phone is answering: $it. Answer in Chrome." },
             quizLearningStatus?.takeIf { now() < quizLearningStatusUntil },
             quizLearningProblem,
             SOUND_UNAVAILABLE.takeIf { key != null && key == failedAudioAttention },
@@ -1740,12 +2964,17 @@ class PageController(
     }
 
     private fun moduleStatuses(summary: CourseProgressSummary?): List<CourseModuleStatus> {
-        val profile = summary?.displayName ?: return SAGAR_MEIN_YOG_MODULES.map { CourseModuleStatus(it, false, false, false, videosTotal = SMY_MODULE_VIDEOS.getValue(it)) }
+        val profile =
+            summary?.displayName
+                ?: return SAGAR_MEIN_YOG_MODULES.map {
+                    CourseModuleStatus(it, false, false, false, videosTotal = SMY_MODULE_VIDEOS.getValue(it))
+                }
         val records = summary.records
         return SAGAR_MEIN_YOG_MODULES.map { module ->
             val own = records.filter { com.amc.home.domain.amc.smyModuleOf(it.course) == module }
             val counts = own.filter { it.kind == "module-counts" }.maxByOrNull { it.observedAt }?.details.orEmpty()
-            fun count(name: String) = Regex("(?:^|\\n)$name=([0-9]+)").find(counts)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            fun count(name: String) =
+                Regex("(?:^|\\n)$name=([0-9]+)").find(counts)?.groupValues?.get(1)?.toIntOrNull() ?: 0
             val lessons = own.count { it.kind == "lesson" && it.status == "completed" }
             val videosTotal = maxOf(count("videosTotal"), lessons, SMY_MODULE_VIDEOS.getValue(module))
             val videos = own.any { it.kind == "module-videos" && it.status == "completed" } ||
@@ -1755,18 +2984,32 @@ class PageController(
             val attempts = own.filter { it.kind == "assessment" }
             val assessment = attempts.maxByOrNull { it.observedAt }
             val details = assessment?.details.orEmpty()
-            fun metric(name: String) = Regex("(?:^|\\n)$name=([0-9]+)").find(details)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            fun metric(name: String) =
+                Regex("(?:^|\\n)$name=([0-9]+)").find(details)?.groupValues?.get(1)?.toIntOrNull() ?: 0
             val video = own.filter { it.kind == "module-videos" }.maxByOrNull { it.observedAt }
             val quizzes = own.filter { it.kind == "quiz" }
             val completedQuizzes = quizzes.count { it.status in setOf("completed", "passed") }
             val quizzesTotal = maxOf(count("quizzesTotal"), quizzes.size)
-            CourseModuleStatus(module, videos, passed, certificate, assessment?.score, metric("automaticAnswers"), metric("manualAnswers"),
+            CourseModuleStatus(
+                module, videos, passed, certificate, assessment?.score,
+                metric(
+                    "automaticAnswers",
+                ),
+                metric("manualAnswers"),
                 detailMetric(video?.details.orEmpty(), "durationMillis"), detailMetric(details, "durationMillis"),
                 quizzesTotal > 0 && completedQuizzes >= quizzesTotal, completedQuizzes, quizzesTotal,
-                videosCompleted = if (videos) videosTotal else maxOf(count("videosCompleted"), lessons).coerceAtMost(videosTotal),
+                videosCompleted = if (videos) {
+                    videosTotal
+                } else {
+                    maxOf(
+                        count("videosCompleted"),
+                        lessons,
+                    ).coerceAtMost(videosTotal)
+                },
                 videosTotal = videosTotal,
                 quizAnswersLearned = own.count { it.kind == "quiz-learned" },
-                assessmentAttempts = attempts.size)
+                assessmentAttempts = attempts.size,
+            )
         }
     }
 
@@ -1794,14 +3037,29 @@ class PageController(
         val time = now()
         if (runner.hasDeferredAssessments && !turn.busyFor(turnId)) {
             runner.resumeDeferredAssessments()
-            runLog.event(RunLogSource.Routine, "turn.resumed", mapOf("moduleIndex" to moduleIndex(runner.currentModule)))
+            runLog.event(
+                RunLogSource.Routine,
+                "turn.resumed",
+                mapOf("moduleIndex" to moduleIndex(runner.currentModule)),
+            )
         }
-        if (runner.hasDeferredAssessments && runner.action == null && runner.detail.startsWith("Only assessments are left")) turn.request(turnId)
-        if (!turn.holds(turnId)) { turnIdleSince = null; return }
+        if (runner.hasDeferredAssessments && runner.action == null &&
+            runner.detail.startsWith("Only assessments are left")
+        ) {
+            turn.request(turnId)
+        }
+        if (!turn.holds(turnId)) {
+            turnIdleSince = null
+            return
+        }
         val busy = runner.inAssessment(time) || runner.inAssessmentPass || runner.certificateDownload != null ||
-            runner.approval != null || runner.manualAnswer != null || runner.failure != null || runner.attention != null ||
+            runner.approval != null || runner.manualAnswer != null || runner.failure != null ||
+            runner.attention != null ||
             runner.action?.let { it.kind in TURN_KINDS && !it.practice } == true
-        if (busy) { turnIdleSince = null; return }
+        if (busy) {
+            turnIdleSince = null
+            return
+        }
         val since = turnIdleSince ?: time.also { turnIdleSince = it }
         if (time - since >= TURN_RELEASE_MILLIS) {
             turnIdleSince = null
@@ -1816,8 +3074,11 @@ class PageController(
     private fun turnWait(): String? {
         val turn = turn ?: return null
         val place = turn.place(turnId)?.takeIf { it > 0 } ?: return null
-        return if (place == 1) "Waiting for the assessment turn: another browser is answering; this one is next."
-            else "Waiting for the assessment turn: ${place - 1} ahead of this one."
+        return if (place == 1) {
+            "Waiting for the assessment turn: another browser is answering; this one is next."
+        } else {
+            "Waiting for the assessment turn: ${place - 1} ahead of this one."
+        }
     }
 
     /** Sends this run's status to the phones when it changed, or every 30 seconds (Runs and refresh). */
@@ -1827,18 +3088,29 @@ class PageController(
         val time = now()
         val phase = when {
             runner.failure != null -> "failed"
-            runner.attention != null || runner.approval != null || runner.manualAnswer != null || courseProgress?.request != null -> "needsYou"
+
+            runner.attention != null || runner.approval != null || runner.manualAnswer != null ||
+                courseProgress?.request != null -> "needsYou"
+
             state.value.inactivityWarning != null -> "stalled"
+
             turnWait() != null -> "waitingForTurn"
+
             runner.inAssessment(time) -> "assessment"
+
             runner.completed -> "finished"
+
             else -> "learning"
         }
-        val status = com.amc.home.domain.amc.LiveRunStatus(clientId, "smy", phase,
+        val status = com.amc.home.domain.amc.LiveRunStatus(
+            clientId, "smy", phase,
             refreshAllowed = runner.refreshRefusal(time) == null && pendingRefresh == null,
-            profileName = (courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName)?.let(::shownSmyName),
+            profileName = (courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName)?.let(
+                ::shownSmyName,
+            ),
             browser = browserLabel(), module = runner.currentModule, detail = activity.detail, movedAt = runMovedAt,
-            approval = liveApproval(runner), answers = answerCounts(runner, time))
+            approval = liveApproval(runner), answers = answerCounts(runner, time),
+        )
         if (status == lastRunStatus && time - lastRunStatusAt < RUN_STATUS_EVERY_MILLIS) return
         lastRunStatus = status
         lastRunStatusAt = time
@@ -1849,7 +3121,13 @@ class PageController(
     internal fun answerCounts(runner: CourseAutomationSession, time: Long): com.amc.home.domain.amc.LiveAnswerCounts {
         val page = lastCourseSnapshot?.assessment?.takeIf { !it.quiz && it.result == null }
         val module = page?.module?.takeIf { it.isNotBlank() } ?: runner.currentModule
-        val open = if (runner.inAssessment(time) && module != null) runner.assessmentCount(module, page?.totalQuestions) else null
+        val open = if (runner.inAssessment(time) &&
+            module != null
+        ) {
+            runner.assessmentCount(module, page?.totalQuestions)
+        } else {
+            null
+        }
         return com.amc.home.domain.amc.LiveAnswerCounts(open, learnedSoFar())
     }
 
@@ -1860,29 +3138,94 @@ class PageController(
     private fun liveApproval(runner: CourseAutomationSession): com.amc.home.domain.amc.LiveApproval? {
         fun one(id: String, label: String) = listOf(com.amc.home.domain.amc.LiveChoice(id, label))
         courseProgress?.request?.takeIf { !it.loading }?.let { request ->
-            val choices = request.profiles.take(9).map { com.amc.home.domain.amc.LiveChoice("profile:${it.key}", shownSmyName(it.displayName)) } +
-                listOfNotNull(request.detectedProfileName?.takeIf { name -> request.profiles.none { sameSmyPerson(it.displayName, name) } }
-                    ?.let { com.amc.home.domain.amc.LiveChoice("new:${shownSmyName(it)}".take(100), "New: ${shownSmyName(it)}") })
+            val choices =
+                request.profiles.take(9).map {
+                    com.amc.home.domain.amc.LiveChoice("profile:${it.key}", shownSmyName(it.displayName))
+                } +
+                    listOfNotNull(
+                        request.detectedProfileName?.takeIf { name ->
+                            request.profiles.none { sameSmyPerson(it.displayName, name) }
+                        }
+                            ?.let {
+                                com.amc.home.domain.amc.LiveChoice(
+                                    "new:${shownSmyName(it)}".take(100),
+                                    "New: ${shownSmyName(it)}",
+                                )
+                            },
+                    )
             if (choices.isEmpty()) return null
-            return com.amc.home.domain.amc.LiveApproval(request.token, "chooseProfile", null, "Which saved profile is signed in?", choices)
+            return com.amc.home.domain.amc.LiveApproval(
+                request.token,
+                "chooseProfile",
+                null,
+                "Which saved profile is signed in?",
+                choices,
+            )
         }
         runner.failure?.let { failure ->
-            val choices = if (failure.canRetry) one("retry", "Retry") + one("stop", "Stop the run") else one("stop", "Stop the run")
-            return com.amc.home.domain.amc.LiveApproval(failure.token, "retryAssessment", failure.module,
-                "${failure.module} assessment not cleared. ${if (failure.canRetry) "Retry? It uses another attempt." else "No retry is offered."}", choices)
+            val choices = if (failure.canRetry) {
+                one(
+                    "retry",
+                    "Retry",
+                ) + one("stop", "Stop the run")
+            } else {
+                one("stop", "Stop the run")
+            }
+            return com.amc.home.domain.amc.LiveApproval(
+                failure.token,
+                "retryAssessment",
+                failure.module,
+                "${failure.module} assessment not cleared. ${if (failure.canRetry) "Retry? It uses another attempt." else "No retry is offered."}",
+                choices,
+            )
         }
         runner.manualAnswer?.let { answer ->
-            return com.amc.home.domain.amc.LiveApproval(answer.token, "saveAnswer", answer.module,
-                "Save the answer picked in the browser? \"${answer.answer.take(200)}\"", one("save", "Save") + one("skip", "Use without saving"))
+            return com.amc.home.domain.amc.LiveApproval(
+                answer.token,
+                "saveAnswer",
+                answer.module,
+                "Save the answer picked in the browser? \"${answer.answer.take(200)}\"",
+                one("save", "Save") + one("skip", "Use without saving"),
+            )
         }
         val approval = runner.approval ?: return null
         val (kind, text, label) = when (approval.kind) {
-            CourseApprovalKind.StartAssessmentPass -> Triple("startAssessments", "All videos done. Begin the assessments?", "Begin")
-            CourseApprovalKind.StartAssessment -> Triple("startAssessment", "Start the ${approval.module} assessment? It may be timed and uses an attempt.", "Start")
-            CourseApprovalKind.SubmitAssessment -> Triple("submitAssessment", runner.detail.takeIf { it.contains("submission") } ?: "Submit the ${approval.module} assessment?", "Submit")
-            CourseApprovalKind.CertificateDownloaded -> Triple("certificateDownloaded", "Download the ${approval.module} certificate in the browser, then confirm.", "Downloaded")
+            CourseApprovalKind.StartAssessmentPass -> Triple(
+                "startAssessments",
+                "All videos done. Begin the assessments?",
+                "Begin",
+            )
+
+            CourseApprovalKind.StartAssessment -> Triple(
+                "startAssessment",
+                "Start the ${approval.module} assessment? It may be timed and uses an attempt.",
+                "Start",
+            )
+
+            CourseApprovalKind.SubmitAssessment -> Triple(
+                "submitAssessment",
+                runner.detail.takeIf {
+                    it.contains("submission")
+                } ?: "Submit the ${approval.module} assessment?",
+                "Submit",
+            )
+
+            CourseApprovalKind.CertificateDownloaded -> Triple(
+                "certificateDownloaded",
+                "Download the ${approval.module} certificate in the browser, then confirm.",
+                "Downloaded",
+            )
         }
-        return com.amc.home.domain.amc.LiveApproval(approval.token, kind, approval.module.takeIf { approval.kind != CourseApprovalKind.StartAssessmentPass }, text, one("approve", label))
+        return com.amc.home.domain.amc.LiveApproval(
+            approval.token,
+            kind,
+            approval.module.takeIf {
+                approval.kind !=
+                    CourseApprovalKind.StartAssessmentPass
+            },
+            text,
+            one("approve", label),
+        )
     }
 
     /**
@@ -1901,8 +3244,19 @@ class PageController(
             open.choices.none { it.id == request.choice } -> "That choice isn't offered any more"
             else -> null
         }
-        runLog.event(RunLogSource.Routine, "approval.fromPhone", mapOf("kind" to open?.kind, "choice" to request.choice.substringBefore(':'), "accepted" to (refusal == null)))
-        if (refusal != null) { liveRuns.result(request.commandId, done = false, reason = refusal); return }
+        runLog.event(
+            RunLogSource.Routine,
+            "approval.fromPhone",
+            mapOf(
+                "kind" to open?.kind,
+                "choice" to request.choice.substringBefore(':'),
+                "accepted" to (refusal == null),
+            ),
+        )
+        if (refusal != null) {
+            liveRuns.result(request.commandId, done = false, reason = refusal)
+            return
+        }
         when (open!!.kind) {
             "chooseProfile" -> confirmProgressProfile(request.token, request.choice.substringAfter(':'))
             "retryAssessment" -> retryAssessment(request.token, automatic = request.choice == "retry")
@@ -1923,29 +3277,37 @@ class PageController(
         refreshOwnRun(request)
     }
 
-    private suspend fun refreshOwnRun(request: com.amc.home.domain.amc.LiveRefreshRequest) = courseProgressMutex.withLock {
-        val runner = courseAutomation
-        val recovery = stallRecovery
-        val time = now()
-        val refusal = when {
-            runner == null || recovery == null || request.clientId != runClientId -> "That run has ended"
-            pendingRefresh != null -> "Already refreshing"
-            lastRefreshAt?.let { time - it < REFRESH_SPACING_MILLIS } == true -> "Refreshed less than a minute ago"
-            !state.value.isConnected -> "The browser isn't connected"
-            else -> runner.refreshRefusal(time)
+    private suspend fun refreshOwnRun(request: com.amc.home.domain.amc.LiveRefreshRequest) =
+        courseProgressMutex.withLock {
+            val runner = courseAutomation
+            val recovery = stallRecovery
+            val time = now()
+            val refusal = when {
+                runner == null || recovery == null || request.clientId != runClientId -> "That run has ended"
+                pendingRefresh != null -> "Already refreshing"
+                lastRefreshAt?.let { time - it < REFRESH_SPACING_MILLIS } == true -> "Refreshed less than a minute ago"
+                !state.value.isConnected -> "The browser isn't connected"
+                else -> runner.refreshRefusal(time)
+            }
+            runLog.event(
+                RunLogSource.Routine,
+                "routine.phoneRefresh",
+                mapOf(
+                    "accepted" to (refusal == null),
+                    "reason" to refusal,
+                ),
+            )
+            if (refusal != null) {
+                liveRuns.result(request.commandId, done = false, reason = refusal)
+                if (runner != null) quizEvent("Refresh from your phone refused: $refusal.")
+                return@withLock
+            }
+            val reload = recovery!!.requestRefresh(time)
+            pendingRefresh = Triple(request.commandId, reload, time)
+            lastRefreshAt = time
+            live.log(LiveSource.Routine) { "Refreshing the course page for your phone" }
+            publish()
         }
-        runLog.event(RunLogSource.Routine, "routine.phoneRefresh", mapOf("accepted" to (refusal == null), "reason" to refusal))
-        if (refusal != null) {
-            liveRuns.result(request.commandId, done = false, reason = refusal)
-            if (runner != null) quizEvent("Refresh from your phone refused: $refusal.")
-            return@withLock
-        }
-        val reload = recovery!!.requestRefresh(time)
-        pendingRefresh = Triple(request.commandId, reload, time)
-        lastRefreshAt = time
-        live.log(LiveSource.Routine) { "Refreshing the course page for your phone" }
-        publish()
-    }
 
     /** A refresh Chrome never answered is reported as refused, so the phone isn't left waiting. */
     private fun expireRefresh() {
@@ -1958,16 +3320,30 @@ class PageController(
     /** Shows each new "needs you" moment once as a system notification (owner request, 4 December 2026). */
     private fun notifyAttention(runner: CourseAutomationSession) {
         val routine = (state.value.activity as? PageActivity.Automation)?.routine
-        val who = listOfNotNull(courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName, browserLabel()).joinToString(" · ")
-        val moment = attentionMoment(runner, who.ifBlank { null },
-            profileChoice = courseProgress?.request != null, remoteAssist = routine?.remoteAssist == true,
-            noPhone = liveAssessment.state.value.blocked.takeIf { runner.remoteQuestion != null })
+        val who = listOfNotNull(
+            courseProgress?.summary?.displayName ?: lastCourseSnapshot?.profileName,
+            browserLabel(),
+        ).joinToString(" · ")
+        val moment = attentionMoment(
+            runner,
+            who.ifBlank { null },
+            profileChoice = courseProgress?.request != null,
+            remoteAssist = routine?.remoteAssist == true,
+            noPhone = liveAssessment.state.value.blocked.takeIf { runner.remoteQuestion != null },
+        )
         if (moment?.key == notifiedAttention) return
         notifiedAttention = moment?.key
         if (moment == null) return
         val shown = runCatching { attentionNotifier.notify(moment.title, moment.message) }
-        runLog.event(RunLogSource.App, "app.notification", mapOf("kind" to moment.key.substringBefore(':'), "shown" to shown.isSuccess),
-            if (shown.isSuccess) RunLogLevel.Info else RunLogLevel.Warn)
+        runLog.event(
+            RunLogSource.App,
+            "app.notification",
+            mapOf(
+                "kind" to moment.key.substringBefore(':'),
+                "shown" to shown.isSuccess,
+            ),
+            if (shown.isSuccess) RunLogLevel.Info else RunLogLevel.Warn,
+        )
         live.log(LiveSource.App) { "Notification: ${moment.title}" }
     }
 
@@ -2000,7 +3376,12 @@ class PageController(
             questionAlertAt = now()
         }
         val played = runCatching { assessmentAlerts.play(kind) }
-        runLog.event(RunLogSource.App, "app.alert", mapOf("kind" to kind.name, "played" to played.isSuccess), if (played.isSuccess) RunLogLevel.Info else RunLogLevel.Warn)
+        runLog.event(
+            RunLogSource.App,
+            "app.alert",
+            mapOf("kind" to kind.name, "played" to played.isSuccess),
+            if (played.isSuccess) RunLogLevel.Info else RunLogLevel.Warn,
+        )
         played.onFailure {
             failedAudioAttention = key
             mutableState.update { state ->
@@ -2018,6 +3399,7 @@ class PageController(
         const val MAX_LOGGED_MESSAGE = 300
         const val QUIZ_LOG_SIZE = 40
         const val RUN_STATUS_EVERY_MILLIS = 30_000L
+
         /** The holder lets go of the assessment turn after this long without an assessment or certificate. */
         const val TURN_RELEASE_MILLIS = 15_000L
         const val REFRESH_SPACING_MILLIS = 60_000L
@@ -2029,6 +3411,9 @@ class PageController(
         const val TICK_MILLIS = 1_000L
         const val STALL_MILLIS = 5 * 60_000L
         const val INBOX_CAPACITY = 20_000
-        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val json = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
     }
 }

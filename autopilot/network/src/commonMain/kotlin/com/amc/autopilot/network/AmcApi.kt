@@ -10,36 +10,56 @@ import kotlinx.serialization.Serializable
  */
 interface AmcApi {
     /** [machineId] is the hashed [MachineIdentity.machineId], never the raw identifier. */
-    suspend fun login(email: String, password: String, deviceName: String, machineId: String, platform: String): AmcSession
+    suspend fun login(
+        email: String,
+        password: String,
+        deviceName: String,
+        machineId: String,
+        platform: String,
+    ): AmcSession
     suspend fun refresh(refreshToken: String): AmcSession
     suspend fun logout(refreshToken: String)
     suspend fun entries(accessToken: String, bank: String, after: Long, limit: Int): AmcEntriesPage
+
     /** `GET /api/qa/banks`: each bank's highest revision and approved entry count. */
     suspend fun banks(accessToken: String): List<AmcBankSummary> = throw AmcApiException.NotFound()
     suspend fun submit(accessToken: String, bank: String, submissions: List<AmcSubmission>): List<AmcSubmissionResult>
+
     /** One part of this account's copy of [bank] (06_QA_COPIES_AND_REVIEW_API.md); a server without copies answers 404. */
-    suspend fun sendCopy(accessToken: String, bank: String, part: AmcCopyPart): AmcCopyReceipt = throw AmcApiException.NotFound()
+    suspend fun sendCopy(accessToken: String, bank: String, part: AmcCopyPart): AmcCopyReceipt =
+        throw AmcApiException.NotFound()
 
     /**
      * `PUT …/smy/profiles` (08_SMY_PROGRESS_API.md): each SMY profile's summary per module, 1 to
      * [SMY_PROFILES_PER_REQUEST] a request; returns how many AMC saved. A server without it answers 404.
      */
-    suspend fun sendSmyProgress(accessToken: String, profiles: List<AmcSmyProfile>): Int = throw AmcApiException.NotFound()
+    suspend fun sendSmyProgress(accessToken: String, profiles: List<AmcSmyProfile>): Int =
+        throw AmcApiException.NotFound()
 
     /** `POST /api/diagnostics/runs` with [body] (a [RunLogUploadBody]) gzipped; returns `stored` or `duplicate`. */
     suspend fun uploadRun(accessToken: String, body: String): String
 
     /** `POST /api/auth/app/change-password`; a session in the reply (if AMC sends one) replaces the current one. */
-    suspend fun changePassword(accessToken: String, currentPassword: String, newPassword: String): AmcSession? = throw AmcApiException.NotFound()
+    suspend fun changePassword(accessToken: String, currentPassword: String, newPassword: String): AmcSession? =
+        throw AmcApiException.NotFound()
 
     /** `POST /api/auth/app/browser-link`: a one-time link for the default browser. */
     suspend fun browserLink(accessToken: String): AmcBrowserLink = throw AmcApiException.NotFound()
 
-    suspend fun adminAccounts(accessToken: String, status: String?, query: String?, page: Int, pageSize: Int): AmcAccountsPage = throw AmcApiException.NotFound()
-    suspend fun adminCreateAccount(accessToken: String, request: AmcCreateAccountRequest): AmcCreatedAccountResponse = throw AmcApiException.NotFound()
-    suspend fun adminUpdateAccount(accessToken: String, id: String, request: AmcUpdateAccountRequest): AmcAccountWire = throw AmcApiException.NotFound()
+    suspend fun adminAccounts(
+        accessToken: String,
+        status: String?,
+        query: String?,
+        page: Int,
+        pageSize: Int,
+    ): AmcAccountsPage = throw AmcApiException.NotFound()
+    suspend fun adminCreateAccount(accessToken: String, request: AmcCreateAccountRequest): AmcCreatedAccountResponse =
+        throw AmcApiException.NotFound()
+    suspend fun adminUpdateAccount(accessToken: String, id: String, request: AmcUpdateAccountRequest): AmcAccountWire =
+        throw AmcApiException.NotFound()
     suspend fun adminResetPassword(accessToken: String, id: String): String = throw AmcApiException.NotFound()
-    suspend fun adminMachines(accessToken: String, status: String?, page: Int, pageSize: Int): AmcMachinesPage = throw AmcApiException.NotFound()
+    suspend fun adminMachines(accessToken: String, status: String?, page: Int, pageSize: Int): AmcMachinesPage =
+        throw AmcApiException.NotFound()
     suspend fun adminApproveMachine(accessToken: String, id: String): AmcMachineWire = throw AmcApiException.NotFound()
     suspend fun adminRevokeMachine(accessToken: String, id: String): AmcMachineWire = throw AmcApiException.NotFound()
 
@@ -51,8 +71,13 @@ interface AmcApi {
      * Any signed-in route of AutoPilot's namespace ([path] relative to it, for example `smy/profiles`), answering the
      * response body. Used by the phone's monitor screens (SMY progress and Q&A review), which own their wire models.
      */
-    suspend fun request(accessToken: String, method: String, path: List<String>, query: Map<String, String>, body: String?): String =
-        throw AmcApiException.NotFound()
+    suspend fun request(
+        accessToken: String,
+        method: String,
+        path: List<String>,
+        query: Map<String, String>,
+        body: String?,
+    ): String = throw AmcApiException.NotFound()
 
     /**
      * A signed-in file of AutoPilot's namespace ([path] relative to it), passed to [write] in pieces as it arrives
@@ -70,8 +95,10 @@ sealed class AmcApiException(message: String) : Exception(message) {
     class Offline : AmcApiException("AMC could not be reached")
     class Rejected(val status: Int) : AmcApiException("AMC rejected the request ($status)")
     class NotFound : AmcApiException("AMC does not know this bank")
+
     /** `403`, with the contract's [code] (for example `MACHINE_PENDING`) when AMC sent one. */
     class Forbidden(val code: String?) : AmcApiException("AMC refused the request (${code ?: "403"})")
+
     /** `409`: for example approving a machine beyond the account's limit. */
     class Conflict(val code: String?) : AmcApiException("AMC reported a conflict (${code ?: "409"})")
 
@@ -84,7 +111,8 @@ sealed class AmcApiException(message: String) : Exception(message) {
 }
 
 /** [canReviewQa]: the admin or an AutoPilot reviewer at sign-in or refresh (01_QA_SYNC_API.md); a hint for what to show. */
-@Serializable data class AmcUser(val id: String, val name: String, val role: String? = null, val canReviewQa: Boolean = false)
+@Serializable
+data class AmcUser(val id: String, val name: String, val role: String? = null, val canReviewQa: Boolean = false)
 
 @Serializable data class AmcMachineRef(val id: String, val status: String? = null)
 
@@ -133,6 +161,7 @@ sealed class AmcApiException(message: String) : Exception(message) {
 @Serializable data class AmcEntriesPage(val entries: List<AmcEntry>, val nextAfter: Long, val hasMore: Boolean)
 
 @Serializable data class AmcBankSummary(val bank: String, val revision: Long = 0, val entryCount: Int = 0)
+
 @Serializable data class AmcBanksResponse(val banks: List<AmcBankSummary>)
 
 /**
@@ -149,16 +178,21 @@ sealed class AmcApiException(message: String) : Exception(message) {
     val kind: String,
 ) {
     /** The contract's limits (as for submissions, with at most 12 options); a difference outside them isn't sent. */
-    fun fitsContract(): Boolean = bankName.isNotBlank() && bankName.length <= 200 && module.isNotBlank() && module.length <= 200 &&
-        question.isNotBlank() && question.length <= 4_000 && questionKey.matches(HEX_KEY) && options.size <= 12 &&
-        options.all { it.text.isNotBlank() && it.text.length <= 1_000 } &&
-        answer.text.isNotBlank() && answer.text.length <= 1_000 && answer.answerKey.isNotBlank() && answer.answerKey.length <= 1_000
+    fun fitsContract(): Boolean =
+        bankName.isNotBlank() && bankName.length <= 200 && module.isNotBlank() && module.length <= 200 &&
+            question.isNotBlank() && question.length <= 4_000 && questionKey.matches(HEX_KEY) && options.size <= 12 &&
+            options.all { it.text.isNotBlank() && it.text.length <= 1_000 } &&
+            answer.text.isNotBlank() && answer.text.length <= 1_000 && answer.answerKey.isNotBlank() &&
+            answer.answerKey.length <= 1_000
 
-    private companion object { val HEX_KEY = Regex("^[0-9a-f]{64}$") }
+    private companion object {
+        val HEX_KEY = Regex("^[0-9a-f]{64}$")
+    }
 }
 
 /** One part of a copy: [copyId] is the same for all [parts]; at most [COPY_PART_SIZE] differences a part. */
-@Serializable data class AmcCopyPart(val copyId: String, val part: Int, val parts: Int, val differences: List<AmcCopyDifference>)
+@Serializable
+data class AmcCopyPart(val copyId: String, val part: Int, val parts: Int, val differences: List<AmcCopyDifference>)
 
 @Serializable data class AmcCopyReceipt(val received: Int, val complete: Boolean)
 
@@ -204,7 +238,9 @@ const val COPY_MAX_PARTS = 20
      */
     fun keysFitContract(): Boolean = HEX_KEY.matches(questionKey) && answer.answerKey.length in 1..1_000
 
-    private companion object { val HEX_KEY = Regex("[0-9a-f]{64}") }
+    private companion object {
+        val HEX_KEY = Regex("[0-9a-f]{64}")
+    }
 }
 
 @Serializable data class AmcSubmissionResult(val clientId: String, val status: String) {
@@ -238,26 +274,36 @@ const val COPY_MAX_PARTS = 20
 /** The local routine Q&A files, one per AMC bank. */
 interface AmcQaStore {
     val banks: List<String>
+
     /** The highest revision applied for [bank], or null when its file is unavailable. */
     suspend fun lastRevision(bank: String): Long?
+
     /** Applies one page and advances the bank's cursor to [nextAfter] in the same transaction. */
     suspend fun apply(bank: String, entries: List<AmcEntry>, nextAfter: Long): Boolean
+
     /**
      * Like [apply]; [complete] marks the first download's last page in the same transaction, after which course
      * routines may use the file.
      */
-    suspend fun apply(bank: String, entries: List<AmcEntry>, nextAfter: Long, complete: Boolean): Boolean = apply(bank, entries, nextAfter)
+    suspend fun apply(bank: String, entries: List<AmcEntry>, nextAfter: Long, complete: Boolean): Boolean =
+        apply(bank, entries, nextAfter)
+
     /** Whether [bank]'s file is on this computer and complete; sync touches only [QaBankStatus.Ready] files. */
     suspend fun status(bank: String): QaBankStatus = QaBankStatus.Ready
+
     /** Creates [bank]'s empty file for the first download (an existing file is kept); false when it couldn't. */
     suspend fun create(bank: String): Boolean = true
+
     /** Confirmed answers not yet sent, oldest first; null when the file is unavailable. */
     suspend fun pending(bank: String, limit: Int): List<AmcSubmission>?
+
     /** Maps client id to its outcome (an AMC status, or a local reason it can't be sent). */
     suspend fun markSubmitted(bank: String, statuses: Map<String, String>): Boolean
     suspend fun pendingCount(): Int
+
     /** This file's differences from AMC, for the account's copy; null when the file is unavailable. */
     suspend fun differences(bank: String): List<AmcCopyDifference>? = emptyList()
+
     /** A small value kept in [bank]'s file (the copy's fingerprint and time); null when absent or unavailable. */
     suspend fun copyState(bank: String, key: String): String? = null
     suspend fun setCopyState(bank: String, key: String, value: String): Boolean = false
@@ -294,7 +340,12 @@ object NoAmcQaStore : AmcQaStore {
     val lastSignInAt: String? = null,
 )
 
-@Serializable data class AmcAccountsPage(val accounts: List<AmcAccountWire>, val page: Int = 1, val pageSize: Int = 0, val total: Int = 0)
+@Serializable data class AmcAccountsPage(
+    val accounts: List<AmcAccountWire>,
+    val page: Int = 1,
+    val pageSize: Int = 0,
+    val total: Int = 0,
+)
 
 @Serializable data class AmcCreateAccountRequest(val name: String, val email: String, val machineLimit: Int)
 
@@ -304,7 +355,8 @@ object NoAmcQaStore : AmcQaStore {
 }
 
 /** Only the fields that change are sent. */
-@Serializable data class AmcUpdateAccountRequest(val name: String? = null, val machineLimit: Int? = null, val status: String? = null)
+@Serializable
+data class AmcUpdateAccountRequest(val name: String? = null, val machineLimit: Int? = null, val status: String? = null)
 
 @Serializable data class AmcMachineAccount(val id: String, val name: String? = null, val email: String? = null)
 
@@ -322,7 +374,12 @@ object NoAmcQaStore : AmcQaStore {
     val appVersion: String? = null,
 )
 
-@Serializable data class AmcMachinesPage(val machines: List<AmcMachineWire>, val page: Int = 1, val pageSize: Int = 0, val total: Int = 0)
+@Serializable data class AmcMachinesPage(
+    val machines: List<AmcMachineWire>,
+    val page: Int = 1,
+    val pageSize: Int = 0,
+    val total: Int = 0,
+)
 
 /** A routine Q&A database file: not there yet, partly downloaded, or ready for course routines. */
 enum class QaBankStatus { Missing, Partial, Ready }
@@ -362,10 +419,12 @@ data class AmcStreamEvent(val event: String, val data: String)
 ) {
     /** What decides whether it must be sent again: everything but nothing secret (there is nothing secret in it). */
     val fingerprint: String get() = Sha256.hex(
-        (listOf(profileKey, displayName, checkedAt) + modules.map {
-            "${it.module}|${it.videosCompleted}/${it.videosTotal}|${it.quizzesCompleted}/${it.quizzesTotal}|" +
-                "${it.assessmentPassed}|${it.assessmentBestScore}|${it.certificateSaved}|${it.quizAnswersLearned}|${it.assessmentAttempts}"
-        }).joinToString("\n").encodeToByteArray(),
+        (
+            listOf(profileKey, displayName, checkedAt) + modules.map {
+                "${it.module}|${it.videosCompleted}/${it.videosTotal}|${it.quizzesCompleted}/${it.quizzesTotal}|" +
+                    "${it.assessmentPassed}|${it.assessmentBestScore}|${it.certificateSaved}|${it.quizAnswersLearned}|${it.assessmentAttempts}"
+            }
+            ).joinToString("\n").encodeToByteArray(),
     )
 }
 

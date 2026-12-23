@@ -38,7 +38,8 @@ interface AmcSync {
      * Chooses a new password while the account must change its temporary one. Neither password is kept;
      * the new one must have at least [MIN_PASSWORD_LENGTH] characters.
      */
-    suspend fun changePassword(currentPassword: String, newPassword: String): AmcPasswordChangeResult = AmcPasswordChangeResult.Unavailable
+    suspend fun changePassword(currentPassword: String, newPassword: String): AmcPasswordChangeResult =
+        AmcPasswordChangeResult.Unavailable
 
     /**
      * A one-time link that signs the default browser on this computer in to AMC (valid about a minute).
@@ -89,7 +90,12 @@ interface AmcSync {
  * reviewer, as at the last sign-in or refresh; AMC checks it again on every review request. [id] is AMC's account
  * id (null in older tests); it tells kept accounts apart.
  */
-data class AmcAccount(val name: String, val role: String? = null, val canReviewQa: Boolean = false, val id: String? = null) {
+data class AmcAccount(
+    val name: String,
+    val role: String? = null,
+    val canReviewQa: Boolean = false,
+    val id: String? = null,
+) {
     val isAdmin: Boolean get() = role == ADMIN_ROLE
 
     /** What the account is in AutoPilot, in words. */
@@ -99,7 +105,9 @@ data class AmcAccount(val name: String, val role: String? = null, val canReviewQ
         else -> "AutoPilot User"
     }
 
-    companion object { const val ADMIN_ROLE = "admin" }
+    companion object {
+        const val ADMIN_ROLE = "admin"
+    }
 }
 
 enum class AmcSyncOutcome { Synced, Offline, ServerTrouble, RateLimited, SignInNeeded, StorageProblem }
@@ -183,6 +191,7 @@ data class QaDatabasesState(
     /** Banks still to download (missing or partly downloaded). */
     val needed: List<QaBankFile> get() = banks.filter { it.status != QaBankStatus.Ready }
     val banksReady: Int get() = banks.count { it.status == QaBankStatus.Ready }
+
     /** True once some bank was partly downloaded: the next download continues it. */
     val partial: Boolean get() = banks.any { it.status == QaBankStatus.Partial }
 }
@@ -203,24 +212,54 @@ object QaBanks {
 }
 
 enum class AmcSignInResult {
-    SignedIn, WrongEmailOrPassword, Offline, RateLimited, ServerTrouble, SecureStorageUnavailable, Unavailable,
+    SignedIn,
+    WrongEmailOrPassword,
+    Offline,
+    RateLimited,
+    ServerTrouble,
+    SecureStorageUnavailable,
+    Unavailable,
+
     /** AMC recorded this computer; the admin has to approve it before it can sign in. */
     MachinePending,
+
     /** The admin revoked this computer for the account. */
     MachineRevoked,
     AccountDisabled,
+
     /** This computer's identifier couldn't be read, so AMC can't approve it. */
     ComputerNotIdentified,
 }
 
-enum class AmcPasswordChangeResult { Changed, TooShort, WrongCurrentPassword, Offline, RateLimited, ServerTrouble, SignInNeeded, Unavailable }
+enum class AmcPasswordChangeResult {
+    Changed,
+    TooShort,
+    WrongCurrentPassword,
+    Offline,
+    RateLimited,
+    ServerTrouble,
+    SignInNeeded,
+    Unavailable,
+}
 
 /** A failure of an account request, in terms Settings can explain. Carries no server text or token. */
-enum class AmcProblem { Offline, RateLimited, ServerTrouble, SignInNeeded, NotAllowed, NotFound, Conflict, Invalid, Unavailable }
+enum class AmcProblem {
+    Offline,
+    RateLimited,
+    ServerTrouble,
+    SignInNeeded,
+    NotAllowed,
+    NotFound,
+    Conflict,
+    Invalid,
+    Unavailable,
+}
 
 sealed interface AmcBrowserLinkResult {
     /** [url] holds a one-time secret: open it and drop it. [toString] never prints it. */
-    class Link(val url: String) : AmcBrowserLinkResult { override fun toString() = "Link(…)" }
+    class Link(val url: String) : AmcBrowserLinkResult {
+        override fun toString() = "Link(…)"
+    }
     data class Failed(val problem: AmcProblem) : AmcBrowserLinkResult
 }
 
@@ -241,7 +280,12 @@ enum class AmcMethod { Get, Post, Patch, Put, Delete }
  * the caller gets the response body (JSON) or a [AmcProblem], never a token or the server's error text.
  */
 interface AmcRequests {
-    suspend fun send(method: AmcMethod, path: List<String>, query: Map<String, String> = emptyMap(), body: String? = null): AmcAdminResult<String>
+    suspend fun send(
+        method: AmcMethod,
+        path: List<String>,
+        query: Map<String, String> = emptyMap(),
+        body: String? = null,
+    ): AmcAdminResult<String>
 
     /**
      * Server-sent events of [path], for as long as they are collected. Ends (or fails) when the connection is lost or

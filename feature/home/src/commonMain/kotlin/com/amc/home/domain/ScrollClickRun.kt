@@ -6,9 +6,9 @@ import com.amc.autopilot.automation.PointerButton
 import com.amc.autopilot.automation.PointerDevice
 import com.amc.autopilot.automation.ScreenPoint
 import com.amc.shared.history.RunOutcome
-import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.abs
 
 /** A video the run has stopped for. */
 internal enum class PageVideo {
@@ -29,7 +29,16 @@ internal data class PageReading(
     val video: PageVideo = PageVideo.None,
 )
 
-enum class ScrollClickPhase { ReadingPage, WaitingForChrome, Scrolling, WatchingVideo, VideoNeedsPlay, AtBottom, ClickingSteps, WaitingForPage }
+enum class ScrollClickPhase {
+    ReadingPage,
+    WaitingForChrome,
+    Scrolling,
+    WatchingVideo,
+    VideoNeedsPlay,
+    AtBottom,
+    ClickingSteps,
+    WaitingForPage,
+}
 
 /** [step] of [steps] is the step being clicked, or about to be, while [phase] is ClickingSteps. */
 data class ScrollClickProgress(
@@ -73,14 +82,19 @@ internal class ScrollClickRun(
             if (access.access() != InputAccess.Granted) return RunOutcome.AccessLost
             val position = pointer.position() ?: return null
             val placed = placedAt
-            if (placed != null && abs(position.x - placed.x) <= MOVE_TOLERANCE && abs(position.y - placed.y) <= MOVE_TOLERANCE) return null
+            if (placed != null && abs(position.x - placed.x) <= MOVE_TOLERANCE &&
+                abs(position.y - placed.y) <= MOVE_TOLERANCE
+            ) {
+                return null
+            }
             if (safety.stopAtScreenCorner && pointer.isScreenCorner(position)) return RunOutcome.ScreenCorner
             if (safety.stopWhenPointerMoves && placed != null) return RunOutcome.PointerMoved
             return null
         }
 
         for (round in 1..rounds) {
-            fun report(phase: ScrollClickPhase, step: Int = 0) = onProgress(ScrollClickProgress(round, rounds, clicks, phase, step, steps.size))
+            fun report(phase: ScrollClickPhase, step: Int = 0) =
+                onProgress(ScrollClickProgress(round, rounds, clicks, phase, step, steps.size))
 
             setScrolling(true)
             var heldMillis = 0L
@@ -94,22 +108,34 @@ internal class ScrollClickRun(
                         heldMillis = 0
                         report(ScrollClickPhase.ReadingPage)
                     }
+
                     page.video != PageVideo.None -> {
                         // However long it runs. The user may well use the pointer on the player.
                         heldMillis = 0
                         placedAt = null
-                        report(if (page.video == PageVideo.Playing) ScrollClickPhase.WatchingVideo else ScrollClickPhase.VideoNeedsPlay)
+                        report(
+                            if (page.video ==
+                                PageVideo.Playing
+                            ) {
+                                ScrollClickPhase.WatchingVideo
+                            } else {
+                                ScrollClickPhase.VideoNeedsPlay
+                            },
+                        )
                     }
+
                     !page.atBottom -> {
                         // More content arrived, so this wasn't the end after all.
                         heldMillis = 0
                         report(ScrollClickPhase.Scrolling)
                     }
+
                     heldMillis >= BOTTOM_HOLD_MILLIS -> {
                         // Decided on a fresh reading, with no wait between it and the click.
                         readyToClick = true
                         signatureBefore = page.signature
                     }
+
                     else -> {
                         heldMillis += CHECK_MILLIS
                         report(ScrollClickPhase.AtBottom)

@@ -1,6 +1,5 @@
 package com.amc.settings.ui.screens
 
-import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +38,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.settings.ui.util.amcPendingText
 import com.amc.settings.ui.util.amcStatusText
 import com.amc.settings.ui.util.runLogsText
@@ -76,7 +76,12 @@ fun AmcSyncScreen(
     }
     // Re-reads the clock every minute so "5 minutes ago" stays true while the screen is open.
     var clock by remember { mutableLongStateOf(now()) }
-    LaunchedEffect(state) { while (true) { clock = now(); delay(60_000) } }
+    LaunchedEffect(state) {
+        while (true) {
+            clock = now()
+            delay(60_000)
+        }
+    }
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(Modifier.fillMaxSize().widthIn(max = 840.dp)) {
@@ -84,34 +89,74 @@ fun AmcSyncScreen(
                 SectionTitle("Account and status", first = true)
                 accountRows?.invoke()
             }
-            if (accountRows == null) item {
-                val account = state.account
-                ListItem(colors = transparent,
-                    headlineContent = { Text(if (account != null) "Signed in as ${account.name}" else "Not signed in") },
-                    supportingContent = {
-                        Text(if (account != null) amcStatusText(state, clock) else "Sign in to sync.",
-                            Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    },
-                    trailingContent = {
-                        TextButton(onClick = amcSync::syncNow, enabled = account != null && !state.syncing && !state.passwordChangeRequired) {
-                            Text(if (state.syncing) "Syncing…" else "Sync now")
-                        }
-                    })
-                ListItem(colors = transparent, headlineContent = { Text("Your answers") },
-                    supportingContent = { Text(amcPendingText(state.pendingUploads)) })
-                if (runLogFiles.isAvailable) ListItem(colors = transparent, headlineContent = { Text("Run logs") },
-                    supportingContent = { Text(runLogsText(state.runLogsWaiting, account != null, state.available)) },
-                    trailingContent = {
-                        TextButton(onClick = { scope.launch { runLogFiles.openFolder()?.let { toast.show(it) } } }) { Text("Open folder") }
-                    })
+            if (accountRows == null) {
+                item {
+                    val account = state.account
+                    ListItem(
+                        colors = transparent,
+                        headlineContent = {
+                            Text(
+                                if (account !=
+                                    null
+                                ) {
+                                    "Signed in as ${account.name}"
+                                } else {
+                                    "Not signed in"
+                                },
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                if (account != null) amcStatusText(state, clock) else "Sign in to sync.",
+                                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        },
+                        trailingContent = {
+                            TextButton(
+                                onClick = amcSync::syncNow,
+                                enabled =
+                                account != null && !state.syncing && !state.passwordChangeRequired,
+                            ) {
+                                Text(if (state.syncing) "Syncing…" else "Sync now")
+                            }
+                        },
+                    )
+                    ListItem(
+                        colors = transparent,
+                        headlineContent = { Text("Your answers") },
+                        supportingContent = { Text(amcPendingText(state.pendingUploads)) },
+                    )
+                    if (runLogFiles.isAvailable) {
+                        ListItem(
+                            colors = transparent,
+                            headlineContent = { Text("Run logs") },
+                            supportingContent = {
+                                Text(runLogsText(state.runLogsWaiting, account != null, state.available))
+                            },
+                            trailingContent = {
+                                TextButton(onClick = {
+                                    scope.launch { runLogFiles.openFolder()?.let { toast.show(it) } }
+                                }) { Text("Open folder") }
+                            },
+                        )
+                    }
+                }
             }
             item {
                 SectionTitle("Activity")
-                Text("Every exchange with AMC since AutoPilot started, newest first.",
-                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (state.history.isEmpty()) Text("Nothing yet. Answers sync at start, before each routine, after each saved answer, every 2 minutes while a routine runs and every 15 minutes otherwise.",
-                    Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "Every exchange with AMC since AutoPilot started, newest first.",
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (state.history.isEmpty()) {
+                    Text(
+                        "Nothing yet. Answers sync at start, before each routine, after each saved answer, every 2 minutes while a routine runs and every 15 minutes otherwise.",
+                        Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
             items(state.history, key = { "${it.atMillis}:${it.what}:${it.result}" }) { event -> SyncEventRow(event) }
         }
@@ -136,7 +181,10 @@ fun AmcSyncScreen(
             onSignIn = viewModel::signInToAmc, onSyncNow = viewModel::syncAmcNow, onSignOut = viewModel::signOutOfAmc,
             runLogsAvailable = state.runLogsAvailable, onOpenRunLogs = viewModel::openRunLogsFolder,
             machinePending = state.amcMachinePending,
-            changingPassword = state.amcChangingPassword, passwordProblem = state.amcPasswordProblem, onChangePassword = viewModel::changeAmcPassword,
+            changingPassword = state.amcChangingPassword,
+            passwordProblem =
+            state.amcPasswordProblem,
+            onChangePassword = viewModel::changeAmcPassword,
             openingAmc = state.amcOpeningBrowser, onOpenAmc = viewModel::openAmc,
             onOpenAccounts = onOpenAccounts, onOpenMachines = onOpenMachines,
             onDownloadQa = viewModel::downloadQaDatabases, onCancelQaDownload = viewModel::cancelQaDownload,
@@ -147,23 +195,41 @@ fun AmcSyncScreen(
 @Composable
 private fun SectionTitle(title: String, first: Boolean = false) {
     if (!first) HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
-    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() })
+    Text(
+        title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+    )
 }
 
 /** One exchange: time, what, result; a failure is marked and coloured. */
 @Composable
 internal fun SyncEventRow(event: AmcSyncEvent) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (event.ok) Icons.Default.CheckCircle else Icons.Default.ErrorOutline, contentDescription = if (event.ok) "Done" else "Failed",
-            tint = if (event.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-        Text(timeOfDay(event.atMillis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.widthIn(min = 64.dp))
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (event.ok) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
+            contentDescription = if (event.ok) "Done" else "Failed",
+            tint = if (event.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            timeOfDay(event.atMillis),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.widthIn(min = 64.dp),
+        )
         Column(Modifier.weight(1f)) {
             Text(event.what, style = MaterialTheme.typography.bodyMedium)
-            Text(event.result, style = MaterialTheme.typography.bodySmall,
-                color = if (event.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+            Text(
+                event.result,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (event.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+            )
         }
     }
 }

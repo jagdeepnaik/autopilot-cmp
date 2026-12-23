@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:property-naming")
+
 package com.amc.transfer.runtime
 
 import com.amc.transfer.protocol.ProtocolValidation
@@ -24,7 +26,9 @@ class JvmFileFinalizer(
     private val receiveDirectory: Path,
     private val conflictPolicy: FileConflictPolicy = FileConflictPolicy.REJECT,
 ) {
-    init { require(Files.isDirectory(receiveDirectory)) { "Receive directory must exist." } }
+    init {
+        require(Files.isDirectory(receiveDirectory)) { "Receive directory must exist." }
+    }
 
     fun writeVerified(
         entry: TransferManifestEntry,
@@ -33,14 +37,30 @@ class JvmFileFinalizer(
         onBytesWritten: (Long) -> Unit = {},
     ): FileFinalizationResult {
         require(bufferSize in MinBufferSize..MaxBufferSize) { "Buffer size is outside the supported range." }
-        if (!ProtocolValidation.isSafeRelativePath(entry.relativePath)) return FileFinalizationResult.Rejected("Unsafe destination path.")
+        if (!ProtocolValidation.isSafeRelativePath(
+                entry.relativePath,
+            )
+        ) {
+            return FileFinalizationResult.Rejected("Unsafe destination path.")
+        }
 
         val root = receiveDirectory.toAbsolutePath().normalize()
-        val requestedDestination = root.resolve(LocalFileNames.forLocalFilesystem(entry.relativePath, isWindowsHost)).normalize()
-        if (!requestedDestination.startsWith(root)) return FileFinalizationResult.Rejected("Destination escapes the receive directory.")
+        val requestedDestination = root.resolve(
+            LocalFileNames.forLocalFilesystem(entry.relativePath, isWindowsHost),
+        ).normalize()
+        if (!requestedDestination.startsWith(
+                root,
+            )
+        ) {
+            return FileFinalizationResult.Rejected("Destination escapes the receive directory.")
+        }
         val destination = when {
             !Files.exists(requestedDestination) -> requestedDestination
-            conflictPolicy == FileConflictPolicy.REJECT -> return FileFinalizationResult.Rejected("A file already exists at the destination.")
+
+            conflictPolicy == FileConflictPolicy.REJECT -> return FileFinalizationResult.Rejected(
+                "A file already exists at the destination.",
+            )
+
             else -> nextAvailableDestination(requestedDestination)
         }
 
@@ -56,7 +76,11 @@ class JvmFileFinalizer(
                     if (count < 0) break
                     if (count == 0) continue
                     val remaining = entry.sizeBytes - written
-                    if (count.toLong() > remaining) return FileFinalizationResult.Rejected("Source exceeds declared file size.")
+                    if (count.toLong() >
+                        remaining
+                    ) {
+                        return FileFinalizationResult.Rejected("Source exceeds declared file size.")
+                    }
                     output.write(buffer, 0, count)
                     digest.update(buffer, 0, count)
                     written += count
@@ -64,8 +88,16 @@ class JvmFileFinalizer(
                 }
                 output.flush()
             }
-            if (written != entry.sizeBytes) return FileFinalizationResult.Rejected("Source size does not match manifest.")
-            if (digest.digest().toLowercaseHex() != entry.sha256) return FileFinalizationResult.Rejected("Source hash does not match manifest.")
+            if (written !=
+                entry.sizeBytes
+            ) {
+                return FileFinalizationResult.Rejected("Source size does not match manifest.")
+            }
+            if (digest.digest().toLowercaseHex() !=
+                entry.sha256
+            ) {
+                return FileFinalizationResult.Rejected("Source hash does not match manifest.")
+            }
             moveWithoutOverwrite(partial, destination)
             entry.lastModifiedEpochMillis?.let { timestamp ->
                 runCatching { Files.setLastModifiedTime(destination, FileTime.fromMillis(timestamp)) }

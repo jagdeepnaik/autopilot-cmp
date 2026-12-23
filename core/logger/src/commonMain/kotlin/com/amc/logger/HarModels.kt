@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:property-naming")
+
 package com.amc.logger
 
 import com.amc.common.config.AppConfig
@@ -6,9 +8,7 @@ import kotlinx.serialization.Serializable
 
 /** The top object of a HAR 1.2 file. */
 @Serializable
-public data class HarFile(
-    val log: HarLog,
-)
+public data class HarFile(val log: HarLog)
 
 /** A HAR file's log: who made it, the pages and the calls. */
 @Serializable
@@ -56,10 +56,7 @@ public data class HarPage(
 
 /** Page load times in milliseconds; -1 means not measured. */
 @Serializable
-public data class HarPageTimings(
-    val onContentLoad: Double = -1.0,
-    val onLoad: Double = -1.0,
-)
+public data class HarPageTimings(val onContentLoad: Double = -1.0, val onLoad: Double = -1.0)
 
 /** The request of a call; a size of -1 means unknown. */
 @Serializable
@@ -99,11 +96,7 @@ public data class HarResponse(
 
 /** A response body; [size] is in bytes. */
 @Serializable
-public data class HarContent(
-    val size: Long,
-    val mimeType: String = "",
-    val text: String = "",
-)
+public data class HarContent(val size: Long, val mimeType: String = "", val text: String = "")
 
 /** The parts of a call's time in milliseconds; -1 means not measured. */
 @Serializable
@@ -119,10 +112,7 @@ public data class HarTimings(
 
 /** A name and value pair: a header, cookie or query field. */
 @Serializable
-public data class HarNameValue(
-    val name: String,
-    val value: String,
-)
+public data class HarNameValue(val name: String, val value: String)
 
 /** The cache part of a HAR entry, always empty here. */
 @Serializable

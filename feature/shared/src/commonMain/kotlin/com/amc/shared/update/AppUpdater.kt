@@ -1,10 +1,10 @@
 package com.amc.shared.update
 
+import com.amc.autopilot.network.DownloadWriteException
 import com.amc.shared.amc.AmcAdminResult
 import com.amc.shared.amc.AmcMethod
 import com.amc.shared.amc.AmcProblem
 import com.amc.shared.amc.AmcRequests
-import com.amc.autopilot.network.DownloadWriteException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -102,9 +102,12 @@ class AppUpdater(
     override val installsInApp: Boolean get() = true
     private var downloading: Job? = null
     private var installing: Job? = null
+
     @kotlin.concurrent.Volatile private var automatic = false
+
     /** What the last install reported after the app quit, shown once the check knows the update again. */
     @kotlin.concurrent.Volatile private var pendingProblem: String? = platform.takeLastProblem()
+
     /** The file of the last good answer from AMC, so Install finds it. */
     @kotlin.concurrent.Volatile private var lastFileName: String? = null
 
@@ -112,7 +115,15 @@ class AppUpdater(
         scope.launch {
             combine(check.update, autoDownload) { update, auto -> update to auto }.collect { (update, auto) ->
                 automatic = auto
-                pendingProblem?.let { problem -> if (update != null) { mutable.value = UpdateInstall.Failed(update, problem); pendingProblem = null; return@collect } }
+                pendingProblem?.let { problem ->
+                    if (update !=
+                        null
+                    ) {
+                        mutable.value = UpdateInstall.Failed(update, problem)
+                        pendingProblem = null
+                        return@collect
+                    }
+                }
                 if (update != null && auto && wantsDownload(update)) download()
             }
         }
@@ -136,12 +147,18 @@ class AppUpdater(
         check.check()
         // Android's installer reports a failure after the app handed the update over.
         platform.takeLastProblem()?.let { problem ->
-            (mutable.value as? UpdateInstall.Downloaded)?.let { mutable.value = UpdateInstall.Failed(it.update, problem); return }
+            (mutable.value as? UpdateInstall.Downloaded)?.let {
+                mutable.value = UpdateInstall.Failed(it.update, problem)
+                return
+            }
         }
         // Opening Settings or starting again retries a failed automatic download.
         val update = check.update.value ?: return
-        if (automatic && mutable.value is UpdateInstall.Failed) download()
-        else if (automatic && wantsDownload(update)) download()
+        if (automatic && mutable.value is UpdateInstall.Failed) {
+            download()
+        } else if (automatic && wantsDownload(update)) {
+            download()
+        }
     }
 
     override fun download() {
@@ -149,17 +166,39 @@ class AppUpdater(
         if (downloading?.isActive == true || installing?.isActive == true) return
         downloading = scope.launch {
             mutable.value = UpdateInstall.Downloading(update, 0, 0)
-            mutable.value = try { fetch(update) } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { UpdateInstall.Failed(update, "The update couldn't be saved on this device. Check the free space, then try again.") }
+            mutable.value = try {
+                fetch(update)
+            } catch (
+                cancelled: CancellationException,
+            ) {
+                throw cancelled
+            } catch (
+                _: Exception,
+            ) {
+                UpdateInstall.Failed(
+                    update,
+                    "The update couldn't be saved on this device. Check the free space, then try again.",
+                )
+            }
         }
     }
 
     private suspend fun fetch(offered: AppUpdate): UpdateInstall {
         val file = when (val answer = requests.send(AmcMethod.Get, listOf("update", platform.name, "file"))) {
-            is AmcAdminResult.Done -> parseFile(answer.value) ?: return UpdateInstall.Failed(offered, "AMC's answer about the update wasn't readable. Try again later.")
+            is AmcAdminResult.Done -> parseFile(answer.value)
+                ?: return UpdateInstall.Failed(
+                    offered,
+                    "AMC's answer about the update wasn't readable. Try again later.",
+                )
+
             is AmcAdminResult.Failed -> return UpdateInstall.Failed(offered, problemText(answer.problem))
         }
-        val own = ownBuild ?: return UpdateInstall.Failed(offered, "This build has no build number, so it can't tell whether the update is newer.")
+        val own =
+            ownBuild
+                ?: return UpdateInstall.Failed(
+                    offered,
+                    "This build has no build number, so it can't tell whether the update is newer.",
+                )
         if (file.build <= own) return UpdateInstall.None
         val update = AppUpdate(file.version, file.build, offered.downloadUrl)
         if (platform.has(file.fileName, file.bytes, file.sha256)) return UpdateInstall.Downloaded(update)
@@ -170,7 +209,11 @@ class AppUpdater(
         val result = requests.download(listOf("update", "files", file.version, file.fileName)) { bytes, count ->
             done += count
             if (done > file.bytes) throw DownloadWriteException("larger than published")
-            try { sink.write(bytes, count) } catch (_: Exception) { throw DownloadWriteException("not saved") }
+            try {
+                sink.write(bytes, count)
+            } catch (_: Exception) {
+                throw DownloadWriteException("not saved")
+            }
             if (done - shown >= PROGRESS_STEP_BYTES || done == file.bytes) {
                 shown = done
                 mutable.value = UpdateInstall.Downloading(update, done, file.bytes)
@@ -178,9 +221,25 @@ class AppUpdater(
         }
         if (result is AmcAdminResult.Failed) {
             sink.abort()
-            return UpdateInstall.Failed(update, if (result.problem == AmcProblem.Invalid) MISMATCH else problemText(result.problem))
+            return UpdateInstall.Failed(
+                update,
+                if (result.problem ==
+                    AmcProblem.Invalid
+                ) {
+                    MISMATCH
+                } else {
+                    problemText(result.problem)
+                },
+            )
         }
-        val sha = try { sink.finish() } catch (_: Exception) { sink.abort(); return UpdateInstall.Failed(update, MISMATCH) }
+        val sha = try {
+            sink.finish()
+        } catch (
+            _: Exception,
+        ) {
+            sink.abort()
+            return UpdateInstall.Failed(update, MISMATCH)
+        }
         if (done != file.bytes || sha != file.sha256) {
             sink.abort()
             return UpdateInstall.Failed(update, MISMATCH)
@@ -191,30 +250,67 @@ class AppUpdater(
     override fun installNow() {
         val state = mutable.value as? UpdateInstall.Downloaded ?: return
         if (installing?.isActive == true) return
-        platform.cannotInstall()?.let { mutable.value = UpdateInstall.Failed(state.update, it); return }
+        platform.cannotInstall()?.let {
+            mutable.value = UpdateInstall.Failed(state.update, it)
+            return
+        }
         installing = scope.launch {
             mutable.value = state.copy(waiting = true, note = null)
             // Installing closes the app: never while a routine runs or a start waits.
             busy.first { !it }
             mutable.value = UpdateInstall.Installing(state.update)
-            val fileName = lastFileName ?: run { mutable.value = UpdateInstall.Failed(state.update, MISMATCH); return@launch }
-            mutable.value = when (val start = try { platform.install(fileName) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { InstallStart.Problem(INSTALL_FAILED) }) {
-                InstallStart.Quitting -> UpdateInstall.Installing(state.update)
-                InstallStart.HandedOver -> UpdateInstall.Downloaded(state.update, note = "Android asks you to confirm the update. If you closed its window, tap Install again.")
-                is InstallStart.Problem -> UpdateInstall.Failed(state.update, start.reason)
-            }
+            val fileName =
+                lastFileName ?: run {
+                    mutable.value = UpdateInstall.Failed(state.update, MISMATCH)
+                    return@launch
+                }
+            mutable.value =
+                when (
+                    val start = try {
+                        platform.install(fileName)
+                    } catch (
+                        cancelled: CancellationException,
+                    ) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        InstallStart.Problem(INSTALL_FAILED)
+                    }
+                ) {
+                    InstallStart.Quitting -> UpdateInstall.Installing(state.update)
+
+                    InstallStart.HandedOver -> UpdateInstall.Downloaded(
+                        state.update,
+                        note = "Android asks you to confirm the update. If you closed its window, tap Install again.",
+                    )
+
+                    is InstallStart.Problem -> UpdateInstall.Failed(state.update, start.reason)
+                }
         }
     }
 
     private fun parseFile(body: String): UpdateFile? {
-        val file = try { json.decodeFromString(UpdateFile.serializer(), body) } catch (_: Exception) { return null }
-        val valid = file.platform == platform.name && VERSION.matches(file.version) && file.build > 0 && file.bytes > 0 &&
-            SHA256.matches(file.sha256) && FILE_NAME.matches(file.fileName) && file.fileName.endsWith(".${file.kind}")
+        val file = try {
+            json.decodeFromString(UpdateFile.serializer(), body)
+        } catch (_: Exception) {
+            return null
+        }
+        val valid =
+            file.platform == platform.name && VERSION.matches(file.version) && file.build > 0 && file.bytes > 0 &&
+                SHA256.matches(file.sha256) && FILE_NAME.matches(file.fileName) &&
+                file.fileName.endsWith(".${file.kind}")
         return file.takeIf { valid }?.also { lastFileName = it.fileName }
     }
 
     @Serializable
-    private data class UpdateFile(val platform: String, val version: String, val build: Int, val kind: String, val fileName: String, val bytes: Long, val sha256: String)
+    private data class UpdateFile(
+        val platform: String,
+        val version: String,
+        val build: Int,
+        val kind: String,
+        val fileName: String,
+        val bytes: Long,
+        val sha256: String,
+    )
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -227,12 +323,20 @@ class AppUpdater(
 
         fun problemText(problem: AmcProblem): String = when (problem) {
             AmcProblem.SignInNeeded -> "Sign in to AMC to download updates."
+
             AmcProblem.NotAllowed -> "Ask the admin to let this account download AutoPilot."
+
             AmcProblem.Offline -> "AMC can't be reached. It tries again when Settings opens or the app starts."
+
             AmcProblem.RateLimited -> "AMC is busy. It tries again when Settings opens or the app starts."
+
             AmcProblem.NotFound -> "AMC has no update file for this device yet."
+
             AmcProblem.Invalid -> MISMATCH
-            AmcProblem.ServerTrouble, AmcProblem.Conflict, AmcProblem.Unavailable -> "AMC couldn't send the update. Try again later."
+
+            AmcProblem.ServerTrouble, AmcProblem.Conflict, AmcProblem.Unavailable ->
+                "AMC couldn't send the update. " +
+                    "Try again later."
         }
     }
 }

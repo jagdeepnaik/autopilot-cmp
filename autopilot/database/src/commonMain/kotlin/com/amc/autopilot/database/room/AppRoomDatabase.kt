@@ -6,13 +6,13 @@ import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import com.amc.common.config.AppConfig
-import com.amc.logger.Log
 import com.amc.autopilot.database.room.common.AppUsageDao
 import com.amc.autopilot.database.room.common.AppUsageEntity
-import com.amc.autopilot.database.room.learning.LearningDao
 import com.amc.autopilot.database.room.learning.LearningAccountEntity
+import com.amc.autopilot.database.room.learning.LearningDao
 import com.amc.autopilot.database.room.learning.LearningRecordEntity
+import com.amc.common.config.AppConfig
+import com.amc.logger.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
@@ -44,30 +44,30 @@ fun initRoomDatabase(builder: RoomDatabase.Builder<AppRoomDatabase>) {
 
 /** Shared database configuration for lifecycle-owned platform stores and the template initializer. */
 fun createAppRoomDatabase(builder: RoomDatabase.Builder<AppRoomDatabase>): AppRoomDatabase = builder
-        .addCallback(object : RoomDatabase.Callback() {
-            override fun onCreate(connection: SQLiteConnection) {
-                super.onCreate(connection)
-                Log.i("InitRoomDatabase : onCreate", "InitRoomDatabase")
-            }
+    .addCallback(object : RoomDatabase.Callback() {
+        override fun onCreate(connection: SQLiteConnection) {
+            super.onCreate(connection)
+            Log.i("InitRoomDatabase : onCreate", "InitRoomDatabase")
+        }
 
-            override fun onOpen(connection: SQLiteConnection) {
-                super.onOpen(connection)
-                RoomDatabaseHolder.databaseOnOpen = true
-                Log.i("InitRoomDatabase : onOpen", "InitRoomDatabase")
-                Log.i(
-                    "InitRoomDatabase : Name: ${RoomDatabaseHolder.DATABASE_NAME}, Path: ${RoomDatabaseHolder.databaseFilePath}",
-                    "InitRoomDatabase"
-                )
-            }
+        override fun onOpen(connection: SQLiteConnection) {
+            super.onOpen(connection)
+            RoomDatabaseHolder.databaseOnOpen = true
+            Log.i("InitRoomDatabase : onOpen", "InitRoomDatabase")
+            Log.i(
+                "InitRoomDatabase : Name: ${RoomDatabaseHolder.DATABASE_NAME}, Path: ${RoomDatabaseHolder.databaseFilePath}",
+                "InitRoomDatabase",
+            )
+        }
 
-            override fun onDestructiveMigration(connection: SQLiteConnection) {
-                super.onDestructiveMigration(connection)
-                Log.i("InitRoomDatabase : onDestructiveMigration", "InitRoomDatabase")
-            }
-        })
-        .setDriver(BundledSQLiteDriver())
-        .setQueryCoroutineContext(Dispatchers.IO)
-        .build()
+        override fun onDestructiveMigration(connection: SQLiteConnection) {
+            super.onDestructiveMigration(connection)
+            Log.i("InitRoomDatabase : onDestructiveMigration", "InitRoomDatabase")
+        }
+    })
+    .setDriver(BundledSQLiteDriver())
+    .setQueryCoroutineContext(Dispatchers.IO)
+    .build()
 
 object RoomDatabaseHolder {
     const val DATABASE_NAME = ROOM_DB_NAME
@@ -78,8 +78,7 @@ object RoomDatabaseHolder {
 
 expect fun getRoomDatabaseFilePath(): String
 
-
-/*** Room Docs - 05-12-2025
+/* Room Docs - 05-12-2025
 
 Note :- Minification and obfuscation
 If the project is minified or obfuscated then you must include the following ProGuard rule

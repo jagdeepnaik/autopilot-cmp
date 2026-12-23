@@ -3,29 +3,41 @@ package com.amc.autopilot.platform
 import com.amc.shared.update.InstallStart
 import com.amc.shared.update.UpdatePlatform
 import com.amc.shared.update.UpdateSink
-import java.io.File
-import java.io.FileOutputStream
-import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
 
 /** Asks the desktop window to close normally (saving its place and stopping the services), for the in-app update. */
 internal object DesktopQuit {
     private val mutable = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val requests: SharedFlow<Unit> = mutable.asSharedFlow()
-    fun request() { mutable.tryEmit(Unit) }
+    fun request() {
+        mutable.tryEmit(Unit)
+    }
 }
 
 /** Writes into [file] and hashes as it goes (desktop and Android). */
 internal class HashingFileSink(private val file: File) : UpdateSink {
     private val out = FileOutputStream(file)
     private val digest = MessageDigest.getInstance("SHA-256")
-    override fun write(bytes: ByteArray, count: Int) { out.write(bytes, 0, count); digest.update(bytes, 0, count) }
-    override fun finish(): String { out.fd.sync(); out.close(); return digest.digest().joinToString("") { "%02x".format(it) } }
-    override fun abort() { runCatching { out.close() }; file.delete() }
+    override fun write(bytes: ByteArray, count: Int) {
+        out.write(bytes, 0, count)
+        digest.update(bytes, 0, count)
+    }
+    override fun finish(): String {
+        out.fd.sync()
+        out.close()
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+    override fun abort() {
+        runCatching { out.close() }
+        file.delete()
+    }
 }
 
 /** Hashes [file] as lowercase hex SHA-256. */
@@ -33,7 +45,11 @@ internal fun sha256Of(file: File): String {
     val digest = MessageDigest.getInstance("SHA-256")
     file.inputStream().use { input ->
         val buffer = ByteArray(64 * 1024)
-        while (true) { val count = input.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
     }
     return digest.digest().joinToString("") { "%02x".format(it) }
 }
@@ -63,15 +79,26 @@ internal class DesktopUpdatePlatform(
                 val programs = env("ProgramFiles") ?: "C:\\Program Files"
                 path.takeIf { it.startsWith("$programs\\AutoPilot\\", ignoreCase = true) }
             }
-            "macos" -> path.substringBefore(".app/Contents/", missingDelimiterValue = "").takeIf { it.isNotEmpty() }?.let { "$it.app" }
+
+            "macos" -> path.substringBefore(".app/Contents/", missingDelimiterValue = "").takeIf {
+                it.isNotEmpty()
+            }?.let { "$it.app" }
+
             "linux" -> path.takeIf { it.startsWith("/opt/autopilot/") }
+
             else -> null
         }
     }
 
     override fun cannotInstall(): String? {
-        val target = installedTarget() ?: return "This copy of AutoPilot wasn't installed from a release, so it can't update itself."
-        if (name == "macos" && !File(target).parentFile.canWrite()) return "AutoPilot can't replace itself in ${File(target).parent}. Install the update from AMC instead."
+        val target =
+            installedTarget()
+                ?: return "This copy of AutoPilot wasn't installed from a release, so it can't update itself."
+        if (name == "macos" &&
+            !File(target).parentFile.canWrite()
+        ) {
+            return "AutoPilot can't replace itself in ${File(target).parent}. Install the update from AMC instead."
+        }
         return null
     }
 
@@ -88,22 +115,36 @@ internal class DesktopUpdatePlatform(
 
     override suspend fun install(fileName: String): InstallStart = withContext(Dispatchers.IO) {
         val target = installedTarget() ?: return@withContext InstallStart.Problem(cannotInstall()!!)
-        val file = File(folder, fileName).takeIf { it.isFile } ?: return@withContext InstallStart.Problem("The downloaded update is missing. Download it again.")
+        val file =
+            File(folder, fileName).takeIf { it.isFile }
+                ?: return@withContext InstallStart.Problem("The downloaded update is missing. Download it again.")
         result.delete()
         val pid = ProcessHandle.current().pid().toString()
         val log = File(folder, "install.log")
         val args = when (name) {
             "windows" -> {
                 val script = File(folder, "install-update.ps1").apply { writeText(WINDOWS_SCRIPT) }
-                listOf("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script.path,
-                    "-AppPid", pid, "-Msi", file.path, "-Result", result.path)
+                listOf(
+                    "powershell.exe", "-NoProfile", "-ExecutionPolicy",
+                    "Bypass", "-WindowStyle", "Hidden", "-File", script.path,
+                    "-AppPid", pid, "-Msi", file.path, "-Result", result.path,
+                )
             }
+
             else -> {
                 val script = File(folder, "install-update.sh").apply { writeText(UNIX_SCRIPT) }
                 listOf("/usr/bin/nohup", "/bin/sh", script.path, pid, file.path, target, result.path, file.extension)
             }
         }
-        try { start(args, log) } catch (_: Exception) { return@withContext InstallStart.Problem("The installer couldn't be started. Download the update from AMC instead.") }
+        try {
+            start(args, log)
+        } catch (
+            _: Exception,
+        ) {
+            return@withContext InstallStart.Problem(
+                "The installer couldn't be started. Download the update from AMC instead.",
+            )
+        }
         quit()
         InstallStart.Quitting
     }
@@ -111,7 +152,9 @@ internal class DesktopUpdatePlatform(
     override fun takeLastProblem(): String? {
         val file = result
         if (!file.isFile) return null
-        return runCatching { file.readText().trim().take(300) }.getOrNull()?.takeIf { it.isNotEmpty() }.also { file.delete() }
+        return runCatching {
+            file.readText().trim().take(300)
+        }.getOrNull()?.takeIf { it.isNotEmpty() }.also { file.delete() }
     }
 
     companion object {

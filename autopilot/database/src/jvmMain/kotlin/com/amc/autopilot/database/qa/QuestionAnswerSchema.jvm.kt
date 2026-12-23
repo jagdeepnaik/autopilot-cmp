@@ -40,7 +40,9 @@ import java.io.File
 internal object QuestionAnswerSchema {
     const val VERSION = 6
 
-    fun version(db: SQLiteConnection): Int = db.prepare("PRAGMA user_version").use { row -> if (row.step()) row.getLong(0).toInt() else 0 }
+    fun version(db: SQLiteConnection): Int = db.prepare("PRAGMA user_version").use { row ->
+        if (row.step()) row.getLong(0).toInt() else 0
+    }
 
     /**
      * Upgrades [db] (the file [databaseFile]) to [VERSION]. [backup] is false only for a file that holds no user
@@ -82,7 +84,8 @@ internal object QuestionAnswerSchema {
             )
             db.exec("CREATE INDEX qa_questions_compass_entry ON qa_questions(compass_entry_id)")
             db.exec(
-                "CREATE TABLE qa_options (question_id INTEGER NOT NULL REFERENCES qa_questions(id) ON DELETE CASCADE, " +
+                "CREATE TABLE qa_options (question_id INTEGER NOT NULL REFERENCES qa_questions(id) ON DELETE " +
+                    "CASCADE, " +
                     "position INTEGER NOT NULL, option_text TEXT NOT NULL, PRIMARY KEY(question_id, position))",
             )
             db.exec(ANSWERS_TABLE)
@@ -102,17 +105,33 @@ internal object QuestionAnswerSchema {
         val answersBefore = count(db, "qa_answers")
         val questionColumns = columns(db, "qa_questions")
         if ("compass_entry_id" !in questionColumns) db.exec("ALTER TABLE qa_questions ADD COLUMN compass_entry_id TEXT")
-        if ("compass_revision" !in questionColumns) db.exec("ALTER TABLE qa_questions ADD COLUMN compass_revision INTEGER")
-        if ("compass_created" !in questionColumns) db.exec("ALTER TABLE qa_questions ADD COLUMN compass_created INTEGER NOT NULL DEFAULT 0")
+        if ("compass_revision" !in
+            questionColumns
+        ) {
+            db.exec("ALTER TABLE qa_questions ADD COLUMN compass_revision INTEGER")
+        }
+        if ("compass_created" !in
+            questionColumns
+        ) {
+            db.exec("ALTER TABLE qa_questions ADD COLUMN compass_created INTEGER NOT NULL DEFAULT 0")
+        }
         db.exec("CREATE INDEX IF NOT EXISTS qa_questions_compass_entry ON qa_questions(compass_entry_id)")
         val answerColumns = columns(db, "qa_answers")
         fun existing(name: String) = if (name in answerColumns) name else "NULL"
         db.exec(ANSWERS_TABLE.replace("qa_answers", "qa_answers_v2"))
         db.exec(
-            "INSERT INTO qa_answers_v2(question_id,answer_text,answer_key,source,learned_at,reviewed_at,compass_revision,client_id,submitted_at,submit_status,confirmed_at) " +
+            "INSERT INTO " +
+                "qa_answers_v2(question_id,answer_text,answer_key,source,learned_at,reviewed_at,compass_revision," +
+                "client_id,submitted_at,submit_status,confirmed_at) " +
                 "SELECT question_id,answer_text,answer_key," +
                 "CASE WHEN source IN ('source','learned','compass') THEN source ELSE 'source' END," +
-                "learned_at,reviewed_at,${existing("compass_revision")},${existing("client_id")},${existing("submitted_at")},${existing("submit_status")},${existing("confirmed_at")} FROM qa_answers",
+                "learned_at,reviewed_at,${existing(
+                    "compass_revision",
+                )},${existing(
+                    "client_id",
+                )},${existing(
+                    "submitted_at",
+                )},${existing("submit_status")},${existing("confirmed_at")} FROM qa_answers",
         )
         check(count(db, "qa_answers_v2") == answersBefore) { "Answer count changed during upgrade" }
         db.exec("DROP TABLE qa_answers")
@@ -137,22 +156,44 @@ internal object QuestionAnswerSchema {
 
     private fun repairKeys(db: SQLiteConnection) {
         repairAnswerKeys(db)
-        val questions = db.prepare("SELECT id,bank_name,module,question_text,question_key FROM qa_questions ORDER BY id").use { row ->
-            buildList { while (row.step()) add(Question(row.getLong(0), row.getText(1), row.getText(2), row.getText(3), row.getText(4))) }
+        val questions = db.prepare(
+            "SELECT id,bank_name,module,question_text,question_key FROM qa_questions ORDER BY id",
+        ).use { row ->
+            buildList {
+                while (row.step()) {
+                    add(
+                        Question(row.getLong(0), row.getText(1), row.getText(2), row.getText(3), row.getText(4)),
+                    )
+                }
+            }
         }
         questions.forEach { question ->
-            val options = db.prepare("SELECT option_text FROM qa_options WHERE question_id=? ORDER BY position").use { row ->
-                row.bindLong(1, question.id); buildList { while (row.step()) add(row.getText(0)) }
+            val options = db.prepare(
+                "SELECT option_text FROM qa_options WHERE question_id=? ORDER BY position",
+            ).use { row ->
+                row.bindLong(1, question.id)
+                buildList { while (row.step()) add(row.getText(0)) }
             }
             val key = QuestionAnswerText.questionKey(question.text, options)
             if (key == question.key) return@forEach
-            val target = db.prepare("SELECT id FROM qa_questions WHERE bank_name=? AND module=? AND question_key=?").use { row ->
-                row.bindText(1, question.bank); row.bindText(2, question.module); row.bindText(3, key); if (row.step()) row.getLong(0) else null
+            val target = db.prepare(
+                "SELECT id FROM qa_questions WHERE bank_name=? AND module=? AND question_key=?",
+            ).use { row ->
+                row.bindText(1, question.bank)
+                row.bindText(2, question.module)
+                row.bindText(3, key)
+                if (row.step()) row.getLong(0) else null
             }
             if (target == null) {
-                db.prepare("UPDATE qa_questions SET question_key=? WHERE id=?").use { row -> row.bindText(1, key); row.bindLong(2, question.id); row.step() }
+                db.prepare("UPDATE qa_questions SET question_key=? WHERE id=?").use { row ->
+                    row.bindText(1, key)
+                    row.bindLong(2, question.id)
+                    row.step()
+                }
             } else {
-                val authoritative = isAuthoritative(db, question.bank, question.module, question.key) || isAuthoritative(db, question.bank, question.module, key)
+                val authoritative =
+                    isAuthoritative(db, question.bank, question.module, question.key) ||
+                        isAuthoritative(db, question.bank, question.module, key)
                 mergeQuestion(db, from = question.id, into = target, authoritative = authoritative)
             }
             moveAuthoritative(db, question.bank, question.module, question.key, key)
@@ -161,31 +202,50 @@ internal object QuestionAnswerSchema {
 
     /** Version 5: old file-name bank names become plain names; see the class comment. */
     private fun renameBanks(db: SQLiteConnection) {
-        val names = db.prepare("SELECT DISTINCT bank_name FROM qa_questions UNION SELECT DISTINCT bank_name FROM qa_authoritative").use { row ->
+        val names = db.prepare(
+            "SELECT DISTINCT bank_name FROM qa_questions UNION SELECT DISTINCT bank_name FROM qa_authoritative",
+        ).use { row ->
             buildList { while (row.step()) add(row.getText(0)) }
         }
-        names.associateWith(QuestionAnswerBankNames::current).filter { (old, new) -> old != new }.forEach { (old, new) ->
+        names.associateWith(QuestionAnswerBankNames::current).filter { (old, new) ->
+            old != new
+        }.forEach { (old, new) ->
             // Rows with no twin under the new name are renamed in one statement.
             db.prepare(
                 "UPDATE qa_questions SET bank_name=?1 WHERE bank_name=?2 AND NOT EXISTS " +
                     "(SELECT 1 FROM qa_questions t WHERE t.bank_name=?1 AND t.module=qa_questions.module AND t.question_key=qa_questions.question_key)",
-            ).use { row -> row.bindText(1, new); row.bindText(2, old); row.step() }
+            ).use { row ->
+                row.bindText(1, new)
+                row.bindText(2, old)
+                row.step()
+            }
             val twins = db.prepare(
                 "SELECT o.id,t.id,o.module,o.question_key FROM qa_questions o JOIN qa_questions t ON t.bank_name=?1 AND t.module=o.module AND t.question_key=o.question_key WHERE o.bank_name=?2",
             ).use { row ->
-                row.bindText(1, new); row.bindText(2, old)
-                buildList { while (row.step()) add(listOf<Any>(row.getLong(0), row.getLong(1), row.getText(2), row.getText(3))) }
+                row.bindText(1, new)
+                row.bindText(2, old)
+                buildList {
+                    while (row.step()) add(listOf<Any>(row.getLong(0), row.getLong(1), row.getText(2), row.getText(3)))
+                }
             }
             twins.forEach { (from, into, module, key) ->
-                val authoritative = isAuthoritative(db, old, module as String, key as String) || isAuthoritative(db, new, module, key)
+                val authoritative =
+                    isAuthoritative(db, old, module as String, key as String) || isAuthoritative(db, new, module, key)
                 mergeQuestion(db, from = from as Long, into = into as Long, authoritative = authoritative)
             }
             db.prepare(
                 "INSERT INTO qa_authoritative(bank_name,module,question_key,entry_id,revision) " +
                     "SELECT ?1,module,question_key,entry_id,revision FROM qa_authoritative WHERE bank_name=?2 " +
                     "ON CONFLICT(bank_name,module,question_key) DO UPDATE SET entry_id=excluded.entry_id,revision=excluded.revision WHERE excluded.revision>revision",
-            ).use { row -> row.bindText(1, new); row.bindText(2, old); row.step() }
-            db.prepare("DELETE FROM qa_authoritative WHERE bank_name=?").use { row -> row.bindText(1, old); row.step() }
+            ).use { row ->
+                row.bindText(1, new)
+                row.bindText(2, old)
+                row.step()
+            }
+            db.prepare("DELETE FROM qa_authoritative WHERE bank_name=?").use { row ->
+                row.bindText(1, old)
+                row.step()
+            }
         }
     }
 
@@ -194,30 +254,46 @@ internal object QuestionAnswerSchema {
      * end up with the same key, the one the user confirmed (or saved most recently) is kept.
      */
     private fun repairAnswerKeys(db: SQLiteConnection) {
-        val answers = db.prepare("SELECT rowid,question_id,answer_text,answer_key FROM qa_answers ORDER BY rowid").use { row ->
-            buildList { while (row.step()) add(listOf<Any>(row.getLong(0), row.getLong(1), row.getText(2), row.getText(3))) }
+        val answers = db.prepare(
+            "SELECT rowid,question_id,answer_text,answer_key FROM qa_answers ORDER BY rowid",
+        ).use { row ->
+            buildList {
+                while (row.step()) add(listOf<Any>(row.getLong(0), row.getLong(1), row.getText(2), row.getText(3)))
+            }
         }
         answers.forEach { (rowId, questionId, text, stored) ->
             val key = QuestionAnswerText.answerKey(text as String)
             if (key == stored) return@forEach
             val clash = db.prepare("SELECT rowid FROM qa_answers WHERE question_id=? AND answer_key=?").use { row ->
-                row.bindLong(1, questionId as Long); row.bindText(2, key); if (row.step()) row.getLong(0) else null
+                row.bindLong(1, questionId as Long)
+                row.bindText(2, key)
+                if (row.step()) row.getLong(0) else null
             }
             if (clash != null) {
                 val keep = if (answerRank(db, rowId as Long) > answerRank(db, clash)) rowId else clash
                 val drop = if (keep == clash) rowId as Long else clash
-                db.prepare("DELETE FROM qa_answers WHERE rowid=?").use { row -> row.bindLong(1, drop); row.step() }
+                db.prepare("DELETE FROM qa_answers WHERE rowid=?").use { row ->
+                    row.bindLong(1, drop)
+                    row.step()
+                }
                 if (keep == clash) return@forEach
             }
-            db.prepare("UPDATE qa_answers SET answer_key=? WHERE rowid=?").use { row -> row.bindText(1, key); row.bindLong(2, rowId as Long); row.step() }
+            db.prepare("UPDATE qa_answers SET answer_key=? WHERE rowid=?").use { row ->
+                row.bindText(1, key)
+                row.bindLong(2, rowId as Long)
+                row.step()
+            }
         }
     }
 
     /** Confirmed first, then one with an upload identity, then the most recently learned or reviewed. */
-    private fun answerRank(db: SQLiteConnection, rowId: Long): Triple<Int, Int, Long> =
-        db.prepare("SELECT confirmed_at IS NOT NULL, client_id IS NOT NULL, coalesce(reviewed_at,learned_at,0) FROM qa_answers WHERE rowid=?").use { row ->
-            row.bindLong(1, rowId); row.step(); Triple(row.getLong(0).toInt(), row.getLong(1).toInt(), row.getLong(2))
-        }
+    private fun answerRank(db: SQLiteConnection, rowId: Long): Triple<Int, Int, Long> = db.prepare(
+        "SELECT confirmed_at IS NOT NULL, client_id IS NOT NULL, coalesce(reviewed_at,learned_at,0) FROM qa_answers WHERE rowid=?",
+    ).use { row ->
+        row.bindLong(1, rowId)
+        row.step()
+        Triple(row.getLong(0).toInt(), row.getLong(1).toInt(), row.getLong(2))
+    }
 
     private operator fun Triple<Int, Int, Long>.compareTo(other: Triple<Int, Int, Long>): Int =
         compareValuesBy(this, other, { it.first }, { it.second }, { it.third })
@@ -229,7 +305,15 @@ internal object QuestionAnswerSchema {
      * set wins, then [into]'s. The remote link is kept, and the question stays remote-created only when both were.
      */
     private fun mergeQuestion(db: SQLiteConnection, from: Long, into: Long, authoritative: Boolean) {
-        val priority = if (authoritative) mapOf("compass" to 3, "learned" to 2, "source" to 1) else mapOf("learned" to 3, "source" to 2, "compass" to 1)
+        val priority = if (authoritative) {
+            mapOf("compass" to 3, "learned" to 2, "source" to 1)
+        } else {
+            mapOf(
+                "learned" to 3,
+                "source" to 2,
+                "compass" to 1,
+            )
+        }
         fun score(id: Long) = db.prepare(
             "SELECT source, confirmed_at IS NOT NULL, coalesce(reviewed_at,learned_at,0) FROM qa_answers WHERE question_id=?",
         ).use { row ->
@@ -242,19 +326,37 @@ internal object QuestionAnswerSchema {
             best
         }
         if (score(from) > score(into)) {
-            db.prepare("DELETE FROM qa_answers WHERE question_id=?").use { row -> row.bindLong(1, into); row.step() }
-            db.prepare("UPDATE qa_answers SET question_id=? WHERE question_id=?").use { row -> row.bindLong(1, into); row.bindLong(2, from); row.step() }
+            db.prepare("DELETE FROM qa_answers WHERE question_id=?").use { row ->
+                row.bindLong(1, into)
+                row.step()
+            }
+            db.prepare("UPDATE qa_answers SET question_id=? WHERE question_id=?").use { row ->
+                row.bindLong(1, into)
+                row.bindLong(2, from)
+                row.step()
+            }
         }
         db.prepare(
             "UPDATE qa_questions SET " +
-                "compass_revision=CASE WHEN compass_entry_id IS NULL THEN (SELECT compass_revision FROM qa_questions WHERE id=?1) ELSE compass_revision END," +
+                "compass_revision=CASE WHEN compass_entry_id IS NULL THEN (SELECT compass_revision FROM qa_questions " +
+                "WHERE id=?1) ELSE compass_revision END," +
                 "compass_entry_id=coalesce(compass_entry_id,(SELECT compass_entry_id FROM qa_questions WHERE id=?1))," +
                 "compass_created=min(compass_created,(SELECT compass_created FROM qa_questions WHERE id=?1)) WHERE id=?2",
-        ).use { row -> row.bindLong(1, from); row.bindLong(2, into); row.step() }
-        listOf("qa_answers", "qa_options").forEach { table ->
-            db.prepare("DELETE FROM $table WHERE question_id=?").use { row -> row.bindLong(1, from); row.step() }
+        ).use { row ->
+            row.bindLong(1, from)
+            row.bindLong(2, into)
+            row.step()
         }
-        db.prepare("DELETE FROM qa_questions WHERE id=?").use { row -> row.bindLong(1, from); row.step() }
+        listOf("qa_answers", "qa_options").forEach { table ->
+            db.prepare("DELETE FROM $table WHERE question_id=?").use { row ->
+                row.bindLong(1, from)
+                row.step()
+            }
+        }
+        db.prepare("DELETE FROM qa_questions WHERE id=?").use { row ->
+            row.bindLong(1, from)
+            row.step()
+        }
     }
 
     /** Moves a correction record to the question's new key; when both exist, the later revision stays. */
@@ -262,31 +364,54 @@ internal object QuestionAnswerSchema {
         if (!isAuthoritative(db, bank, module, oldKey)) return
         db.prepare(
             "INSERT INTO qa_authoritative(bank_name,module,question_key,entry_id,revision) " +
-                "SELECT bank_name,module,?3,entry_id,revision FROM qa_authoritative WHERE bank_name=?1 AND module=?2 AND question_key=?4 " +
+                "SELECT bank_name,module,?3,entry_id,revision FROM qa_authoritative WHERE bank_name=?1 AND module=?2 " +
+                "AND question_key=?4 " +
                 "ON CONFLICT(bank_name,module,question_key) DO UPDATE SET entry_id=excluded.entry_id,revision=excluded.revision WHERE excluded.revision>revision",
-        ).use { row -> row.bindText(1, bank); row.bindText(2, module); row.bindText(3, newKey); row.bindText(4, oldKey); row.step() }
+        ).use { row ->
+            row.bindText(1, bank)
+            row.bindText(2, module)
+            row.bindText(3, newKey)
+            row.bindText(4, oldKey)
+            row.step()
+        }
         db.prepare("DELETE FROM qa_authoritative WHERE bank_name=? AND module=? AND question_key=?").use { row ->
-            row.bindText(1, bank); row.bindText(2, module); row.bindText(3, oldKey); row.step()
+            row.bindText(1, bank)
+            row.bindText(2, module)
+            row.bindText(3, oldKey)
+            row.step()
         }
     }
 
     private fun isAuthoritative(db: SQLiteConnection, bank: String, module: String, key: String): Boolean =
         db.prepare("SELECT 1 FROM qa_authoritative WHERE bank_name=? AND module=? AND question_key=?").use { row ->
-            row.bindText(1, bank); row.bindText(2, module); row.bindText(3, key); row.step()
+            row.bindText(1, bank)
+            row.bindText(2, module)
+            row.bindText(3, key)
+            row.step()
         }
 
     /** A consistent copy of the user's file; an existing backup is never overwritten. */
     private fun backupCopy(db: SQLiteConnection, databaseFile: File) {
         val folder = databaseFile.absoluteFile.parentFile
         var target = File(folder, "${databaseFile.name}.before-v$VERSION.bak")
-        if (target.exists()) target = File(folder, "${databaseFile.name}.before-v$VERSION-${System.currentTimeMillis()}.bak")
-        db.prepare("VACUUM INTO ?").use { statement -> statement.bindText(1, target.absolutePath); statement.step() }
+        if (target.exists()) {
+            target =
+                File(folder, "${databaseFile.name}.before-v$VERSION-${System.currentTimeMillis()}.bak")
+        }
+        db.prepare("VACUUM INTO ?").use { statement ->
+            statement.bindText(1, target.absolutePath)
+            statement.step()
+        }
     }
 
     private fun columns(db: SQLiteConnection, table: String): Set<String> =
         db.prepare("PRAGMA table_info($table)").use { row -> buildSet { while (row.step()) add(row.getText(1)) } }
 
-    private fun count(db: SQLiteConnection, table: String): Long = db.prepare("SELECT count(*) FROM $table").use { row -> row.step(); row.getLong(0) }
+    private fun count(db: SQLiteConnection, table: String): Long =
+        db.prepare("SELECT count(*) FROM $table").use { row ->
+            row.step()
+            row.getLong(0)
+        }
 
     private fun SQLiteConnection.exec(sql: String) = prepare(sql).use { it.step() }
 
@@ -311,5 +436,6 @@ internal object QuestionAnswerSchema {
         )
     """.trimIndent()
 
-    private const val SYNC_STATE_TABLE = "CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+    private const val SYNC_STATE_TABLE = "CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT " +
+        "NOT NULL)"
 }

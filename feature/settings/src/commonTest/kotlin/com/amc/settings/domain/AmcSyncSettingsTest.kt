@@ -13,11 +13,6 @@ import com.amc.shared.amc.AmcSync
 import com.amc.shared.amc.AmcSyncOutcome
 import com.amc.shared.amc.AmcSyncState
 import com.amc.shared.preferences.AppPreferences
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,6 +24,11 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AmcSyncSettingsTest {
@@ -50,14 +50,24 @@ class AmcSyncSettingsTest {
             if (result == AmcSignInResult.SignedIn) state.value = state.value.copy(account = AmcAccount("Tester"))
             return result
         }
-        override suspend fun signOut() { signOuts++; state.value = state.value.copy(account = null) }
-        override fun syncNow() { syncs++ }
+        override suspend fun signOut() {
+            signOuts++
+            state.value = state.value.copy(account = null)
+        }
+        override fun syncNow() {
+            syncs++
+        }
         override fun answersChanged() = Unit
     }
 
     private fun test(block: suspend TestScope.() -> Unit) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        try { block(); advanceUntilIdle() } finally { Dispatchers.resetMain() }
+        try {
+            block()
+            advanceUntilIdle()
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     @Test fun given_signed_out_when_signing_in_then_the_account_appears_and_the_password_is_not_kept() = test {
@@ -86,7 +96,10 @@ class AmcSyncSettingsTest {
         val viewModel = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, amcSync = sync)
         viewModel.signInToAmc("person@example.com", "wrong")
         advanceUntilIdle()
-        assertEquals("That email and password don't match an AMC account. Check them and try again.", viewModel.state.value.amcSignInProblem)
+        assertEquals(
+            "That email and password don't match an AMC account. Check them and try again.",
+            viewModel.state.value.amcSignInProblem,
+        )
         assertNull(viewModel.state.value.amc.account)
     }
 
@@ -122,13 +135,32 @@ class AmcSyncSettingsTest {
 
     @Test fun given_sync_states_then_the_status_reads_as_plain_words() {
         val now = 10 * 60 * 60_000L
-        val synced = AmcSyncState(available = true, account = AmcAccount("T"), lastSyncAtMillis = now - 5 * 60_000, lastOutcome = AmcSyncOutcome.Synced, lastDownloaded = 12, lastSent = 1)
-        assertEquals("Last synced 5 minutes ago. AMC updated 12 answers; sent 1 answer for review.", amcStatusText(synced, now))
-        assertEquals("Last synced just now. Everything is up to date.", amcStatusText(synced.copy(lastSyncAtMillis = now, lastDownloaded = 0, lastSent = 0), now))
-        assertEquals("Couldn't reach AMC. AutoPilot keeps working and tries again later. Last synced 5 minutes ago.", amcStatusText(synced.copy(lastOutcome = AmcSyncOutcome.Offline), now))
+        val synced =
+            AmcSyncState(
+                available = true,
+                account = AmcAccount("T"),
+                lastSyncAtMillis = now - 5 * 60_000,
+                lastOutcome = AmcSyncOutcome.Synced,
+                lastDownloaded = 12,
+                lastSent = 1,
+            )
+        assertEquals(
+            "Last synced 5 minutes ago. AMC updated 12 answers; sent 1 answer for review.",
+            amcStatusText(synced, now),
+        )
+        assertEquals(
+            "Last synced just now. Everything is up to date.",
+            amcStatusText(synced.copy(lastSyncAtMillis = now, lastDownloaded = 0, lastSent = 0), now),
+        )
+        assertEquals(
+            "Couldn't reach AMC. AutoPilot keeps working and tries again later. Last synced 5 minutes ago.",
+            amcStatusText(synced.copy(lastOutcome = AmcSyncOutcome.Offline), now),
+        )
         assertEquals("Syncing answers with AMC…", amcStatusText(synced.copy(syncing = true), now))
         assertEquals("Not synced yet.", amcStatusText(AmcSyncState(available = true), now))
-        AmcSyncOutcome.entries.forEach { outcome -> assertTrue(amcStatusText(synced.copy(lastOutcome = outcome), now).isNotBlank()) }
+        AmcSyncOutcome.entries.forEach { outcome ->
+            assertTrue(amcStatusText(synced.copy(lastOutcome = outcome), now).isNotBlank())
+        }
         assertEquals("1 confirmed answer is waiting to be sent.", amcPendingText(1))
         assertEquals("Every answer you confirmed has been sent.", amcPendingText(0))
         assertEquals("1 hour ago", timeAgo(61 * 60_000L))
@@ -142,19 +174,32 @@ class AmcSyncSettingsTest {
         assertTrue(runLogsText(5, signedIn = false, syncAvailable = true).contains("only while you're signed in"))
     }
 
-    @Test fun given_run_logs_on_this_computer_when_open_folder_is_chosen_then_the_folder_opens_and_problems_are_explained() = test {
-        var opened = 0
-        val files = object : com.amc.shared.diagnostics.RunLogFiles {
-            override val isAvailable = true
-            override suspend fun openFolder(): String? { opened++; return if (opened > 1) "Couldn't open the logs folder." else null }
+    @Test
+    fun given_run_logs_on_this_computer_when_open_folder_is_chosen_then_the_folder_opens_and_problems_are_explained() =
+        test {
+            var opened = 0
+            val files = object : com.amc.shared.diagnostics.RunLogFiles {
+                override val isAvailable = true
+                override suspend fun openFolder(): String? {
+                    opened++
+                    return if (opened >
+                        1
+                    ) {
+                        "Couldn't open the logs folder."
+                    } else {
+                        null
+                    }
+                }
+            }
+            val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, runLogFiles = files)
+            assertTrue(vm.state.value.runLogsAvailable)
+            vm.openRunLogsFolder()
+            advanceUntilIdle()
+            assertEquals(1, opened)
+            vm.openRunLogsFolder()
+            assertEquals("Couldn't open the logs folder.", vm.messages.first())
+            assertFalse(
+                SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate).state.value.runLogsAvailable,
+            )
         }
-        val vm = SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate, runLogFiles = files)
-        assertTrue(vm.state.value.runLogsAvailable)
-        vm.openRunLogsFolder()
-        advanceUntilIdle()
-        assertEquals(1, opened)
-        vm.openRunLogsFolder()
-        assertEquals("Couldn't open the logs folder.", vm.messages.first())
-        assertFalse(SettingsViewModel(InMemoryPreferencesStore(AppPreferences()), gate).state.value.runLogsAvailable)
-    }
 }

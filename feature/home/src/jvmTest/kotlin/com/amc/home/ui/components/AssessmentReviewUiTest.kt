@@ -1,6 +1,9 @@
 package com.amc.home.ui.components
 
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.amc.home.domain.AssessmentFailureRequest
 import com.amc.home.domain.AssessmentReviewQuestion
 import com.amc.ui.themes.AppTheme
@@ -13,12 +16,20 @@ class AssessmentReviewUiTest {
     @Test
     fun `given a reviewed correction then only approval saves it`() = runDesktopComposeUiTest {
         var saved: Map<String, String>? = null
-        val failure = AssessmentFailureRequest("failure", "Module", true,
-            listOf(AssessmentReviewQuestion("q", "Which answer?", listOf("First", "Second"), "First", "First")))
-        setContent { AppTheme { AssessmentReview(failure, false, null) { token, answers ->
-            assertEquals("failure", token)
-            saved = answers
-        } } }
+        val failure = AssessmentFailureRequest(
+            "failure",
+            "Module",
+            true,
+            listOf(AssessmentReviewQuestion("q", "Which answer?", listOf("First", "Second"), "First", "First")),
+        )
+        setContent {
+            AppTheme {
+                AssessmentReview(failure, false, null) { token, answers ->
+                    assertEquals("failure", token)
+                    saved = answers
+                }
+            }
+        }
         onNodeWithText("Review and correct answers").performClick()
         onNodeWithText("Second").performClick()
         onNodeWithText("Review changes").performClick()

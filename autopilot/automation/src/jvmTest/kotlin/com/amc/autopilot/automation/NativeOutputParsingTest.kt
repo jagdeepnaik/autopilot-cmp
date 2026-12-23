@@ -27,7 +27,8 @@ class NativeOutputParsingTest {
 
     @Test
     fun `given the visible process list when parsed then underscores become spaces and marks are removed`() {
-        val output = "ASN:0x0-0xa80a8-\"Android_Studio\": ASN:0x0-0x17f17f-\"Google_Chrome\": ASN:0x0-0x12d12d-\"\u200EWhatsApp\":\n"
+        val output = "ASN:0x0-0xa80a8-\"Android_Studio\": ASN:0x0-0x17f17f-\"Google_Chrome\": " +
+            "ASN:0x0-0x12d12d-\"\u200EWhatsApp\":\n"
         assertEquals(listOf("Android Studio", "Google Chrome", "WhatsApp"), parseVisibleProcessList(output))
     }
 

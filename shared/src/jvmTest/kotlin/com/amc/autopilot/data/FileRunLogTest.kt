@@ -1,11 +1,16 @@
 package com.amc.autopilot.data
 
+import com.amc.autopilot.platform.desktopUpdatePlatform
 import com.amc.home.domain.amc.RunLogMark
 import com.amc.home.domain.amc.RunLogUploadBody
 import com.amc.shared.diagnostics.RunLogLevel
 import com.amc.shared.diagnostics.RunLogSanitizer
 import com.amc.shared.diagnostics.RunLogSource
-import com.amc.autopilot.platform.desktopUpdatePlatform
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -15,33 +20,51 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
 
 class FileRunLogTest {
     private val root: File = Files.createTempDirectory("run-logs").toFile()
     private var clock = 1_795_860_000_000L // 2026-11-28T10:00:00Z
     private var ids = 0
-    private fun writer(flushMillis: Long = 50) = FileRunLog(root, "1.1.0+build.1.gabc", "macOS 26.1 aarch64",
-        RunLogSanitizer(listOf("/Users/tester")), now = { clock }, newRunId = { "run-${++ids}" }, flushMillis = flushMillis)
+    private fun writer(flushMillis: Long = 50) = FileRunLog(
+        root,
+        "1.1.0+build.1.gabc",
+        "macOS 26.1 aarch64",
+        RunLogSanitizer(listOf("/Users/tester")),
+        now = {
+            clock
+        },
+        newRunId = { "run-${++ids}" },
+        flushMillis = flushMillis,
+    )
 
-    @AfterTest fun cleanUp() { root.deleteRecursively() }
+    @AfterTest fun cleanUp() {
+        root.deleteRecursively()
+    }
 
     @Test fun given_a_run_when_written_then_its_file_has_header_events_with_rising_seq_and_end() {
         val log = writer()
         log.start("CourseAutomation", "SMY", mapOf("assessmentMode" to "Automatic"))
         clock += 500
         log.event(RunLogSource.Video, "video.state", mapOf("state" to "paused", "readyState" to 1))
-        log.event(RunLogSource.Page, "page.state", mapOf("url" to "https://secret.example/page", "reason" to "at /Users/tester/x"))
+        log.event(
+            RunLogSource.Page,
+            "page.state",
+            mapOf(
+                "url" to "https://secret.example/page",
+                "reason" to "at /Users/tester/x",
+            ),
+        )
         clock += 1_500
         log.end("StoppedByUser")
         log.close()
         val file = File(root, "2026-11-28/run-1.jsonl")
         val lines = file.readLines().map { Json.parseToJsonElement(it).jsonObject }
-        assertEquals(listOf("run.start", "event", "event", "run.end"), lines.map { it.getValue("type").jsonPrimitive.content })
+        assertEquals(
+            listOf("run.start", "event", "event", "run.end"),
+            lines.map {
+                it.getValue("type").jsonPrimitive.content
+            },
+        )
         assertEquals("run-1", lines[0].getValue("runId").jsonPrimitive.content)
         assertEquals("2026-11-28T10:00:00.000Z", lines[0].getValue("at").jsonPrimitive.content)
         assertEquals(listOf(1L, 2L), lines.subList(1, 3).map { it.getValue("seq").jsonPrimitive.long })
@@ -83,16 +106,27 @@ class FileRunLogTest {
     }
 
     @Test fun given_folders_older_than_thirty_days_when_pruned_then_only_they_are_deleted() {
-        listOf("2026-10-28", "2026-10-29", "2026-11-27", "not-a-date").forEach { File(root, it).mkdirs(); File(root, "$it/r.jsonl").writeText("{}") }
+        listOf("2026-10-28", "2026-10-29", "2026-11-27", "not-a-date").forEach {
+            File(root, it).mkdirs()
+            File(root, "$it/r.jsonl").writeText("{}")
+        }
         assertEquals(1, FileRunLog.prune(root, clock))
-        assertEquals(setOf("2026-10-29", "2026-11-27", "not-a-date"), root.listFiles().orEmpty().map { it.name }.toSet())
+        assertEquals(
+            setOf("2026-10-29", "2026-11-27", "not-a-date"),
+            root.listFiles().orEmpty().map {
+                it.name
+            }.toSet(),
+        )
     }
 
-    @Test fun given_finished_runs_when_the_outbox_is_read_then_the_open_run_is_skipped_and_marks_are_kept() = runBlocking {
+    @Test
+    fun given_finished_runs_when_the_outbox_is_read_then_the_open_run_is_skipped_and_marks_are_kept() = runBlocking {
         val log = writer()
-        log.start("Click", "A"); log.end("Completed")
+        log.start("Click", "A")
+        log.end("Completed")
         clock += 1_000
-        log.start("Click", "B"); log.end("Completed")
+        log.start("Click", "B")
+        log.end("Completed")
         log.start("Click", "C") // still running
         val outbox = FileRunLogOutbox(root) { setOf(log.activeRunId) }
         assertEquals(listOf("run-1", "run-2"), outbox.unsent(10))

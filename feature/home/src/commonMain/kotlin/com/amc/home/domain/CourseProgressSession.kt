@@ -1,18 +1,28 @@
 package com.amc.home.domain
 
-import com.amc.autopilot.database.room.learning.*
+import com.amc.autopilot.database.room.learning.LearningAccount
+import com.amc.autopilot.database.room.learning.LearningRecord
 import kotlinx.coroutines.flow.first
 
 /** Serial snapshot consumer. A complete, validated import must be durable before navigation resumes. */
-internal class CourseProgressSession(private val repository: CourseProgressRepository, private val token: String, private val wait: Long) {
+internal class CourseProgressSession(
+    private val repository: CourseProgressRepository,
+    private val token: String,
+    private val wait: Long,
+) {
     val blocksActions get() = fatal || profile == null || request != null
     val isChecking get() = profile == null || request != null || fatal
     val needsProfileSelection get() = profile == null && !fatal && request == null
-    var request: ProgressProfileRequest? = null; private set
-    var summary: CourseProgressSummary? = null; private set
-    var hasLocalChanges = false; private set
-    var action: CourseAction? = null; private set
-    var detail = "Looking for an open Sagar Mein Yog page in Chrome."; private set
+    var request: ProgressProfileRequest? = null
+        private set
+    var summary: CourseProgressSummary? = null
+        private set
+    var hasLocalChanges = false
+        private set
+    var action: CourseAction? = null
+        private set
+    var detail = "Looking for an open Sagar Mein Yog page in Chrome."
+        private set
     private var profile: LearningAccount? = null
     private var phase = "check"
     private var sequence = 1_000_000_000L
@@ -25,7 +35,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
     private var sizeOpenAttempts = 0
     private var sizeTarget: Int? = null
     private var scanSize: Int? = null
-    private val collected = mutableListOf<Map<String,String>>()
+    private val collected = mutableListOf<Map<String, String>>()
     private var profilesPrepared = false
     private var detectedProfileName: String? = null
     private var deferredVerification = false
@@ -36,17 +46,35 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
         if (profilesPrepared || fatal) return
         try {
             val profiles = repository.accounts().first().filter { it.key.startsWith("sagarmeinyog:") }
-            val lastUsed = profiles.associate { account -> account.key to
-                (repository.records(account.key).firstOrNull { it.key == "profile-last-used" }?.observedAt ?: account.checkedAt) }
+            val lastUsed = profiles.associate { account ->
+                account.key to
+                    (
+                        repository.records(account.key).firstOrNull { it.key == "profile-last-used" }?.observedAt
+                            ?: account.checkedAt
+                        )
+            }
             request = ProgressProfileRequest(
                 token = "$token:profile",
                 detectedProfileName = detectedProfileName,
-                profiles = profiles.sortedWith(compareByDescending<LearningAccount> { lastUsed[it.key] ?: 0 }.thenBy { it.displayName.lowercase() }),
+                profiles = profiles.sortedWith(
+                    compareByDescending<LearningAccount> {
+                        lastUsed[it.key] ?: 0
+                    }.thenBy { it.displayName.lowercase() },
+                ),
                 loading = false,
             )
             profilesPrepared = true
-        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { fatal = true; request = null; detail = "Couldn't load saved profiles. Restart AutoPilot." }
+        } catch (
+            cancelled: kotlinx.coroutines.CancellationException,
+        ) {
+            throw cancelled
+        } catch (
+            _: Exception,
+        ) {
+            fatal = true
+            request = null
+            detail = "Couldn't load saved profiles. Restart AutoPilot."
+        }
     }
 
     /**
@@ -74,18 +102,40 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
         val selected = existing ?: LearningAccount("sagarmeinyog:" + CourseAnswerBank.normalize(name), name, 0)
         try {
             val rows = repository.records(selected.key)
-            repository.save(selected, listOf(LearningRecord(selected.key, "profile-last-used", "", "profile-use",
-                "Last selected profile", "selected", observedAt = now)))
+            repository.save(
+                selected,
+                listOf(
+                    LearningRecord(
+                        selected.key,
+                        "profile-last-used",
+                        "",
+                        "profile-use",
+                        "Last selected profile",
+                        "selected",
+                        observedAt = now,
+                    ),
+                ),
+            )
             profile = selected
-            summary = CourseProgressSummary(selected.key, selected.displayName, selected.checkedAt, learningRecords(rows))
+            summary =
+                CourseProgressSummary(selected.key, selected.displayName, selected.checkedAt, learningRecords(rows))
             // Local progress is the source of truth. Never send the browser to the
             // website progress table just because this profile has not been checked.
             phase = "ready"
             request = null
             detail = "Using progress profile ${shownSmyName(selected.displayName)}."
             return true
-        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { fatal = true; detail = "Couldn't save the profile. Check storage and restart."; return false }
+        } catch (
+            cancelled: kotlinx.coroutines.CancellationException,
+        ) {
+            throw cancelled
+        } catch (
+            _: Exception,
+        ) {
+            fatal = true
+            detail = "Couldn't save the profile. Check storage and restart."
+            return false
+        }
     }
     fun requireSync() {
         if (!fatal) {
@@ -97,13 +147,31 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
     fun acknowledge(id: Long, success: Boolean, now: Long): Boolean {
         if (action?.request != id) return false
         action = null
-        if (!success) { fatal = true; detail = "Chrome refused to open progress. Stop and restart." }
+        if (!success) {
+            fatal = true
+            detail = "Chrome refused to open progress. Stop and restart."
+        }
         nextAt = maxOf(nextAt, now + wait.coerceAtLeast(1000))
         return true
     }
     private fun click(snapshot: CourseSnapshot, id: String?, now: Long, message: String, kind: String = "click") {
-        val element = snapshot.elements.singleOrNull { it.id == id && it.visible && it.enabled } ?: run { detail = message; return }
-        action = CourseAction(++sequence, snapshot.document, element.id, kind, element.label.takeIf { kind == "progressPageSize" })
+        val element =
+            snapshot.elements.singleOrNull { it.id == id && it.visible && it.enabled }
+                ?: run {
+                    detail = message
+                    return
+                }
+        action =
+            CourseAction(
+                ++sequence,
+                snapshot.document,
+                element.id,
+                kind,
+                element.label.takeIf {
+                    kind ==
+                        "progressPageSize"
+                },
+            )
         pendingAt = now
         detail = message
     }
@@ -111,11 +179,21 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
         val account = profile ?: return
         if (fatal || request != null || !snapshot.top) return
         val updates = runner.pendingCompletions.values.toList()
-        val records = updates.map { value -> LearningRecord(account.key, value.key, value.course, value.kind,
-            value.title, "completed", details = buildString {
-                append(value.details)
-                if (value.durationMillis > 0) append("\ndurationMillis=").append(value.durationMillis)
-            }, observedAt = now) }.toMutableList()
+        val records = updates.map { value ->
+            LearningRecord(
+                account.key,
+                value.key,
+                value.course,
+                value.kind,
+                value.title,
+                "completed",
+                details = buildString {
+                    append(value.details)
+                    if (value.durationMillis > 0) append("\ndurationMillis=").append(value.durationMillis)
+                },
+                observedAt = now,
+            )
+        }.toMutableList()
         val result = snapshot.assessment
         if (result?.result in setOf("passed", "failed") && !result?.module.isNullOrBlank()) {
             val path = snapshot.path.split('/').take(4).joinToString("/")
@@ -127,19 +205,57 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
                 append("\nmanualAnswers=").append(stats.manual)
                 append("\ndurationMillis=").append(runner.assessmentDuration(result.module))
             }
-            records.add(LearningRecord(account.key, "assessment-result:$path:${snapshot.document}:${result!!.result}",
-                if (result.result == "failed") failedModuleTitle(result.module) else result.module, "assessment", "Course Assessment", result.result!!, score = result.score, details = details, observedAt = now))
+            records.add(
+                LearningRecord(
+                    account.key, "assessment-result:$path:${snapshot.document}:${result!!.result}",
+                    if (result.result ==
+                        "failed"
+                    ) {
+                        failedModuleTitle(result.module)
+                    } else {
+                        result.module
+                    },
+                    "assessment", "Course Assessment", result.result!!, score = result.score,
+                    details =
+                    details,
+                    observedAt = now,
+                ),
+            )
         }
         val previous = summary?.records.orEmpty().associateBy { it.key }
-        val changed = records.filter { row -> previous[row.key]?.let { it.status == row.status && it.details == row.details && it.course == row.course } != true }
-        if (changed.isEmpty()) { updates.forEach { runner.pendingCompletions.remove(it.key) }; return }
+        val changed = records.filter { row ->
+            previous[row.key]?.let {
+                it.status == row.status &&
+                    it.details == row.details &&
+                    it.course == row.course
+            } !=
+                true
+        }
+        if (changed.isEmpty()) {
+            updates.forEach { runner.pendingCompletions.remove(it.key) }
+            return
+        }
         try {
             repository.save(account, changed)
             hasLocalChanges = true
-            summary = CourseProgressSummary(account.key, account.displayName, account.checkedAt, learningRecords(repository.records(account.key)))
+            summary =
+                CourseProgressSummary(
+                    account.key,
+                    account.displayName,
+                    account.checkedAt,
+                    learningRecords(repository.records(account.key)),
+                )
             updates.forEach { runner.pendingCompletions.remove(it.key) }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { fatal = true; action = null; detail = "Couldn't save progress. Check storage and restart." }
+        } catch (
+            cancelled: kotlinx.coroutines.CancellationException,
+        ) {
+            throw cancelled
+        } catch (_: Exception) {
+            fatal = true
+            action = null
+            detail =
+                "Couldn't save progress. Check storage and restart."
+        }
     }
 
     suspend fun process(snapshot: CourseSnapshot, now: Long, learningActionPending: Boolean = false): Boolean {
@@ -290,7 +406,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
         catch (_: Exception) { fatal = true; detail = "Couldn't save progress. Check storage and restart." }
         return true
-        */
+         */
     }
 }
 
@@ -301,6 +417,7 @@ internal class CourseProgressSession(private val repository: CourseProgressRepos
  */
 internal fun withoutAvatarInitials(raw: String): String {
     val words = raw.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.toMutableList()
+
     // The avatar's letters (owner report, 4 December 2026: "SH Syed Hussain Askar"): 1 to 3 capitals that are the
     // first letters of the name's words in order, starting with the first word's ("S", "SH", "SA", "SHA"), or the
     // first word's first two letters ("SY").

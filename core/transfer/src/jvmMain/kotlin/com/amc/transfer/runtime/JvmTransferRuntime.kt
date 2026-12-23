@@ -1,22 +1,14 @@
 package com.amc.transfer.runtime
 
-import com.amc.transfer.protocol.SyncTarget
 import com.amc.transfer.protocol.ControlMessage
 import com.amc.transfer.protocol.PeerIdentity
+import com.amc.transfer.protocol.SyncTarget
 import com.amc.transfer.protocol.TransferCapability
 import com.amc.transfer.protocol.TransferCapabilityNegotiator
 import com.amc.transfer.protocol.TransferManifest
 import com.amc.transfer.protocol.TransferProtocol
-import java.nio.file.Files
-import java.nio.file.Path
-import java.security.SecureRandom
-import java.security.cert.CertificateFactory
-import java.security.cert.X509Certificate
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +17,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.SecureRandom
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 sealed interface JvmTransferRuntimeState {
     data object Stopped : JvmTransferRuntimeState
@@ -46,7 +46,9 @@ class JvmTransferRuntime(
     private val onIncomingEnded: (activityId: String) -> Unit = {},
     maxConcurrentIncomingTransfers: Int = DEFAULT_MAX_CONCURRENT_INCOMING_TRANSFERS,
 ) : AutoCloseable {
-    init { require(maxConcurrentIncomingTransfers > 0) { "Incoming transfer limit must be positive." } }
+    init {
+        require(maxConcurrentIncomingTransfers > 0) { "Incoming transfer limit must be positive." }
+    }
     private val lock = Mutex()
     private val incomingTransfers = Semaphore(maxConcurrentIncomingTransfers)
     private var listener: JvmTlsListener? = null
@@ -81,8 +83,11 @@ class JvmTransferRuntime(
     }
 
     suspend fun stop() = lock.withLock {
-        acceptJob?.cancel(); acceptJob = null
-        listener?.close(); listener = null; transport = null
+        acceptJob?.cancel()
+        acceptJob = null
+        listener?.close()
+        listener = null
+        transport = null
         mutableState.value = JvmTransferRuntimeState.Stopped
     }
 
@@ -93,7 +98,9 @@ class JvmTransferRuntime(
         onProgress: (TransferProgress) -> Unit = {},
         transferId: String = UUID.randomUUID().toString(),
         relativePath: String = requireNotNull(source.fileName).toString(),
-    ): SingleFileTransferResult = withContext(Dispatchers.IO) { sendFileOnIo(endpoint, source, onProgress, transferId, relativePath) }
+    ): SingleFileTransferResult = withContext(Dispatchers.IO) {
+        sendFileOnIo(endpoint, source, onProgress, transferId, relativePath)
+    }
 
     private suspend fun sendFileOnIo(
         endpoint: PeerEndpoint,
@@ -103,11 +110,16 @@ class JvmTransferRuntime(
         relativePath: String,
     ): SingleFileTransferResult {
         require(Files.isRegularFile(source)) { "The selected file is no longer available." }
-        val activeTransport = requireNotNull(transport) { "Secure transfers are not ready. Pair a device and choose a receive folder first." }
+        val activeTransport =
+            requireNotNull(transport) {
+                "Secure transfers are not ready. Pair a device and choose a receive folder first."
+            }
         val connection = activeTransport.connect(endpoint)
         outgoingConnections[transferId] = connection
         return try {
-            connection.sendMessage(ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, "hello-$transferId", localPeer))
+            connection.sendMessage(
+                ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, "hello-$transferId", localPeer),
+            )
             val remotePeer = connection.receiveHelloAndVerify(TrustedPeerAuthorizer(trustedPeers))
             trustedPeers.reconcilePairingRecovery(remotePeer.publicKeyFingerprint)
             if (shouldUseResumableManifests(localPeer, remotePeer)) {
@@ -142,7 +154,9 @@ class JvmTransferRuntime(
         onProgress: (TransferProgress) -> Unit = {},
         transferId: String = UUID.randomUUID().toString(),
         sync: SyncTarget? = null,
-    ): TransferBatchResult = withContext(Dispatchers.IO) { sendFilesOnIo(endpoint, files, onProgress, transferId, sync) }
+    ): TransferBatchResult = withContext(Dispatchers.IO) {
+        sendFilesOnIo(endpoint, files, onProgress, transferId, sync)
+    }
 
     private suspend fun sendFilesOnIo(
         endpoint: PeerEndpoint,
@@ -154,41 +168,109 @@ class JvmTransferRuntime(
         require(files.isNotEmpty() || sync?.remove?.isNotEmpty() == true) { "Select at least one file." }
         val label = files.firstOrNull()?.displayName ?: sync?.name
         files.forEach { require(Files.isRegularFile(it.source)) { "A selected file is no longer available." } }
-        val activeTransport = requireNotNull(transport) { "Secure transfers are not ready. Pair a device and choose a receive folder first." }
+        val activeTransport =
+            requireNotNull(transport) {
+                "Secure transfers are not ready. Pair a device and choose a receive folder first."
+            }
         val connection = activeTransport.connect(endpoint)
         outgoingConnections[transferId] = connection
         return try {
-            connection.sendMessage(ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, "hello-$transferId", localPeer))
+            connection.sendMessage(
+                ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, "hello-$transferId", localPeer),
+            )
             val remotePeer = connection.receiveHelloAndVerify(TrustedPeerAuthorizer(trustedPeers))
             trustedPeers.reconcilePairingRecovery(remotePeer.publicKeyFingerprint)
             if (!shouldUseResumableManifests(localPeer, remotePeer)) {
                 if (shouldUseBatchManifests(localPeer, remotePeer)) {
                     val builder = JvmTransferManifestBuilder()
-                    val manifest = TransferManifest(transferId, files.map { builder.build(transferId, it.source, it.relativePath).entries.single() }, sync)
-                    return when (val result = JvmManifestTransfer(localPeer).send(connection, manifest, files.map { it.source }, onProgress, verifiedPeer = remotePeer)) {
-                        is SingleFileTransferResult.Completed -> TransferBatchResult(files.size, null, null, result.peer)
+                    val manifest =
+                        TransferManifest(
+                            transferId,
+                            files.map {
+                                builder.build(transferId, it.source, it.relativePath).entries.single()
+                            },
+                            sync,
+                        )
+                    return when (
+                        val result = JvmManifestTransfer(localPeer).send(
+                            connection,
+                            manifest,
+                            files.map {
+                                it.source
+                            },
+                            onProgress,
+                            verifiedPeer = remotePeer,
+                        )
+                    ) {
+                        is SingleFileTransferResult.Completed -> TransferBatchResult(
+                            files.size,
+                            null,
+                            null,
+                            result.peer,
+                        )
+
                         is SingleFileTransferResult.Rejected -> TransferBatchResult(0, label, result, result.peer)
                     }
                 }
                 connection.close()
                 // The one-file-per-connection fallback for very old peers can't carry a sync.
-                if (sync != null) return TransferBatchResult(0, label, SingleFileTransferResult.Rejected(remotePeer, TransferApprovalMessages.SYNC_UNSUPPORTED), remotePeer)
+                if (sync !=
+                    null
+                ) {
+                    return TransferBatchResult(
+                        0,
+                        label,
+                        SingleFileTransferResult.Rejected(remotePeer, TransferApprovalMessages.SYNC_UNSUPPORTED),
+                        remotePeer,
+                    )
+                }
                 return files.fold(TransferBatchResult(0, null, null)) { batch, file ->
-                    if (!batch.completed) batch else when (val result = sendFile(endpoint, file.source, onProgress, UUID.randomUUID().toString(), file.relativePath)) {
-                        is SingleFileTransferResult.Completed -> batch.copy(completedCount = batch.completedCount + 1, peer = result.peer)
-                        is SingleFileTransferResult.Rejected -> TransferBatchResult(batch.completedCount, file.displayName, result, result.peer)
+                    if (!batch.completed) {
+                        batch
+                    } else {
+                        when (
+                            val result =
+                                sendFile(
+                                    endpoint,
+                                    file.source,
+                                    onProgress,
+                                    UUID.randomUUID().toString(),
+                                    file.relativePath,
+                                )
+                        ) {
+                            is SingleFileTransferResult.Completed -> batch.copy(
+                                completedCount = batch.completedCount + 1,
+                                peer = result.peer,
+                            )
+
+                            is SingleFileTransferResult.Rejected -> TransferBatchResult(
+                                batch.completedCount,
+                                file.displayName,
+                                result,
+                                result.peer,
+                            )
+                        }
                     }
                 }
             }
             val builder = JvmTransferManifestBuilder()
-            val manifest = TransferManifest(transferId, files.map { builder.build(transferId, it.source, it.relativePath).entries.single() }, sync)
-            when (val result = JvmResumableManifestTransfer(localPeer).send(
-                connection = connection,
-                manifest = manifest,
-                files = files.map(JvmOutgoingTransferFile::source),
-                remotePeer = remotePeer,
-                onProgress = onProgress,
-            )) {
+            val manifest =
+                TransferManifest(
+                    transferId,
+                    files.map {
+                        builder.build(transferId, it.source, it.relativePath).entries.single()
+                    },
+                    sync,
+                )
+            when (
+                val result = JvmResumableManifestTransfer(localPeer).send(
+                    connection = connection,
+                    manifest = manifest,
+                    files = files.map(JvmOutgoingTransferFile::source),
+                    remotePeer = remotePeer,
+                    onProgress = onProgress,
+                )
+            ) {
                 is SingleFileTransferResult.Completed -> TransferBatchResult(files.size, null, null, result.peer)
                 is SingleFileTransferResult.Rejected -> TransferBatchResult(0, label, result, result.peer)
             }
@@ -221,14 +303,27 @@ class JvmTransferRuntime(
                         val remotePeer = connection.receiveHelloAndVerify(TrustedPeerAuthorizer(trustedPeers))
                         verifiedSender = remotePeer
                         trustedPeers.reconcilePairingRecovery(remotePeer.publicKeyFingerprint)
-                        connection.sendMessage(ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, "hello-receiver", localPeer))
+                        connection.sendMessage(
+                            ControlMessage.Hello(TransferProtocol.CURRENT_VERSION, "hello-receiver", localPeer),
+                        )
                         val approver = IncomingTransferApprover { peer, manifest ->
-                            (approvals.awaitDecision(IncomingTransferRequest("request-${manifest.transferId}", peer, manifest, directory.toString())) &&
-                                Files.isDirectory(directory) && Files.isWritable(directory))
+                            (
+                                approvals.awaitDecision(
+                                    IncomingTransferRequest(
+                                        "request-${manifest.transferId}",
+                                        peer,
+                                        manifest,
+                                        directory.toString(),
+                                    ),
+                                ) &&
+                                    Files.isDirectory(directory) && Files.isWritable(directory)
+                                )
                                 .also { accepted -> if (accepted) approvedManifest = manifest }
                         }
                         val onProgress: (TransferProgress) -> Unit = { progress ->
-                            approvedManifest?.let { onIncomingProgress(IncomingTransferActivity(activityId, remotePeer, it, progress)) }
+                            approvedManifest?.let {
+                                onIncomingProgress(IncomingTransferActivity(activityId, remotePeer, it, progress))
+                            }
                         }
                         if (shouldUseResumableManifests(localPeer, remotePeer)) {
                             JvmResumableManifestTransfer(localPeer).receive(
@@ -266,7 +361,15 @@ class JvmTransferRuntime(
                         // A receive that breaks mid-way (connection dropped, disk or lock error) must
                         // show up as failed on this device too, not just stop silently.
                         approvedManifest?.let { manifest ->
-                            runCatching { onIncomingFinished(SingleFileTransferResult.Rejected(verifiedSender, "The transfer was interrupted (${failure::class.simpleName}). Send it again to resume."), manifest) }
+                            runCatching {
+                                onIncomingFinished(
+                                    SingleFileTransferResult.Rejected(
+                                        verifiedSender,
+                                        "The transfer was interrupted (${failure::class.simpleName}). Send it again to resume.",
+                                    ),
+                                    manifest,
+                                )
+                            }
                         }
                     } finally {
                         connection.close()
@@ -279,12 +382,18 @@ class JvmTransferRuntime(
     }
 
     override fun close() {
-        listener?.close(); acceptJob?.cancel()
-        listener = null; acceptJob = null; transport = null
+        listener?.close()
+        acceptJob?.cancel()
+        listener = null
+        acceptJob = null
+        transport = null
         mutableState.value = JvmTransferRuntimeState.Stopped
     }
 
-    private fun unavailable(message: String) = JvmTransferRuntimeState.Unavailable(message).also { mutableState.value = it }
+    private fun unavailable(message: String) = JvmTransferRuntimeState.Unavailable(message).also {
+        mutableState.value =
+            it
+    }
     private fun decodeCertificate(encoded: ByteArray): X509Certificate =
         CertificateFactory.getInstance("X.509").generateCertificate(encoded.inputStream()) as X509Certificate
 }

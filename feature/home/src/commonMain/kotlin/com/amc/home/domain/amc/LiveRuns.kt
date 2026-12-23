@@ -47,7 +47,13 @@ data class LiveRunStatus(
 )
 
 /** One decision a run waits for: [token] names it; [kind] is the contract's word; [choices] in the order shown. */
-data class LiveApproval(val token: String, val kind: String, val module: String?, val text: String, val choices: List<LiveChoice>)
+data class LiveApproval(
+    val token: String,
+    val kind: String,
+    val module: String?,
+    val text: String,
+    val choices: List<LiveChoice>,
+)
 data class LiveChoice(val id: String, val label: String)
 
 /**
@@ -56,6 +62,7 @@ data class LiveChoice(val id: String, val label: String)
  */
 data class LiveAnswerCounts(val assessment: LiveAssessmentCount? = null, val learned: List<LiveLearned> = emptyList())
 data class LiveAssessmentCount(val module: String?, val total: Int?, val bank: Int, val phone: Int, val browser: Int)
+
 /** [source] is `quiz`, `assessment`, `phone` or `browser`; [from] names the quiz or assessment. */
 data class LiveLearned(val source: String, val from: String, val count: Int)
 
@@ -92,18 +99,19 @@ object NoLiveRuns : LiveRuns {
  * stale ones; the live stream is open only while a run is, to hear refresh requests. Nothing here stops a routine:
  * without AMC (signed out, offline) reports are dropped quietly.
  */
-class AmcLiveRuns(
-    private val requests: AmcRequests,
-    private val scope: CoroutineScope,
-    private val now: () -> Long,
-) : LiveRuns {
-    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+class AmcLiveRuns(private val requests: AmcRequests, private val scope: CoroutineScope, private val now: () -> Long) :
+    LiveRuns {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
     private val mutableRequests = MutableSharedFlow<LiveRefreshRequest>(extraBufferCapacity = 16)
     override val refreshRequests = mutableRequests.asSharedFlow()
     private val mutableApprovals = MutableSharedFlow<LiveApprovalRequest>(extraBufferCapacity = 16)
     override val approvalRequests = mutableApprovals.asSharedFlow()
 
     private val lock = Mutex()
+
     /** The latest status per open run, the last one AMC has, when it was sent, and AMC's id for the run. */
     private val latest = mutableMapOf<String, LiveRunStatus>()
     private val sent = mutableMapOf<String, LiveRunStatus>()
@@ -129,7 +137,8 @@ class AmcLiveRuns(
         scope.launch {
             val stopStream = lock.withLock {
                 latest.remove(clientId)
-                sent.remove(clientId); sentAt.remove(clientId)
+                sent.remove(clientId)
+                sentAt.remove(clientId)
                 latest.isEmpty()
             }
             withTimeoutOrNull(END_WAIT_MILLIS) {
@@ -137,7 +146,10 @@ class AmcLiveRuns(
             }
             lock.withLock {
                 runIds.entries.removeAll { it.value == clientId }
-                if (stopStream && latest.isEmpty()) { streamJob?.cancel(); streamJob = null }
+                if (stopStream && latest.isEmpty()) {
+                    streamJob?.cancel()
+                    streamJob = null
+                }
             }
         }
     }
@@ -150,7 +162,12 @@ class AmcLiveRuns(
                 reason?.trim()?.take(200)?.takeIf { it.isNotEmpty() }?.let { put("reason", it) }
             }.toString()
             withTimeoutOrNull(END_WAIT_MILLIS) {
-                while (retryable(requests.send(AmcMethod.Post, listOf("live", "commands", commandId, "result"), body = body))) delay(RETRY_MILLIS)
+                while (retryable(
+                        requests.send(AmcMethod.Post, listOf("live", "commands", commandId, "result"), body = body),
+                    )
+                ) {
+                    delay(RETRY_MILLIS)
+                }
             }
         }
     }
@@ -179,8 +196,10 @@ class AmcLiveRuns(
                             sentAt[status.clientId] = now()
                             decode(RunReply.serializer(), result.value)?.run?.id?.let { runIds[it] = status.clientId }
                         }
+
                         // Not signed in, or refused: try again at the next heartbeat rather than in a loop.
-                        is AmcAdminResult.Failed -> sentAt[status.clientId] = now() - if (retryable(result)) HEARTBEAT_MILLIS - RETRY_MILLIS * 5 else 0
+                        is AmcAdminResult.Failed -> sentAt[status.clientId] =
+                            now() - if (retryable(result)) HEARTBEAT_MILLIS - RETRY_MILLIS * 5 else 0
                     }
                 }
             }
@@ -198,35 +217,67 @@ class AmcLiveRuns(
         status.detail?.trim()?.take(500)?.takeIf { it.isNotEmpty() }?.let { put("detail", it) }
         put("refreshAllowed", status.refreshAllowed)
         status.movedAt?.let { put("movedAt", kotlin.time.Instant.fromEpochMilliseconds(it).toString()) }
-        if (status.phase == WAITING_PHASE) status.startsAt?.let { put("startsAt", kotlin.time.Instant.fromEpochMilliseconds(it).toString()) }
+        if (status.phase ==
+            WAITING_PHASE
+        ) {
+            status.startsAt?.let { put("startsAt", kotlin.time.Instant.fromEpochMilliseconds(it).toString()) }
+        }
         status.approval?.let { approval ->
-            put("approval", buildJsonObject {
-                put("token", approval.token.take(200))
-                put("kind", approval.kind)
-                put("module", approval.module?.trim()?.take(200)?.let(::JsonPrimitive) ?: JsonNull)
-                put("text", approval.text.trim().take(500).ifEmpty { "Needs your decision" })
-                put("choices", kotlinx.serialization.json.buildJsonArray {
-                    approval.choices.distinctBy { it.id }.take(10).forEach { choice ->
-                        add(buildJsonObject { put("id", choice.id.take(100)); put("label", choice.label.trim().take(100).ifEmpty { choice.id.take(100) }) })
-                    }
-                })
-            })
+            put(
+                "approval",
+                buildJsonObject {
+                    put("token", approval.token.take(200))
+                    put("kind", approval.kind)
+                    put("module", approval.module?.trim()?.take(200)?.let(::JsonPrimitive) ?: JsonNull)
+                    put("text", approval.text.trim().take(500).ifEmpty { "Needs your decision" })
+                    put(
+                        "choices",
+                        kotlinx.serialization.json.buildJsonArray {
+                            approval.choices.distinctBy { it.id }.take(10).forEach { choice ->
+                                add(
+                                    buildJsonObject {
+                                        put("id", choice.id.take(100))
+                                        put("label", choice.label.trim().take(100).ifEmpty { choice.id.take(100) })
+                                    },
+                                )
+                            }
+                        },
+                    )
+                },
+            )
         }
         status.answers?.let { answers ->
-            put("answers", buildJsonObject {
-                put("assessment", answers.assessment?.let { open ->
-                    buildJsonObject {
-                        put("module", open.module?.trim()?.take(200)?.let(::JsonPrimitive) ?: JsonNull)
-                        put("total", open.total?.coerceIn(0, 500)?.let(::JsonPrimitive) ?: JsonNull)
-                        put("bank", open.bank.coerceIn(0, 500)); put("phone", open.phone.coerceIn(0, 500)); put("browser", open.browser.coerceIn(0, 500))
-                    }
-                } ?: JsonNull)
-                put("learned", kotlinx.serialization.json.buildJsonArray {
-                    answers.learned.filter { it.count > 0 && it.from.isNotBlank() }.take(50).forEach { one ->
-                        add(buildJsonObject { put("source", one.source); put("from", one.from.trim().take(200)); put("count", one.count.coerceAtMost(5_000)) })
-                    }
-                })
-            })
+            put(
+                "answers",
+                buildJsonObject {
+                    put(
+                        "assessment",
+                        answers.assessment?.let { open ->
+                            buildJsonObject {
+                                put("module", open.module?.trim()?.take(200)?.let(::JsonPrimitive) ?: JsonNull)
+                                put("total", open.total?.coerceIn(0, 500)?.let(::JsonPrimitive) ?: JsonNull)
+                                put("bank", open.bank.coerceIn(0, 500))
+                                put("phone", open.phone.coerceIn(0, 500))
+                                put("browser", open.browser.coerceIn(0, 500))
+                            }
+                        } ?: JsonNull,
+                    )
+                    put(
+                        "learned",
+                        kotlinx.serialization.json.buildJsonArray {
+                            answers.learned.filter { it.count > 0 && it.from.isNotBlank() }.take(50).forEach { one ->
+                                add(
+                                    buildJsonObject {
+                                        put("source", one.source)
+                                        put("from", one.from.trim().take(200))
+                                        put("count", one.count.coerceAtMost(5_000))
+                                    },
+                                )
+                            }
+                        },
+                    )
+                },
+            )
         }
     }.toString()
 
@@ -239,15 +290,19 @@ class AmcLiveRuns(
                         wait = RETRY_MILLIS
                         when (event.event) {
                             "snapshot" -> decode(Snapshot.serializer(), event.data)?.let { snapshot ->
-                                snapshot.runs.forEach { run -> run.clientId?.let { lock.withLock { runIds[run.id] = it } } }
+                                snapshot.runs.forEach { run ->
+                                    run.clientId?.let { lock.withLock { runIds[run.id] = it } }
+                                }
                                 snapshot.commands.forEach { offer(it) }
                             }
+
                             "command" -> decode(CommandReply.serializer(), event.data)?.let { offer(it.command) }
                         }
                     }
                 }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) { }
             delay(wait)
             wait = (wait * 2).coerceAtMost(LONGEST_RETRY_MILLIS)
         }
@@ -255,23 +310,40 @@ class AmcLiveRuns(
 
     private suspend fun offer(command: WireCommand) {
         if (command.status != "pending" || command.kind !in setOf("refresh", "approve")) return
-        val clientId = lock.withLock { runIds[command.runId]?.takeIf { it in latest && handled.add(command.id) } } ?: return
-        if (command.kind == "refresh") mutableRequests.emit(LiveRefreshRequest(command.id, clientId))
-        else mutableApprovals.emit(LiveApprovalRequest(command.id, clientId, command.token.orEmpty(), command.choice.orEmpty()))
+        val clientId =
+            lock.withLock { runIds[command.runId]?.takeIf { it in latest && handled.add(command.id) } } ?: return
+        if (command.kind == "refresh") {
+            mutableRequests.emit(LiveRefreshRequest(command.id, clientId))
+        } else {
+            mutableApprovals.emit(
+                LiveApprovalRequest(command.id, clientId, command.token.orEmpty(), command.choice.orEmpty()),
+            )
+        }
     }
 
-    private fun retryable(result: AmcAdminResult<String>) =
-        result is AmcAdminResult.Failed && result.problem in setOf(AmcProblem.Offline, AmcProblem.RateLimited, AmcProblem.ServerTrouble)
+    private fun retryable(result: AmcAdminResult<String>) = result is AmcAdminResult.Failed &&
+        result.problem in setOf(AmcProblem.Offline, AmcProblem.RateLimited, AmcProblem.ServerTrouble)
 
     private fun <T> decode(serializer: kotlinx.serialization.KSerializer<T>, text: String): T? =
         runCatching { json.decodeFromString(serializer, text) }.getOrNull()
 
     @Serializable private class WireRun(val id: String, val clientId: String? = null)
+
     @Serializable private class RunReply(val run: WireRun)
-    @Serializable private class WireCommand(val id: String, val runId: String, val kind: String = "", val status: String = "",
-        val token: String? = null, val choice: String? = null)
+
+    @Serializable private class WireCommand(
+        val id: String,
+        val runId: String,
+        val kind: String = "",
+        val status: String = "",
+        val token: String? = null,
+        val choice: String? = null,
+    )
+
     @Serializable private class CommandReply(val command: WireCommand)
-    @Serializable private class Snapshot(val runs: List<WireRun> = emptyList(), val commands: List<WireCommand> = emptyList())
+
+    @Serializable
+    private class Snapshot(val runs: List<WireRun> = emptyList(), val commands: List<WireCommand> = emptyList())
 
     companion object {
         internal const val HEARTBEAT_MILLIS = 60_000L

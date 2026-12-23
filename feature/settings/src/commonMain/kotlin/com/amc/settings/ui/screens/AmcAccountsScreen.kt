@@ -77,46 +77,124 @@ fun AmcAccountsScreen(viewModel: AmcAccountsViewModel, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
         LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
             item {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(state.search, viewModel::updateSearch, Modifier.weight(1f), label = { Text("Search by name or email") }, singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search))
+                Column(
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            state.search,
+                            viewModel::updateSearch,
+                            Modifier.weight(1f),
+                            label = {
+                                Text("Search by name or email")
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        )
                         Button(onClick = viewModel::startCreate) { Text("New account") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(null to "All", AmcAccountStatus.Active to "Active", AmcAccountStatus.Disabled to "Disabled").forEach { (status, label) ->
-                            FilterChip(selected = state.status == status, onClick = { viewModel.updateStatus(status) }, label = { Text(label) })
+                        listOf(
+                            null to "All",
+                            AmcAccountStatus.Active to "Active",
+                            AmcAccountStatus.Disabled to "Disabled",
+                        ).forEach { (status, label) ->
+                            FilterChip(selected = state.status == status, onClick = {
+                                viewModel.updateStatus(status)
+                            }, label = { Text(label) })
                         }
                     }
                 }
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 state.problem?.let { problem ->
-                    ListItem(colors = transparent, headlineContent = { Text(problem, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
-                        trailingContent = { TextButton(onClick = { viewModel.reload() }) { Text("Try again") } })
+                    ListItem(
+                        colors = transparent,
+                        headlineContent = {
+                            Text(
+                                problem,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.semantics {
+                                    liveRegion =
+                                        LiveRegionMode.Polite
+                                },
+                            )
+                        },
+                        trailingContent = { TextButton(onClick = { viewModel.reload() }) { Text("Try again") } },
+                    )
                 }
                 if (!state.loading && state.problem == null && state.accounts.isEmpty()) {
-                    ListItem(colors = transparent, headlineContent = { Text(if (state.search.isBlank() && state.status == null) "No accounts yet" else "No accounts match") },
-                        supportingContent = { Text("Create an account for each person who uses AutoPilot with AMC.") })
+                    ListItem(
+                        colors = transparent,
+                        headlineContent = {
+                            Text(
+                                if (state.search.isBlank() &&
+                                    state.status == null
+                                ) {
+                                    "No accounts yet"
+                                } else {
+                                    "No accounts match"
+                                },
+                            )
+                        },
+                        supportingContent = { Text("Create an account for each person who uses AutoPilot with AMC.") },
+                    )
                 }
             }
             items(state.accounts, key = { it.id }) { account ->
-                AccountRow(account, busy = account.id in state.busy, onEdit = { viewModel.startEdit(account) },
-                    onAction = { action -> if (action == AccountAction.Enable) viewModel.setEnabled(account, true) else confirm = account to action })
+                AccountRow(
+                    account,
+                    busy = account.id in state.busy,
+                    onEdit = { viewModel.startEdit(account) },
+                    onAction = { action ->
+                        if (action ==
+                            AccountAction.Enable
+                        ) {
+                            viewModel.setEnabled(account, true)
+                        } else {
+                            confirm = account to action
+                        }
+                    },
+                )
                 HorizontalDivider()
             }
-            if (state.canLoadMore) item {
-                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) {
-                    OutlinedButton(onClick = viewModel::loadMore) { Text("Show more (${state.accounts.size} of ${state.total})") }
+            if (state.canLoadMore) {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) {
+                        OutlinedButton(onClick = viewModel::loadMore) {
+                            Text("Show more (${state.accounts.size} of ${state.total})")
+                        }
+                    }
                 }
             }
         }
     }
 
-    state.form?.let { form -> AccountFormDialog(form, state.formProblem, state.saving, viewModel::updateForm, viewModel::saveForm, viewModel::cancelForm) }
-    confirm?.let { (account, action) -> ConfirmDialog(account, action, onConfirm = {
-        confirm = null
-        if (action == AccountAction.Disable) viewModel.setEnabled(account, false) else viewModel.resetPassword(account)
-    }, onDismiss = { confirm = null }) }
+    state.form?.let { form ->
+        AccountFormDialog(
+            form,
+            state.formProblem,
+            state.saving,
+            viewModel::updateForm,
+            viewModel::saveForm,
+            viewModel::cancelForm,
+        )
+    }
+    confirm?.let { (account, action) ->
+        ConfirmDialog(account, action, onConfirm = {
+            confirm = null
+            if (action ==
+                AccountAction.Disable
+            ) {
+                viewModel.setEnabled(account, false)
+            } else {
+                viewModel.resetPassword(account)
+            }
+        }, onDismiss = { confirm = null })
+    }
     state.shownPassword?.let { shown ->
         val clipboard = LocalClipboardManager.current
         val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -125,12 +203,24 @@ fun AmcAccountsScreen(viewModel: AmcAccountsViewModel, onBack: () -> Unit) {
             title = { Text(if (shown.isNewAccount) "Account created" else "Password reset") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Give this temporary password to ${shown.accountName}. It's shown only now; ${shown.accountName} chooses a new password at the first sign-in.")
-                    SelectionContainer { Text(shown.password, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace)) }
+                    Text(
+                        "Give this temporary password to ${shown.accountName}. It's shown only now; ${shown.accountName} chooses a new password at the first sign-in.",
+                    )
+                    SelectionContainer {
+                        Text(
+                            shown.password,
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                        )
+                    }
                 }
             },
             confirmButton = { Button(onClick = viewModel::dismissPassword) { Text("Done") } },
-            dismissButton = { TextButton(onClick = { clipboard.setText(AnnotatedString(shown.password)); scope.launch { toast.show("Temporary password copied.") } }) { Text("Copy") } },
+            dismissButton = {
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString(shown.password))
+                    scope.launch { toast.show("Temporary password copied.") }
+                }) { Text("Copy") }
+            },
         )
     }
 }
@@ -146,13 +236,33 @@ private fun AccountRow(account: AmcAdminAccount, busy: Boolean, onEdit: () -> Un
         supportingContent = { Text(accountSummary(account)) },
         trailingContent = {
             Box {
-                IconButton(onClick = { menu = true }, enabled = !busy) { Icon(Icons.Default.MoreVert, contentDescription = "Actions for ${account.name}") }
+                IconButton(onClick = {
+                    menu = true
+                }, enabled = !busy) { Icon(Icons.Default.MoreVert, contentDescription = "Actions for ${account.name}") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Edit name and limit") }, onClick = { menu = false; onEdit() })
-                    DropdownMenuItem(text = { Text("Reset password") }, onClick = { menu = false; onAction(AccountAction.ResetPassword) })
+                    DropdownMenuItem(text = { Text("Edit name and limit") }, onClick = {
+                        menu = false
+                        onEdit()
+                    })
+                    DropdownMenuItem(text = { Text("Reset password") }, onClick = {
+                        menu = false
+                        onAction(AccountAction.ResetPassword)
+                    })
                     if (!account.isAdmin) {
-                        if (account.status == AmcAccountStatus.Disabled) DropdownMenuItem(text = { Text("Enable") }, onClick = { menu = false; onAction(AccountAction.Enable) })
-                        else DropdownMenuItem(text = { Text("Disable") }, onClick = { menu = false; onAction(AccountAction.Disable) })
+                        if (account.status ==
+                            AmcAccountStatus.Disabled
+                        ) {
+                            DropdownMenuItem(text = { Text("Enable") }, onClick = {
+                                menu =
+                                    false
+                                onAction(AccountAction.Enable)
+                            })
+                        } else {
+                            DropdownMenuItem(text = { Text("Disable") }, onClick = {
+                                menu = false
+                                onAction(AccountAction.Disable)
+                            })
+                        }
                     }
                 }
             }
@@ -161,34 +271,115 @@ private fun AccountRow(account: AmcAdminAccount, busy: Boolean, onEdit: () -> Un
 }
 
 @Composable
-private fun AccountFormDialog(form: AccountForm, problem: String?, saving: Boolean, onChange: (AccountForm) -> Unit, onSave: () -> Unit, onCancel: () -> Unit) {
+private fun AccountFormDialog(
+    form: AccountForm,
+    problem: String?,
+    saving: Boolean,
+    onChange: (AccountForm) -> Unit,
+    onSave: () -> Unit,
+    onCancel: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(if (form.isNew) "New account" else "Edit account") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(form.name, { onChange(form.copy(name = it)) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, enabled = !saving,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
-                if (form.isNew) OutlinedTextField(form.email, { onChange(form.copy(email = it)) }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true, enabled = !saving,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
-                else Text(form.email, style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(form.machineLimit, { value -> onChange(form.copy(machineLimit = value.filter(Char::isDigit).take(2))) }, Modifier.fillMaxWidth(),
-                    label = { Text("Machine limit") }, supportingText = { Text("Computers this account may use, 1 to ${AmcAdmin.MAX_MACHINE_LIMIT}.") },
-                    singleLine = true, enabled = !saving, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done))
-                if (form.isNew) Text("AMC creates a temporary password, shown once after you create the account.", style = MaterialTheme.typography.bodySmall)
-                problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                OutlinedTextField(
+                    form.name,
+                    {
+                        onChange(form.copy(name = it))
+                    },
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Name") },
+                    singleLine = true,
+                    enabled = !saving,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                )
+                if (form.isNew) {
+                    OutlinedTextField(
+                        form.email,
+                        {
+                            onChange(form.copy(email = it))
+                        },
+                        Modifier.fillMaxWidth(),
+                        label = { Text("Email") },
+                        singleLine = true,
+                        enabled = !saving,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Next,
+                        ),
+                    )
+                } else {
+                    Text(form.email, style = MaterialTheme.typography.bodyMedium)
+                }
+                OutlinedTextField(
+                    form.machineLimit,
+                    { value ->
+                        onChange(form.copy(machineLimit = value.filter(Char::isDigit).take(2)))
+                    },
+                    Modifier.fillMaxWidth(),
+                    label = {
+                        Text("Machine limit")
+                    },
+                    supportingText = { Text("Computers this account may use, 1 to ${AmcAdmin.MAX_MACHINE_LIMIT}.") },
+                    singleLine = true,
+                    enabled = !saving,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                )
+                if (form.isNew) {
+                    Text(
+                        "AMC creates a temporary password, shown once after you create the account.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                problem?.let {
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics {
+                            liveRegion =
+                                LiveRegionMode.Polite
+                        },
+                    )
+                }
             }
         },
-        confirmButton = { Button(onClick = onSave, enabled = !saving) { Text(when { saving -> "Saving…"; form.isNew -> "Create account"; else -> "Save" }) } },
+        confirmButton = {
+            Button(onClick = onSave, enabled = !saving) {
+                Text(
+                    when {
+                        saving -> "Saving…"
+                        form.isNew -> "Create account"
+                        else -> "Save"
+                    },
+                )
+            }
+        },
         dismissButton = { TextButton(onClick = onCancel, enabled = !saving) { Text("Cancel") } },
     )
 }
 
 @Composable
-private fun ConfirmDialog(account: AmcAdminAccount, action: AccountAction, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun ConfirmDialog(
+    account: AmcAdminAccount,
+    action: AccountAction,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val (title, body, button) = when (action) {
-        AccountAction.Disable -> Triple("Disable ${account.name}?", "${account.name} is signed out on every computer and browser at once, and can't sign in until you enable the account again.", "Disable")
-        else -> Triple("Reset ${account.name}'s password?", "AMC creates a new temporary password and signs ${account.name} out everywhere. ${account.name} chooses a new password at the next sign-in.", "Reset password")
+        AccountAction.Disable -> Triple(
+            "Disable ${account.name}?",
+            "${account.name} is signed out on every computer and browser at once, and can't sign in until you enable the account again.",
+            "Disable",
+        )
+
+        else -> Triple(
+            "Reset ${account.name}'s password?",
+            "AMC creates a new temporary password and signs ${account.name} out everywhere. ${account.name} chooses a new password at the next sign-in.",
+            "Reset password",
+        )
     }
     AlertDialog(
         onDismissRequest = onDismiss,

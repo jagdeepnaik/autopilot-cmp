@@ -6,13 +6,13 @@ import com.amc.transfer.protocol.TransferManifestEntry
 import java.io.InputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.FileTime
-import java.nio.file.LinkOption.NOFOLLOW_LINKS
-import java.time.Duration
 import java.security.MessageDigest
+import java.time.Duration
 import java.util.Properties
 
 /**
@@ -20,7 +20,9 @@ import java.util.Properties
  * contains only validated transfer identifiers and integrity values, never file contents.
  */
 class JvmPartialTransferStore(private val receiveDirectory: Path) {
-    init { require(Files.isDirectory(receiveDirectory)) { "Receive directory must exist." } }
+    init {
+        require(Files.isDirectory(receiveDirectory)) { "Receive directory must exist." }
+    }
 
     fun open(transferId: String, entry: TransferManifestEntry): JvmPartialTransfer {
         require(transferId.isNotBlank() && transferId.length <= 128) { "Invalid transfer ID." }
@@ -44,16 +46,24 @@ class JvmPartialTransferStore(private val receiveDirectory: Path) {
     }
 
     /** Removes only complete partial-transfer directories that have been untouched past [maxAge]. */
-    fun cleanupAbandoned(maxAge: Duration = DEFAULT_MAX_PARTIAL_AGE, nowMillis: Long = System.currentTimeMillis()): Int {
+    fun cleanupAbandoned(
+        maxAge: Duration = DEFAULT_MAX_PARTIAL_AGE,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): Int {
         require(!maxAge.isNegative && !maxAge.isZero) { "Partial transfer age must be positive." }
         val root = receiveDirectory.resolve(PARTIAL_DIRECTORY)
         if (!Files.isDirectory(root)) return 0
         val cutoff = nowMillis - maxAge.toMillis()
         return Files.list(root).use { directories ->
             directories
-                .filter { candidate -> Files.isDirectory(candidate, NOFOLLOW_LINKS) && Files.getLastModifiedTime(candidate, NOFOLLOW_LINKS).toMillis() < cutoff }
+                .filter { candidate ->
+                    Files.isDirectory(candidate, NOFOLLOW_LINKS) &&
+                        Files.getLastModifiedTime(candidate, NOFOLLOW_LINKS).toMillis() < cutoff
+                }
                 .map { candidate ->
-                    Files.walk(candidate).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }
+                    Files.walk(candidate).use { paths ->
+                        paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+                    }
                     1
                 }
                 .reduce(0, Int::plus)
@@ -81,11 +91,18 @@ class JvmPartialTransferStore(private val receiveDirectory: Path) {
             Files.deleteIfExists(partialPath)
             return null
         }
-        val bytes = properties.getProperty("verifiedBytes")?.toLongOrNull() ?: return discardInvalid(metadataPath, partialPath)
+        val bytes =
+            properties.getProperty("verifiedBytes")?.toLongOrNull() ?: return discardInvalid(metadataPath, partialPath)
         val declaredPrefix = properties.getProperty("prefixSha256") ?: return discardInvalid(metadataPath, partialPath)
-        if (bytes !in 0..entry.sizeBytes || !ProtocolValidation.isSha256(declaredPrefix)) return discardInvalid(metadataPath, partialPath)
+        if (bytes !in 0..entry.sizeBytes ||
+            !ProtocolValidation.isSha256(declaredPrefix)
+        ) {
+            return discardInvalid(metadataPath, partialPath)
+        }
         val actualPrefix = partialPath.sha256OfPrefix(bytes)
-        return if (actualPrefix == declaredPrefix) ResumeEntry(entry.relativePath, bytes, actualPrefix) else {
+        return if (actualPrefix == declaredPrefix) {
+            ResumeEntry(entry.relativePath, bytes, actualPrefix)
+        } else {
             Files.deleteIfExists(metadataPath)
             Files.deleteIfExists(partialPath)
             null
@@ -114,7 +131,8 @@ class JvmPartialTransfer internal constructor(
 ) {
     fun resumeEntry(): ResumeEntry? = verifiedResume
 
-    /** Appends exactly the remaining bytes, verifies the completed hash, and atomically finalizes. */
+    /* Appends exactly the remaining bytes, verifies the completed hash, and atomically finalizes. */
+
     /** [onBytesWritten] receives the bytes appended in this call so far (excluding resumed bytes). */
     fun appendAndFinalize(
         source: InputStream,
@@ -122,7 +140,12 @@ class JvmPartialTransfer internal constructor(
         onBytesWritten: (Long) -> Unit = {},
     ): FileFinalizationResult {
         require(bufferSize in MIN_BUFFER_SIZE..MAX_BUFFER_SIZE) { "Buffer size is outside the supported range." }
-        if (Files.exists(destination)) return FileFinalizationResult.Rejected("A file already exists at the destination.")
+        if (Files.exists(
+                destination,
+            )
+        ) {
+            return FileFinalizationResult.Rejected("A file already exists at the destination.")
+        }
         val existingBytes = verifiedResume?.verifiedBytes ?: 0L
         val digest = MessageDigest.getInstance("SHA-256")
         if (existingBytes > 0) Files.newInputStream(partialPath).use { it.copyDigestTo(digest, existingBytes) }
@@ -130,26 +153,41 @@ class JvmPartialTransfer internal constructor(
         var savedBytes = existingBytes
         var savedAtNanos = System.nanoTime()
         try {
-            Files.newOutputStream(partialPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND).use { output ->
+            Files.newOutputStream(
+                partialPath,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE,
+                StandardOpenOption.APPEND,
+            ).use { output ->
                 val buffer = ByteArray(bufferSize)
                 try {
-                while (written < entry.sizeBytes) {
-                    val count = source.read(buffer, 0, minOf(buffer.size.toLong(), entry.sizeBytes - written).toInt())
-                    if (count < 0) return FileFinalizationResult.Rejected("Source ended before the remaining file bytes.")
-                    if (count == 0) continue
-                    output.write(buffer, 0, count)
-                    digest.update(buffer, 0, count)
-                    written += count
-                    // The resume point is saved every few MB or once a second, not every chunk: each
-                    // save replaces a file, which is slow and, on Windows, briefly lockable by antivirus.
-                    if (written - savedBytes >= RESUME_SAVE_BYTES || System.nanoTime() - savedAtNanos >= RESUME_SAVE_NANOS) {
-                        output.flush() // the resume point must never claim bytes that are not on disk yet
-                        saveResumePoint(written, digest)
-                        savedBytes = written
-                        savedAtNanos = System.nanoTime()
+                    while (written < entry.sizeBytes) {
+                        val count = source.read(
+                            buffer,
+                            0,
+                            minOf(buffer.size.toLong(), entry.sizeBytes - written).toInt(),
+                        )
+                        if (count <
+                            0
+                        ) {
+                            return FileFinalizationResult.Rejected("Source ended before the remaining file bytes.")
+                        }
+                        if (count == 0) continue
+                        output.write(buffer, 0, count)
+                        digest.update(buffer, 0, count)
+                        written += count
+                        // The resume point is saved every few MB or once a second, not every chunk: each
+                        // save replaces a file, which is slow and, on Windows, briefly lockable by antivirus.
+                        if (written - savedBytes >= RESUME_SAVE_BYTES ||
+                            System.nanoTime() - savedAtNanos >= RESUME_SAVE_NANOS
+                        ) {
+                            output.flush() // the resume point must never claim bytes that are not on disk yet
+                            saveResumePoint(written, digest)
+                            savedBytes = written
+                            savedAtNanos = System.nanoTime()
+                        }
+                        onBytesWritten(written - existingBytes)
                     }
-                    onBytesWritten(written - existingBytes)
-                }
                 } finally {
                     // Stopped early (sender ended, connection dropped, or an error): record exactly
                     // how far this got, so the next attempt resumes from here.
@@ -204,8 +242,13 @@ class JvmPartialTransfer internal constructor(
         val temporary = Files.createTempFile(metadataPath.parent, ".${metadataPath.fileName}.", ".part")
         try {
             Files.newOutputStream(temporary).use { properties.store(it, null) }
-            try { Files.move(temporary, metadataPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING) }
-            catch (_: AtomicMoveNotSupportedException) { Files.move(temporary, metadataPath, StandardCopyOption.REPLACE_EXISTING) }
+            try {
+                Files.move(temporary, metadataPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (
+                _: AtomicMoveNotSupportedException,
+            ) {
+                Files.move(temporary, metadataPath, StandardCopyOption.REPLACE_EXISTING)
+            }
             verifiedResume = ResumeEntry(entry.relativePath, bytes, prefixHash)
         } finally {
             Files.deleteIfExists(temporary)
@@ -214,8 +257,13 @@ class JvmPartialTransfer internal constructor(
 
     private fun moveWithoutOverwrite(source: Path, target: Path) {
         Files.createDirectories(requireNotNull(target.parent))
-        try { Files.move(source, target, StandardCopyOption.ATOMIC_MOVE) }
-        catch (_: AtomicMoveNotSupportedException) { Files.move(source, target) }
+        try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE)
+        } catch (
+            _: AtomicMoveNotSupportedException,
+        ) {
+            Files.move(source, target)
+        }
     }
 
     private companion object {
@@ -239,7 +287,10 @@ private fun InputStream.copyDigestTo(digest: MessageDigest, expectedLength: Long
     while (copied < expectedLength) {
         val count = read(buffer, 0, minOf(buffer.size.toLong(), expectedLength - copied).toInt())
         require(count >= 0) { "Partial file is shorter than its metadata." }
-        if (count > 0) { digest.update(buffer, 0, count); copied += count }
+        if (count > 0) {
+            digest.update(buffer, 0, count)
+            copied += count
+        }
     }
 }
 
@@ -265,7 +316,11 @@ internal fun <T> retryWhileLocked(attempts: Int = 6, initialDelayMillis: Long = 
         } catch (locked: java.nio.file.AccessDeniedException) {
             Thread.sleep(delay)
         } catch (locked: java.nio.file.FileSystemException) {
-            if (locked is java.nio.file.NoSuchFileException || locked is java.nio.file.FileAlreadyExistsException) throw locked
+            if (locked is java.nio.file.NoSuchFileException ||
+                locked is java.nio.file.FileAlreadyExistsException
+            ) {
+                throw locked
+            }
             Thread.sleep(delay)
         }
         delay = (delay * 2).coerceAtMost(800)

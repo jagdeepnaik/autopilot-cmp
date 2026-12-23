@@ -1,12 +1,12 @@
 package com.amc.settings.ui.navigation
 
-import com.amc.autopilot.navigation.TopLevel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.amc.autopilot.automation.InputAccessGate
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.persistence.preferences.PreferencesStore
 import com.amc.settings.domain.AmcAccountsViewModel
 import com.amc.settings.domain.AmcMachinesViewModel
@@ -40,7 +40,9 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
     browserConnected: Flow<Boolean>,
     onInstallExtension: suspend () -> String?,
     displayWakeProblem: Flow<String?> = kotlinx.coroutines.flow.flowOf(null),
-    extensionStatus: Flow<com.amc.shared.browser.BrowserExtensionStatus> = kotlinx.coroutines.flow.flowOf(com.amc.shared.browser.BrowserExtensionStatus()),
+    extensionStatus: Flow<com.amc.shared.browser.BrowserExtensionStatus> = kotlinx.coroutines.flow.flowOf(
+        com.amc.shared.browser.BrowserExtensionStatus(),
+    ),
     onTestSound: suspend () -> String? = { "Sound testing isn't available." },
     amcSync: com.amc.shared.amc.AmcSync = com.amc.shared.amc.NoAmcSync,
     runLogFiles: com.amc.shared.diagnostics.RunLogFiles = com.amc.shared.diagnostics.NoRunLogFiles,
@@ -48,7 +50,8 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
     /** Phone notifications for SMY progress; not available on desktop. */
     progressAlerts: com.amc.shared.notifications.ProgressAlerts = com.amc.shared.notifications.NoProgressAlerts,
     /** Phone: keeping live questions and approvals coming with the app closed. */
-    backgroundMonitoring: com.amc.shared.notifications.BackgroundMonitoring = com.amc.shared.notifications.NoBackgroundMonitoring,
+    backgroundMonitoring: com.amc.shared.notifications.BackgroundMonitoring =
+        com.amc.shared.notifications.NoBackgroundMonitoring,
     /** Opens a link in the default browser (the one-time AMC sign-in link); false when it couldn't. */
     openBrowser: suspend (String) -> Boolean = { false },
     /** Every browser profile with Page Helper, and renaming one (Help's Browsers list). */
@@ -60,38 +63,88 @@ fun EntryProviderScope<NavKey>.settingsEntryProvider(
     accountActions: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     entry<TopLevel.Settings> {
-        val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
-            initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, displayWakeProblem, extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser) }
-        })
-        SettingsScreen(viewModel, onBack = navigator::goBack, appVersion = appVersion, progressAlerts = progressAlerts, backgroundMonitoring = backgroundMonitoring,
-            onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) },
-            account = account, topBarActions = accountActions)
+        val viewModel: SettingsViewModel = viewModel(
+            factory = viewModelFactory {
+                initializer {
+                    SettingsViewModel(
+                        preferencesStore, accessGate, browserConnected, onInstallExtension, displayWakeProblem,
+                        extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser,
+                    )
+                }
+            },
+        )
+        SettingsScreen(
+            viewModel, onBack = navigator::goBack, appVersion = appVersion,
+            progressAlerts =
+            progressAlerts,
+            backgroundMonitoring = backgroundMonitoring,
+            onOpenAccounts = {
+                navigator.navigate(RouteAmcAccounts)
+            }, onOpenMachines = { navigator.navigate(RouteAmcMachines) },
+            account = account, topBarActions = accountActions,
+        )
     }
     entry<RouteSettingsPage> {
-        val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
-            initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, displayWakeProblem, extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser) }
-        })
-        SettingsScreen(viewModel, onBack = navigator::goBack, appVersion = appVersion, progressAlerts = progressAlerts, backgroundMonitoring = backgroundMonitoring,
-            onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) },
-            account = account, topBarActions = accountActions)
+        val viewModel: SettingsViewModel = viewModel(
+            factory = viewModelFactory {
+                initializer {
+                    SettingsViewModel(
+                        preferencesStore, accessGate, browserConnected, onInstallExtension, displayWakeProblem,
+                        extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser,
+                    )
+                }
+            },
+        )
+        SettingsScreen(
+            viewModel, onBack = navigator::goBack, appVersion = appVersion,
+            progressAlerts =
+            progressAlerts,
+            backgroundMonitoring = backgroundMonitoring,
+            onOpenAccounts = {
+                navigator.navigate(RouteAmcAccounts)
+            }, onOpenMachines = { navigator.navigate(RouteAmcMachines) },
+            account = account, topBarActions = accountActions,
+        )
     }
     entry<TopLevel.Sync> {
-        val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
-            initializer { SettingsViewModel(preferencesStore, accessGate, browserConnected, onInstallExtension, displayWakeProblem, extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser) }
-        })
-        com.amc.settings.ui.screens.AmcSyncScreen(viewModel, onBack = navigator::goBack, runLogFiles = runLogFiles,
-            onOpenAccounts = { navigator.navigate(RouteAmcAccounts) }, onOpenMachines = { navigator.navigate(RouteAmcMachines) })
+        val viewModel: SettingsViewModel = viewModel(
+            factory = viewModelFactory {
+                initializer {
+                    SettingsViewModel(
+                        preferencesStore, accessGate, browserConnected, onInstallExtension, displayWakeProblem,
+                        extensionStatus, onTestSound, amcSync, runLogFiles, updateCheck, openBrowser,
+                    )
+                }
+            },
+        )
+        com.amc.settings.ui.screens.AmcSyncScreen(
+            viewModel,
+            onBack = navigator::goBack,
+            runLogFiles = runLogFiles,
+            onOpenAccounts = {
+                navigator.navigate(RouteAmcAccounts)
+            },
+            onOpenMachines = { navigator.navigate(RouteAmcMachines) },
+        )
     }
     entry<TopLevel.Help> {
-        com.amc.settings.ui.screens.HelpScreen(onBack = navigator::goBack, onShowExtensionFolder = onInstallExtension,
-            extensionStatus = extensionStatus, browserConnected = browserConnected, browsers = browsers, onRenameBrowser = onRenameBrowser)
+        com.amc.settings.ui.screens.HelpScreen(
+            onBack = navigator::goBack,
+            onShowExtensionFolder = onInstallExtension,
+            extensionStatus = extensionStatus,
+            browserConnected = browserConnected,
+            browsers = browsers,
+            onRenameBrowser = onRenameBrowser,
+        )
     }
     entry<RouteAmcAccounts> {
-        val viewModel: AmcAccountsViewModel = viewModel(factory = viewModelFactory { initializer { AmcAccountsViewModel(amcSync.admin) } })
+        val viewModel: AmcAccountsViewModel =
+            viewModel(factory = viewModelFactory { initializer { AmcAccountsViewModel(amcSync.admin) } })
         AmcAccountsScreen(viewModel, onBack = navigator::goBack)
     }
     entry<RouteAmcMachines> {
-        val viewModel: AmcMachinesViewModel = viewModel(factory = viewModelFactory { initializer { AmcMachinesViewModel(amcSync.admin) } })
+        val viewModel: AmcMachinesViewModel =
+            viewModel(factory = viewModelFactory { initializer { AmcMachinesViewModel(amcSync.admin) } })
         AmcMachinesScreen(viewModel, onBack = navigator::goBack)
     }
 }

@@ -23,7 +23,12 @@ internal class MacNativeInput : NativeInput {
     override fun requestAccess(): Boolean {
         if (!promptShown) {
             promptShown = true
-            if (runCatching { showAccessibilityPrompt() }.onFailure { Log.w("Prompt failed: ${it.message}", TAG) }.isSuccess) return true
+            if (runCatching {
+                    showAccessibilityPrompt()
+                }.onFailure { Log.w("Prompt failed: ${it.message}", TAG) }.isSuccess
+            ) {
+                return true
+            }
         }
         return run(listOf("/usr/bin/open", ACCESSIBILITY_SETTINGS_URL)) != null
     }
@@ -121,21 +126,23 @@ internal class MacNativeInput : NativeInput {
 
         /** kCGEventSourceStateCombinedSessionState: keys pressed in the user's session, from any source. */
         const val COMBINED_SESSION_STATE = 0
-        const val ACCESSIBILITY_SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        const val ACCESSIBILITY_SETTINGS_URL =
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
     }
 }
 
 /** Reads the name from `lsappinfo info -only name`: `"LSDisplayName"="Google Chrome"`. */
 internal fun parseLsAppInfoName(output: String): String? =
-    Regex("\"LSDisplayName\"=\"(.*)\"").find(output)?.groupValues?.get(1)?.let(::normalizedAppName)?.takeIf { it.isNotEmpty() }
+    Regex("\"LSDisplayName\"=\"(.*)\"").find(output)?.groupValues?.get(1)?.let(::normalizedAppName)?.takeIf {
+        it.isNotEmpty()
+    }
 
 /** Reads `lsappinfo visibleProcessList`: `ASN:0x0-0x17f17f-"Google_Chrome": ...`, where `_` stands for a space. */
-internal fun parseVisibleProcessList(output: String): List<String> =
-    Regex("\"([^\"]+)\":").findAll(output)
-        .map { normalizedAppName(it.groupValues[1].replace('_', ' ')) }
-        .filter { it.isNotEmpty() }
-        .distinct()
-        .toList()
+internal fun parseVisibleProcessList(output: String): List<String> = Regex("\"([^\"]+)\":").findAll(output)
+    .map { normalizedAppName(it.groupValues[1].replace('_', ' ')) }
+    .filter { it.isNotEmpty() }
+    .distinct()
+    .toList()
 
 /** Virtual key codes from Carbon's `Events.h`; they don't follow the function keys' order. */
 private fun HotKey.macKeyCode(): Short = when (this) {

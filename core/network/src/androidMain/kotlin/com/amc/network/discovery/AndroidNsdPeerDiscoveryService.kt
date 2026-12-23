@@ -4,13 +4,13 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
-import java.net.ServerSocket
-import java.util.UUID
-import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.net.ServerSocket
+import java.util.UUID
+import kotlin.concurrent.thread
 
 /** Android NSD implementation for the Zynk DNS-SD service. */
 class AndroidNsdPeerDiscoveryService(context: Context) : PeerDiscoveryService {
@@ -25,6 +25,7 @@ class AndroidNsdPeerDiscoveryService(context: Context) : PeerDiscoveryService {
     private val localNodeId = UUID.randomUUID().toString()
     private var localServiceName: String? = null
     private var activeAnnouncement: LocalPeerAnnouncement? = null
+
     /** Kept across stop/start so stale self-advertisements stay filtered. */
     @Volatile private var localFingerprint: String? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
@@ -108,33 +109,44 @@ class AndroidNsdPeerDiscoveryService(context: Context) : PeerDiscoveryService {
             // Android normally returns "_zynk._tcp.", while a desktop DNS-SD implementation may
             // report the fully-qualified "_zynk._tcp.local." form. Discovery already filters by
             // type, so do not discard a compatible peer because of that representation detail.
-            nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-                override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
+            nsdManager.resolveService(
+                serviceInfo,
+                object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
 
-                override fun onServiceResolved(resolved: NsdServiceInfo) {
-                    val nodeId = resolved.attributes["nodeId"]?.decodeToString() ?: return
-                    if (nodeId == localNodeId) return
-                    val protocol = resolved.attributes["protocol"]?.decodeToString()?.toIntOrNull() ?: return
-                    val host = resolved.host?.hostAddress
-                    val transferAvailable = resolved.attributes["transferAvailable"]?.decodeToString() == "true"
-                    val endpoint = if (transferAvailable && host != null && resolved.port in 1..65_535) {
-                        DiscoveryEndpoint(host, resolved.port)
-                    } else {
-                        null
+                    override fun onServiceResolved(resolved: NsdServiceInfo) {
+                        val nodeId = resolved.attributes["nodeId"]?.decodeToString() ?: return
+                        if (nodeId == localNodeId) return
+                        val protocol = resolved.attributes["protocol"]?.decodeToString()?.toIntOrNull() ?: return
+                        val host = resolved.host?.hostAddress
+                        val transferAvailable = resolved.attributes["transferAvailable"]?.decodeToString() == "true"
+                        val endpoint = if (transferAvailable && host != null && resolved.port in 1..65_535) {
+                            DiscoveryEndpoint(host, resolved.port)
+                        } else {
+                            null
+                        }
+                        val peer = DiscoveredPeer(
+                            id = nodeId,
+                            displayName = resolved.serviceName,
+                            platform = resolved.attributes["platform"]?.decodeToString().orEmpty().ifBlank {
+                                "Android"
+                            },
+                            protocolVersion = protocol,
+                            endpoint = endpoint,
+                            publicKeyFingerprint =
+                            resolved.attributes["fingerprint"]?.decodeToString().orEmpty().ifBlank {
+                                null
+                            },
+                            pairingEndpoint = resolved.attributes["pairPort"]?.decodeToString()?.toIntOrNull()?.takeIf {
+                                it in
+                                    1..65_535
+                            }
+                                ?.let { port -> host?.let { DiscoveryEndpoint(it, port) } },
+                        )
+                        recordPeer(peer)
                     }
-                    val peer = DiscoveredPeer(
-                        id = nodeId,
-                        displayName = resolved.serviceName,
-                        platform = resolved.attributes["platform"]?.decodeToString().orEmpty().ifBlank { "Android" },
-                        protocolVersion = protocol,
-                        endpoint = endpoint,
-                        publicKeyFingerprint = resolved.attributes["fingerprint"]?.decodeToString().orEmpty().ifBlank { null },
-                        pairingEndpoint = resolved.attributes["pairPort"]?.decodeToString()?.toIntOrNull()?.takeIf { it in 1..65_535 }
-                            ?.let { port -> host?.let { DiscoveryEndpoint(it, port) } },
-                    )
-                    recordPeer(peer)
-                }
-            })
+                },
+            )
         }
 
         override fun onServiceLost(serviceInfo: NsdServiceInfo) {
@@ -156,7 +168,8 @@ class AndroidNsdPeerDiscoveryService(context: Context) : PeerDiscoveryService {
         }
 
         override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-            mutableStatus.value = PeerDiscoveryStatus.Failed("This device could not be advertised on the local network.")
+            mutableStatus.value =
+                PeerDiscoveryStatus.Failed("This device could not be advertised on the local network.")
         }
 
         override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit

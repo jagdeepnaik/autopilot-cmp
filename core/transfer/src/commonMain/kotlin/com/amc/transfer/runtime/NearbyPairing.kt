@@ -3,7 +3,7 @@ package com.amc.transfer.runtime
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/**
+/*
  * Pairing from the Nearby devices list by numeric comparison (see private/plans/NEARBY_PAIRING_PLAN.md
  * and the threat model). Runs over mutual TLS without pinning: authenticity comes from both users
  * comparing a 6-digit code bound to the certificates each side actually observed.
@@ -21,10 +21,7 @@ interface PairingChannel {
 data class LocalPairingIdentity(val deviceId: String, val displayName: String, val fingerprint: String)
 
 /** Platform-supplied primitives keep this logic common and testable. */
-class NearbyPairingCrypto(
-    private val sha256: (ByteArray) -> ByteArray,
-    private val randomBytes: (Int) -> ByteArray,
-) {
+class NearbyPairingCrypto(private val sha256: (ByteArray) -> ByteArray, private val randomBytes: (Int) -> ByteArray) {
     fun newSessionId(): String = randomBytes(16).toLowerHex()
     fun newNonce(): ByteArray = randomBytes(32)
 
@@ -32,12 +29,17 @@ class NearbyPairingCrypto(
         sha256("zynk-sas-commit".encodeToByteArray() + sessionId.encodeToByteArray() + nonce).toLowerHex()
 
     /** Ordered as (initiator, responder) on both sides, so matching inputs give matching codes. */
-    fun transcript(sessionId: String, initiatorFingerprint: String, responderFingerprint: String, initiatorNonce: ByteArray, responderNonce: ByteArray): String =
-        sha256(
-            "zynk-sas-v1".encodeToByteArray() + sessionId.encodeToByteArray() +
-                initiatorFingerprint.encodeToByteArray() + responderFingerprint.encodeToByteArray() +
-                initiatorNonce + responderNonce,
-        ).toLowerHex()
+    fun transcript(
+        sessionId: String,
+        initiatorFingerprint: String,
+        responderFingerprint: String,
+        initiatorNonce: ByteArray,
+        responderNonce: ByteArray,
+    ): String = sha256(
+        "zynk-sas-v1".encodeToByteArray() + sessionId.encodeToByteArray() +
+            initiatorFingerprint.encodeToByteArray() + responderFingerprint.encodeToByteArray() +
+            initiatorNonce + responderNonce,
+    ).toLowerHex()
 
     /** First four transcript bytes as an unsigned integer, modulo one million: a 6-digit code. */
     fun code(transcript: String): String {
@@ -56,19 +58,36 @@ class NearbyPairingInitiator(
      * [confirmCode] shows the code and the other device's name and returns the user's decision.
      * Nothing is stored unless both users confirm and the reciprocal acknowledgement arrives.
      */
-    suspend fun pair(channel: PairingChannel, confirmCode: suspend (peerName: String, code: String) -> Boolean): PairingConnectionResult {
+    suspend fun pair(
+        channel: PairingChannel,
+        confirmCode: suspend (peerName: String, code: String) -> Boolean,
+    ): PairingConnectionResult {
         val observed = channel.observedPeerFingerprint
         if (observed == local.fingerprint) return PairingConnectionResult.Rejected("That is this device.")
         val sessionId = crypto.newSessionId()
         val nonce = crypto.newNonce()
-        channel.send(PairingWireMessage.SasHello(VERSION, sessionId, local.deviceId, local.displayName, crypto.commitment(sessionId, nonce)))
+        channel.send(
+            PairingWireMessage.SasHello(
+                VERSION,
+                sessionId,
+                local.deviceId,
+                local.displayName,
+                crypto.commitment(sessionId, nonce),
+            ),
+        )
 
         val reply = when (val message = channel.receive()) {
             is PairingWireMessage.SasNonce -> message.takeIf { it.sessionId == sessionId } ?: return invalid()
             is PairingWireMessage.Rejection -> return PairingConnectionResult.Rejected(message.reason)
             else -> return invalid()
         }
-        if (!claimMatchesCertificate(reply.deviceId, observed)) return PairingConnectionResult.Rejected("The other device's identity doesn't match its certificate.")
+        if (!claimMatchesCertificate(
+                reply.deviceId,
+                observed,
+            )
+        ) {
+            return PairingConnectionResult.Rejected("The other device's identity doesn't match its certificate.")
+        }
         channel.send(PairingWireMessage.SasReveal(VERSION, sessionId, nonce.toLowerHex()))
 
         val transcript = crypto.transcript(sessionId, local.fingerprint, observed, nonce, reply.nonce.hexToBytes())
@@ -79,9 +98,14 @@ class NearbyPairingInitiator(
 
         when (val message = channel.receive()) {
             is PairingWireMessage.Confirmation ->
-                if (message.sessionId != sessionId || message.transcriptHash != transcript) return invalid()
-                else if (!message.accepted) return PairingConnectionResult.Rejected("${peer.displayName} declined, or the codes didn't match.")
+                if (message.sessionId != sessionId || message.transcriptHash != transcript) {
+                    return invalid()
+                } else if (!message.accepted) {
+                    return PairingConnectionResult.Rejected("${peer.displayName} declined, or the codes didn't match.")
+                }
+
             is PairingWireMessage.Rejection -> return PairingConnectionResult.Rejected(message.reason)
+
             else -> return invalid()
         }
         channel.send(PairingWireMessage.Acknowledgement(VERSION, sessionId, transcript))
@@ -106,24 +130,36 @@ class NearbyPairingResponder(
     private val nowEpochMillis: () -> Long,
 ) {
     /** True when this session ended paired; false for declines, mismatches and protocol errors. */
-    suspend fun handle(channel: PairingChannel, approvalTimeoutMillis: Long = TransferTimeouts.APPROVAL_MILLIS): Boolean {
+    suspend fun handle(
+        channel: PairingChannel,
+        approvalTimeoutMillis: Long = TransferTimeouts.APPROVAL_MILLIS,
+    ): Boolean {
         val observed = channel.observedPeerFingerprint
-        val hello = channel.receive() as? PairingWireMessage.SasHello ?: return reject(channel, "unknown", "Unexpected pairing message.")
+        val hello =
+            channel.receive() as? PairingWireMessage.SasHello
+                ?: return reject(channel, "unknown", "Unexpected pairing message.")
         val sessionId = hello.sessionId
         if (observed == local.fingerprint || !claimMatchesCertificate(hello.deviceId, observed)) {
             return reject(channel, sessionId, "The device identity doesn't match its certificate.")
         }
         val nonce = crypto.newNonce()
-        channel.send(PairingWireMessage.SasNonce(VERSION, sessionId, local.deviceId, local.displayName, nonce.toLowerHex()))
+        channel.send(
+            PairingWireMessage.SasNonce(VERSION, sessionId, local.deviceId, local.displayName, nonce.toLowerHex()),
+        )
 
-        val reveal = channel.receive() as? PairingWireMessage.SasReveal ?: return reject(channel, sessionId, "Unexpected pairing message.")
+        val reveal =
+            channel.receive() as? PairingWireMessage.SasReveal
+                ?: return reject(channel, sessionId, "Unexpected pairing message.")
         val initiatorNonce = reveal.nonce.hexToBytes()
         if (reveal.sessionId != sessionId || crypto.commitment(sessionId, initiatorNonce) != hello.commitment) {
             return reject(channel, sessionId, "The pairing exchange didn't verify.")
         }
         val transcript = crypto.transcript(sessionId, observed, local.fingerprint, initiatorNonce, nonce)
         val peer = TrustedPeer(hello.deviceId, hello.displayName, observed, channel.observedPeerCertificateDer)
-        val accepted = approvals.awaitDecision(IncomingPairingRequest(sessionId, peer, crypto.code(transcript)), approvalTimeoutMillis)
+        val accepted = approvals.awaitDecision(
+            IncomingPairingRequest(sessionId, peer, crypto.code(transcript)),
+            approvalTimeoutMillis,
+        )
         channel.send(PairingWireMessage.Confirmation(VERSION, sessionId, transcript, accepted))
         if (!accepted) return false
 
@@ -133,7 +169,9 @@ class NearbyPairingResponder(
         if (ack?.sessionId != sessionId || ack.transcriptHash != transcript) return false
 
         // The other side stores only after our final acknowledgement; journal the uncertain window first.
-        (trustedPeers as? PairingRecoveryStore)?.recordPendingPairingRecovery(PendingPairingRecovery(peer, sessionId, transcript, nowEpochMillis()))
+        (trustedPeers as? PairingRecoveryStore)?.recordPendingPairingRecovery(
+            PendingPairingRecovery(peer, sessionId, transcript, nowEpochMillis()),
+        )
         trustedPeers.upsertVerified(peer)
         onTrustChanged()
         channel.send(PairingWireMessage.Acknowledgement(VERSION, sessionId, transcript))
@@ -163,17 +201,23 @@ class PairingRateLimiter(
         if (nowEpochMillis() - last >= cooldownMillis) {
             failures.remove(address)
             true
-        } else count < maxFailures
+        } else {
+            count < maxFailures
+        }
     }
 
     suspend fun record(address: String, succeeded: Boolean) = lock.withLock {
-        if (succeeded) failures.remove(address)
-        else failures[address] = ((failures[address]?.first ?: 0) + 1) to nowEpochMillis()
+        if (succeeded) {
+            failures.remove(address)
+        } else {
+            failures[address] = ((failures[address]?.first ?: 0) + 1) to nowEpochMillis()
+        }
     }
 }
 
 /** A claimed device ID must end with the first 24 hex characters of the observed certificate fingerprint. */
-internal fun claimMatchesCertificate(deviceId: String, observedFingerprint: String) = deviceId.endsWith(observedFingerprint.take(24))
+internal fun claimMatchesCertificate(deviceId: String, observedFingerprint: String) =
+    deviceId.endsWith(observedFingerprint.take(24))
 
 private const val VERSION = PairingProtocol.CURRENT_VERSION
 

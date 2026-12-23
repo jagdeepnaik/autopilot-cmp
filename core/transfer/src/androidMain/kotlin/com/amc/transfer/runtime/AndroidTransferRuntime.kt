@@ -1,18 +1,18 @@
 package com.amc.transfer.runtime
 
-import android.net.Uri
 import android.content.Context
+import android.net.Uri
 import com.amc.transfer.protocol.PeerIdentity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.util.UUID
@@ -36,7 +36,10 @@ class AndroidTransferRuntime(
     private val trustedPeers: TrustedPeerRepository,
     private val approvals: TransferApprovalCoordinator,
     private val receiveFolder: () -> String?,
-    private val onIncomingFinished: (SingleFileTransferResult, com.amc.transfer.protocol.TransferManifest) -> Unit = { _, _ -> },
+    private val onIncomingFinished: (
+        SingleFileTransferResult,
+        com.amc.transfer.protocol.TransferManifest,
+    ) -> Unit = { _, _ -> },
     private val onIncomingProgress: (IncomingTransferActivity) -> Unit = {},
     /** Always called when an incoming connection ends, so progress UI never outlives it. */
     private val onIncomingEnded: (activityId: String) -> Unit = {},
@@ -100,14 +103,24 @@ class AndroidTransferRuntime(
                             connection = connection,
                             authorizer = TrustedPeerAuthorizer(trustedPeers),
                             approvals = approvals,
-                            finalizer = if (reference == ANDROID_DOWNLOADS_APP_DESTINATION) AndroidMediaStoreFileFinalizer(appContext) else AndroidSafFileFinalizerFromUri(folder),
+                            finalizer = if (reference ==
+                                ANDROID_DOWNLOADS_APP_DESTINATION
+                            ) {
+                                AndroidMediaStoreFileFinalizer(appContext)
+                            } else {
+                                AndroidSafFileFinalizerFromUri(folder)
+                            },
                             destination = reference,
                             isDestinationAvailable = { canReceiveIntoAndroidTree(appContext, reference) },
                             onFinished = onIncomingFinished,
                             onProgress = { progress ->
-                                accepted?.let { (peer, manifest) -> onIncomingProgress(IncomingTransferActivity(activityId, peer, manifest, progress)) }
+                                accepted?.let { (peer, manifest) ->
+                                    onIncomingProgress(IncomingTransferActivity(activityId, peer, manifest, progress))
+                                }
                             },
-                            onAuthenticated = { peer -> trustedPeers.reconcilePairingRecovery(peer.publicKeyFingerprint) },
+                            onAuthenticated = { peer ->
+                                trustedPeers.reconcilePairingRecovery(peer.publicKeyFingerprint)
+                            },
                             onAccepted = { peer, manifest -> accepted = peer to manifest },
                         )
                     } finally {
@@ -125,6 +138,7 @@ class AndroidTransferRuntime(
     private fun decodeCertificate(encoded: ByteArray): X509Certificate =
         CertificateFactory.getInstance("X.509").generateCertificate(encoded.inputStream()) as X509Certificate
 
+    @Suppress("ktlint:standard:function-naming")
     private fun AndroidSafFileFinalizerFromUri(folder: Uri): AndroidSafFileFinalizer =
         AndroidSafFileFinalizer(appContext, folder)
 
@@ -135,7 +149,10 @@ class AndroidTransferRuntime(
         onProgress: (TransferProgress) -> Unit = {},
         transferId: String = UUID.randomUUID().toString(),
     ): SingleFileTransferResult = withContext(Dispatchers.IO) {
-        val activeTransport = requireNotNull(transport) { "Secure transfers are not ready. Pair a device and choose a receive folder first." }
+        val activeTransport =
+            requireNotNull(transport) {
+                "Secure transfers are not ready. Pair a device and choose a receive folder first."
+            }
         val connection = activeTransport.connect(endpoint)
         outgoingConnections[transferId] = connection
         try {
@@ -161,16 +178,26 @@ class AndroidTransferRuntime(
         transferId: String = UUID.randomUUID().toString(),
         sync: com.amc.transfer.protocol.SyncTarget? = null,
     ): SingleFileTransferResult = withContext(Dispatchers.IO) {
-        val activeTransport = requireNotNull(transport) { "Secure transfers are not ready. Pair a device and choose a receive folder first." }
+        val activeTransport =
+            requireNotNull(transport) {
+                "Secure transfers are not ready. Pair a device and choose a receive folder first."
+            }
         val connection = activeTransport.connect(endpoint)
         outgoingConnections[transferId] = connection
         try {
             AndroidOutgoingTransfer(localPeer, AndroidTransferContentAccess(appContext)).sendFiles(
-                connection, TrustedPeerAuthorizer(trustedPeers), transferId, files, onProgress,
+                connection,
+                TrustedPeerAuthorizer(trustedPeers),
+                transferId,
+                files,
+                onProgress,
                 onAuthenticated = { peer -> trustedPeers.reconcilePairingRecovery(peer.publicKeyFingerprint) },
                 sync = sync,
             )
-        } finally { outgoingConnections.remove(transferId); connection.close() }
+        } finally {
+            outgoingConnections.remove(transferId)
+            connection.close()
+        }
     }
 
     fun cancelOutgoing(transferId: String): Boolean = outgoingConnections.remove(transferId)?.let {

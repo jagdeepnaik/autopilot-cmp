@@ -24,12 +24,15 @@ internal class WindowsNativeInput : NativeInput {
 
     override fun running(): List<String> {
         val names = linkedSetOf<String>()
-        User32.INSTANCE.EnumWindows(WinUser.WNDENUMPROC { window, _ ->
-            if (User32.INSTANCE.IsWindowVisible(window) && User32.INSTANCE.GetWindowTextLength(window) > 0) {
-                appNameOf(window)?.let(names::add)
-            }
-            true
-        }, null)
+        User32.INSTANCE.EnumWindows(
+            WinUser.WNDENUMPROC { window, _ ->
+                if (User32.INSTANCE.IsWindowVisible(window) && User32.INSTANCE.GetWindowTextLength(window) > 0) {
+                    appNameOf(window)?.let(names::add)
+                }
+                true
+            },
+            null,
+        )
         return names.toList()
     }
 
@@ -39,12 +42,16 @@ internal class WindowsNativeInput : NativeInput {
      */
     override fun bringToFront(name: String) {
         var target: HWND? = null
-        User32.INSTANCE.EnumWindows(WinUser.WNDENUMPROC { window, _ ->
-            val matches = User32.INSTANCE.IsWindowVisible(window) && User32.INSTANCE.GetWindowTextLength(window) > 0 &&
-                appNameOf(window)?.let { isExecutableOfApp(it, name) } == true
-            if (matches) target = window
-            !matches
-        }, null)
+        User32.INSTANCE.EnumWindows(
+            WinUser.WNDENUMPROC { window, _ ->
+                val matches =
+                    User32.INSTANCE.IsWindowVisible(window) && User32.INSTANCE.GetWindowTextLength(window) > 0 &&
+                        appNameOf(window)?.let { isExecutableOfApp(it, name) } == true
+                if (matches) target = window
+                !matches
+            },
+            null,
+        )
         val window = target ?: return
         // Only a minimized window is restored: restoring a maximized one would shrink it.
         if (User32.INSTANCE.GetWindowLong(window, WinUser.GWL_STYLE) and WS_MINIMIZE != 0) {
@@ -58,7 +65,8 @@ internal class WindowsNativeInput : NativeInput {
     private fun appNameOf(window: HWND): String? {
         val processId = IntByReference()
         User32.INSTANCE.GetWindowThreadProcessId(window, processId)
-        val process = Kernel32.INSTANCE.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId.value) ?: return null
+        val process =
+            Kernel32.INSTANCE.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId.value) ?: return null
         return try {
             val buffer = CharArray(MAX_PATH_CHARS)
             val length = IntByReference(buffer.size)
@@ -87,4 +95,6 @@ internal fun isExecutableOfApp(executable: String, appName: String): Boolean =
 
 /** `C:\Program Files\Google\Chrome\Application\chrome.exe` is shown as `chrome`. */
 internal fun appNameFromExecutablePath(path: String): String? =
-    path.substringAfterLast('\\').substringAfterLast('/').removeSuffix(".exe").removeSuffix(".EXE").takeIf { it.isNotBlank() }
+    path.substringAfterLast('\\').substringAfterLast('/').removeSuffix(".exe").removeSuffix(".EXE").takeIf {
+        it.isNotBlank()
+    }

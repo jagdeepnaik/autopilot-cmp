@@ -17,7 +17,15 @@ interface TransferSender {
     suspend fun sendFiles(endpoint: PeerEndpoint, files: List<OutgoingTransferFile>): TransferBatchResult {
         var completed = 0
         for (file in files) {
-            when (val result = sendFile(endpoint, file.sourceReference, file.displayName, file.sizeBytes, file.relativePath)) {
+            when (
+                val result = sendFile(
+                    endpoint,
+                    file.sourceReference,
+                    file.displayName,
+                    file.sizeBytes,
+                    file.relativePath,
+                )
+            ) {
                 is SingleFileTransferResult.Completed -> completed++
                 is SingleFileTransferResult.Rejected -> return TransferBatchResult(completed, file.displayName, result)
             }
@@ -37,8 +45,15 @@ interface SyncSender {
 
 /** Sync sender for platforms without a transfer runtime. */
 object UnavailableSyncSender : SyncSender {
-    override suspend fun sendSync(endpoint: PeerEndpoint, files: List<OutgoingTransferFile>, sync: com.amc.transfer.protocol.SyncTarget) =
-        TransferBatchResult(0, null, SingleFileTransferResult.Rejected(null, "Folder sync isn't available on this device."))
+    override suspend fun sendSync(
+        endpoint: PeerEndpoint,
+        files: List<OutgoingTransferFile>,
+        sync: com.amc.transfer.protocol.SyncTarget,
+    ) = TransferBatchResult(
+        0,
+        null,
+        SingleFileTransferResult.Rejected(null, "Folder sync isn't available on this device."),
+    )
 }
 
 data class OutgoingTransferFile(
@@ -77,6 +92,9 @@ interface TransferRetryService {
 }
 
 object UnavailableTransferRetryService : TransferRetryService {
-    override val retryableSends: kotlinx.coroutines.flow.StateFlow<Map<String, String?>> = kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
+    override val retryableSends: kotlinx.coroutines.flow.StateFlow<Map<String, String?>> =
+        kotlinx.coroutines.flow.MutableStateFlow(
+            emptyMap(),
+        )
     override suspend fun retrySend(historyId: String, endpoint: PeerEndpoint?): TransferBatchResult? = null
 }

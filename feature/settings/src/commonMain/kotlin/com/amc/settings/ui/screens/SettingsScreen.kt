@@ -1,6 +1,5 @@
 package com.amc.settings.ui.screens
 
-import com.amc.autopilot.navigation.TopLevel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -20,11 +19,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -56,11 +55,12 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.amc.autopilot.automation.HotKey
 import com.amc.autopilot.automation.InputAccess
+import com.amc.autopilot.navigation.TopLevel
 import com.amc.settings.domain.SettingsViewModel
-import com.amc.shared.preferences.ColorPalette
 import com.amc.shared.notifications.NoProgressAlerts
 import com.amc.shared.notifications.ProgressAlerts
 import com.amc.shared.notifications.explanation
+import com.amc.shared.preferences.ColorPalette
 import com.amc.shared.preferences.ThemeMode
 import com.amc.ui.components.AppBarTop
 import com.amc.ui.components.LocalToastManager
@@ -81,7 +81,8 @@ fun SettingsScreen(
     /** Phone notifications for SMY progress; not available on desktop. */
     progressAlerts: ProgressAlerts = NoProgressAlerts,
     /** Phone: live questions and approvals with the app closed (moved here from Live, owner request, 5 December 2026). */
-    backgroundMonitoring: com.amc.shared.notifications.BackgroundMonitoring = com.amc.shared.notifications.NoBackgroundMonitoring,
+    backgroundMonitoring: com.amc.shared.notifications.BackgroundMonitoring =
+        com.amc.shared.notifications.NoBackgroundMonitoring,
     /** Android: the account's cards as Settings' first section (owner request, 5 December 2026: Settings replaces the Account tab). */
     account: (@Composable () -> Unit)? = null,
     /** Android: switching accounts, in the top bar. */
@@ -91,7 +92,10 @@ fun SettingsScreen(
     val topBarManager = LocalTopAppBarManager.current
     val toast = LocalToastManager.current
     SideEffect {
-        topBarManager.value = TopAppBarState(TopLevel.Settings) { AppBarTop("Settings", TopLevel.Settings, onBack, {}, {}, topBarActions) }
+        topBarManager.value =
+            TopAppBarState(TopLevel.Settings) {
+                AppBarTop("Settings", TopLevel.Settings, onBack, {}, {}, topBarActions)
+            }
     }
     LaunchedEffect(viewModel) {
         viewModel.refreshAccess()
@@ -110,151 +114,350 @@ fun SettingsScreen(
                 account()
             }
             Group("Automation", first = account == null)
-            if (desktop) SwitchRow(
-                title = "Keep the display on while running",
-                supporting = state.displayWakeProblem ?: "Prevents idle display sleep during a run. Normal sleep resumes when it stops.",
-                checked = preferences.keepDisplayOn,
-                onChange = viewModel::updateKeepDisplayOn,
-            )
-            if (desktop) SwitchRow(
-                title = "Keep the display on while AutoPilot is open",
-                supporting = state.displayWakeProblem ?: "Prevents idle display sleep until you close AutoPilot.",
-                checked = preferences.keepDisplayOnWhileAppOpen,
-                onChange = viewModel::updateKeepDisplayOnWhileAppOpen,
-            )
+            if (desktop) {
+                SwitchRow(
+                    title = "Keep the display on while running",
+                    supporting =
+                    state.displayWakeProblem
+                        ?: "Prevents idle display sleep during a run. Normal sleep resumes when it stops.",
+                    checked = preferences.keepDisplayOn,
+                    onChange = viewModel::updateKeepDisplayOn,
+                )
+            }
+            if (desktop) {
+                SwitchRow(
+                    title = "Keep the display on while AutoPilot is open",
+                    supporting = state.displayWakeProblem ?: "Prevents idle display sleep until you close AutoPilot.",
+                    checked = preferences.keepDisplayOnWhileAppOpen,
+                    onChange = viewModel::updateKeepDisplayOnWhileAppOpen,
+                )
+            }
             SwitchRow(
                 title = "Alert sounds",
-                supporting = "Question reminders repeat every 30 seconds. Different sounds signal failure or five minutes without progress.",
+                supporting = "Question reminders repeat every 30 seconds. Different sounds signal failure or five " +
+                    "minutes without progress.",
                 checked = preferences.assessmentSoundsEnabled,
                 onChange = viewModel::updateAssessmentSounds,
             )
 
-            if (desktop) ListItem(colors = transparent(),
-                headlineContent = { Text("Check alert sound") },
-                supportingContent = { Text(state.soundProblem ?: "Plays the same reminder used when a question needs your answer.") },
-                trailingContent = { TextButton(onClick = viewModel::testAssessmentSound,
-                    enabled = preferences.assessmentSoundsEnabled && !state.testingSound) { Text(if (state.testingSound) "Playing…" else "Test sound") } })
+            if (desktop) {
+                ListItem(
+                    colors = transparent(),
+                    headlineContent = { Text("Check alert sound") },
+                    supportingContent = {
+                        Text(state.soundProblem ?: "Plays the same reminder used when a question needs your answer.")
+                    },
+                    trailingContent = {
+                        TextButton(
+                            onClick = viewModel::testAssessmentSound,
+                            enabled = preferences.assessmentSoundsEnabled && !state.testingSound,
+                        ) {
+                            Text(if (state.testingSound) "Playing…" else "Test sound")
+                        }
+                    },
+                )
+            }
 
             val notifications by progressAlerts.state.collectAsState()
             val kept by backgroundMonitoring.state.collectAsState()
-            val keepOffered = !desktop && kept.offered && backgroundMonitoring !== com.amc.shared.notifications.NoBackgroundMonitoring
+            val keepOffered =
+                !desktop && kept.offered && backgroundMonitoring !== com.amc.shared.notifications.NoBackgroundMonitoring
             if (notifications.available || keepOffered) Group("Notifications")
             if (notifications.available) {
-                SwitchRow("Progress notifications", notifications.explanation(), notifications.enabled, progressAlerts::setEnabled)
+                SwitchRow(
+                    "Progress notifications",
+                    notifications.explanation(),
+                    notifications.enabled,
+                    progressAlerts::setEnabled,
+                )
                 // Asked only when the person taps Allow, never at start (owner decision, 5 December 2026).
-                if (notifications.enabled && !notifications.allowed) ListItem(colors = transparent(),
-                    headlineContent = { Text("Notifications") },
-                    supportingContent = { Text("Not allowed on this phone yet.") },
-                    trailingContent = { TextButton(onClick = progressAlerts::requestPermission) { Text("Allow") } })
+                if (notifications.enabled && !notifications.allowed) {
+                    ListItem(
+                        colors = transparent(),
+                        headlineContent = { Text("Notifications") },
+                        supportingContent = { Text("Not allowed on this phone yet.") },
+                        trailingContent = { TextButton(onClick = progressAlerts::requestPermission) { Text("Allow") } },
+                    )
+                }
             }
             if (keepOffered) {
-                SwitchRow("Keep monitoring with the app closed",
-                    kept.problem ?: "On: opening Live keeps questions and approvals coming with the app closed; Close in its notification stops it. Off: keep the app open.",
-                    kept.enabled, backgroundMonitoring::setEnabled)
-                if (kept.enabled && kept.batteryRestricted) ListItem(colors = transparent(),
-                    headlineContent = { Text("Battery") },
-                    supportingContent = { Text("The phone may pause AutoPilot to save battery. Allow it to run without restriction.") },
-                    trailingContent = { TextButton(onClick = backgroundMonitoring::openBatterySettings) { Text("Battery settings") } })
+                SwitchRow(
+                    "Keep monitoring with the app closed",
+                    kept.problem
+                        ?: "On: opening Live keeps questions and approvals coming with the app closed; Close in its " +
+                        "notification stops it. Off: keep the app open.",
+                    kept.enabled,
+                    backgroundMonitoring::setEnabled,
+                )
+                if (kept.enabled && kept.batteryRestricted) {
+                    ListItem(
+                        colors = transparent(),
+                        headlineContent = { Text("Battery") },
+                        supportingContent = {
+                            Text("The phone may pause AutoPilot to save battery. Allow it to run without restriction.")
+                        },
+                        trailingContent = {
+                            TextButton(onClick = backgroundMonitoring::openBatterySettings) { Text("Battery settings") }
+                        },
+                    )
+                }
             }
 
             // A phone has no pointer and no keyboard shortcuts, so these sections are desktop only.
             if (desktop) {
                 Group("Safety")
-                SwitchRow("Stop when I move the pointer", "For routines that click fixed screen positions.", preferences.stopWhenPointerMoves, viewModel::updateStopWhenPointerMoves)
-                SwitchRow("Stop at a screen corner", "Move the pointer to any screen corner to stop the routine.", preferences.stopAtScreenCorner, viewModel::updateStopAtScreenCorner)
+                SwitchRow(
+                    "Stop when I move the pointer",
+                    "For routines that click fixed screen positions.",
+                    preferences.stopWhenPointerMoves,
+                    viewModel::updateStopWhenPointerMoves,
+                )
+                SwitchRow(
+                    "Stop at a screen corner",
+                    "Move the pointer to any screen corner to stop the routine.",
+                    preferences.stopAtScreenCorner,
+                    viewModel::updateStopAtScreenCorner,
+                )
             }
-
 
             // AMC (account, Q&A databases, run logs, admin pages) lives in the AMC sync section, not here
             // (owner decision, 3 December 2026).
 
             if (desktop && state.access != InputAccess.Unsupported) {
                 Group("Controls")
-                ListItem(modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Open keyboard shortcuts") { shortcutsOpen = true },
-                    colors = transparent(), headlineContent = { Text("Keyboard shortcuts") },
-                    supportingContent = { Text("${preferences.toggleHotKey.name} starts or stops a routine. Choose keys for other actions.") },
-                    trailingContent = { Icon(Icons.Default.ChevronRight, contentDescription = null) })
+                ListItem(
+                    modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Open keyboard shortcuts") {
+                        shortcutsOpen =
+                            true
+                    },
+                    colors = transparent(),
+                    headlineContent = { Text("Keyboard shortcuts") },
+                    supportingContent = {
+                        Text(
+                            "${preferences.toggleHotKey.name} starts or stops a routine. Choose keys for other actions.",
+                        )
+                    },
+                    trailingContent = { Icon(Icons.Default.ChevronRight, contentDescription = null) },
+                )
             }
 
             if (desktop) {
                 Group("Browser connection")
-                ListItem(colors = transparent(), headlineContent = { Text("Chrome extension") },
-                    supportingContent = { Column {
-                        Text("Latest bundled version: ${state.extension.latestVersion ?: "Unavailable"}")
-                        Text("Loaded in Chrome: ${state.extension.connectedVersion ?: "Not reported"}")
-                        Text(state.extension.folderProblem ?: if (!state.browserConnected) "Not connected. Open Chrome with the extension enabled." else state.extension.warning ?: "Connected and up to date.",
-                            color = if (state.extension.folderProblem != null || state.browserConnected && state.extension.warning != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                    } },
-                    trailingContent = { TextButton(onClick = { setupOpen = true }) { Text("Set up extension") } })
+                ListItem(
+                    colors = transparent(),
+                    headlineContent = { Text("Chrome extension") },
+                    supportingContent = {
+                        Column {
+                            Text("Latest bundled version: ${state.extension.latestVersion ?: "Unavailable"}")
+                            Text("Loaded in Chrome: ${state.extension.connectedVersion ?: "Not reported"}")
+                            Text(
+                                state.extension.folderProblem
+                                    ?: if (!state.browserConnected) {
+                                        "Not connected. Open Chrome with the extension enabled."
+                                    } else {
+                                        state.extension.warning
+                                            ?: "Connected and up to date."
+                                    },
+                                color = if (state.extension.folderProblem != null ||
+                                    (state.browserConnected && state.extension.warning != null)
+                                ) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                    },
+                    trailingContent = { TextButton(onClick = { setupOpen = true }) { Text("Set up extension") } },
+                )
             }
 
             if (desktop) {
                 Group("Permissions")
-                ListItem(colors = transparent(), headlineContent = { Text("Control other apps") },
-                    supportingContent = { Text(when(state.access) {
-                        InputAccess.Granted -> "Allowed. AutoPilot can send clicks to other apps."
-                        InputAccess.NeedsPermission -> "Allow AutoPilot in your system’s Accessibility settings to click in other apps."
-                        InputAccess.Unsupported -> "Direct clicking is unavailable on this desktop. Browser routines use the extension."
-                    }) },
-                    trailingContent = if(state.access == InputAccess.NeedsPermission) ({ TextButton(onClick = viewModel::requestAccess) { Text("Open settings") } }) else null)
+                ListItem(
+                    colors = transparent(),
+                    headlineContent = { Text("Control other apps") },
+                    supportingContent = {
+                        Text(
+                            when (state.access) {
+                                InputAccess.Granted -> "Allowed. AutoPilot can send clicks to other apps."
+
+                                InputAccess.NeedsPermission ->
+                                    "Allow AutoPilot in your system’s Accessibility " +
+                                        "settings to click in other apps."
+
+                                InputAccess.Unsupported ->
+                                    "Direct clicking is unavailable on this desktop. Browser " +
+                                        "routines use the extension."
+                            },
+                        )
+                    },
+                    trailingContent = if (state.access ==
+                        InputAccess.NeedsPermission
+                    ) {
+                        ({ TextButton(onClick = viewModel::requestAccess) { Text("Open settings") } })
+                    } else {
+                        null
+                    },
+                )
             }
 
             Group("Advanced")
-            ListItem(modifier = Modifier.clickable(role = Role.Button, onClickLabel = if(advancedOpen) "Hide developer options" else "Show developer options") { advancedOpen = !advancedOpen },
-                colors = transparent(), headlineContent = { Text("Developer options") },
-                supportingContent = { Text(if(preferences.developerMode) "Live activity logging is on." else "Diagnostics and live activity logging.") },
-                trailingContent = { Icon(if(advancedOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null) })
-            if (advancedOpen) SwitchRow("Developer mode", "Shows live activity details in Activity. Logs stay in memory for this session.", preferences.developerMode, viewModel::updateDeveloperMode)
+            ListItem(
+                modifier = Modifier.clickable(
+                    role = Role.Button,
+                    onClickLabel = if (advancedOpen) "Hide developer options" else "Show developer options",
+                ) {
+                    advancedOpen =
+                        !advancedOpen
+                },
+                colors = transparent(),
+                headlineContent = { Text("Developer options") },
+                supportingContent = {
+                    Text(
+                        if (preferences.developerMode) {
+                            "Live activity logging is on."
+                        } else {
+                            "Diagnostics and live " +
+                                "activity logging."
+                        },
+                    )
+                },
+                trailingContent = {
+                    Icon(
+                        if (advancedOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                    )
+                },
+            )
+            if (advancedOpen) {
+                SwitchRow(
+                    "Developer mode",
+                    "Shows live activity details in Activity. Logs stay in memory for this session.",
+                    preferences.developerMode,
+                    viewModel::updateDeveloperMode,
+                )
+            }
 
             Group("Appearance")
             ThemeModeRow(preferences.themeMode, viewModel::updateThemeMode)
             ColorPaletteRow(preferences.colorPalette, viewModel::updateColorPalette)
 
             Group("About")
-            ListItem(colors = transparent(), headlineContent = { Text("Version") }, trailingContent = { Text(appVersion) })
+            ListItem(colors = transparent(), headlineContent = {
+                Text("Version")
+            }, trailingContent = { Text(appVersion) })
             state.update?.let { update ->
                 val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-                val openPage = { runCatching { uriHandler.openUri(update.downloadUrl) }; Unit }
+                val openPage = {
+                    runCatching { uriHandler.openUri(update.downloadUrl) }
+                    Unit
+                }
                 if (!state.installsInApp) {
-                    ListItem(colors = transparent(), headlineContent = { Text("Update available: ${update.version} (${update.build})") },
+                    ListItem(
+                        colors = transparent(),
+                        headlineContent = {
+                            Text("Update available: ${update.version} (${update.build})")
+                        },
                         supportingContent = { Text("Opens the AMC download page in your browser.") },
-                        trailingContent = { androidx.compose.material3.Button(onClick = openPage) { Text("Install") } })
+                        trailingContent = { androidx.compose.material3.Button(onClick = openPage) { Text("Install") } },
+                    )
                 } else {
-                    com.amc.settings.ui.components.UpdateRow(update, state.install, desktop, onDownload = viewModel::downloadUpdate, onInstall = viewModel::installUpdate, onOpenPage = openPage)
+                    com.amc.settings.ui.components.UpdateRow(
+                        update,
+                        state.install,
+                        desktop,
+                        onDownload = viewModel::downloadUpdate,
+                        onInstall = viewModel::installUpdate,
+                        onOpenPage = openPage,
+                    )
                 }
             }
             if (state.installsInApp) {
-                SwitchRow("Download updates automatically", "Downloads a newer version from AMC in the background and checks it before use.",
-                    preferences.downloadUpdatesAutomatically, viewModel::updateDownloadUpdatesAutomatically)
-                SwitchRow("Install updates automatically",
-                    if (desktop) "Installs a downloaded version as soon as no routine runs or waits to start. AutoPilot closes and opens again."
-                    else "Asks Android to install a downloaded version as soon as no routine runs. Android always asks you to confirm.",
-                    preferences.installUpdatesAutomatically, viewModel::updateInstallUpdatesAutomatically)
+                SwitchRow(
+                    "Download updates automatically",
+                    "Downloads a newer version from AMC in the background and checks it before use.",
+                    preferences.downloadUpdatesAutomatically,
+                    viewModel::updateDownloadUpdatesAutomatically,
+                )
+                SwitchRow(
+                    "Install updates automatically",
+                    if (desktop) {
+                        "Installs a downloaded version as soon as no routine runs or waits to start. AutoPilot closes and opens again."
+                    } else {
+                        "Asks Android to install a downloaded version as soon as no routine runs. Android always asks you to confirm."
+                    },
+                    preferences.installUpdatesAutomatically,
+                    viewModel::updateInstallUpdatesAutomatically,
+                )
             }
             ListItem(colors = transparent(), headlineContent = { Text("Privacy") }, supportingContent = {
-                if (!desktop) Text("Settings, routines and diagnostic logs stay on this phone. Only your AMC sign-in and what the monitor shows come from AMC.")
-                else Text("Settings, routines and saved progress stay on this computer. Browser actions happen on the website you open. Only shortcut keys are monitored; typed text is not recorded. Each routine run is logged on this computer (steps and timings, never page text or answers). AutoPilot needs your AMC sign-in. Only Q&A answers, SMY progress, those run logs, what your phone shows of running routines and an anonymous ID for this computer (for the admin's approval) are shared with AMC. AutoPilot also asks AMC whether a newer version is published.")
+                if (!desktop) {
+                    Text(
+                        "Settings, routines and diagnostic logs stay on this phone. Only your AMC sign-in and what the monitor shows come from AMC.",
+                    )
+                } else {
+                    Text(
+                        "Settings, routines and saved progress stay on this computer. Browser actions happen on the website you open. Only shortcut keys are monitored; typed text is not recorded. Each routine run is logged on this computer (steps and timings, never page text or answers). AutoPilot needs your AMC sign-in. Only Q&A answers, SMY progress, those run logs, what your phone shows of running routines and an anonymous ID for this computer (for the admin's approval) are shared with AMC. AutoPilot also asks AMC whether a newer version is published.",
+                    )
+                }
             })
         }
     }
-    if (setupOpen) AlertDialog(onDismissRequest = { setupOpen = false }, title = { Text("Chrome extension setup") }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text("1. Choose Show extension folder below. It has a chrome folder (Chrome and Edge) and a firefox folder.")
-            Text("2. Open chrome://extensions in Chrome and enable Developer mode.")
-            Text("3. Choose Load unpacked and select the chrome folder. Do this in every Chrome profile you use.")
-            Text("Edge and Firefox: see Help.", Modifier.padding(top = 8.dp))
-            Text("After an update, reload AutoPilot Page Helper. Refresh a course page only when no timed assessment is active.", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
-        }
-    }, confirmButton = { TextButton(onClick = { setupOpen = false }) { Text("Done") } },
-        dismissButton = { TextButton(onClick = viewModel::showExtension) { Text("Show extension folder") } })
-    if (shortcutsOpen) AlertDialog(onDismissRequest = { shortcutsOpen = false }, title = { Text("Keyboard shortcuts") }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text("On a Mac, you may need to hold fn with the function key.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
-            HotKeyRow("Start and stop", "Start the selected routine or stop the current run.", preferences.toggleHotKey, viewModel::updateToggleHotKey)
-            HotKeyRow("Pick a point", "Record the pointer position while editing a routine.", preferences.captureHotKey, viewModel::updateCaptureHotKey)
-            HotKeyRow("Stop scroll and click", "Stop a running scroll-and-click routine.", preferences.pageScrollHotKey, viewModel::updatePageScrollHotKey)
-        }
-    }, confirmButton = { TextButton(onClick = { shortcutsOpen = false }) { Text("Done") } })
+    if (setupOpen) {
+        AlertDialog(
+            onDismissRequest = { setupOpen = false },
+            title = { Text("Chrome extension setup") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "1. Choose Show extension folder below. It has a chrome folder (Chrome and Edge) and a firefox folder.",
+                    )
+                    Text("2. Open chrome://extensions in Chrome and enable Developer mode.")
+                    Text(
+                        "3. Choose Load unpacked and select the chrome folder. Do this in every Chrome profile you use.",
+                    )
+                    Text("Edge and Firefox: see Help.", Modifier.padding(top = 8.dp))
+                    Text(
+                        "After an update, reload AutoPilot Page Helper. Refresh a course page only when no timed assessment is active.",
+                        Modifier.padding(top = 12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { setupOpen = false }) { Text("Done") } },
+            dismissButton = { TextButton(onClick = viewModel::showExtension) { Text("Show extension folder") } },
+        )
+    }
+    if (shortcutsOpen) {
+        AlertDialog(onDismissRequest = { shortcutsOpen = false }, title = { Text("Keyboard shortcuts") }, text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "On a Mac, you may need to hold fn with the function key.",
+                    Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                HotKeyRow(
+                    "Start and stop",
+                    "Start the selected routine or stop the current run.",
+                    preferences.toggleHotKey,
+                    viewModel::updateToggleHotKey,
+                )
+                HotKeyRow(
+                    "Pick a point",
+                    "Record the pointer position while editing a routine.",
+                    preferences.captureHotKey,
+                    viewModel::updateCaptureHotKey,
+                )
+                HotKeyRow(
+                    "Stop scroll and click",
+                    "Stop a running scroll-and-click routine.",
+                    preferences.pageScrollHotKey,
+                    viewModel::updatePageScrollHotKey,
+                )
+            }
+        }, confirmButton = { TextButton(onClick = { shortcutsOpen = false }) { Text("Done") } })
+    }
 }
 
 @Composable
@@ -285,7 +488,10 @@ private fun HotKeyRow(title: String, supporting: String, selected: HotKey, onSel
     var expanded by remember { mutableStateOf(false) }
     Box {
         ListItem(
-            modifier = Modifier.clickable(onClickLabel = "Choose key for $title", role = Role.DropdownList) { expanded = true },
+            modifier = Modifier.clickable(onClickLabel = "Choose key for $title", role = Role.DropdownList) {
+                expanded =
+                    true
+            },
             colors = transparent(),
             headlineContent = { Text(title) },
             supportingContent = { Text(supporting) },
@@ -300,7 +506,13 @@ private fun HotKeyRow(title: String, supporting: String, selected: HotKey, onSel
             HotKey.entries.forEach { key ->
                 DropdownMenuItem(
                     text = { Text(key.name) },
-                    trailingIcon = if (key == selected) ({ Icon(Icons.Default.Check, contentDescription = "Selected") }) else null,
+                    trailingIcon = if (key ==
+                        selected
+                    ) {
+                        ({ Icon(Icons.Default.Check, contentDescription = "Selected") })
+                    } else {
+                        null
+                    },
                     onClick = {
                         onSelect(key)
                         expanded = false
@@ -332,7 +544,13 @@ private fun ColorPaletteRow(selected: ColorPalette, onSelect: (ColorPalette) -> 
                 DropdownMenuItem(
                     text = { Text(palette.label) },
                     leadingIcon = { PaletteSwatch(palette, dark) },
-                    trailingIcon = if (palette == selected) ({ Icon(Icons.Default.Check, contentDescription = "Selected") }) else null,
+                    trailingIcon = if (palette ==
+                        selected
+                    ) {
+                        ({ Icon(Icons.Default.Check, contentDescription = "Selected") })
+                    } else {
+                        null
+                    },
                     onClick = {
                         onSelect(palette)
                         expanded = false
@@ -370,7 +588,13 @@ private fun ThemeModeRow(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
                 DropdownMenuItem(
                     text = { Text(mode.label) },
                     leadingIcon = { Icon(mode.icon(), contentDescription = null) },
-                    trailingIcon = if (mode == selected) ({ Icon(Icons.Default.Check, contentDescription = "Selected") }) else null,
+                    trailingIcon = if (mode ==
+                        selected
+                    ) {
+                        ({ Icon(Icons.Default.Check, contentDescription = "Selected") })
+                    } else {
+                        null
+                    },
                     onClick = {
                         onSelect(mode)
                         expanded = false

@@ -2,8 +2,8 @@
 
 package com.amc.transfer.protocol
 
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -63,7 +63,10 @@ data class TransferManifest(
     init {
         require(transferId.isNotBlank() && transferId.length <= 128)
         // A Mirror sync may only remove files, so a sync manifest may have no entries.
-        require((entries.isNotEmpty() || sync?.remove?.isNotEmpty() == true) && entries.size <= TransferProtocol.MAX_MANIFEST_ENTRIES)
+        require(
+            (entries.isNotEmpty() || sync?.remove?.isNotEmpty() == true) &&
+                entries.size <= TransferProtocol.MAX_MANIFEST_ENTRIES,
+        )
         require(entries.map(TransferManifestEntry::relativePath).distinct().size == entries.size)
         var totalBytes = 0L
         entries.forEach { entry ->
@@ -88,7 +91,11 @@ data class SyncTarget(
 ) {
     init {
         require(pairId.isNotBlank() && pairId.length <= 64 && pairId.all { it.isLetterOrDigit() || it == '-' })
-        require(name.length in 1..64 && ProtocolValidation.isSafeRelativePath(name) && '/' !in name && !name.startsWith("."))
+        require(
+            name.length in 1..64 && ProtocolValidation.isSafeRelativePath(
+                name,
+            ) && '/' !in name && !name.startsWith("."),
+        )
         require(remove.size <= MAX_REMOVALS && remove.all(ProtocolValidation::isSafeRelativePath))
     }
 
@@ -119,11 +126,8 @@ sealed interface ControlMessage {
 
     @Serializable
     @SerialName("hello")
-    data class Hello(
-        override val protocolVersion: Int,
-        override val requestId: String,
-        val peer: PeerIdentity,
-    ) : ControlMessage
+    data class Hello(override val protocolVersion: Int, override val requestId: String, val peer: PeerIdentity) :
+        ControlMessage
 
     @Serializable
     @SerialName("transfer_request")
@@ -160,7 +164,9 @@ sealed interface ControlMessage {
         val transferId: String,
         val bytesTransferred: Long,
     ) : ControlMessage {
-        init { require(bytesTransferred >= 0) }
+        init {
+            require(bytesTransferred >= 0)
+        }
     }
 
     @Serializable
@@ -204,11 +210,7 @@ sealed interface ControlMessage {
 
 /** A resumable prefix must be bound to both its byte count and its SHA-256 digest. */
 @Serializable
-data class ResumeEntry(
-    val relativePath: String,
-    val verifiedBytes: Long,
-    val prefixSha256: String,
-) {
+data class ResumeEntry(val relativePath: String, val verifiedBytes: Long, val prefixSha256: String) {
     init {
         require(ProtocolValidation.isSafeRelativePath(relativePath))
         require(verifiedBytes >= 0)

@@ -49,7 +49,8 @@ class BrowserRuns(
     val others: StateFlow<List<Run>> = extras.asStateFlow()
 
     /** Every run going now, the primary first. */
-    fun active(): List<Run> = listOfNotNull(Run(primaryBridge.browser.value, primary, true).takeIf { primary.isActive }) + extras.value
+    fun active(): List<Run> =
+        listOfNotNull(Run(primaryBridge.browser.value, primary, true).takeIf { primary.isActive }) + extras.value
 
     /** More than one browser runs a routine now. */
     val parallel: Boolean get() = active().size > 1
@@ -72,14 +73,19 @@ class BrowserRuns(
         if (busy(browser) || turn?.state?.value?.holder != null) return null
         val probeScope = scope + SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
         val bridge = ScopedBridge(link, claims, probeScope)
-        if (!bridge.bind(browser)) { probeScope.cancel(); return null }
+        if (!bridge.bind(browser)) {
+            probeScope.cancel()
+            return null
+        }
         val session = "probe-${kotlin.uuid.Uuid.random()}"
         val wire = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
         val assembler = CourseSnapshotAssembler()
         return try {
             kotlinx.coroutines.withTimeoutOrNull(timeoutMillis) {
                 bridge.incoming
-                    .onStart { bridge.publish(probeCommand(session, kotlin.time.Clock.System.now().toEpochMilliseconds())) }
+                    .onStart {
+                        bridge.publish(probeCommand(session, kotlin.time.Clock.System.now().toEpochMilliseconds()))
+                    }
                     .mapNotNull { raw ->
                         val event = runCatching { wire.decodeFromString(CourseWireEvent.serializer(), raw) }.getOrNull()
                         event?.takeIf { it.type == "courseChunk" && it.session == session }?.let(assembler::accept)
@@ -120,7 +126,10 @@ class BrowserRuns(
         if (primaryBridge.browser.value == null) return UNBOUND_FIRST
         val runScope = scope + SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
         val bridge = ScopedBridge(link, claims, runScope)
-        if (!bridge.bind(browser)) { runScope.cancel(); return "That browser already runs a routine." }
+        if (!bridge.bind(browser)) {
+            runScope.cancel()
+            return "That browser already runs a routine."
+        }
         val controller = newRun(bridge, browser, runScope)
         controller.confirmSignedInProfile = unattended
         controller.handOverRunClientId = runClientId
@@ -155,16 +164,27 @@ class BrowserRuns(
     companion object {
         /** Owner decision, 4 December 2026. */
         const val MAX_RUNS = 5
+
         /** How long [signedInSmyName] waits for the page to say who is signed in. */
         const val PROBE_MILLIS = 30_000L
 
         /** Only what finding the page and reading it needs: no routine, no action. */
-        internal fun probeCommand(session: String, findRequest: Long): String =
-            kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(HelperCommand.serializer(), HelperCommand(enabled = true, scrolling = false,
-                pixelsPerSecond = DEFAULT_PIXELS_PER_SECOND, words = emptyList(), advance = 0,
-                courseAutomation = CourseCommand(session, findSmyPageRequest = findRequest, frontAllowed = false)))
+        internal fun probeCommand(session: String, findRequest: Long): String = kotlinx.serialization.json.Json {
+            encodeDefaults = true
+        }.encodeToString(
+            HelperCommand.serializer(),
+            HelperCommand(
+                enabled = true,
+                scrolling = false,
+                pixelsPerSecond = DEFAULT_PIXELS_PER_SECOND,
+                words = emptyList(),
+                advance = 0,
+                courseAutomation = CourseCommand(session, findSmyPageRequest = findRequest, frontAllowed = false),
+            ),
+        )
         const val CHOOSE_BROWSER = "A routine already runs. Choose a browser for this one."
-        const val UNBOUND_FIRST = "The running routine was started without choosing a browser. Stop it, then start each routine in its browser."
+        const val UNBOUND_FIRST = "The running routine was started without choosing a browser. Stop it, then start " +
+            "each routine in its browser."
         const val PRIMARY = "primary"
     }
 }

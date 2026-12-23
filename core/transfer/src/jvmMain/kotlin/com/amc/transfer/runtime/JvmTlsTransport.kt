@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:property-naming")
+
 package com.amc.transfer.runtime
 
 import com.amc.transfer.protocol.TransferProtocol
@@ -8,9 +10,9 @@ import java.io.DataOutputStream
 import java.io.EOFException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.ConnectException
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.security.MessageDigest
@@ -82,10 +84,12 @@ sealed interface DesktopConnectionError {
     val userMessage: String
 
     data object TimedOut : DesktopConnectionError {
-        override val userMessage = "Connection timed out. Check the IP address, port, and firewall on the receiving device."
+        override val userMessage = "Connection timed out. Check the IP address, port, and firewall on the receiving " +
+            "device."
     }
     data object Refused : DesktopConnectionError {
-        override val userMessage = "The device refused the connection. Confirm Zynk is listening and allow it through the firewall."
+        override val userMessage = "The device refused the connection. Confirm Zynk is listening and allow it " +
+            "through the firewall."
     }
     data object NetworkUnavailable : DesktopConnectionError {
         override val userMessage = "The device cannot be reached on the current network."
@@ -142,7 +146,9 @@ class JvmTlsConnection internal constructor(private val socket: SSLSocket) : Aut
     }.getOrNull()
 
     /** DER of the peer certificate as presented on this connection (used by nearby pairing). */
-    val peerCertificateDer: ByteArray? = runCatching { (socket.session.peerCertificates.first() as X509Certificate).encoded }.getOrNull()
+    val peerCertificateDer: ByteArray? = runCatching {
+        (socket.session.peerCertificates.first() as X509Certificate).encoded
+    }.getOrNull()
 
     /** Remote IP address, for per-address pairing rate limits. */
     val remoteAddress: String = socket.inetAddress?.hostAddress.orEmpty()
@@ -161,7 +167,9 @@ class JvmTlsConnection internal constructor(private val socket: SSLSocket) : Aut
 
 object TlsControlFrameCodec {
     fun write(output: OutputStream, payload: ByteArray) {
-        require(payload.size <= TransferProtocol.MAX_CONTROL_MESSAGE_BYTES) { "Control message exceeds protocol limit." }
+        require(payload.size <= TransferProtocol.MAX_CONTROL_MESSAGE_BYTES) {
+            "Control message exceeds protocol limit."
+        }
         DataOutputStream(output).apply {
             writeInt(payload.size)
             write(payload)
@@ -171,7 +179,11 @@ object TlsControlFrameCodec {
 
     fun read(input: InputStream): ByteArray {
         val size = DataInputStream(input).readInt()
-        if (size !in 0..TransferProtocol.MAX_CONTROL_MESSAGE_BYTES) throw IllegalArgumentException("Invalid control frame size.")
+        if (size !in
+            0..TransferProtocol.MAX_CONTROL_MESSAGE_BYTES
+        ) {
+            throw IllegalArgumentException("Invalid control frame size.")
+        }
         return ByteArray(size).also { bytes ->
             try {
                 DataInputStream(input).readFully(bytes)

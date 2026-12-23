@@ -3,8 +3,8 @@ package com.amc.transfer.runtime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.SecureRandom
@@ -33,7 +33,9 @@ class JvmPairingInvitationListener(
         close()
         val active = JvmTlsTransport(JvmPairingTlsContext.server(identity)).listen(requireClientAuthentication = false)
         listener = active
-        val sessionId = PairingConnectionInvitationCodec.sessionIdFrom(ByteArray(SESSION_ID_BYTES).also(SecureRandom()::nextBytes))
+        val sessionId = PairingConnectionInvitationCodec.sessionIdFrom(
+            ByteArray(SESSION_ID_BYTES).also(SecureRandom()::nextBytes),
+        )
         val expiry = nowEpochMillis() + INVITATION_LIFETIME_MILLIS
         val invitation = PairingConnectionInvitation(
             sessionId = sessionId,
@@ -55,7 +57,11 @@ class JvmPairingInvitationListener(
             if (!activeSessions.tryAcquire()) {
                 runCatching {
                     connection.sendPairingMessage(
-                        PairingWireMessage.Rejection(PairingProtocol.CURRENT_VERSION, invitation.sessionId, "This device is handling other pairing requests. Try again shortly."),
+                        PairingWireMessage.Rejection(
+                            PairingProtocol.CURRENT_VERSION,
+                            invitation.sessionId,
+                            "This device is handling other pairing requests. Try again shortly.",
+                        ),
                     )
                 }
                 connection.close()
@@ -64,65 +70,119 @@ class JvmPairingInvitationListener(
             scope.launch {
                 var claimedSessionId: String? = null
                 try {
-                    val finished = runCatching { withTimeoutOrNull(
-                        (invitation.expiresAtEpochMillis - nowEpochMillis()).coerceAtLeast(1),
-                    ) {
-                    val result = JvmPairingSessionDispatcher(proofVerifier).receiveInitialProof(connection)
-                    val verified = result as? PairingDispatchResult.ProofVerified ?: run {
-                        connection.sendPairingMessage(PairingWireMessage.Rejection(PairingProtocol.CURRENT_VERSION, invitation.sessionId, "Identity proof was rejected."))
-                        return@withTimeoutOrNull true
-                    }
-                    if (verified.sessionId != invitation.sessionId || nowEpochMillis() >= invitation.expiresAtEpochMillis) {
-                        connection.sendPairingMessage(PairingWireMessage.Rejection(PairingProtocol.CURRENT_VERSION, invitation.sessionId, "Pairing invitation expired or does not match."))
-                        return@withTimeoutOrNull true
-                    }
-                    if (!claimSession(verified.sessionId)) {
-                        connection.sendPairingMessage(PairingWireMessage.Rejection(PairingProtocol.CURRENT_VERSION, invitation.sessionId, "This pairing invitation is already being used on another device."))
-                        return@withTimeoutOrNull true
-                    }
-                    claimedSessionId = verified.sessionId
-                    val accepted = approvals.awaitDecision(
-                        IncomingPairingRequest(verified.sessionId, verified.peer, verified.transcriptHash.take(6)),
-                        timeoutMillis = (invitation.expiresAtEpochMillis - nowEpochMillis()).coerceAtLeast(1),
-                    )
-                    connection.sendPairingMessage(
-                        PairingWireMessage.Confirmation(
-                            PairingProtocol.CURRENT_VERSION,
-                            invitation.sessionId,
-                            verified.transcriptHash,
-                            accepted,
-                        ),
-                    )
-                    if (accepted) {
-                        val acknowledgement = connection.receivePairingMessage() as? PairingWireMessage.Acknowledgement
-                        if (acknowledgement?.sessionId != invitation.sessionId || acknowledgement.transcriptHash != verified.transcriptHash) {
-                            return@withTimeoutOrNull true
-                        }
-                        try {
-                            val recoveryStore = trustedPeers as? PairingRecoveryStore
-                                ?: run {
-                                    connection.sendPairingMessage(PairingWireMessage.Rejection(PairingProtocol.CURRENT_VERSION, invitation.sessionId, "Secure pairing recovery is unavailable on this device."))
+                    val finished = runCatching {
+                        withTimeoutOrNull(
+                            (invitation.expiresAtEpochMillis - nowEpochMillis()).coerceAtLeast(1),
+                        ) {
+                            val result = JvmPairingSessionDispatcher(proofVerifier).receiveInitialProof(connection)
+                            val verified = result as? PairingDispatchResult.ProofVerified ?: run {
+                                connection.sendPairingMessage(
+                                    PairingWireMessage.Rejection(
+                                        PairingProtocol.CURRENT_VERSION,
+                                        invitation.sessionId,
+                                        "Identity proof was rejected.",
+                                    ),
+                                )
+                                return@withTimeoutOrNull true
+                            }
+                            if (verified.sessionId != invitation.sessionId ||
+                                nowEpochMillis() >= invitation.expiresAtEpochMillis
+                            ) {
+                                connection.sendPairingMessage(
+                                    PairingWireMessage.Rejection(
+                                        PairingProtocol.CURRENT_VERSION,
+                                        invitation.sessionId,
+                                        "Pairing invitation expired or does not match.",
+                                    ),
+                                )
+                                return@withTimeoutOrNull true
+                            }
+                            if (!claimSession(verified.sessionId)) {
+                                connection.sendPairingMessage(
+                                    PairingWireMessage.Rejection(
+                                        PairingProtocol.CURRENT_VERSION,
+                                        invitation.sessionId,
+                                        "This pairing invitation is already being used on another device.",
+                                    ),
+                                )
+                                return@withTimeoutOrNull true
+                            }
+                            claimedSessionId = verified.sessionId
+                            val accepted = approvals.awaitDecision(
+                                IncomingPairingRequest(
+                                    verified.sessionId,
+                                    verified.peer,
+                                    verified.transcriptHash.take(6),
+                                ),
+                                timeoutMillis = (invitation.expiresAtEpochMillis - nowEpochMillis()).coerceAtLeast(1),
+                            )
+                            connection.sendPairingMessage(
+                                PairingWireMessage.Confirmation(
+                                    PairingProtocol.CURRENT_VERSION,
+                                    invitation.sessionId,
+                                    verified.transcriptHash,
+                                    accepted,
+                                ),
+                            )
+                            if (accepted) {
+                                val acknowledgement =
+                                    connection.receivePairingMessage() as? PairingWireMessage.Acknowledgement
+                                if (acknowledgement?.sessionId != invitation.sessionId ||
+                                    acknowledgement.transcriptHash != verified.transcriptHash
+                                ) {
                                     return@withTimeoutOrNull true
                                 }
-                            recoveryStore.recordPendingPairingRecovery(
-                                PendingPairingRecovery(verified.peer, invitation.sessionId, verified.transcriptHash, nowEpochMillis()),
-                            )
-                            trustedPeers.upsertVerified(verified.peer)
-                            onTrustChanged()
-                            connection.sendPairingMessage(
-                                PairingWireMessage.Acknowledgement(PairingProtocol.CURRENT_VERSION, invitation.sessionId, verified.transcriptHash),
-                            )
-                            completeInvitation(active)
-                        } catch (_: Exception) {
-                            connection.sendPairingMessage(PairingWireMessage.Rejection(PairingProtocol.CURRENT_VERSION, invitation.sessionId, "Could not save the paired device."))
-                        }
-                    }
-                        true
-                    } ?: false }.getOrDefault(true)
+                                try {
+                                    val recoveryStore = trustedPeers as? PairingRecoveryStore
+                                        ?: run {
+                                            connection.sendPairingMessage(
+                                                PairingWireMessage.Rejection(
+                                                    PairingProtocol.CURRENT_VERSION,
+                                                    invitation.sessionId,
+                                                    "Secure pairing recovery is unavailable on this device.",
+                                                ),
+                                            )
+                                            return@withTimeoutOrNull true
+                                        }
+                                    recoveryStore.recordPendingPairingRecovery(
+                                        PendingPairingRecovery(
+                                            verified.peer,
+                                            invitation.sessionId,
+                                            verified.transcriptHash,
+                                            nowEpochMillis(),
+                                        ),
+                                    )
+                                    trustedPeers.upsertVerified(verified.peer)
+                                    onTrustChanged()
+                                    connection.sendPairingMessage(
+                                        PairingWireMessage.Acknowledgement(
+                                            PairingProtocol.CURRENT_VERSION,
+                                            invitation.sessionId,
+                                            verified.transcriptHash,
+                                        ),
+                                    )
+                                    completeInvitation(active)
+                                } catch (_: Exception) {
+                                    connection.sendPairingMessage(
+                                        PairingWireMessage.Rejection(
+                                            PairingProtocol.CURRENT_VERSION,
+                                            invitation.sessionId,
+                                            "Could not save the paired device.",
+                                        ),
+                                    )
+                                }
+                            }
+                            true
+                        } ?: false
+                    }.getOrDefault(true)
                     if (!finished) {
                         runCatching {
                             connection.sendPairingMessage(
-                                PairingWireMessage.Rejection(PairingProtocol.CURRENT_VERSION, invitation.sessionId, "Pairing invitation expired before it was completed."),
+                                PairingWireMessage.Rejection(
+                                    PairingProtocol.CURRENT_VERSION,
+                                    invitation.sessionId,
+                                    "Pairing invitation expired before it was completed.",
+                                ),
                             )
                         }
                     }
@@ -142,7 +202,9 @@ class JvmPairingInvitationListener(
         listener = null
     }
 
-    private suspend fun claimSession(sessionId: String): Boolean = sessionLock.withLock { claimedSessionIds.add(sessionId) }
+    private suspend fun claimSession(sessionId: String): Boolean = sessionLock.withLock {
+        claimedSessionIds.add(sessionId)
+    }
 
     private suspend fun releaseSession(sessionId: String) {
         sessionLock.withLock { claimedSessionIds.remove(sessionId) }

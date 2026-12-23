@@ -4,8 +4,6 @@ import com.amc.shared.amc.AmcAdminResult
 import com.amc.shared.amc.AmcMethod
 import com.amc.shared.amc.AmcProblem
 import com.amc.shared.amc.AmcRequests
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -28,6 +26,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 // Live assessments, the computer's side (09_LIVE_ASSESSMENT_API.md; owner decision, 2 December 2026): the questions of
 // a running assessment go to the phones of the same AMC account, which answer the ones the bank doesn't have.
@@ -49,7 +49,11 @@ enum class LiveSource(val wire: String) { Bank("bank"), Remote("remote"), Manual
 data class LiveAnswer(val key: String, val option: String)
 
 /** [blocked] says why an assessment can't start yet, in words; null while AMC and a phone both answer. */
-data class LiveAssessmentState(val active: Boolean = false, val connected: Boolean = false, val blocked: String? = LIVE_STARTING)
+data class LiveAssessmentState(
+    val active: Boolean = false,
+    val connected: Boolean = false,
+    val blocked: String? = LIVE_STARTING,
+)
 
 const val LIVE_STARTING = "connecting to AMC"
 
@@ -97,7 +101,10 @@ class AmcLiveAssessment(
     /** The browser this run is in, so AMC keeps one live assessment per browser (null: one per computer, as before). */
     private val runKey: () -> String? = { null },
 ) : LiveAssessment {
-    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
     private val mutableState = MutableStateFlow(LiveAssessmentState())
     override val state = mutableState.asStateFlow()
     private val mutableAnswers = MutableSharedFlow<LiveAnswer>(extraBufferCapacity = 64)
@@ -116,6 +123,7 @@ class AmcLiveAssessment(
         val ids = mutableMapOf<String, String>()
         val settled = mutableSetOf<String>()
         val delivered = mutableSetOf<String>()
+
         // Answers that arrived before the reply that says which question they belong to.
         val early = mutableMapOf<String, WireQuestion>()
     }
@@ -132,7 +140,9 @@ class AmcLiveAssessment(
             launch { checks(started) }
             launch {
                 val body = buildJsonObject {
-                    put("clientId", started.clientId); put("profileName", started.profileName); put("module", started.module)
+                    put("clientId", started.clientId)
+                    put("profileName", started.profileName)
+                    put("module", started.module)
                     runKey()?.let { put("runKey", it) }
                 }
                 started.sessionId = deliver(started, AmcMethod.Post, listOf("live", "sessions"), body.toString())
@@ -159,8 +169,17 @@ class AmcLiveAssessment(
             if (settled == current.sentPhase) return@launch
             current.sentPhase = settled
             current.queue.trySend {
-                val body = buildJsonObject { put("module", settled.first); put("phase", if (settled.second) "assessment" else "waiting") }
-                deliver(current, AmcMethod.Put, listOf("live", "sessions", current.sessionId!!, "state"), body.toString())
+                val body =
+                    buildJsonObject {
+                        put("module", settled.first)
+                        put("phase", if (settled.second) "assessment" else "waiting")
+                    }
+                deliver(
+                    current,
+                    AmcMethod.Put,
+                    listOf("live", "sessions", current.sessionId!!, "state"),
+                    body.toString(),
+                )
             }
         }
     }
@@ -177,10 +196,23 @@ class AmcLiveAssessment(
         if (!current.settled.add(question.key)) return
         val index = question.options.indexOf(option)
         if (index < 0) return
-        if (question.key !in current.asked) return sendQuestion(current, question, index, source.takeIf { it != LiveSource.Remote } ?: LiveSource.Manual)
+        if (question.key !in
+            current.asked
+        ) {
+            return sendQuestion(
+                current,
+                question,
+                index,
+                source.takeIf { it != LiveSource.Remote } ?: LiveSource.Manual,
+            )
+        }
         current.queue.trySend {
             val id = current.ids[question.key] ?: return@trySend
-            val body = buildJsonObject { put("outcome", "done"); put("source", source.wire); put("chosen", index) }
+            val body = buildJsonObject {
+                put("outcome", "done")
+                put("source", source.wire)
+                put("chosen", index)
+            }
             deliver(current, AmcMethod.Post, listOf("live", "questions", id, "settle"), body.toString())
         }
     }
@@ -204,7 +236,12 @@ class AmcLiveAssessment(
         val id = ended.sessionId ?: return
         scope.launch {
             withTimeoutOrNull(END_WAIT_MILLIS) {
-                while (retryable(requests.send(AmcMethod.Post, listOf("live", "sessions", id, "end"), body = "{}"))) delay(FIRST_RETRY_MILLIS)
+                while (retryable(
+                        requests.send(AmcMethod.Post, listOf("live", "sessions", id, "end"), body = "{}"),
+                    )
+                ) {
+                    delay(FIRST_RETRY_MILLIS)
+                }
             }
         }
     }
@@ -217,14 +254,25 @@ class AmcLiveAssessment(
                 put("module", name(question.module))
                 put("question", question.text.trim().take(4_000))
                 put("questionKey", question.questionKey)
-                put("options", buildJsonArray { question.options.forEach { add(JsonPrimitive(it.trim().take(1_000))) } })
+                put(
+                    "options",
+                    buildJsonArray {
+                        question.options.forEach { add(JsonPrimitive(it.trim().take(1_000))) }
+                    },
+                )
                 put("number", question.number?.takeIf { it in 1..500 }?.let(::JsonPrimitive) ?: JsonNull)
                 put("total", question.total?.takeIf { it in 1..500 }?.let(::JsonPrimitive) ?: JsonNull)
                 put("source", source?.wire?.let(::JsonPrimitive) ?: JsonNull)
                 put("chosen", chosen?.let(::JsonPrimitive) ?: JsonNull)
             }
-            val id = deliver(current, AmcMethod.Post, listOf("live", "sessions", current.sessionId!!, "questions"), body.toString())
-                ?.let { decode(QuestionReply.serializer(), it) }?.question?.id ?: return@trySend
+            val id =
+                deliver(
+                    current,
+                    AmcMethod.Post,
+                    listOf("live", "sessions", current.sessionId!!, "questions"),
+                    body.toString(),
+                )
+                    ?.let { decode(QuestionReply.serializer(), it) }?.question?.id ?: return@trySend
             current.ids[question.key] = id
             current.early.remove(id)?.let { offer(current, it) }
         }
@@ -235,7 +283,11 @@ class AmcLiveAssessment(
         var wait = FIRST_RETRY_MILLIS
         while (true) {
             when (val result = requests.send(method, path, body = body)) {
-                is AmcAdminResult.Done -> { current.problem = null; return result.value }
+                is AmcAdminResult.Done -> {
+                    current.problem = null
+                    return result.value
+                }
+
                 is AmcAdminResult.Failed -> {
                     current.problem = result.problem
                     if (!retryable(result)) return null
@@ -246,8 +298,8 @@ class AmcLiveAssessment(
         }
     }
 
-    private fun retryable(result: AmcAdminResult<String>) =
-        result is AmcAdminResult.Failed && result.problem in setOf(AmcProblem.Offline, AmcProblem.RateLimited, AmcProblem.ServerTrouble)
+    private fun retryable(result: AmcAdminResult<String>) = result is AmcAdminResult.Failed &&
+        result.problem in setOf(AmcProblem.Offline, AmcProblem.RateLimited, AmcProblem.ServerTrouble)
 
     private suspend fun stream(current: Run) {
         var wait = FIRST_RETRY_MILLIS
@@ -257,7 +309,11 @@ class AmcLiveAssessment(
                     wait = FIRST_RETRY_MILLIS
                     connected(current, true)
                     when (event.event) {
-                        "snapshot" -> decode(Snapshot.serializer(), event.data)?.questions.orEmpty().filter { it.status == "answered" }.forEach { offer(current, it) }
+                        "snapshot" -> decode(Snapshot.serializer(), event.data)?.questions.orEmpty().filter {
+                            it.status ==
+                                "answered"
+                        }.forEach { offer(current, it) }
+
                         "answer" -> decode(QuestionReply.serializer(), event.data)?.let { offer(current, it.question) }
                     }
                 }
@@ -269,14 +325,21 @@ class AmcLiveAssessment(
     }
 
     private suspend fun runCatchingStream(block: suspend () -> Unit) {
-        try { coroutineScope { block() } }
-        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { }
+        try {
+            coroutineScope { block() }
+        } catch (
+            cancelled: kotlinx.coroutines.CancellationException,
+        ) {
+            throw cancelled
+        } catch (_: Exception) { }
     }
 
     private fun offer(current: Run, question: WireQuestion) {
         val key = current.ids.entries.firstOrNull { it.value == question.id }?.key
-        if (key == null) { current.early[question.id] = question; return }
+        if (key == null) {
+            current.early[question.id] = question
+            return
+        }
         val option = question.chosen?.let { current.asked[key]?.options?.getOrNull(it) } ?: return
         if (key in current.settled || !current.delivered.add(key)) return
         mutableAnswers.tryEmit(LiveAnswer(key, option))
@@ -287,11 +350,18 @@ class AmcLiveAssessment(
         while (true) {
             val id = current.sessionId
             if (id != null && state.value.connected) {
-                when (val result = requests.send(AmcMethod.Post, listOf("live", "sessions", id, "check"), body = "{}")) {
+                when (
+                    val result = requests.send(
+                        AmcMethod.Post,
+                        listOf("live", "sessions", id, "check"),
+                        body = "{}",
+                    )
+                ) {
                     is AmcAdminResult.Done -> {
                         current.problem = null
                         if (decode(ReadyReply.serializer(), result.value)?.ready == true) current.readyAt = now()
                     }
+
                     is AmcAdminResult.Failed -> current.problem = result.problem
                 }
             }
@@ -312,20 +382,34 @@ class AmcLiveAssessment(
 
     private fun blockedReason(current: Run): String? = when {
         current.problem == AmcProblem.SignInNeeded -> "sign in to AMC on this computer"
-        current.problem == AmcProblem.NotAllowed || current.problem == AmcProblem.Unavailable -> "AMC refused the live connection for this account"
+
+        current.problem == AmcProblem.NotAllowed || current.problem == AmcProblem.Unavailable ->
+            "AMC refused the " +
+                "live connection for this account"
+
         !state.value.connected || current.sessionId == null -> LIVE_STARTING
-        current.readyAt.let { it == null || now() - it > READY_FOR_MILLIS } -> "open AutoPilot on your phone, signed in to the same AMC account"
+
+        current.readyAt.let {
+            it == null || now() - it > READY_FOR_MILLIS
+        } -> "open AutoPilot on your phone, signed in to the same AMC account"
+
         else -> null
     }
 
     private fun name(module: String) = module.trim().take(200).ifEmpty { "Assessment" }
-    private fun <T> decode(serializer: kotlinx.serialization.KSerializer<T>, text: String): T? = runCatching { json.decodeFromString(serializer, text) }.getOrNull()
+    private fun <T> decode(serializer: kotlinx.serialization.KSerializer<T>, text: String): T? =
+        runCatching { json.decodeFromString(serializer, text) }.getOrNull()
 
     @Serializable private class WireId(val id: String)
+
     @Serializable private class SessionReply(val session: WireId)
+
     @Serializable private class ReadyReply(val ready: Boolean = false)
+
     @Serializable private class WireQuestion(val id: String, val status: String = "", val chosen: Int? = null)
+
     @Serializable private class QuestionReply(val question: WireQuestion)
+
     @Serializable private class Snapshot(val questions: List<WireQuestion> = emptyList())
 
     internal companion object {

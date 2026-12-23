@@ -13,7 +13,9 @@ package com.amc.shared.diagnostics
  * - values are numbers, booleans, null or strings; anything else becomes its sanitised text.
  */
 class RunLogSanitizer(personal: List<String> = emptyList()) {
-    private val personal = personal.map { it.trim() }.filter { it.length >= 3 }.distinct().sortedByDescending { it.length }
+    private val personal = personal.map {
+        it.trim()
+    }.filter { it.length >= 3 }.distinct().sortedByDescending { it.length }
 
     /** A safe JSON-ready map: keys checked, values reduced to primitives. */
     fun data(values: Map<String, Any?>): Map<String, Any?> {
@@ -65,8 +67,10 @@ class RunLogSanitizer(personal: List<String> = emptyList()) {
         private val FORBIDDEN = listOf(
             "url", "uri", "href", "src", "link", "title", "text", "html", "content", "question", "option", "answer",
             "password", "passwd", "secret", "email", "mail", "token", "cookie", "typed", "input", "value",
-            "path", "folder", "dir", "file", "user", "account", "profile", "person", "course", "module", "chapter", "lesson",
+            "path", "folder", "dir", "file", "user", "account", "profile",
+            "person", "course", "module", "chapter", "lesson",
         )
+
         /** A key ending in one of these describes forbidden content without containing it (questionKey, textLength). */
         private val SAFE_SUFFIXES = listOf(
             "Key", "Keys", "Hash", "Count", "Index", "Id", "Ms", "Millis", "Length", "Size", "Bytes", "Seconds",
@@ -86,7 +90,8 @@ class RunLogSanitizer(personal: List<String> = emptyList()) {
         private val EMAIL = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
         private val BEARER = Regex("(?i)\\bbearer\\s+\\S+")
         private val JWT = Regex("\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+")
-        private val USER_FOLDER = Regex("(?i)((?:/Users/|/home/|[A-Z]:[\\\\/]Users[\\\\/]|\\\\Users\\\\))[^/\\\\\\s\"']+")
+        private val USER_FOLDER =
+            Regex("(?i)((?:/Users/|/home/|[A-Z]:[\\\\/]Users[\\\\/]|\\\\Users\\\\))[^/\\\\\\s\"']+")
         private val WHITESPACE = Regex("\\s+")
 
         /** An error's class and the first line of its message; the writer sanitises both again. */
