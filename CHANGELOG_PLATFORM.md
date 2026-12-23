@@ -16,6 +16,10 @@ checks that `core/VERSION` has a heading here.
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-23
+
+- `core/`: formatted with ktlint (decision C12) and four empty files removed from `core/persistence`. No API change.
+
 ## [2.1.1] - 2026-12-23
 
 - `core/logger`: explicit API mode, with visibility, return types and KDoc on its public names. No API change.

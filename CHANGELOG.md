@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Code formatting (no change to the app):** all code is formatted with ktlint; `./dev format` rewrites it and
+  `./dev check` refuses unformatted code (decision C12).
 - **Tablets and opened foldables (Android):** the navigation is a rail at the side instead of the bottom bar, the top
   bar is taller and shrinks as you scroll, and pages no longer swipe there. A phone turned sideways gets the same.
   Phones held upright and computers are unchanged (decision C10).
