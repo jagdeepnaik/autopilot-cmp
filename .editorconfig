@@ -1,0 +1,27 @@
+# Formatting for every editor and for ktlint (AGENTS.md, Code style and formatting).
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{yml,yaml}]
+indent_size = 2
+
+[*.{kt,kts}]
+max_line_length = 120
+# The official Kotlin coding conventions (kotlin.code.style=official), as IntelliJ and Android Studio format them.
+ktlint_code_style = intellij_idea
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+# Composables are named like types (ProfileScreen), as Compose requires.
+ktlint_function_naming_ignore_when_annotated_with = Composable
+# Test names in backticks are sentences; they may be longer than the line.
+ktlint_ignore_back_ticked_identifier = true

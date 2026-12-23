@@ -1,6 +1,9 @@
 # *************************************** versions *********************************************
 [versions]
 jna = "5.19.1"
+# Formatting: ktlint through Spotless, its rules in .editorconfig (./dev format, ./dev check).
+spotless = "8.12.0"
+ktlint = "1.8.0"
 # Kotlin code rules with a baseline that only shrinks (detekt.yml, detekt-baseline.xml).
 detekt = "1.23.8"
 # --> App Configuration
@@ -221,6 +224,7 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 
 # *************************************** plugins *********************************************
 [plugins]
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
 androidLint = { id = "com.android.lint", version.ref = "agp" }
 androidApplication = { id = "com.android.application", version.ref = "agp" }

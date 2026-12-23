@@ -16,7 +16,26 @@ plugins {
     alias(libs.plugins.serialization) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.androidx.room) apply false
+    alias(libs.plugins.spotless)
     alias(libs.plugins.detekt)
+}
+
+/*
+ * Formatting (AGENTS.md, Code style and formatting): ktlint with the official Kotlin conventions, its settings in
+ * .editorconfig (4 spaces, 120 characters). `./dev format` rewrites, `./dev check` refuses unformatted code.
+ */
+spotless {
+    val ktlintVersion = libs.versions.ktlint.get()
+    kotlin {
+        target("**/*.kt")
+        targetExclude("**/build/**", "**/.gradle/**", "private/**")
+        ktlint(ktlintVersion)
+    }
+    kotlinGradle {
+        target("*.gradle.kts", "**/*.gradle.kts")
+        targetExclude("**/build/**", "**/.gradle/**", "private/**")
+        ktlint(ktlintVersion)
+    }
 }
 
 // detekt: Kotlin code rules over every module's own sources, on detekt's defaults plus detekt.yml. Findings that
@@ -96,7 +115,7 @@ shippedClasspaths.forEach { (path, classpath) ->
     }
 }
 
-/**
+/*
  * core:ui is an exact copy of the template, and its AppIcon imports the generated `Res` from the
  * package the template's root project name produces. Pinning that package here lets the copy stay
  * byte-identical while this project keeps its own name.

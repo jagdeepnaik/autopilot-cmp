@@ -96,6 +96,7 @@ GIT
   ./dev git push-all [message] Commit all non-ignored changes and push main.
 
 CHECKS
+  ./dev format                 Format every Kotlin and Gradle file (ktlint, .editorconfig).
   ./dev check                  Module layers, product words in core/, the platform version, Android component names, layout class,
                                feature packages, Room schema hashes, and the docs standard, links, indexes and word baseline.
   ./dev shots [--record]       Picture tests (phone, tablet, desktop; light, dark); --record saves new pictures.
@@ -1669,8 +1670,9 @@ case "$command" in
         publish_main "$@"
         ;;
     check)
-        # detekt, then the structure checks: module layers, product words in core/, the platform version, shipped Android component names,
+        # Formatting (ktlint), detekt, then the structure checks: module layers, product words in core/, the platform version, shipped Android component names,
         # layout class, feature packages, Room schema hashes and the docs.
+        ./gradlew spotlessCheck --console=plain -q || { echo "Run ./dev format to fix the formatting." >&2; exit 1; }
         ./gradlew detekt --console=plain -q
         ./gradlew verifyFeatureModuleBoundaries --console=plain -q
         python3 private/scripts/check_core_neutral.py
@@ -1683,6 +1685,11 @@ case "$command" in
         python3 private/scripts/check_doc_links.py
         python3 private/scripts/check_doc_neutral.py
         python3 private/scripts/generate_doc_indexes.py --check
+        ;;
+    format)
+        # Rewrites every Kotlin and Gradle file (ktlint through Spotless, rules in .editorconfig).
+        ./gradlew spotlessApply --console=plain -q
+        echo "Formatted (ktlint, .editorconfig)."
         ;;
     shots)
         # Picture tests: compare the screens with the saved pictures in each module's src/jvmTest/resources/pictures
