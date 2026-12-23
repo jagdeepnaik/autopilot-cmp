@@ -22,6 +22,7 @@ kotlin {
                 implementation(compose.runtime)
                 api(compose.desktop.uiTestJUnit4)
                 api(libs.kotlin.test)
+                api(project(":core:shell"))
             }
         }
         jvmTest {

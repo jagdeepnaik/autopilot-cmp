@@ -61,7 +61,7 @@ import com.amc.autopilot.presentation.navigation.rememberNavigationState
 import com.amc.common.config.AppConfig
 import com.amc.common.time.AppClock
 import com.amc.shared.preferences.ThemeMode
-import com.amc.ui.components.AdaptiveNavigationScaffold
+import com.amc.shell.SignedInFrame
 import com.amc.ui.components.LocalToastManager
 import com.amc.ui.components.LocalTopAppBarManager
 import com.amc.ui.components.ToastHost
@@ -222,9 +222,9 @@ fun App(
                         }
                         // A tap on a question's notification opens the live assessments, over SMY progress.
                         if (services.liveMonitor != null) OpenLiveWhenAsked(navigationState, navigator)
-                        AdaptiveNavigationScaffold(
+                        SignedInFrame(
                             selectedRoute = navigationState.topLevelRoute,
-                            navigationItems = androidNavigationItems(canReview),
+                            items = androidNavigationItems(canReview),
                             onNavigate = navigator::navigate,
                             topBar = { topAppBar.content() },
                         ) { padding -> navHost(Modifier.fillMaxSize().padding(padding), tabs) }

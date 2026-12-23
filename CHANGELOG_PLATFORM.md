@@ -1,6 +1,6 @@
 # Platform changelog
 
-**Type:** reference · **Layer:** common · **Checked:** 2026-12-22
+**Type:** reference · **Layer:** common · **Checked:** 2026-12-23
 
 ## Overview
 
@@ -15,6 +15,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), Semantic Versi
 checks that `core/VERSION` has a heading here.
 
 ## [Unreleased]
+
+## [2.1.0] - 2026-12-23
+
+- `core/shell`: `SignedInFrame`, the frame of phones (bottom bar) and tablets (navigation rail), keeping the page's state
+  when a foldable opens or closes.
+- `core/ui`: on `LayoutClass.Tablet`, `AppBarTop` is a top bar that collapses on scroll (`LocalTabletBarScroll`), Back
+  keeps its touch size and `TopLevelPager` does not swipe.
+- `core/testing-ui`: `TabletFrame` for picture tests; the module now uses `core:shell` and `core:ui`.
 
 ## [2.0.0] - 2026-12-22
 

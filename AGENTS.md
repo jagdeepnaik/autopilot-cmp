@@ -77,7 +77,8 @@ core/ui/                    # com.amc.ui
   themes/                   # AppTheme, Palette*.kt, Typography, Shape, SystemBars
   util/                     # non-composable UI helpers (formatting, user-message text)
 core/network/               # connectivity/, discovery/, speed/, util/
-core/shell/                 # com.amc.shell: AppDefinition (names, identifiers, look and navigation of an app)
+core/shell/                 # com.amc.shell: AppDefinition (names, identifiers, look and navigation of an app), SignedInFrame
+                            #   (bottom bar on phones, rail on tablets)
 core/testing-ui/            # com.amc.testing.ui: the picture-test harness (JVM only)
 core/persistence/           # preferences/ (the reusable stores)
 autopilot/automation/       # com.amc.autopilot.automation: mouse, keyboard, front app
@@ -206,7 +207,8 @@ When creating a new project from this template, perform a targeted product clean
   1. Apply `AppTheme` and create the root `Surface`.
   2. Initialize app-scoped, non-UI dependencies once.
   3. Create app UI state once: top-app-bar state, toast host, navigation state, and `Navigator`.
-  4. Provide app-wide UI locals and render `AdaptiveNavigationScaffold`.
+  4. Provide app-wide UI locals and render the frame: `core:shell` `SignedInFrame` on phones and tablets, the desktop
+     shell on the computer.
   5. Pass dependencies and platform callbacks into `AppNavHost`; `AppNavHost` delegates ViewModel construction to feature entry providers.
 - When adding a database-backed repository, secure store, discovery service, or transfer runtime, initialize its platform implementation before the first feature uses it, expose it by interface, and keep lifecycle ownership at the app/Koin composition root. Close/cancel app-scoped resources through the appropriate platform lifecycle hook; do not recreate them on recomposition.
 - Platform `actual` factories may create platform implementations, but must not embed feature UI or business rules. Android/iOS/desktop settings persistence must all implement the same common store interface before being called cross-platform.
@@ -293,7 +295,7 @@ private/
   - The desktop app uses `DesktopShell`: a toolbar with the page header (no routine controls; owner decision, 2 December 2026), a sidebar, a page panel and a status bar. Starting a routine opens the **Running routine** screen.
   - Cross-feature navigation uses `RouteFlow` keys (the marker type is in `core:ui`; each feature declares its own); a feature never imports another concrete feature.
 - **UI:**
-  - It follows the Zynk template's design system in `core:ui`: palettes, `AdaptiveNavigationScaffold`, `TopLevelPager`, `TopAppBarState`, toasts, and the shared rows. Reuse those before writing new components.
+  - It follows the Zynk template's design system in `core:ui`: palettes, `core:shell` `SignedInFrame`, `TopLevelPager`, `TopAppBarState`, toasts, and the shared rows. Reuse those before writing new components.
   - `Palette.Default` is AutoPilot's default palette (`DEFAULT_COLOR_PALETTE` in `feature:shared`).
 - **App data** lives in `~/.autopilot/` (`%USERPROFILE%\.autopilot\` on Windows), owned by `DesktopDataPaths`:
   - `settings/`, `routines/` and `history/` hold DataStore files.

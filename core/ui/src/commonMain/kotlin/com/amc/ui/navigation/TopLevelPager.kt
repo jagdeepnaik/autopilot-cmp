@@ -18,13 +18,15 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.amc.ui.components.LocalTopAppBarManager
 import com.amc.ui.components.TopAppBarState
+import com.amc.ui.layout.LayoutClass
+import com.amc.ui.layout.LocalLayoutClass
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * The top-level routes as horizontal pages (phones). Swiping drags the neighbouring route in with
+ * The top-level routes as horizontal pages (phones; a tablet does not swipe). Swiping drags the neighbouring route in with
  * the finger and settles on it; tapping a navigation item or going back jumps the pager there instead.
  *
- * Swiping is only enabled while the current route is at the root of its stack, so a swipe never
+ * Swiping is only enabled on phones, and there only while the current route is at the root of its stack, so a swipe never
  * leaves a flow (for example a send or pairing screen) half-way. Back at the root of a route other
  * than [NavigationState.startRoute] returns to the start route, as it does without the pager.
  *
@@ -76,7 +78,8 @@ fun TopLevelPager(
     HorizontalPager(
         state = pagerState,
         modifier = modifier,
-        userScrollEnabled = atRoot,
+        // Tablets move between the pages with the rail, not by swiping.
+        userScrollEnabled = atRoot && LocalLayoutClass.current != LayoutClass.Tablet,
         // Each page is keyed by its route, not its place: when a tab comes or goes (Review, as accounts switch) a
         // route moves to another index, and keyed by index it was composed twice for a frame, which crashed the app
         // ("Key Account was used multiple times", owner report, 4 December 2026). A string, so Android can save it.

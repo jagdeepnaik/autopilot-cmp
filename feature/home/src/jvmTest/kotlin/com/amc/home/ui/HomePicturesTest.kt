@@ -1,5 +1,13 @@
 package com.amc.home.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdsClick
+import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.Settings
+import androidx.navigation3.runtime.NavKey
+import com.amc.autopilot.navigation.TopLevel
+import com.amc.testing.ui.TabletFrame
+import com.amc.ui.navigation.MainNavigationItem
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -78,11 +86,25 @@ class HomePicturesTest {
     @Test
     fun `given the desktop in dark colours then every scene matches its saved picture`() = check(desktop, dark = true)
 
+    /** The rail's items, as Android's tabs. */
+    private val tabs: Map<NavKey, MainNavigationItem> = linkedMapOf(
+        TopLevel.Home to MainNavigationItem("Home", Icons.Default.AdsClick),
+        TopLevel.Activity to MainNavigationItem("Activity", Icons.Outlined.MonitorHeart),
+        TopLevel.Settings to MainNavigationItem("Settings", Icons.Outlined.Settings),
+    )
+
     private fun check(size: Size, dark: Boolean) {
         val theme = if (dark) "dark" else "light"
         for (scene in scenes()) {
             runDesktopComposeUiTest(size.width, size.height) {
-                setContent { AppTheme(darkTheme = dark) { Surface(Modifier.fillMaxSize()) { scene.content() } } }
+                setContent {
+                    AppTheme(darkTheme = dark) {
+                        Surface(Modifier.fillMaxSize()) {
+                            // A tablet shows the screen inside its frame; the other sizes show the screen alone.
+                            if (size === tablet) TabletFrame(TopLevel.Home, tabs) { scene.content() } else scene.content()
+                        }
+                    }
+                }
                 waitForIdle()
                 pictures.check(this, "${scene.name}-${size.name}-$theme")
             }

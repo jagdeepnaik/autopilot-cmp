@@ -124,7 +124,7 @@ val coreAllowed: Map<String, Set<String>> = mapOf(
     ":core:notifications" to setOf(":core:common"),
     ":core:persistence" to setOf(":core:common", ":core:logger"),
     ":core:ui" to setOf(":core:common"),
-    ":core:testing-ui" to emptySet(),
+    ":core:testing-ui" to setOf(":core:shell", ":core:ui"),
     ":core:shell" to setOf(":core:ui", ":core:common"),
 )
 

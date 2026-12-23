@@ -5,6 +5,9 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- **Tablets and opened foldables (Android):** the navigation is a rail at the side instead of the bottom bar, the top
+  bar is taller and shrinks as you scroll, and pages no longer swipe there. A phone turned sideways gets the same.
+  Phones held upright and computers are unchanged (decision C10).
 - **Code rules (no change to the app):** `./dev check` and `./dev security code` run detekt; the 1,028 findings that
   existed are in `detekt-baseline.xml`, which only shrinks (decision C08).
 - **Library check (no change to the app):** what ships is listed in `gradle.lockfile` files and

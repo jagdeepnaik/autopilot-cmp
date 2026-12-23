@@ -33,5 +33,12 @@ kotlin {
                 implementation(libs.kotlin.test)
             }
         }
+
+        jvmTest {
+            dependencies {
+                implementation(compose.desktop.currentOs)
+                implementation(compose.desktop.uiTestJUnit4)
+            }
+        }
     }
 }

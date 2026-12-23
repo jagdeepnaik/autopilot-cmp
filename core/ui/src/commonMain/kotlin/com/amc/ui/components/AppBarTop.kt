@@ -21,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.navigation3.runtime.NavKey
+import com.amc.ui.layout.LayoutClass
+import com.amc.ui.layout.LocalLayoutClass
 import com.amc.ui.navigation.RouteStart
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
@@ -39,18 +41,19 @@ fun AppBarTop(
     titleIcon: (@Composable () -> Unit)? = null,
     homeNavigationIcon: @Composable () -> Unit = {},
 ) {
-    TopAppBar(
-        title = { Text(title) },
-        // Back on every screen except the start destination, which shows [titleIcon] there.
-        navigationIcon = {
-            if (selectedRoute !is RouteStart) {
-                BackButton(onBackButtonClicked)
-            } else if (titleIcon != null) {
-                Box(Modifier.size(NAVIGATION_SLOT_SIZE), contentAlignment = Alignment.Center) { titleIcon() }
-            }
-        },
-        actions = { actions() }
-    )
+    // Back on every screen except the start destination, which shows [titleIcon] there.
+    val navigationIcon: @Composable () -> Unit = {
+        if (selectedRoute !is RouteStart) {
+            BackButton(onBackButtonClicked)
+        } else if (titleIcon != null) {
+            Box(Modifier.size(NAVIGATION_SLOT_SIZE), contentAlignment = Alignment.Center) { titleIcon() }
+        }
+    }
+    if (LocalLayoutClass.current == LayoutClass.Tablet) {
+        AppBarTablet(title, navigationIcon, actions)
+    } else {
+        TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = { actions() })
+    }
 }
 
 /**
@@ -59,7 +62,8 @@ fun AppBarTop(
  */
 @Composable
 private fun BackButton(onBack: () -> Unit) {
-    val desktop = isDesktopPlatform()
+    // A tablet keeps its touch-sized button.
+    val desktop = isDesktopPlatform() && LocalLayoutClass.current != LayoutClass.Tablet
     IconButton(
         onClick = onBack,
         colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary),

@@ -45,7 +45,7 @@ import com.amc.shared.notifications.BackgroundMonitoring
 import com.amc.shared.notifications.NoBackgroundMonitoring
 import com.amc.shared.notifications.NoProgressAlerts
 import com.amc.shared.notifications.ProgressAlerts
-import com.amc.ui.components.AdaptiveNavigationScaffold
+import com.amc.shell.SignedInFrame
 import com.amc.ui.navigation.MainNavigationItem
 import com.amc.ui.navigation.Navigator
 import com.amc.ui.navigation.TopLevelPager
@@ -72,9 +72,9 @@ fun MonitorHost(amc: AmcSync, canReview: Boolean, account: String, topBar: @Comp
     }
     val stacks = navigationState.rememberDecoratedStacks(entryProvider { monitorEntryProvider(navigator, amc, account, alerts = alerts, live = live, background = background) })
     if (live != null) OpenLiveWhenAsked(navigationState, navigator)
-    AdaptiveNavigationScaffold(
+    SignedInFrame(
         selectedRoute = navigationState.topLevelRoute,
-        navigationItems = items,
+        items = items,
         onNavigate = navigator::navigate,
         topBar = topBar,
     ) { padding ->

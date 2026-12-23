@@ -1,6 +1,6 @@
 # 01 — CMP Project Standard and Migration Guide
 
-**Type:** how-to · **Layer:** common · **Checked:** 2026-12-22
+**Type:** how-to · **Layer:** common · **Checked:** 2026-12-23
 
 ## Overview
 
@@ -278,6 +278,8 @@ The app has one composable tree. `isDesktopPlatform()` (`core:ui` `platform/Plat
 ```
 
 - `AdaptiveNavigationScaffold` (non-desktop branch): a Material 3 `Scaffold` with `topBar` and `bottomBar = AppBarBottom(...)`.
+- A project with `core:shell` uses its `SignedInFrame` instead: the same scaffold on phones, and on tablets and opened
+  foldables a navigation rail, a top bar that collapses on scroll and no swiping.
 - `AppNavHost` uses `TopLevelPager(navigationState, navigator, topLevelRoutes)`. Each page is a `NavDisplay` with `slideForwardTransition()` for pushes and `slideBackTransition()` for pops (300 ms).
 - The neighbouring page follows the finger and the pager settles it. Swiping is enabled only at the root of the current route's stack, so a swipe never leaves a flow half-way.
 - Each route keeps its own back stack. Back at the root of a non-start route returns to the start route.
