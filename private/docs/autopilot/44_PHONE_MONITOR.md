@@ -1,6 +1,6 @@
 # The phone app: a monitor
 
-**Type:** explanation · **Layer:** autopilot · **Checked:** 2026-12-22
+**Type:** explanation · **Layer:** autopilot · **Checked:** 2026-12-23
 
 ## Overview
 
@@ -21,9 +21,13 @@ routines (the auto-clicker), as it did before 1.15.0; iPhone is only the monitor
 
 ## Tabs
 
-- **Android:** Routines, Activity, Progress, Review (reviewers), Settings. Account opens from the account button on
-  Progress (`RouteMonitor.Accounts`).
-- **iPhone:** Progress, Review (reviewers), Account.
+- **Android:** Home, Progress, Review (reviewers), Live, Settings. The account is inside Settings, with switching
+  accounts in its top bar.
+- **iPhone:** Progress, Review (reviewers), Live, Account.
+
+Phones show the tabs as a bottom bar. Tablets, opened foldables and a phone turned sideways show them as a rail at the
+side, with a top bar that shrinks as you scroll, and do not swipe between them
+([C10](../decisions/C10_TABLET_FRAME_AND_TOP_BAR.md)).
 
 | Tab | Who | What |
 | --- | --- | --- |
