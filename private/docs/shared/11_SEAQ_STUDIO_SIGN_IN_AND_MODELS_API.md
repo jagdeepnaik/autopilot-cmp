@@ -227,7 +227,7 @@ Admin only (role read from the database), from the website or an approved AutoPi
 
 | Route | Answer |
 | --- | --- |
-| `GET /api/admin/machines?status=&app=&page=&pageSize=` | As in [03](03_ACCOUNTS_AND_MACHINES_API.md#admin-routes), each `Machine` with `app` (`autopilot` or `seaqstudio`); `app` filters by it |
+| `GET /api/admin/machines?status=&app=&page=&pageSize=` | As in [03](03_ACCOUNTS_AND_MACHINES_API.md#admin-routes-website-and-app), each `Machine` with `app` (`autopilot` or `seaqstudio`); `app` filters by it |
 | `POST /api/admin/machines/:id/approve`, `…/revoke` | As in 03, for either app; the limit counts both apps' approved machines |
 | `GET /api/admin/app-sessions?app=&page=&pageSize=` | `{ "sessions": [AppSessionInfo], "page", "pageSize", "total" }`: live sessions only (not ended, not expired), the most recently used first. `app` is `autopilot` or `seaqstudio` (all when absent); `pageSize` defaults to 20, at most 50 |
 | `POST /api/admin/app-sessions/:id/revoke` | `{ "session": AppSessionInfo }`; ends that session at once (`revoke_reason = 'admin_revoked'`); `404` for an unknown or ended session |
