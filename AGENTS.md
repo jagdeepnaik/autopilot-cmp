@@ -262,7 +262,8 @@ private/
 
 - **Formatting:** ktlint through Spotless, settings in `.editorconfig`; `./dev format` rewrites and `./dev check` refuses
   unformatted code ([C12](private/docs/decisions/C12_FORMATTING_WITH_SPOTLESS_AND_KTLINT.md)).
-- **Checks** (`./dev check`): formatting, detekt (baseline `detekt-baseline.xml`, only shrinks,
+- **Checks** (`./dev check`): formatting, detekt (baseline `detekt-baseline.xml`, only shrinks; written
+  again once, for the reformat, [C12](private/docs/decisions/C12_FORMATTING_WITH_SPOTLESS_AND_KTLINT.md);
   [C08](private/docs/decisions/C08_DETEKT_WITH_A_BASELINE.md)), layers, product words in `core/`, platform version, shipped Android component names, layout class, feature packages, Room schema hashes and the docs standard. `./dev shots` runs the picture tests and `./dev security code` the secret, code and library scans ([C07](private/docs/decisions/C07_STRUCTURE_CHECKS_AND_CODE_SECURITY.md), [C09](private/docs/decisions/C09_DEPENDENCY_LOCKFILES_AND_LIBRARY_SCAN.md); `./dev security locks` after changing a library).
 - **Layers** ([guide](private/docs/foundation/01_MODULE_LAYERS.md)): `shells -> shared -> feature:* -> autopilot:* -> foundation:* -> core:*`. `core/` never names the product; `autopilot/` holds the app's own reusable-by-no-one code (`automation`, `localbridge`, `database`); there is no `foundation/` yet ([C01](private/docs/decisions/C01_PLATFORM_LAYOUT_WITHOUT_FOUNDATION.md)). Pieces deliberately not moved yet are listed in [C03](private/docs/decisions/C03_APP_LAYER_AND_DEFERRED_PIECES.md).
 - **Build set-up** lives in `build-logic/` (`amc.kmp-base`, `amc.kmp-library`, `amc.feature`, `amc.android-app`, `amc.desktop-app`); a module's build file keeps only its namespace, framework name and own dependencies.
