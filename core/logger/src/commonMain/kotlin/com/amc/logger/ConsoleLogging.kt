@@ -2,15 +2,19 @@ package com.amc.logger
 
 import io.github.aakira.napier.Napier
 
-object ConsoleLogging {
-    var isEnabled: Boolean = false
+/** The console output behind [Log]; it prints only while enabled. Use [Log], which redacts first. */
+public object ConsoleLogging {
+    /** True while printing. */
+    public var isEnabled: Boolean = false
         private set
 
-    fun setEnabled(isEnabled: Boolean) {
+    /** Turns printing on or off. */
+    public fun setEnabled(isEnabled: Boolean) {
         this.isEnabled = isEnabled
     }
 
-    fun print(message: String, tag: String?, level: Log.Level = Log.Level.INFO) {
+    /** Prints [message] under [tag] at [level], unredacted. */
+    public fun print(message: String, tag: String?, level: Log.Level = Log.Level.INFO) {
         if (!isEnabled) return
 
         when (level) {

@@ -530,7 +530,6 @@
     <ID>UndocumentedPublicClass:AppNotifier.ios.kt$AppNotifier</ID>
     <ID>UndocumentedPublicClass:AppNotifier.jvm.kt$AppNotifier</ID>
     <ID>UndocumentedPublicClass:AppNotifier.kt$AppNotifier</ID>
-    <ID>UndocumentedPublicClass:ConsoleLogging.kt$ConsoleLogging</ID>
     <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.android.kt$DeviceNetworkUsageReader</ID>
     <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.iosArm64.kt$DeviceNetworkUsageReader</ID>
     <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.iosSimulatorArm64.kt$DeviceNetworkUsageReader</ID>
@@ -538,22 +537,6 @@
     <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.kt$DeviceNetworkUsageReader</ID>
     <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.kt$DeviceNetworkUsageSnapshot</ID>
     <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.kt$NetworkSpeed</ID>
-    <ID>UndocumentedPublicClass:DiagnosticReportBuilder.kt$DiagnosticReportAttachment</ID>
-    <ID>UndocumentedPublicClass:DiagnosticReportBuilder.kt$DiagnosticReportBundle</ID>
-    <ID>UndocumentedPublicClass:HarLogRecorder.kt$HarLogRecorder</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarCache</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarContent</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarCreator</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarEntry</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarFile</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarLog</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarNameValue</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarPage</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarPageTimings</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarPostData</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarRequest</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarResponse</ID>
-    <ID>UndocumentedPublicClass:HarModels.kt$HarTimings</ID>
     <ID>UndocumentedPublicClass:InternetConnectivityProbe.android.kt$InternetConnectivityProbe</ID>
     <ID>UndocumentedPublicClass:InternetConnectivityProbe.jvm.kt$InternetConnectivityProbe</ID>
     <ID>UndocumentedPublicClass:JvmFileFinalizer.kt$FileConflictPolicy</ID>
@@ -586,9 +569,6 @@
     <ID>UndocumentedPublicClass:JvmTransferRuntime.kt$JvmTransferRuntimeState$Listening : JvmTransferRuntimeState</ID>
     <ID>UndocumentedPublicClass:JvmTransferRuntime.kt$JvmTransferRuntimeState$Stopped : JvmTransferRuntimeState</ID>
     <ID>UndocumentedPublicClass:JvmTransferRuntime.kt$JvmTransferRuntimeState$Unavailable : JvmTransferRuntimeState</ID>
-    <ID>UndocumentedPublicClass:Log.kt$Log</ID>
-    <ID>UndocumentedPublicClass:Log.kt$Log$Level</ID>
-    <ID>UndocumentedPublicClass:LogFileRecorder.kt$LogFileRecorder</ID>
     <ID>UndocumentedPublicClass:MainNavigationItem.kt$MainNavigationItem</ID>
     <ID>UndocumentedPublicClass:NavigationState.kt$NavigationState</ID>
     <ID>UndocumentedPublicClass:Navigator.kt$Navigator</ID>
@@ -639,7 +619,6 @@
     <ID>UndocumentedPublicClass:Platform.android.kt$AndroidPlatform : Platform</ID>
     <ID>UndocumentedPublicClass:Platform.ios.kt$IOSPlatform : Platform</ID>
     <ID>UndocumentedPublicClass:Platform.jvm.kt$JVMPlatform : Platform</ID>
-    <ID>UndocumentedPublicClass:Platform.kt$DiagnosticLogFile</ID>
     <ID>UndocumentedPublicClass:Platform.kt$Platform</ID>
     <ID>UndocumentedPublicClass:Platform.kt$Platform$SubType</ID>
     <ID>UndocumentedPublicClass:Platform.kt$Platform$Type</ID>
@@ -750,8 +729,6 @@
     <ID>UndocumentedPublicFunction:AppNotifier.kt$expect fun createAppNotifier(): AppNotifier</ID>
     <ID>UndocumentedPublicFunction:AppStartupSplash.kt$@Composable fun AppStartupSplash()</ID>
     <ID>UndocumentedPublicFunction:AppTheme.kt$@OptIn(ExperimentalMaterial3ExpressiveApi::class) @Composable fun AppTheme( darkTheme: Boolean = isSystemInDarkTheme(), /** The app passes its chosen palette; [Palette.Default] is the template-wide standard. */ palette: Palette = Palette.Default, content: @Composable () -&gt; Unit )</ID>
-    <ID>UndocumentedPublicFunction:ConsoleLogging.kt$ConsoleLogging$fun print(message: String, tag: String?, level: Log.Level = Log.Level.INFO)</ID>
-    <ID>UndocumentedPublicFunction:ConsoleLogging.kt$ConsoleLogging$fun setEnabled(isEnabled: Boolean)</ID>
     <ID>UndocumentedPublicFunction:DesktopPlatform.android.kt$actual fun currentDesktopPlatformOrNull(): DesktopPlatform?</ID>
     <ID>UndocumentedPublicFunction:DesktopPlatform.ios.kt$actual fun currentDesktopPlatformOrNull(): DesktopPlatform?</ID>
     <ID>UndocumentedPublicFunction:DesktopPlatform.jvm.kt$actual fun currentDesktopPlatformOrNull(): DesktopPlatform?</ID>
@@ -767,15 +744,9 @@
     <ID>UndocumentedPublicFunction:DeviceNetworkUsageReader.iosSimulatorArm64.kt$DeviceNetworkUsageReader$@OptIn(ExperimentalForeignApi::class) actual fun readSnapshot(): DeviceNetworkUsageSnapshot?</ID>
     <ID>UndocumentedPublicFunction:DeviceNetworkUsageReader.jvm.kt$DeviceNetworkUsageReader$actual fun readSnapshot(): DeviceNetworkUsageSnapshot?</ID>
     <ID>UndocumentedPublicFunction:DeviceNetworkUsageReader.kt$DeviceNetworkUsageReader$fun readSnapshot(): DeviceNetworkUsageSnapshot?</ID>
-    <ID>UndocumentedPublicFunction:DiagnosticReportBuilder.kt$DiagnosticReportBuilder$fun build(): DiagnosticReportBundle</ID>
     <ID>UndocumentedPublicFunction:FileDropTarget.android.kt$actual fun Modifier.fileDropTarget(onHover: (Boolean) -&gt; Unit, onFiles: (List&lt;DroppedFile&gt;) -&gt; Unit): Modifier</ID>
     <ID>UndocumentedPublicFunction:FileDropTarget.ios.kt$actual fun Modifier.fileDropTarget(onHover: (Boolean) -&gt; Unit, onFiles: (List&lt;DroppedFile&gt;) -&gt; Unit): Modifier</ID>
     <ID>UndocumentedPublicFunction:FileDropTarget.jvm.kt$@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class) actual fun Modifier.fileDropTarget(onHover: (Boolean) -&gt; Unit, onFiles: (List&lt;DroppedFile&gt;) -&gt; Unit): Modifier</ID>
-    <ID>UndocumentedPublicFunction:HarLogRecorder.kt$HarLogRecorder$fun clear()</ID>
-    <ID>UndocumentedPublicFunction:HarLogRecorder.kt$HarLogRecorder$fun exportHar(): String</ID>
-    <ID>UndocumentedPublicFunction:HarLogRecorder.kt$HarLogRecorder$fun exportHarFile(): String</ID>
-    <ID>UndocumentedPublicFunction:HarLogRecorder.kt$HarLogRecorder$fun record(entry: HarEntry)</ID>
-    <ID>UndocumentedPublicFunction:HarLogRecorder.kt$HarLogRecorder$fun setEnabled(isEnabled: Boolean)</ID>
     <ID>UndocumentedPublicFunction:InternetConnectivityProbe.android.kt$InternetConnectivityProbe$actual suspend fun probe(): InternetConnectivity</ID>
     <ID>UndocumentedPublicFunction:InternetConnectivityProbe.ios.kt$InternetConnectivityProbe$actual suspend fun probe(): InternetConnectivity</ID>
     <ID>UndocumentedPublicFunction:InternetConnectivityProbe.jvm.kt$InternetConnectivityProbe$actual suspend fun probe(): InternetConnectivity</ID>
@@ -824,29 +795,6 @@
     <ID>UndocumentedPublicFunction:JvmTransferRuntime.kt$JvmTransferRuntime$suspend fun start(): JvmTransferRuntimeState</ID>
     <ID>UndocumentedPublicFunction:JvmTransferRuntime.kt$JvmTransferRuntime$suspend fun stop()</ID>
     <ID>UndocumentedPublicFunction:LocalFileNames.kt$LocalFileNames$fun forLocalFilesystem(relativePath: String, isWindows: Boolean): String</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun clearDiagnosticLogs()</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun d(msg: String, tag: String? = AppConfig.APP_NAME)</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun e(msg: String, tag: String? = AppConfig.APP_NAME)</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun i(msg: String, tag: String? = AppConfig.APP_NAME)</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun isConsoleLoggingEnabled(): Boolean</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun isDiagnosticLoggingEnabled(): Boolean</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun isFileLoggingEnabled(): Boolean</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun isHarCapturePluginEnabled(): Boolean</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun isHarLoggingEnabled(): Boolean</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun isKeepDeviceDisplayOnEnabled(): Boolean</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun print(message: String, tag: String? = AppConfig.APP_NAME, level: Level = Level.INFO)</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun setConsoleLoggingEnabled(isEnabled: Boolean)</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun setDiagnosticLoggingEnabled(isEnabled: Boolean)</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun setFileLoggingEnabled(isEnabled: Boolean)</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun setHarCapturePluginEnabled(isEnabled: Boolean)</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun setHarLoggingEnabled(isEnabled: Boolean)</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun setKeepDeviceDisplayOnEnabled(isEnabled: Boolean)</ID>
-    <ID>UndocumentedPublicFunction:Log.kt$Log$fun w(msg: String, tag: String? = AppConfig.APP_NAME)</ID>
-    <ID>UndocumentedPublicFunction:LogFileRecorder.kt$LogFileRecorder$fun clear()</ID>
-    <ID>UndocumentedPublicFunction:LogFileRecorder.kt$LogFileRecorder$fun exportLogFile(): String</ID>
-    <ID>UndocumentedPublicFunction:LogFileRecorder.kt$LogFileRecorder$fun exportLogText(): String</ID>
-    <ID>UndocumentedPublicFunction:LogFileRecorder.kt$LogFileRecorder$fun record(level: Log.Level, tag: String?, message: String, throwable: Throwable? = null)</ID>
-    <ID>UndocumentedPublicFunction:LogFileRecorder.kt$LogFileRecorder$fun setEnabled(isEnabled: Boolean)</ID>
     <ID>UndocumentedPublicFunction:Navigator.kt$Navigator$fun goBack()</ID>
     <ID>UndocumentedPublicFunction:Navigator.kt$Navigator$fun navigate(route: NavKey)</ID>
     <ID>UndocumentedPublicFunction:NearbyPairing.kt$NearbyPairingCrypto$fun commitment(sessionId: String, nonce: ByteArray): String</ID>
@@ -892,56 +840,26 @@
     <ID>UndocumentedPublicFunction:PairingWireProtocol.kt$PairingWireMessageCodec$fun encode(message: PairingWireMessage): ByteArray</ID>
     <ID>UndocumentedPublicFunction:PeerDiscoveryService.kt$PeerDiscoveryService$suspend fun start(announcement: LocalPeerAnnouncement)</ID>
     <ID>UndocumentedPublicFunction:PeerDiscoveryService.kt$PeerDiscoveryService$suspend fun stop()</ID>
-    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun deleteDiagnosticLogFiles(paths: List&lt;String&gt;): Int</ID>
     <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun getPlatform(): Platform</ID>
-    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun initLogger(logConfig: LogConfig, context: Any?)</ID>
     <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun isAndroid()</ID>
     <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun isIos()</ID>
     <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun isJvm()</ID>
     <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun isWeb()</ID>
-    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun listDiagnosticLogFiles(): List&lt;DiagnosticLogFile&gt;</ID>
-    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun revealDiagnosticLogFile(path: String): Boolean</ID>
-    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun startupDiagnosticInfoLines(onLines: (List&lt;String&gt;) -&gt; Unit)</ID>
-    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun writeHarFile(fileName: String, content: String): String</ID>
-    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun writeLogFile(fileName: String, content: String): String</ID>
-    <ID>UndocumentedPublicFunction:Platform.android.kt$fun initLoggerAndroid(context: Context)</ID>
-    <ID>UndocumentedPublicFunction:Platform.ios.kt$@OptIn(ExperimentalForeignApi::class) actual fun deleteDiagnosticLogFiles(paths: List&lt;String&gt;): Int</ID>
-    <ID>UndocumentedPublicFunction:Platform.ios.kt$@OptIn(ExperimentalForeignApi::class) actual fun listDiagnosticLogFiles(): List&lt;DiagnosticLogFile&gt;</ID>
-    <ID>UndocumentedPublicFunction:Platform.ios.kt$@OptIn(ExperimentalForeignApi::class) actual fun writeHarFile(fileName: String, content: String): String</ID>
-    <ID>UndocumentedPublicFunction:Platform.ios.kt$@OptIn(ExperimentalForeignApi::class) actual fun writeLogFile(fileName: String, content: String): String</ID>
     <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun getPlatform(): Platform</ID>
-    <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun initLogger(logConfig: LogConfig, context: Any?)</ID>
     <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun isAndroid()</ID>
     <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun isIos()</ID>
     <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun isJvm()</ID>
     <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun isWeb()</ID>
-    <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun revealDiagnosticLogFile(path: String): Boolean</ID>
-    <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun startupDiagnosticInfoLines(onLines: (List&lt;String&gt;) -&gt; Unit)</ID>
-    <ID>UndocumentedPublicFunction:Platform.ios.kt$fun initLoggerIos()</ID>
-    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun deleteDiagnosticLogFiles(paths: List&lt;String&gt;): Int</ID>
     <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun getPlatform(): Platform</ID>
-    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun initLogger(logConfig: LogConfig, context: Any?)</ID>
     <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun isAndroid()</ID>
     <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun isIos()</ID>
     <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun isJvm()</ID>
     <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun isWeb()</ID>
-    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun listDiagnosticLogFiles(): List&lt;DiagnosticLogFile&gt;</ID>
-    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun revealDiagnosticLogFile(path: String): Boolean</ID>
-    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun startupDiagnosticInfoLines(onLines: (List&lt;String&gt;) -&gt; Unit)</ID>
-    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun writeHarFile(fileName: String, content: String): String</ID>
-    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun writeLogFile(fileName: String, content: String): String</ID>
-    <ID>UndocumentedPublicFunction:Platform.jvm.kt$fun initLoggerJvm()</ID>
-    <ID>UndocumentedPublicFunction:Platform.kt$expect fun deleteDiagnosticLogFiles(paths: List&lt;String&gt;): Int</ID>
     <ID>UndocumentedPublicFunction:Platform.kt$expect fun getPlatform(): Platform</ID>
-    <ID>UndocumentedPublicFunction:Platform.kt$expect fun initLogger(logConfig: LogConfig, context: Any? = null)</ID>
     <ID>UndocumentedPublicFunction:Platform.kt$expect fun isAndroid(): Boolean</ID>
     <ID>UndocumentedPublicFunction:Platform.kt$expect fun isIos(): Boolean</ID>
     <ID>UndocumentedPublicFunction:Platform.kt$expect fun isJvm(): Boolean</ID>
     <ID>UndocumentedPublicFunction:Platform.kt$expect fun isWeb(): Boolean</ID>
-    <ID>UndocumentedPublicFunction:Platform.kt$expect fun listDiagnosticLogFiles(): List&lt;DiagnosticLogFile&gt;</ID>
-    <ID>UndocumentedPublicFunction:Platform.kt$expect fun startupDiagnosticInfoLines(onLines: (List&lt;String&gt;) -&gt; Unit)</ID>
-    <ID>UndocumentedPublicFunction:Platform.kt$expect fun writeHarFile(fileName: String, content: String): String</ID>
-    <ID>UndocumentedPublicFunction:Platform.kt$expect fun writeLogFile(fileName: String, content: String): String</ID>
     <ID>UndocumentedPublicFunction:PlatformFormFactor.android.kt$actual fun isDesktopPlatform(): Boolean</ID>
     <ID>UndocumentedPublicFunction:PlatformFormFactor.ios.kt$actual fun isDesktopPlatform(): Boolean</ID>
     <ID>UndocumentedPublicFunction:PlatformFormFactor.jvm.kt$actual fun isDesktopPlatform(): Boolean</ID>

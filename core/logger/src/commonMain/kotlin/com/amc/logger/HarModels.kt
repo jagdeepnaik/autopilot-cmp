@@ -4,27 +4,31 @@ import com.amc.common.config.AppConfig
 import com.amc.common.time.AppClock
 import kotlinx.serialization.Serializable
 
+/** The top object of a HAR 1.2 file. */
 @Serializable
-data class HarFile(
+public data class HarFile(
     val log: HarLog,
 )
 
+/** A HAR file's log: who made it, the pages and the calls. */
 @Serializable
-data class HarLog(
+public data class HarLog(
     val version: String = "1.2",
     val creator: HarCreator = HarCreator(),
     val pages: List<HarPage>,
     val entries: List<HarEntry>,
 )
 
+/** The program that wrote the HAR file. */
 @Serializable
-data class HarCreator(
+public data class HarCreator(
     val name: String = AppConfig.APP_NAME_LOWERCASE,
     val version: String = AppConfig.APP_VERSION_NAME,
 )
 
+/** One network call in a HAR file; [time] is in milliseconds. */
 @Serializable
-data class HarEntry(
+public data class HarEntry(
     val startedDateTime: String,
     val time: Double,
     val request: HarRequest,
@@ -41,22 +45,25 @@ data class HarEntry(
 
 private const val HarPageId = "zynk-page"
 
+/** A HAR page, under which the calls are grouped. */
 @Serializable
-data class HarPage(
+public data class HarPage(
     val startedDateTime: String = AppClock.nowInstant().toString(),
     val id: String = HarPageId,
     val title: String = "Zynk Network Debug Session",
     val pageTimings: HarPageTimings = HarPageTimings(),
 )
 
+/** Page load times in milliseconds; -1 means not measured. */
 @Serializable
-data class HarPageTimings(
+public data class HarPageTimings(
     val onContentLoad: Double = -1.0,
     val onLoad: Double = -1.0,
 )
 
+/** The request of a call; a size of -1 means unknown. */
 @Serializable
-data class HarRequest(
+public data class HarRequest(
     val method: String,
     val url: String,
     val httpVersion: String = "HTTP/1.1",
@@ -68,15 +75,17 @@ data class HarRequest(
     val bodySize: Int = -1,
 )
 
+/** A request body as text and, for forms, its fields. */
 @Serializable
-data class HarPostData(
+public data class HarPostData(
     val mimeType: String,
     val params: List<HarNameValue> = emptyList(),
     val text: String = "",
 )
 
+/** The response of a call; a size of -1 means unknown. */
 @Serializable
-data class HarResponse(
+public data class HarResponse(
     val status: Int,
     val statusText: String,
     val httpVersion: String = "HTTP/1.1",
@@ -88,15 +97,17 @@ data class HarResponse(
     val bodySize: Int = -1,
 )
 
+/** A response body; [size] is in bytes. */
 @Serializable
-data class HarContent(
+public data class HarContent(
     val size: Long,
     val mimeType: String = "",
     val text: String = "",
 )
 
+/** The parts of a call's time in milliseconds; -1 means not measured. */
 @Serializable
-data class HarTimings(
+public data class HarTimings(
     val blocked: Double = -1.0,
     val dns: Double = -1.0,
     val connect: Double = -1.0,
@@ -106,11 +117,13 @@ data class HarTimings(
     val ssl: Double = -1.0,
 )
 
+/** A name and value pair: a header, cookie or query field. */
 @Serializable
-data class HarNameValue(
+public data class HarNameValue(
     val name: String,
     val value: String,
 )
 
+/** The cache part of a HAR entry, always empty here. */
 @Serializable
-class HarCache
+public class HarCache

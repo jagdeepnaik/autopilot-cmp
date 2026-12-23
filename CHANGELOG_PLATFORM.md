@@ -16,6 +16,10 @@ checks that `core/VERSION` has a heading here.
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-23
+
+- `core/logger`: explicit API mode, with visibility, return types and KDoc on its public names. No API change.
+
 ## [2.1.0] - 2026-12-23
 
 - `core/shell`: `SignedInFrame`, the frame of phones (bottom bar) and tablets (navigation rail), keeping the page's state

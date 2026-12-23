@@ -11,10 +11,11 @@ import com.amc.common.time.AppClock
  * capability, but is not part of Zynk support diagnostics. This builder never changes logger
  * enablement; file logs are included only when they are already enabled.
  */
-object DiagnosticReportBuilder {
+public object DiagnosticReportBuilder {
     private const val MaxLogCharacters = 250_000
 
-    fun build(): DiagnosticReportBundle {
+    /** The report as it stands: app and platform details, and the redacted log when file logging is on. */
+    public fun build(): DiagnosticReportBundle {
         val platform = getPlatform()
         val attachments = buildList {
             if (Log.isFileLoggingEnabled()) {
@@ -44,7 +45,7 @@ object DiagnosticReportBuilder {
      * Writes the redacted diagnostic report through the existing platform file logger.
      * Returns null when file logging is not currently enabled, leaving that choice to the UI.
      */
-    fun exportFile(): String? {
+    public fun exportFile(): String? {
         val bundle = build()
         val logAttachment = bundle.attachments.singleOrNull() ?: return null
         return writeLogFile(
@@ -73,7 +74,8 @@ private fun DiagnosticReportBundle.asText(logContent: String): String = buildStr
     append(logContent)
 }
 
-data class DiagnosticReportBundle(
+/** A diagnostic report: the time it was made, app and platform details and its attachments. */
+public data class DiagnosticReportBundle(
     val createdAtMillis: Long,
     val appName: String,
     val appVersionName: String,
@@ -84,7 +86,8 @@ data class DiagnosticReportBundle(
     val attachments: List<DiagnosticReportAttachment>,
 )
 
-data class DiagnosticReportAttachment(
+/** One file of a diagnostic report, as text. */
+public data class DiagnosticReportAttachment(
     val name: String,
     val contentType: String,
     val content: String,

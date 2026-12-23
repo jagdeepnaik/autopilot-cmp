@@ -12,6 +12,7 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
   existed are in `detekt-baseline.xml`, which only shrinks (decision C08).
 - **Library check (no change to the app):** what ships is listed in `gradle.lockfile` files and
   `./dev security code` checks it with OSV-Scanner; no advisory on 23 December 2026 (decision C09).
+- **Logger names written out (no change to the app):** `core:logger` builds in explicit API mode (decision C11).
 
 ## [1.24.0] - 2026-12-22
 

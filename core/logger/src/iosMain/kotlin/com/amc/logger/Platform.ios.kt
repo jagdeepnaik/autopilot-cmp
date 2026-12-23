@@ -36,7 +36,8 @@ import platform.posix.socklen_t
 import platform.posix.fopen
 import platform.posix.fputs
 
-actual fun initLogger(logConfig: LogConfig, context: Any?) {
+/** The iOS side of [initLogger]; see the common declaration. */
+public actual fun initLogger(logConfig: LogConfig, context: Any?) {
     Log.setConsoleLoggingEnabled(logConfig.consoleLoggingEnabled)
     Log.setHarLoggingEnabled(logConfig.harLoggingEnabled)
     Log.setHarCapturePluginEnabled(logConfig.harCapturePluginEnabled)
@@ -46,9 +47,11 @@ actual fun initLogger(logConfig: LogConfig, context: Any?) {
     Napier.base(DebugAntilog())
 }
 
-fun initLoggerIos() = initLogger(logConfig = LogConfig(), context = null)
+/** Starts the logger on iOS with this build's [LogConfig]. */
+public fun initLoggerIos(): Unit = initLogger(logConfig = LogConfig(), context = null)
 
-actual fun startupDiagnosticInfoLines(onLines: (List<String>) -> Unit) {
+/** The iOS side of [startupDiagnosticInfoLines]; see the common declaration. */
+public actual fun startupDiagnosticInfoLines(onLines: (List<String>) -> Unit) {
     val device = UIDevice.currentDevice
     onLines(
         listOf(
@@ -123,12 +126,14 @@ private fun localNetworkAddresses(): String = memScoped {
     addresses.distinct().sorted().joinToString().ifBlank { "unknown" }
 }
 
+/** The iOS side of [writeHarFile]; see the common declaration. */
 @OptIn(ExperimentalForeignApi::class)
-actual fun writeHarFile(fileName: String, content: String): String =
+public actual fun writeHarFile(fileName: String, content: String): String =
     writeFile(fileName = fileName, content = content, description = "HAR")
 
+/** The iOS side of [writeLogFile]; see the common declaration. */
 @OptIn(ExperimentalForeignApi::class)
-actual fun writeLogFile(fileName: String, content: String): String =
+public actual fun writeLogFile(fileName: String, content: String): String =
     writeFile(fileName = fileName, content = content, description = "log")
 
 @OptIn(ExperimentalForeignApi::class)
@@ -141,8 +146,9 @@ private fun writeFile(fileName: String, content: String, description: String): S
     return path
 }
 
+/** The iOS side of [listDiagnosticLogFiles]; see the common declaration. */
 @OptIn(ExperimentalForeignApi::class)
-actual fun listDiagnosticLogFiles(): List<DiagnosticLogFile> {
+public actual fun listDiagnosticLogFiles(): List<DiagnosticLogFile> {
     val directory = documentsDirectoryPath()
     val fileManager = NSFileManager.defaultManager
     val names = fileManager.contentsOfDirectoryAtPath(directory, error = null)
@@ -168,8 +174,9 @@ actual fun listDiagnosticLogFiles(): List<DiagnosticLogFile> {
         .toList()
 }
 
+/** The iOS side of [deleteDiagnosticLogFiles]; see the common declaration. */
 @OptIn(ExperimentalForeignApi::class)
-actual fun deleteDiagnosticLogFiles(paths: List<String>): Int {
+public actual fun deleteDiagnosticLogFiles(paths: List<String>): Int {
     val fileManager = NSFileManager.defaultManager
     return paths.count { path ->
         fileManager.fileExistsAtPath(path) &&
@@ -177,7 +184,8 @@ actual fun deleteDiagnosticLogFiles(paths: List<String>): Int {
     }
 }
 
-actual fun revealDiagnosticLogFile(path: String): Boolean = false
+/** The iOS side of [revealDiagnosticLogFile]; see the common declaration. */
+public actual fun revealDiagnosticLogFile(path: String): Boolean = false
 
 @OptIn(ExperimentalForeignApi::class)
 private fun documentsDirectoryPath(): String =

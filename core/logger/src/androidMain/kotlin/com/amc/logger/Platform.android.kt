@@ -19,7 +19,8 @@ internal object HarAndroidContext {
     var applicationContext: Context? = null
 }
 
-actual fun initLogger(logConfig: LogConfig, context: Any?) {
+/** The Android side of [initLogger]; see the common declaration. */
+public actual fun initLogger(logConfig: LogConfig, context: Any?) {
     HarAndroidContext.applicationContext = (context as? Context)?.applicationContext
     AndroidCrashLogger.install(HarAndroidContext.applicationContext)
 
@@ -32,12 +33,14 @@ actual fun initLogger(logConfig: LogConfig, context: Any?) {
     Napier.base(DebugAntilog())
 }
 
-fun initLoggerAndroid(context: Context) = initLogger(
+/** Starts the logger on Android with this build's [LogConfig]; [context] gives the folder for log files. */
+public fun initLoggerAndroid(context: Context): Unit = initLogger(
     logConfig = LogConfig(),
     context = context,
 )
 
-actual fun startupDiagnosticInfoLines(onLines: (List<String>) -> Unit) {
+/** The Android side of [startupDiagnosticInfoLines]; see the common declaration. */
+public actual fun startupDiagnosticInfoLines(onLines: (List<String>) -> Unit) {
     Thread {
         val lines = collectAndroidStartupDiagnosticInfoLines(HarAndroidContext.applicationContext)
         Handler(Looper.getMainLooper()).post { onLines(lines) }
@@ -119,7 +122,8 @@ private fun Context?.networkDiagnosticInfoLines(): List<String> {
     )
 }
 
-actual fun writeHarFile(fileName: String, content: String): String {
+/** The Android side of [writeHarFile]; see the common declaration. */
+public actual fun writeHarFile(fileName: String, content: String): String {
     val context = requireNotNull(HarAndroidContext.applicationContext) {
         "Logger is not initialized with Android application context."
     }
@@ -129,7 +133,8 @@ actual fun writeHarFile(fileName: String, content: String): String {
     return file.absolutePath
 }
 
-actual fun writeLogFile(fileName: String, content: String): String {
+/** The Android side of [writeLogFile]; see the common declaration. */
+public actual fun writeLogFile(fileName: String, content: String): String {
     val context = requireNotNull(HarAndroidContext.applicationContext) {
         "Logger is not initialized with Android application context."
     }
@@ -139,7 +144,8 @@ actual fun writeLogFile(fileName: String, content: String): String {
     return file.absolutePath
 }
 
-actual fun listDiagnosticLogFiles(): List<DiagnosticLogFile> {
+/** The Android side of [listDiagnosticLogFiles]; see the common declaration. */
+public actual fun listDiagnosticLogFiles(): List<DiagnosticLogFile> {
     val context = HarAndroidContext.applicationContext ?: return emptyList()
     return listOf(
         File(context.filesDir, "logs"),
@@ -148,7 +154,8 @@ actual fun listDiagnosticLogFiles(): List<DiagnosticLogFile> {
         .sortedByDescending { it.modifiedAtMillis }
 }
 
-actual fun deleteDiagnosticLogFiles(paths: List<String>): Int =
+/** The Android side of [deleteDiagnosticLogFiles]; see the common declaration. */
+public actual fun deleteDiagnosticLogFiles(paths: List<String>): Int =
     paths.count { path ->
         runCatching {
             val file = File(path)
@@ -156,7 +163,8 @@ actual fun deleteDiagnosticLogFiles(paths: List<String>): Int =
         }.getOrDefault(false)
     }
 
-actual fun revealDiagnosticLogFile(path: String): Boolean = false
+/** The Android side of [revealDiagnosticLogFile]; see the common declaration. */
+public actual fun revealDiagnosticLogFile(path: String): Boolean = false
 
 private fun File.diagnosticFiles(): List<DiagnosticLogFile> =
     listFiles()

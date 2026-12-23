@@ -9,7 +9,8 @@ import java.net.NetworkInterface
 import java.util.Locale
 import java.util.TimeZone
 
-actual fun initLogger(logConfig: LogConfig, context: Any?) {
+/** The desktop side of [initLogger]; see the common declaration. */
+public actual fun initLogger(logConfig: LogConfig, context: Any?) {
     Log.setConsoleLoggingEnabled(logConfig.consoleLoggingEnabled)
     Log.setHarLoggingEnabled(logConfig.harLoggingEnabled)
     Log.setHarCapturePluginEnabled(logConfig.harCapturePluginEnabled)
@@ -48,9 +49,11 @@ private object JvmCrashLogger {
     }
 }
 
-fun initLoggerJvm() = initLogger(logConfig = LogConfig(), context = null)
+/** Starts the logger on the desktop with this build's [LogConfig]. */
+public fun initLoggerJvm(): Unit = initLogger(logConfig = LogConfig(), context = null)
 
-actual fun startupDiagnosticInfoLines(onLines: (List<String>) -> Unit) {
+/** The desktop side of [startupDiagnosticInfoLines]; see the common declaration. */
+public actual fun startupDiagnosticInfoLines(onLines: (List<String>) -> Unit) {
     onLines(
         listOf(
             "app.name=${AppConfig.APP_NAME}",
@@ -101,28 +104,32 @@ private fun localNetworkAddresses(): String =
             .ifBlank { "unknown" }
     }.getOrDefault("unknown")
 
-actual fun writeHarFile(fileName: String, content: String): String {
+/** The desktop side of [writeHarFile]; see the common declaration. */
+public actual fun writeHarFile(fileName: String, content: String): String {
     val directory = File(getAppDataDirectory(), "har").apply { mkdirs() }
     val file = File(directory, fileName)
     file.writeText(content)
     return file.absolutePath
 }
 
-actual fun writeLogFile(fileName: String, content: String): String {
+/** The desktop side of [writeLogFile]; see the common declaration. */
+public actual fun writeLogFile(fileName: String, content: String): String {
     val directory = File(getAppDataDirectory(), "logs").apply { mkdirs() }
     val file = File(directory, fileName)
     file.writeText(content)
     return file.absolutePath
 }
 
-actual fun listDiagnosticLogFiles(): List<DiagnosticLogFile> =
+/** The desktop side of [listDiagnosticLogFiles]; see the common declaration. */
+public actual fun listDiagnosticLogFiles(): List<DiagnosticLogFile> =
     listOf(
         File(getAppDataDirectory(), "logs"),
         File(getAppDataDirectory(), "har"),
     ).flatMap { directory -> directory.diagnosticFiles() }
         .sortedByDescending { it.modifiedAtMillis }
 
-actual fun deleteDiagnosticLogFiles(paths: List<String>): Int =
+/** The desktop side of [deleteDiagnosticLogFiles]; see the common declaration. */
+public actual fun deleteDiagnosticLogFiles(paths: List<String>): Int =
     paths.count { path ->
         runCatching {
             val file = File(path)
@@ -130,7 +137,8 @@ actual fun deleteDiagnosticLogFiles(paths: List<String>): Int =
         }.getOrDefault(false)
     }
 
-actual fun revealDiagnosticLogFile(path: String): Boolean = runCatching {
+/** The desktop side of [revealDiagnosticLogFile]; see the common declaration. */
+public actual fun revealDiagnosticLogFile(path: String): Boolean = runCatching {
     val file = File(path)
     val directory = file.parentFile ?: return false
     Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN) && directory.isDirectory

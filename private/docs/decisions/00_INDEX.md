@@ -21,4 +21,5 @@ These records say why AutoPilot's big choices were made. They are never rewritte
 | [C08](C08_DETEKT_WITH_A_BASELINE.md) | detekt checks the Kotlin code, with a baseline that only shrinks | AutoPilot | accepted | 2026-12-23 |
 | [C09](C09_DEPENDENCY_LOCKFILES_AND_LIBRARY_SCAN.md) | Lockfiles of what ships, checked for known library advisories | AutoPilot | accepted | 2026-12-23 |
 | [C10](C10_TABLET_FRAME_AND_TOP_BAR.md) | Tablets get the navigation rail and a top bar that stays | AutoPilot | accepted | 2026-12-23 |
+| [C11](C11_EXPLICIT_API_WHERE_THE_REFERENCE_USES_IT.md) | Explicit API mode for the core modules the reference uses it on | AutoPilot | accepted | 2026-12-23 |
 <!-- docs-index:end -->

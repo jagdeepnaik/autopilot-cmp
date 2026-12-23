@@ -4,6 +4,8 @@ plugins {
 }
 
 kotlin {
+    // Every public name is written out on purpose.
+    explicitApi()
 
     // Target declarations - add or remove as needed below. These define
     // which platforms this KMP module supports.
@@ -94,13 +96,14 @@ abstract class GenerateLogConfigTask : DefaultTask() {
             """
             package com.amc.logger
 
-            data class LogConfig(
-                val consoleLoggingEnabled: Boolean = ${selectedConfig.consoleLoggingEnabled},
-                val fileLoggingEnabled: Boolean = ${selectedConfig.fileLoggingEnabled},
-                val harLoggingEnabled: Boolean = ${selectedConfig.harLoggingEnabled},
-                val keepDeviceDisplayOn: Boolean = ${selectedConfig.keepDeviceDisplayOn},
+            /** What the logger does in this build, from `logConfigProfile` in gradle/libs.versions.toml. */
+            public data class LogConfig(
+                public val consoleLoggingEnabled: Boolean = ${selectedConfig.consoleLoggingEnabled},
+                public val fileLoggingEnabled: Boolean = ${selectedConfig.fileLoggingEnabled},
+                public val harLoggingEnabled: Boolean = ${selectedConfig.harLoggingEnabled},
+                public val keepDeviceDisplayOn: Boolean = ${selectedConfig.keepDeviceDisplayOn},
                 // Required for HAR plugin init.
-                val harCapturePluginEnabled: Boolean = ${selectedConfig.harCapturePluginEnabled}
+                public val harCapturePluginEnabled: Boolean = ${selectedConfig.harCapturePluginEnabled}
             )
             """.trimIndent()
         )
