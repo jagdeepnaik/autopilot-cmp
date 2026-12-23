@@ -1,6 +1,8 @@
 # *************************************** versions *********************************************
 [versions]
 jna = "5.19.1"
+# Kotlin code rules with a baseline that only shrinks (detekt.yml, detekt-baseline.xml).
+detekt = "1.23.8"
 # --> App Configuration
 # App Name to be changed inside settings.gradle.kts & IOS/Config.xcconfig
 appName = "AutoPilot"
@@ -219,6 +221,7 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 
 # *************************************** plugins *********************************************
 [plugins]
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
 androidLint = { id = "com.android.lint", version.ref = "agp" }
 androidApplication = { id = "com.android.application", version.ref = "agp" }
 androidLibrary = { id = "com.android.library", version.ref = "agp" }

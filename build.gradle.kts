@@ -16,6 +16,24 @@ plugins {
     alias(libs.plugins.serialization) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.androidx.room) apply false
+    alias(libs.plugins.detekt)
+}
+
+// detekt: Kotlin code rules over every module's own sources, on detekt's defaults plus detekt.yml. Findings that
+// existed when it was added are in detekt-baseline.xml, so only new ones fail. The baseline only shrinks (C08).
+detekt {
+    buildUponDefaultConfig = true
+    parallel = true
+    config.setFrom(files("detekt.yml"))
+    baseline = file("detekt-baseline.xml")
+    source.setFrom(
+        fileTree(rootDir) {
+            include("core/*/src/*/kotlin/**/*.kt", "autopilot/*/src/*/kotlin/**/*.kt")
+            include("feature/*/src/*/kotlin/**/*.kt", "shared/src/*/kotlin/**/*.kt")
+            include("androidApp/src/*/kotlin/**/*.kt", "desktopApp/src/*/kotlin/**/*.kt")
+            exclude("**/build/**")
+        },
+    )
 }
 
 /**

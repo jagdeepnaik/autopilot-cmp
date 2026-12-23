@@ -1,0 +1,47 @@
+# detekt settings for AutoPilot (./dev check and ./dev security code; decision C08). detekt 1.23.8.
+# Built on detekt's defaults (buildUponDefaultConfig in build.gradle.kts); only the changes are listed here. Findings
+# that existed on 23 December 2026 are in detekt-baseline.xml, so only new ones fail; the baseline is shrunk over time.
+
+style:
+  # Line length and imports are formatting's business, not detekt's.
+  MaxLineLength:
+    active: false
+  WildcardImport:
+    active: false
+  # Layout numbers (dp, sp, sizes, timeouts) read better where they are used than as named constants.
+  MagicNumber:
+    active: false
+
+naming:
+  # Composables are named like types (AGENTS.md, Names).
+  FunctionNaming:
+    ignoreAnnotated: ["Composable"]
+  TopLevelPropertyNaming:
+    constantPattern: "[A-Z][A-Za-z0-9_]*"
+
+complexity:
+  # A composable takes its state and every callback as parameters, and its body is its layout.
+  LongParameterList:
+    ignoreAnnotated: ["Composable"]
+  LongMethod:
+    ignoreAnnotated: ["Composable"]
+  CyclomaticComplexMethod:
+    ignoreAnnotated: ["Composable"]
+  # A Room database is its list of DAO getters, and a DAO its list of queries (one per question asked of a table), so
+  # their size follows the tables, not the design.
+  TooManyFunctions:
+    ignoreAnnotated: ["Database", "Dao"]
+
+comments:
+  # A public class or function in core has a KDoc comment (AGENTS.md, Description comments). Only core: apps and features keep the rule by review. Properties stay out: a data class's properties get a
+  # line only where the name does not say it (AGENTS.md). Test folders stay out.
+  UndocumentedPublicClass:
+    active: true
+    searchInNestedClass: true
+    searchInInnerClass: true
+    searchInInnerObject: true
+    searchInInnerInterface: true
+    excludes: ["**/feature/**", "**/autopilot/**", "**/shared/**", "**/androidApp/**", "**/desktopApp/**", "**/*Test/**", "**/*Test.kt"]
+  UndocumentedPublicFunction:
+    active: true
+    excludes: ["**/feature/**", "**/autopilot/**", "**/shared/**", "**/androidApp/**", "**/desktopApp/**", "**/*Test/**", "**/*Test.kt"]

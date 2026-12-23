@@ -1,0 +1,1034 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:AppUpdater.kt$AppUpdater$auto &amp;&amp; state is UpdateInstall.Downloaded &amp;&amp; !state.waiting &amp;&amp; state.note == null</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$!isQuiz &amp;&amp; learningOrder == LearningOrder.VideosFirst &amp;&amp; !assessmentPass &amp;&amp; snapshot.assessment?.result == null</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$(missingSmyModules.isNotEmpty() || missingAssessments.isNotEmpty()) &amp;&amp; dashboardRewalks &lt; MAX_DASHBOARD_REWALKS &amp;&amp; now - lastRewalkAt &gt;= DASHBOARD_REWALK_MILLIS</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$answerAssessments &amp;&amp; (learningOrder == LearningOrder.AssessmentAfterModule || assessmentPass) &amp;&amp; path !in passedAssessments</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$answerQuizzes &amp;&amp; chapter != null &amp;&amp; chapter in completedChapters &amp;&amp; "$path:$chapter" !in completedQuizzes</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$answerThisPage &amp;&amp; !isQuiz &amp;&amp; assessmentMode == AssessmentMode.Manual &amp;&amp; assessment.result == null</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$assessment.result != "passed" &amp;&amp; ((path !in videoFinishedCourses &amp;&amp; path !in explicitlyStartedAssessments &amp;&amp; path !in approvedRetryCourses) || assessmentCourse != path)</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$controls.any { it.label.equals("Back to Course", true) } || snapshot.top &amp;&amp; controls.any { it.visible &amp;&amp; it.tag in setOf("h1", "h2", "h3", "h4") &amp;&amp; it.label.trim().equals("Video Completed!", true) } || controls.any { it.tag == "video" &amp;&amp; !it.decorative } &amp;&amp; (snapshot.top || lastLesson != null) || snapshot.top &amp;&amp; controls.any { it.tag in setOf("h1", "h2", "h3", "h4") &amp;&amp; Regex("^Part\\s*:", RegexOption.IGNORE_CASE).containsMatchIn(it.label) }</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$inAssessmentFlow &amp;&amp; (view == CourseView.Dashboard || view == CourseView.Lesson || (view == CourseView.Course &amp;&amp; assessmentResultSeen))</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$isSmyRoutine &amp;&amp; CourseAnswerBank.normalize(title) in smyModuleKeys &amp;&amp; element.tag in setOf("a", "button") &amp;&amp; element.href?.let { Regex("/dashboard/courses/[A-Za-z0-9_-]+").matches(it) } == true</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$learningOrder == LearningOrder.VideosFirst &amp;&amp; answerAssessments &amp;&amp; !assessmentPass &amp;&amp; videoFinishedCourses.any { it !in passedAssessments }</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$lessonPage != null &amp;&amp; lessonPage in completedLessonPages &amp;&amp; snapshot.top &amp;&amp; offeredQuiz == null</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$position != null &amp;&amp; (motion == null || position - motion.first &gt; 0.25 || position &lt; motion.first)</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$returnToCourseAfterLesson &amp;&amp; courseReturn != null &amp;&amp; snapshot.top &amp;&amp; offeredQuiz == null</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$snapshot.top &amp;&amp; controls.any { it.label.equals("Watch video", true) || it.label.equals("Rewatch video", true) || it.label.equals("Resume video", true) }</ID>
+    <ID>ComplexCondition:CourseAutomation.kt$CourseAutomationSession$snapshot.top &amp;&amp; controls.any { it.visible &amp;&amp; it.tag in setOf("h1", "h2", "h3", "h4") &amp;&amp; it.label.trim().equals("All Courses", true) }</ID>
+    <ID>ComplexCondition:DgsELearning.kt$DgsSession$pendingPage!=null &amp;&amp; usable &amp;&amp; lastUsable &amp;&amp; page==value.page</ID>
+    <ID>ComplexCondition:JvmPartialTransferStore.kt$JvmPartialTransferStore$properties.getProperty("transferId") != transferId || properties.getProperty("relativePath") != entry.relativePath || properties.getProperty("sizeBytes") != entry.sizeBytes.toString() || properties.getProperty("sha256") != entry.sha256</ID>
+    <ID>ComplexCondition:OceanTG.kt$OceanTGSession$!reading.top &amp;&amp; reading.hasNext == false &amp;&amp; reading.media != "playing" &amp;&amp; !reading.finished</ID>
+    <ID>ComplexCondition:OceanTG.kt$OceanTGSession$old != null &amp;&amp; old.document == reading.document &amp;&amp; old.kind == kind &amp;&amp; old.target == target</ID>
+    <ID>ComplexCondition:PageController.kt$PageController$progress.phase != lastPhase || previous?.round != progress.round || (progress.phase == ScrollClickPhase.ClickingSteps &amp;&amp; previous?.step != progress.step)</ID>
+    <ID>ComplexCondition:PageController.kt$PageController$runner != null &amp;&amp; now() - lastCourseInventoryAt &gt; 5_000 &amp;&amp; runner.approval == null &amp;&amp; runner.attention == null &amp;&amp; runner.failure == null &amp;&amp; runner.manualAnswer == null &amp;&amp; courseProgress?.request == null</ID>
+    <ID>ComplexCondition:PageController.kt$PageController$runner.attention != null || runner.detail.contains("quiz", true) || runner.detail.contains("assessment", true) || runner.detail.contains("answer", true)</ID>
+    <ID>ComplexCondition:Platform.ios.kt$address != null &amp;&amp; flags and IFF_UP != 0 &amp;&amp; flags and IFF_LOOPBACK == 0 &amp;&amp; (family == AF_INET || family == AF_INET6)</ID>
+    <ID>ComplexCondition:RoutineDraft.kt$requiredHours.toDoubleOrNull()?.let { it.isFinite() &amp;&amp; it&gt;0 &amp;&amp; it&lt;=1000 }==true &amp;&amp; creditedHours.toDoubleOrNull()?.let { it.isFinite() &amp;&amp; it&gt;=0 &amp;&amp; it&lt;=requiredHours.toDouble() }==true</ID>
+    <ID>ComplexCondition:RunningRoutineScreen.kt$page is PageActivity.Automation &amp;&amp; (page.context.lesson!=null || page.context.question!=null || page.manualAnswer!=null)</ID>
+    <ID>ComplexCondition:RunningRoutineScreen.kt$page.approval!=null || page.failure!=null || page.manualAnswer!=null || page.progressProfile!=null</ID>
+    <ID>ComplexCondition:ScopedBridge.kt$ScopedBridge$bound.value == null &amp;&amp; bindOnFirstPage &amp;&amp; from != null &amp;&amp; !isVersionOnly(raw) &amp;&amp; !claims.ownedByOther(from, this)</ID>
+    <ID>ComplexCondition:ScopedBridge.kt$ScopedBridge$bound.value == null &amp;&amp; bindOnFirstPage &amp;&amp; from != null &amp;&amp; !isVersionOnly(raw) &amp;&amp; !usable(from)</ID>
+    <ID>ComplexCondition:SqliteQuestionAnswerStore.jvm.kt$SqliteQuestionAnswerStore$reviewed &amp;&amp; ((previous != null &amp;&amp; existing != setOf(previous)) || (previous == null &amp;&amp; existing.isNotEmpty() &amp;&amp; existing != setOf(answerKey)))</ID>
+    <ID>ComplexCondition:WindowsNativeCaption.kt$WindowsNativeCaption.&lt;no name provided&gt;$(message == WM_NCMOUSEMOVE &amp;&amp; wParam.toInt() == HTMAXBUTTON) || (message == WM_NCLBUTTONDBLCLK &amp;&amp; wParam.toInt() == HTCAPTION) || (message == WM_NCLBUTTONDOWN &amp;&amp; (wParam.toInt() == HTCAPTION || wParam.toInt() in 10..17))</ID>
+    <ID>ComplexCondition:WindowsNativeCaption.kt$WindowsNativeCaption.Companion$x &lt; 0 || y &lt; 0 || x &gt;= width || y &gt;= height</ID>
+    <ID>ConstructorParameterNaming:HarModels.kt$HarEntry$val _priority: String = "High"</ID>
+    <ID>ConstructorParameterNaming:HarModels.kt$HarEntry$val _resourceType: String = "xhr"</ID>
+    <ID>CyclomaticComplexMethod:AmcAccountsViewModel.kt$AmcAccountsViewModel$fun saveForm()</ID>
+    <ID>CyclomaticComplexMethod:AmcSyncEngine.kt$AmcSyncEngine$override suspend fun changePassword(currentPassword: String, newPassword: String): AmcPasswordChangeResult</ID>
+    <ID>CyclomaticComplexMethod:AmcSyncEngine.kt$AmcSyncEngine$override suspend fun signIn(email: String, password: String): AmcSignInResult</ID>
+    <ID>CyclomaticComplexMethod:AmcSyncEngine.kt$AmcSyncEngine$private suspend fun downloadQaDatabasesOnce()</ID>
+    <ID>CyclomaticComplexMethod:AmcSyncEngine.kt$AmcSyncEngine$private suspend fun sendCopies()</ID>
+    <ID>CyclomaticComplexMethod:AmcSyncEngine.kt$AmcSyncEngine$private suspend fun syncOnce()</ID>
+    <ID>CyclomaticComplexMethod:AmcSyncEngine.kt$AmcSyncEngine$private suspend fun uploadRunLogsOnce()</ID>
+    <ID>CyclomaticComplexMethod:AndroidIncomingTransfer.kt$AndroidIncomingTransfer$suspend fun receive( connection: AndroidTlsConnection, authorizer: TrustedPeerAuthorizer, approvals: TransferApprovalCoordinator, finalizer: AndroidFileFinalizer, destination: String, isDestinationAvailable: () -&gt; Boolean, onFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, onProgress: (TransferProgress) -&gt; Unit = {}, onAuthenticated: suspend (PeerIdentity) -&gt; Unit = {}, onAccepted: (PeerIdentity, TransferManifest) -&gt; Unit = { _, _ -&gt; }, ): SingleFileTransferResult</ID>
+    <ID>CyclomaticComplexMethod:AndroidMediaStoreFileFinalizer.kt$AndroidMediaStoreFileFinalizer$override fun writeVerified(entry: TransferManifestEntry, source: InputStream, bufferSize: Int, onBytesWritten: (Long) -&gt; Unit): AndroidFileFinalizationResult</ID>
+    <ID>CyclomaticComplexMethod:AndroidPairingInvitationListener.kt$AndroidPairingInvitationListener$private suspend fun acceptLoop(active: AndroidTlsListener, invitation: PairingConnectionInvitation)</ID>
+    <ID>CyclomaticComplexMethod:AndroidPairingScannerSession.kt$AndroidPairingScannerSession$private suspend fun exchange(invitation: PairingConnectionInvitation, displayName: String, localCodeConfirmed: Boolean): PairingScannerResult</ID>
+    <ID>CyclomaticComplexMethod:AndroidSafFileFinalizer.kt$AndroidSafFileFinalizer$override fun writeVerified( entry: TransferManifestEntry, source: InputStream, bufferSize: Int, onBytesWritten: (Long) -&gt; Unit, ): AndroidFileFinalizationResult</ID>
+    <ID>CyclomaticComplexMethod:AppUpdater.kt$AppUpdater$private suspend fun fetch(offered: AppUpdate): UpdateInstall</ID>
+    <ID>CyclomaticComplexMethod:AttentionNotifier.kt$internal fun attentionMoment( runner: CourseAutomationSession, who: String?, profileChoice: Boolean, remoteAssist: Boolean, noPhone: String?, ): AttentionMoment?</ID>
+    <ID>CyclomaticComplexMethod:ClickController.kt$ClickController$fun start(routine: Routine, browser: String? = null)</ID>
+    <ID>CyclomaticComplexMethod:ClickRun.kt$ClickRun$suspend fun execute( routine: ClickRoutine, safety: RunSafety, /** Called with when the next click is due, each time a wait between clicks begins. */ onWait: (nextClickAtMillis: Long) -&gt; Unit = {}, onProgress: (clicks: Long, pause: PauseReason?) -&gt; Unit, ): RunOutcome</ID>
+    <ID>CyclomaticComplexMethod:CourseAutomation.kt$CourseAutomationSession$fun acknowledge(request: Long, success: Boolean, now: Long = pendingAt, problem: String? = null)</ID>
+    <ID>CyclomaticComplexMethod:CourseAutomation.kt$CourseAutomationSession$fun read(snapshot: CourseSnapshot, now: Long)</ID>
+    <ID>CyclomaticComplexMethod:CourseAutomation.kt$CourseAutomationSession$internal fun recoveryBlocker(now: Long): String?</ID>
+    <ID>CyclomaticComplexMethod:CourseAutomation.kt$CourseAutomationSession$private fun viewOf(snapshot: CourseSnapshot): CourseView</ID>
+    <ID>CyclomaticComplexMethod:CourseProgress.kt$internal fun assessmentRecords(account: String, rows: List&lt;Map&lt;String,String&gt;&gt;, now: Long): List&lt;LearningRecord&gt;?</ID>
+    <ID>CyclomaticComplexMethod:CourseProgressSession.kt$CourseProgressSession$suspend fun capture(snapshot: CourseSnapshot, runner: CourseAutomationSession, now: Long)</ID>
+    <ID>CyclomaticComplexMethod:CourseProgressSession.kt$internal fun withoutAvatarInitials(raw: String): String</ID>
+    <ID>CyclomaticComplexMethod:DgsCollectorBrowserTest.kt$DgsCollectorBrowserTest$private fun verify(fromHome: Boolean, mouseDown: Boolean = false, leftMouse: Boolean = false)</ID>
+    <ID>CyclomaticComplexMethod:DgsELearning.kt$DgsSession$fun read(value: DgsReading, now: Long)</ID>
+    <ID>CyclomaticComplexMethod:DgsStudy.kt$DgsStudyCoordinator$suspend fun read(value:DgsReading,now:Long,elapsed:Long=now)</ID>
+    <ID>CyclomaticComplexMethod:HomeViewModel.kt$HomeViewModel$private fun publishRuns(runs: BrowserRuns)</ID>
+    <ID>CyclomaticComplexMethod:JvmFileFinalizer.kt$JvmFileFinalizer$fun writeVerified( entry: TransferManifestEntry, source: InputStream, bufferSize: Int = DefaultBufferSize, onBytesWritten: (Long) -&gt; Unit = {}, ): FileFinalizationResult</ID>
+    <ID>CyclomaticComplexMethod:JvmManifestTransfer.kt$JvmManifestTransfer$suspend fun receive( connection: JvmTlsConnection, finalizer: JvmFileFinalizer, approver: IncomingTransferApprover, onProgress: (TransferProgress) -&gt; Unit = {}, verifiedPeer: PeerIdentity? = null, onFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, /** Receive folder that sync transfers are confined to; null means this receiver declines syncs. */ syncRoot: Path? = null, ): SingleFileTransferResult</ID>
+    <ID>CyclomaticComplexMethod:JvmPairingInvitationListener.kt$JvmPairingInvitationListener$private suspend fun acceptLoop(active: JvmTlsListener, invitation: PairingConnectionInvitation)</ID>
+    <ID>CyclomaticComplexMethod:JvmPairingScannerSession.kt$JvmPairingScannerSession$private suspend fun exchange(invitation: PairingConnectionInvitation, displayName: String, localCodeConfirmed: Boolean): PairingScannerResult</ID>
+    <ID>CyclomaticComplexMethod:JvmPartialTransferStore.kt$JvmPartialTransfer$fun appendAndFinalize( source: InputStream, bufferSize: Int = DEFAULT_BUFFER_SIZE, onBytesWritten: (Long) -&gt; Unit = {}, ): FileFinalizationResult</ID>
+    <ID>CyclomaticComplexMethod:JvmResumableManifestTransfer.kt$JvmResumableManifestTransfer$suspend fun receive( connection: JvmTlsConnection, partialStore: JvmPartialTransferStore, approver: IncomingTransferApprover, remotePeer: PeerIdentity? = null, onFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, onProgress: (TransferProgress) -&gt; Unit = {}, /** Receive folder that sync transfers are confined to; null means this receiver declines syncs. */ syncRoot: java.nio.file.Path? = null, ): SingleFileTransferResult</ID>
+    <ID>CyclomaticComplexMethod:JvmResumableManifestTransfer.kt$JvmResumableManifestTransfer$suspend fun send( connection: JvmTlsConnection, manifest: TransferManifest, files: List&lt;Path&gt;, remotePeer: PeerIdentity? = null, onProgress: (TransferProgress) -&gt; Unit = {}, ): SingleFileTransferResult</ID>
+    <ID>CyclomaticComplexMethod:JvmTransferRuntime.kt$JvmTransferRuntime$private suspend fun acceptLoop(activeListener: JvmTlsListener)</ID>
+    <ID>CyclomaticComplexMethod:KtorAmcApi.kt$KtorAmcApi$override fun stream(accessToken: String, path: List&lt;String&gt;): kotlinx.coroutines.flow.Flow&lt;AmcStreamEvent&gt;</ID>
+    <ID>CyclomaticComplexMethod:KtorAmcApi.kt$KtorAmcApi$override suspend fun download(accessToken: String, path: List&lt;String&gt;, write: suspend (ByteArray, Int) -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:KtorAmcApi.kt$KtorAmcApi$private suspend fun &lt;T&gt; call( method: HttpMethod, path: List&lt;String&gt;, accessToken: String? = null, body: String? = null, query: Map&lt;String, String&gt; = emptyMap(), /** A JSON body already gzipped, sent with `Content-Encoding: gzip`. */ gzipBody: ByteArray? = null, read: (String) -&gt; T, ): T</ID>
+    <ID>CyclomaticComplexMethod:LiveAssessmentPracticeTest.kt$LiveAssessmentPracticeTest$@Test fun `a whole assessment answered from a phone while connections drop freeze and AMC restarts`()</ID>
+    <ID>CyclomaticComplexMethod:LiveCourseAutomationTest.kt$LiveCourseAutomationTest$private fun verifyFlow(spa: Boolean, multiple: Boolean = false, pageFocused: Boolean = true, directNext: Boolean = false, assessmentMode: Boolean = false, liveLayout: Boolean = false, unknownAnswer: Boolean = false, manualStart: Boolean = false, failedResult: Boolean = false, automaticAssessment: Boolean = false, courseTabBehind: Boolean = false)</ID>
+    <ID>CyclomaticComplexMethod:LiveMonitor.kt$LiveMonitor$private suspend fun connect()</ID>
+    <ID>CyclomaticComplexMethod:LiveRuns.kt$AmcLiveRuns$private fun body(status: LiveRunStatus)</ID>
+    <ID>CyclomaticComplexMethod:LocalBridge.jvm.kt$JvmLocalBridge$private fun handleState(exchange: HttpExchange)</ID>
+    <ID>CyclomaticComplexMethod:NearbyPairing.kt$NearbyPairingInitiator$suspend fun pair(channel: PairingChannel, confirmCode: suspend (peerName: String, code: String) -&gt; Boolean): PairingConnectionResult</ID>
+    <ID>CyclomaticComplexMethod:OceanTG.kt$OceanTGSession$fun read(reading: OceanReading)</ID>
+    <ID>CyclomaticComplexMethod:PageController.kt$PageController$override fun confirmManualAnswer(token: String, save: Boolean)</ID>
+    <ID>CyclomaticComplexMethod:PageController.kt$PageController$override fun saveReviewedAnswers(token: String, answers: Map&lt;String, String&gt;)</ID>
+    <ID>CyclomaticComplexMethod:PageController.kt$PageController$private fun followTurn(runner: CourseAutomationSession)</ID>
+    <ID>CyclomaticComplexMethod:PageController.kt$PageController$private fun liveApproval(runner: CourseAutomationSession): com.amc.home.domain.amc.LiveApproval?</ID>
+    <ID>CyclomaticComplexMethod:PageController.kt$PageController$private fun reportRun(runner: CourseAutomationSession)</ID>
+    <ID>CyclomaticComplexMethod:PageController.kt$PageController$private fun startOrRefuse(routine: Routine, handedClientId: String? = null): String?</ID>
+    <ID>CyclomaticComplexMethod:PageController.kt$PageController$private suspend fun handleCourseMessage(raw: String): Boolean</ID>
+    <ID>CyclomaticComplexMethod:PageController.kt$PageController$private suspend fun handleOceanMessage(raw: String): Boolean</ID>
+    <ID>CyclomaticComplexMethod:PageController.kt$PageController$private suspend fun onMessage(raw: String)</ID>
+    <ID>CyclomaticComplexMethod:PageController.kt$PageController$private suspend fun performCourseAutomation(routine: CourseAutomationRoutine)</ID>
+    <ID>CyclomaticComplexMethod:PageController.kt$PageController$private suspend fun performDgs(routine: DgsELearningRoutine, runner: DgsSession)</ID>
+    <ID>CyclomaticComplexMethod:Palette.kt$internal fun Palette.scheme(dark: Boolean): ColorScheme</ID>
+    <ID>CyclomaticComplexMethod:ProgressCollectorBrowserTest.kt$ProgressCollectorBrowserTest$private fun verify(selectMaximum: Boolean, keyboardOnly: Boolean = false)</ID>
+    <ID>CyclomaticComplexMethod:QaFirstDownloadTest.kt$QaFirstDownloadTest$@Test fun the_first_download_builds_every_database_from_the_feed_with_the_app_keys()</ID>
+    <ID>CyclomaticComplexMethod:RoomLearningProgressStore.kt$RoomLearningProgressStore$override suspend fun save(account: LearningAccount, records: List&lt;LearningRecord&gt;)</ID>
+    <ID>CyclomaticComplexMethod:RoutineDraft.kt$fun RoutineDraft.validate(): DraftErrors</ID>
+    <ID>CyclomaticComplexMethod:RoutineDraft.kt$private fun RoutineDraft.validateClick(): DraftErrors</ID>
+    <ID>CyclomaticComplexMethod:RunLogSupport.kt$internal fun runLogSettings(routine: Routine): Map&lt;String, Any?&gt;</ID>
+    <ID>CyclomaticComplexMethod:RunLogUpload.kt$RunLogUploadBody$fun build(runId: String, lines: List&lt;String&gt;, maxBytes: Int = MAX_BYTES): String?</ID>
+    <ID>CyclomaticComplexMethod:ScrollClickRun.kt$ScrollClickRun$suspend fun execute( steps: List&lt;ClickPoint&gt;, rounds: Int, safety: ScrollClickSafety, pages: StateFlow&lt;PageReading?&gt;, setScrolling: (Boolean) -&gt; Unit, texts: TextClicker? = null, bringToFront: () -&gt; Unit = {}, onProgress: (ScrollClickProgress) -&gt; Unit, ): RunOutcome</ID>
+    <ID>CyclomaticComplexMethod:SqliteQuestionAnswerStore.jvm.kt$SqliteQuestionAnswerStore$private fun applyOne(db: SQLiteConnection, entry: RemoteQuestionAnswer, result: RemoteApplyResult): RemoteApplyResult</ID>
+    <ID>CyclomaticComplexMethod:SqliteQuestionAnswerStore.jvm.kt$SqliteQuestionAnswerStore$private fun saveOne(db: SQLiteConnection, bank: String, value: LearnedQuestionAnswer, reviewed: Boolean, confirmed: Boolean)</ID>
+    <ID>CyclomaticComplexMethod:StoredDgsStudyRepository.kt$StoredDgsStudyRepository$private fun validate(v:DgsStudySession)</ID>
+    <ID>CyclomaticComplexMethod:TransferRuntime.kt$ManualPeerEndpointParser$private fun isValidHost(host: String): Boolean</ID>
+    <ID>CyclomaticComplexMethod:WindowsNativeCaption.kt$WindowsNativeCaption.Companion$internal fun resizeHitTest(width: Float, height: Float, border: Float, x: Float, y: Float): Int?</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:QuestionAnswerSchema.jvm.kt$QuestionAnswerSchema$(from, into, module, key)</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:QuestionAnswerSchema.jvm.kt$QuestionAnswerSchema$(rowId, questionId, text, stored)</ID>
+    <ID>EmptyElseBlock:AmcSyncEngine.kt$AmcSyncEngine$if (++failed &gt;= networkAttempts) throw error</ID>
+    <ID>EmptyElseBlock:AndroidUpdates.kt$AndroidUpdatePlatform$if (count &lt; 0) break</ID>
+    <ID>EmptyElseBlock:CourseAutomationTest.kt$CourseAutomationTest$if (action == null) read(page, at + 2_500)</ID>
+    <ID>EmptyElseBlock:CourseAutomationTest.kt$CourseAutomationTest$if (runner.action != null) { runner.ack(); runner.readSettled(dashboard(first = true), at + 5_000); runner.action?.let { runner.ack() } }</ID>
+    <ID>EmptyElseBlock:DesktopUpdates.kt$if (count &lt; 0) break</ID>
+    <ID>EmptyElseBlock:DgsStudyTest.kt$DgsStudyTest.Store$if(fails)error("disk full")</ID>
+    <ID>EmptyElseBlock:LiveAlertsTest.kt$LiveAlertsTest.FakeNotifier$if (running &amp;&amp; !allowed) return false</ID>
+    <ID>EmptyElseBlock:SqliteQuestionAnswerStore.jvm.kt$SqliteQuestionAnswerStore$if (error is kotlinx.coroutines.CancellationException) throw error</ID>
+    <ID>EmptyElseBlock:SystemSecurePreferencesStoreTest.kt$SystemSecurePreferencesStoreTest.MemoryBackend$if (failWrites) throw IOException("unavailable")</ID>
+    <ID>FunctionNaming:AndroidTransferRuntime.kt$AndroidTransferRuntime$private fun AndroidSafFileFinalizerFromUri(folder: Uri): AndroidSafFileFinalizer</ID>
+    <ID>FunctionNaming:ExampleUnitTest.kt$ExampleUnitTest$@Test fun addition_isCorrect()</ID>
+    <ID>FunctionNaming:LinuxDisplayInhibition.kt$GObjects$fun g_object_unref(value: Pointer)</ID>
+    <ID>FunctionNaming:LinuxDisplayInhibition.kt$Gio$fun g_bus_get_sync(type: Int, cancellable: Pointer?, error: PointerByReference): Pointer?</ID>
+    <ID>FunctionNaming:LinuxDisplayInhibition.kt$Gio$fun g_dbus_connection_call_sync(connection: Pointer, name: String, path: String, api: String, method: String, parameters: Pointer?, replyType: Pointer?, flags: Int, timeout: Int, cancellable: Pointer?, error: PointerByReference): Pointer?</ID>
+    <ID>FunctionNaming:LinuxDisplayInhibition.kt$Glib$fun g_error_free(error: Pointer)</ID>
+    <ID>FunctionNaming:LinuxDisplayInhibition.kt$Glib$fun g_variant_get_child_value(value: Pointer, index: NativeLong): Pointer</ID>
+    <ID>FunctionNaming:LinuxDisplayInhibition.kt$Glib$fun g_variant_get_type_string(value: Pointer): String</ID>
+    <ID>FunctionNaming:LinuxDisplayInhibition.kt$Glib$fun g_variant_get_uint32(value: Pointer): Int</ID>
+    <ID>FunctionNaming:LinuxDisplayInhibition.kt$Glib$fun g_variant_new_string(value: String): Pointer</ID>
+    <ID>FunctionNaming:LinuxDisplayInhibition.kt$Glib$fun g_variant_new_tuple(children: Array&lt;out Pointer&gt;, count: NativeLong): Pointer</ID>
+    <ID>FunctionNaming:LinuxDisplayInhibition.kt$Glib$fun g_variant_new_uint32(value: Int): Pointer</ID>
+    <ID>FunctionNaming:LinuxDisplayInhibition.kt$Glib$fun g_variant_unref(value: Pointer)</ID>
+    <ID>FunctionNaming:LiveScreen.kt$private fun ConnectionNotice(state: LiveMonitorState, kept: com.amc.shared.notifications.BackgroundMonitoringState): (@Composable () -&gt; Unit)?</ID>
+    <ID>FunctionNaming:MainViewController.kt$fun MainViewController()</ID>
+    <ID>FunctionNaming:WindowsNativeCaption.kt$WindowsNativeCaption.CoordinatesApi$fun ClientToScreen(hwnd: HWND, point: POINT): Boolean</ID>
+    <ID>FunctionNaming:WindowsNativeCaption.kt$WindowsNativeCaption.CoordinatesApi$fun GetDpiForWindow(hwnd: HWND): Int</ID>
+    <ID>FunctionNaming:WindowsNativeCaption.kt$WindowsNativeCaption.CoordinatesApi$fun GetSystemMetricsForDpi(index: Int, dpi: Int): Int</ID>
+    <ID>FunctionNaming:WindowsNativeCaption.kt$WindowsNativeCaption.CoordinatesApi$fun IsZoomed(hwnd: HWND): Boolean</ID>
+    <ID>InstanceOfCheckForException:JvmPartialTransferStore.kt$locked is java.nio.file.FileAlreadyExistsException</ID>
+    <ID>InstanceOfCheckForException:JvmPartialTransferStore.kt$locked is java.nio.file.NoSuchFileException</ID>
+    <ID>LargeClass:AmcSyncEngine.kt$AmcSyncEngine : AmcSync</ID>
+    <ID>LargeClass:CourseAssessmentTest.kt$CourseAssessmentTest</ID>
+    <ID>LargeClass:CourseAutomation.kt$CourseAutomationSession</ID>
+    <ID>LargeClass:CourseAutomationTest.kt$CourseAutomationTest</ID>
+    <ID>LargeClass:PageController.kt$PageController : PageRunner</ID>
+    <ID>LargeClass:PageControllerTest.kt$PageControllerTest</ID>
+    <ID>LongMethod:AndroidPairingInvitationListener.kt$AndroidPairingInvitationListener$private suspend fun acceptLoop(active: AndroidTlsListener, invitation: PairingConnectionInvitation)</ID>
+    <ID>LongMethod:ClickController.kt$ClickController$private suspend fun perform(routine: ClickRoutine)</ID>
+    <ID>LongMethod:CourseAutomation.kt$CourseAutomationSession$fun read(snapshot: CourseSnapshot, now: Long)</ID>
+    <ID>LongMethod:DgsELearning.kt$DgsSession$fun read(value: DgsReading, now: Long)</ID>
+    <ID>LongMethod:JvmPairingInvitationListener.kt$JvmPairingInvitationListener$private suspend fun acceptLoop(active: JvmTlsListener, invitation: PairingConnectionInvitation)</ID>
+    <ID>LongMethod:JvmSingleFileTransfer.kt$JvmSingleFileTransfer$suspend fun receive( connection: JvmTlsConnection, finalizer: JvmFileFinalizer, approver: IncomingTransferApprover, authorizer: TrustedPeerAuthorizer? = null, onFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, remotePeer: PeerIdentity? = null, onProgress: (TransferProgress) -&gt; Unit = {}, ): SingleFileTransferResult</ID>
+    <ID>LongMethod:JvmSingleFileTransferTest.kt$JvmSingleFileTransferTest$@Test fun `paired peers transfer an approved file over TLS and verify its final output`()</ID>
+    <ID>LongMethod:JvmTransferRuntime.kt$JvmTransferRuntime$private suspend fun acceptLoop(activeListener: JvmTlsListener)</ID>
+    <ID>LongMethod:LiveAssessmentPracticeTest.kt$LiveAssessmentPracticeTest$@Test fun `a whole assessment answered from a phone while connections drop freeze and AMC restarts`()</ID>
+    <ID>LongMethod:LiveCourseAutomationTest.kt$LiveCourseAutomationTest$private fun verifyFlow(spa: Boolean, multiple: Boolean = false, pageFocused: Boolean = true, directNext: Boolean = false, assessmentMode: Boolean = false, liveLayout: Boolean = false, unknownAnswer: Boolean = false, manualStart: Boolean = false, failedResult: Boolean = false, automaticAssessment: Boolean = false, courseTabBehind: Boolean = false)</ID>
+    <ID>LongMethod:OceanTG.kt$OceanTGSession$fun read(reading: OceanReading)</ID>
+    <ID>LongMethod:PageController.kt$PageController$private fun startOrRefuse(routine: Routine, handedClientId: String? = null): String?</ID>
+    <ID>LongMethod:PageController.kt$PageController$private suspend fun handleCourseMessage(raw: String): Boolean</ID>
+    <ID>LongMethod:PageController.kt$PageController$private suspend fun onMessage(raw: String)</ID>
+    <ID>LongMethod:PageControllerTest.kt$PageControllerTest$@Test fun `given unmatched assessment questions then alert once per question show status and never guess`()</ID>
+    <ID>LongMethod:ProgressCollectorBrowserTest.kt$ProgressCollectorBrowserTest$private fun verify(selectMaximum: Boolean, keyboardOnly: Boolean = false)</ID>
+    <ID>LongMethod:QaData.kt$internal fun ApiEntryDetail.toDetail(): EntryDetail</ID>
+    <ID>LongMethod:ScrollClickRun.kt$ScrollClickRun$suspend fun execute( steps: List&lt;ClickPoint&gt;, rounds: Int, safety: ScrollClickSafety, pages: StateFlow&lt;PageReading?&gt;, setScrolling: (Boolean) -&gt; Unit, texts: TextClicker? = null, bringToFront: () -&gt; Unit = {}, onProgress: (ScrollClickProgress) -&gt; Unit, ): RunOutcome</ID>
+    <ID>LongParameterList:AmcSyncEngine.kt$AmcSyncEngine$( private val api: AmcApi, private val local: AmcQaStore, private val credentials: SecurePreferencesStore&lt;AmcCredentials&gt;, private val scope: CoroutineScope, private val now: () -&gt; Long, private val deviceName: String, private val log: (String) -&gt; Unit = {}, private val sleep: suspend (Long) -&gt; Unit = { delay(it) }, private val debounceMillis: Long = 10_000, private val retryLaterMillis: List&lt;Long&gt; = listOf(60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000), /** * While signed in, a sync this often even when nothing changed here: it brings AMC's changes, and it is how the * app learns that AMC ended the session (password changed or reset, computer revoked, account disabled), so the * sign-in screen comes back within this time. The apps pass [AMC_CHECK_EVERY_MILLIS]; null (tests) turns it off. */ private val checkEveryMillis: Long? = null, /** At most one copy of a bank this often (06_QA_COPIES_AND_REVIEW_API.md: at most once an hour). */ private val copyEveryMillis: Long = 60 * 60_000, /** A new copy's id (a UUID); replaceable in tests. */ private val newCopyId: () -&gt; String = ::randomUuid, /** Finished routine run logs to upload (diagnostics contract); none on platforms without them. */ private val runLogs: RunLogOutbox = NoRunLogOutbox, /** This computer's identifier; only its hash ([MachineIdentity]) is sent, with every sign-in. */ private val machine: MachineIdentifierSource = NoMachineIdentifier, /** Each SMY profile's progress summary (08_SMY_PROGRESS_API.md); none on platforms without course progress. */ private val smyProgress: SmyProgressOutbox = NoSmyProgressOutbox, /** * The other accounts kept on this device (phones only, owner decision, 1 December 2026), in platform secure * storage like [credentials]; null keeps one account, as on desktop. */ private val kept: SecurePreferencesStore&lt;AmcKeptAccounts&gt;? = null, )</ID>
+    <ID>LongParameterList:AndroidIncomingTransfer.kt$AndroidIncomingTransfer$( connection: AndroidTlsConnection, authorizer: TrustedPeerAuthorizer, approvals: TransferApprovalCoordinator, finalizer: AndroidFileFinalizer, destination: String, isDestinationAvailable: () -&gt; Boolean, onFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, onProgress: (TransferProgress) -&gt; Unit = {}, onAuthenticated: suspend (PeerIdentity) -&gt; Unit = {}, onAccepted: (PeerIdentity, TransferManifest) -&gt; Unit = { _, _ -&gt; }, )</ID>
+    <ID>LongParameterList:AndroidNearbyPairing.kt$( identity: AndroidTlsIdentity, local: LocalPairingIdentity, trustedPeers: TrustedPeerRepository, host: String, port: Int, confirmCode: suspend (String, String) -&gt; Boolean, )</ID>
+    <ID>LongParameterList:AndroidNearbyPairing.kt$AndroidNearbyPairingListener$( private val scope: CoroutineScope, private val identity: AndroidTlsIdentity, private val localIdentity: () -&gt; LocalPairingIdentity, private val trustedPeers: TrustedPeerRepository, private val approvals: PairingApprovalCoordinator, private val onTrustChanged: () -&gt; Unit = {}, private val nowEpochMillis: () -&gt; Long = System::currentTimeMillis, )</ID>
+    <ID>LongParameterList:AndroidOutgoingTransfer.kt$AndroidOutgoingTransfer$( connection: AndroidTlsConnection, trustedPeers: TrustedPeerAuthorizer, transferId: String, files: List&lt;OutgoingTransferFile&gt;, onProgress: (TransferProgress) -&gt; Unit = {}, onAuthenticated: suspend (PeerIdentity) -&gt; Unit = {}, sync: SyncTarget? = null, )</ID>
+    <ID>LongParameterList:AndroidOutgoingTransfer.kt$AndroidOutgoingTransfer$( connection: AndroidTlsConnection, trustedPeers: TrustedPeerAuthorizer, transferId: String, sourceReference: String, relativePath: String, onProgress: (TransferProgress) -&gt; Unit = {}, onAuthenticated: suspend (PeerIdentity) -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:AndroidPairingInvitationListener.kt$AndroidPairingInvitationListener$( private val scope: CoroutineScope, private val identity: AndroidTlsIdentity, private val proofVerifier: PairingIdentityProofVerifier, private val approvals: PairingApprovalCoordinator, private val trustedPeers: TrustedPeerRepository, private val onTrustChanged: () -&gt; Unit = {}, private val nowEpochMillis: () -&gt; Long = System::currentTimeMillis, )</ID>
+    <ID>LongParameterList:AndroidTransferRuntime.kt$AndroidTransferRuntime$( context: Context, private val scope: CoroutineScope, private val identity: AndroidTlsIdentity, private val localPeer: PeerIdentity, private val trustedPeers: TrustedPeerRepository, private val approvals: TransferApprovalCoordinator, private val receiveFolder: () -&gt; String?, private val onIncomingFinished: (SingleFileTransferResult, com.amc.transfer.protocol.TransferManifest) -&gt; Unit = { _, _ -&gt; }, private val onIncomingProgress: (IncomingTransferActivity) -&gt; Unit = {}, /** Always called when an incoming connection ends, so progress UI never outlives it. */ private val onIncomingEnded: (activityId: String) -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:AppUpdater.kt$AppUpdater$( private val check: UpdateCheck, private val requests: AmcRequests, private val platform: UpdatePlatform, private val ownBuild: Int?, private val scope: CoroutineScope, private val busy: Flow&lt;Boolean&gt;, private val autoDownload: Flow&lt;Boolean&gt;, private val autoInstall: Flow&lt;Boolean&gt;, )</ID>
+    <ID>LongParameterList:AppUpdaterTest.kt$AppUpdaterTest$( check: FakeCheck = FakeCheck(offered), requests: FakeRequests = FakeRequests(AmcAdminResult.Done(fileJson())), platform: FakePlatform = FakePlatform(), busy: MutableStateFlow&lt;Boolean&gt; = MutableStateFlow(false), autoDownload: Boolean = true, autoInstall: Boolean = false, )</ID>
+    <ID>LongParameterList:BrowserDirectory.kt$BrowserDirectory$( connected: Flow&lt;Set&lt;String&gt;&gt;, private val names: Flow&lt;Map&lt;String, String&gt;&gt;, private val saveNames: suspend (Map&lt;String, String&gt;) -&gt; Unit, private val scope: CoroutineScope, private val delays: Flow&lt;Map&lt;String, Int&gt;&gt; = kotlinx.coroutines.flow.flowOf(emptyMap()), private val saveDelays: suspend (Map&lt;String, Int&gt;) -&gt; Unit = {}, /** The browser profile's own name for a Page Helper id ("Your Chrome"), where the computer can tell. */ private val profileName: suspend (String) -&gt; String? = { null }, private val picked: Flow&lt;Set&lt;String&gt;&gt; = kotlinx.coroutines.flow.flowOf(emptySet()), private val savePicked: suspend (Set&lt;String&gt;) -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:BrowserRuns.kt$BrowserRuns$( val primary: PageController, private val primaryBridge: ScopedBridge, private val link: LocalBridge, private val claims: BrowserClaims, private val scope: CoroutineScope, /** Makes the controller for a further run in [browser], living in [runScope]. */ private val newRun: (bridge: ScopedBridge, browser: String, runScope: CoroutineScope) -&gt; PageController, private val maxRuns: Int = MAX_RUNS, /** Every browser profile with Page Helper, for choosing where a routine runs. */ val browsers: StateFlow&lt;List&lt;com.amc.shared.browser.KnownBrowser&gt;&gt; = MutableStateFlow(emptyList()), /** The assessment turn, for showing who answers and who waits. */ val turn: AssessmentTurn? = null, /** Remembers the start delay chosen for a browser, in minutes. */ val rememberDelay: (browser: String, minutes: Int) -&gt; Unit = { _, _ -&gt; }, /** Remembers which browsers were ticked in the Start dialog. */ val rememberPicked: (Set&lt;String&gt;) -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:ClickController.kt$ClickController$( private val automation: DesktopAutomation, private val repository: RoutineRepository, preferences: Flow&lt;AppPreferences&gt;, private val history: RunHistoryStore, private val scope: CoroutineScope, private val now: () -&gt; Long, private val newId: () -&gt; String, random: Random = Random.Default, /** Runs the Chrome routines, so that only one routine of any kind runs at a time. */ val page: PageRunner = NoPageRunner, private val live: LiveLog = NoLiveLog, /** The always-on run log (desktop); every click routine run gets one, sampled so fast clicking stays small. */ private val runLog: RunLog = NoRunLog, /** Browser routines in several browsers at once (desktop); null keeps one routine at a time. */ val browserRuns: BrowserRuns? = null, /** Shows starts set for later on the account's phones (09_LIVE_ASSESSMENT_API.md, "Starts set for later"). */ liveRuns: com.amc.home.domain.amc.LiveRuns = com.amc.home.domain.amc.NoLiveRuns, )</ID>
+    <ID>LongParameterList:CourseAutomation.kt$CourseAutomationSession$(val session: String, private val waitAfterClickMillis: Long = 0, playbackSpeed: Double = 1.0, private val answerAssessments: Boolean = false, private val assessmentMode: AssessmentMode = AssessmentMode.Review, private val learningOrder: LearningOrder = LearningOrder.AssessmentAfterModule, private val answerBankName: String = com.amc.shared.answers.DEFAULT_ANSWER_BANK, private val answerQuizzes: Boolean = true, private val autoDownloadCertificates: Boolean = false, private val remoteAssist: Boolean = false, /** Submit without asking when every answer of the attempt came from the bank; null: as [assessmentMode] says. */ autoSubmit: Boolean? = null)</ID>
+    <ID>LongParameterList:DelayedStarts.kt$DelayedStarts$( private val scope: CoroutineScope, private val now: () -&gt; Long, private val newId: () -&gt; String, /** Whether [browser] is connected and runs nothing now. */ private val ready: (browser: String) -&gt; Boolean, /** * Starts the routine in the browser, unattended, handing it the waiting run's [runClientId]; returns why it * couldn't, or null. */ private val start: (routine: Routine, browser: String, runClientId: String) -&gt; String?, private val tell: (String) -&gt; Unit, /** Shows each waiting start on the account's phones (09_LIVE_ASSESSMENT_API.md, "Starts set for later"). */ private val liveRuns: LiveRuns = NoLiveRuns, private val newClientId: () -&gt; String = ::randomRunClientId, /** Reads who is signed in to the course in a browser, without starting anything; null when it can't tell. */ private val identify: suspend (browser: String) -&gt; String? = { null }, )</ID>
+    <ID>LongParameterList:DgsELearning.kt$DgsSession$(username:String,display:String,name:String,total:Long,baseline:Double,required:Double,pages:List&lt;DgsPageProgress&gt;)</ID>
+    <ID>LongParameterList:DgsELearningTest.kt$DgsELearningTest$(page:String="one",bottom:Boolean=true,next:Boolean?=true,previous:Boolean?=false,media:String="none",focused:Boolean=true,problem:String?=null)</ID>
+    <ID>LongParameterList:FileRunLog.kt$FileRunLog$( private val root: File, private val appVersion: String, private val os: String, sanitizer: RunLogSanitizer, private val now: () -&gt; Long = System::currentTimeMillis, private val newRunId: () -&gt; String = { UUID.randomUUID().toString() }, flushMillis: Long = 500, /** Caps one run's file; later events are counted, not written. */ private val maxEvents: Long = 500_000, /** Also told when a run's log ends: the app's one list of logs to upload, shared by every run's writer. */ private val alsoFinished: MutableSharedFlow&lt;String&gt;? = null, )</ID>
+    <ID>LongParameterList:HomeNavEntries.kt$( navigator: Navigator, controller: ClickController, repository: RoutineRepository, newRoutineId: () -&gt; String, appIcon: @Composable () -&gt; Unit, answerBanks: com.amc.shared.answers.AnswerBankFiles = com.amc.shared.answers.NoAnswerBankFiles, homeTopBarActions: @Composable androidx.compose.foundation.layout.RowScope.() -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:JvmManifestTransfer.kt$JvmManifestTransfer$( connection: JvmTlsConnection, finalizer: JvmFileFinalizer, approver: IncomingTransferApprover, onProgress: (TransferProgress) -&gt; Unit = {}, verifiedPeer: PeerIdentity? = null, onFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, /** Receive folder that sync transfers are confined to; null means this receiver declines syncs. */ syncRoot: Path? = null, )</ID>
+    <ID>LongParameterList:JvmNearbyPairing.kt$( identity: JvmTlsIdentity, local: LocalPairingIdentity, trustedPeers: TrustedPeerRepository, host: String, port: Int, confirmCode: suspend (String, String) -&gt; Boolean, )</ID>
+    <ID>LongParameterList:JvmNearbyPairing.kt$JvmNearbyPairingListener$( private val scope: CoroutineScope, private val identity: JvmTlsIdentity, private val localIdentity: () -&gt; LocalPairingIdentity, private val trustedPeers: TrustedPeerRepository, private val approvals: PairingApprovalCoordinator, private val onTrustChanged: () -&gt; Unit = {}, private val nowEpochMillis: () -&gt; Long = System::currentTimeMillis, )</ID>
+    <ID>LongParameterList:JvmPairingInvitationListener.kt$JvmPairingInvitationListener$( private val scope: CoroutineScope, private val identity: JvmTlsIdentity, private val proofVerifier: PairingIdentityProofVerifier, private val approvals: PairingApprovalCoordinator, private val trustedPeers: TrustedPeerRepository, private val onTrustChanged: () -&gt; Unit = {}, private val nowEpochMillis: () -&gt; Long = System::currentTimeMillis, )</ID>
+    <ID>LongParameterList:JvmResumableManifestTransfer.kt$JvmResumableManifestTransfer$( connection: JvmTlsConnection, partialStore: JvmPartialTransferStore, approver: IncomingTransferApprover, remotePeer: PeerIdentity? = null, onFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, onProgress: (TransferProgress) -&gt; Unit = {}, /** Receive folder that sync transfers are confined to; null means this receiver declines syncs. */ syncRoot: java.nio.file.Path? = null, )</ID>
+    <ID>LongParameterList:JvmSingleFileTransfer.kt$JvmSingleFileTransfer$( connection: JvmTlsConnection, finalizer: JvmFileFinalizer, approver: IncomingTransferApprover, authorizer: TrustedPeerAuthorizer? = null, onFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, remotePeer: PeerIdentity? = null, onProgress: (TransferProgress) -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:JvmSingleFileTransfer.kt$JvmSingleFileTransfer$( connection: JvmTlsConnection, manifest: TransferManifest, source: InputStream, authorizer: TrustedPeerAuthorizer? = null, remotePeer: PeerIdentity? = null, onProgress: (TransferProgress) -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:JvmSingleFileTransfer.kt$JvmSingleFileTransfer$( connection: JvmTlsConnection, transferId: String, file: Path, manifestBuilder: JvmTransferManifestBuilder = JvmTransferManifestBuilder(), authorizer: TrustedPeerAuthorizer? = null, relativePath: String? = null, remotePeer: PeerIdentity? = null, onProgress: (TransferProgress) -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:JvmTransferRuntime.kt$JvmTransferRuntime$( private val scope: CoroutineScope, private val identity: JvmTlsIdentity, private val localPeer: PeerIdentity, private val trustedPeers: TrustedPeerRepository, private val approvals: TransferApprovalCoordinator, private val receiveDirectory: () -&gt; Path?, private val onIncomingFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, private val onIncomingProgress: (IncomingTransferActivity) -&gt; Unit = {}, /** Always called when an incoming connection ends, so progress UI never outlives it. */ private val onIncomingEnded: (activityId: String) -&gt; Unit = {}, maxConcurrentIncomingTransfers: Int = DEFAULT_MAX_CONCURRENT_INCOMING_TRANSFERS, )</ID>
+    <ID>LongParameterList:KtorAmcApi.kt$KtorAmcApi$( method: HttpMethod, path: List&lt;String&gt;, accessToken: String? = null, body: String? = null, query: Map&lt;String, String&gt; = emptyMap(), /** A JSON body already gzipped, sent with `Content-Encoding: gzip`. */ gzipBody: ByteArray? = null, read: (String) -&gt; T, )</ID>
+    <ID>LongParameterList:LinuxDisplayInhibition.kt$Gio$(connection: Pointer, name: String, path: String, api: String, method: String, parameters: Pointer?, replyType: Pointer?, flags: Int, timeout: Int, cancellable: Pointer?, error: PointerByReference)</ID>
+    <ID>LongParameterList:LiveCourseAutomationTest.kt$LiveCourseAutomationTest$(spa: Boolean, multiple: Boolean = false, pageFocused: Boolean = true, directNext: Boolean = false, assessmentMode: Boolean = false, liveLayout: Boolean = false, unknownAnswer: Boolean = false, manualStart: Boolean = false, failedResult: Boolean = false, automaticAssessment: Boolean = false, courseTabBehind: Boolean = false)</ID>
+    <ID>LongParameterList:MacNativeInput.kt$MacNativeInput.CoreFoundation$( allocator: Pointer?, keys: Array&lt;Pointer&gt;, values: Array&lt;Pointer&gt;, count: Long, keyCallbacks: Pointer, valueCallbacks: Pointer, )</ID>
+    <ID>LongParameterList:MonitorApi.kt$SmyApi$(query: String?, status: String?, sort: String, machine: String?, page: Int, pageSize: Int = PAGE_SIZE)</ID>
+    <ID>LongParameterList:MonitorNavigation.kt$(navigator: Navigator, amc: AmcSync, account: String = "", routinesHere: Boolean = false, alerts: ProgressAlerts = NoProgressAlerts, live: LiveMonitor? = null, background: BackgroundMonitoring = NoBackgroundMonitoring, /** Opens the app's settings from the Account screen's top bar (Android, where routines run). */ onOpenSettings: (() -&gt; Unit)? = null)</ID>
+    <ID>LongParameterList:NearbyPairingController.kt$NearbyPairingController$( scope: CoroutineScope, host: String, port: Int, deviceName: String, localDisplayName: String, onResult: suspend (PairingConnectionResult) -&gt; Unit, )</ID>
+    <ID>LongParameterList:PageController.kt$PageController$( private val automation: DesktopAutomation, private val bridge: LocalBridge, preferences: Flow&lt;AppPreferences&gt;, private val scope: CoroutineScope, private val history: RunHistoryStore, private val now: () -&gt; Long, private val newId: () -&gt; String, private val live: LiveLog = NoLiveLog, private val answerBankStore: CourseAnswerBankStore = NoCourseAnswerBankStore, private val assessmentAlerts: AssessmentAlerts = AssessmentAlerts { automation.playAlert() }, private val progressRepository: CourseProgressRepository = NoCourseProgressRepository, private val certificateStore: CourseCertificateStore = NoCourseCertificateStore, private val dgsStudyRepository:DgsStudyRepository = NoDgsStudyRepository, private val dgsElapsedMillis:()-&gt;Long = now, extensionStatus: StateFlow&lt;com.amc.shared.browser.BrowserExtensionStatus&gt; = MutableStateFlow(com.amc.shared.browser.BrowserExtensionStatus()), /** The always-on run log (desktop): every Chrome routine run, its messages, videos, waits and decisions. */ private val runLog: RunLog = NoRunLog, /** Shows assessments live on the account's phones and brings their answers back. */ private val liveAssessment: com.amc.home.domain.amc.LiveAssessment = com.amc.home.domain.amc.NoLiveAssessment, /** System notifications for "needs you" moments (desktop notification centre); none on phones and in tests. */ private val attentionNotifier: AttentionNotifier = NoAttentionNotifier, /** Each run's status for the phones, and their refresh requests (09_LIVE_ASSESSMENT_API.md, Runs and refresh). */ private val liveRuns: com.amc.home.domain.amc.LiveRuns = com.amc.home.domain.amc.NoLiveRuns, /** Names each browser profile and notes the course user it shows (extension 1.19.0+). */ private val browserDirectory: BrowserDirectory? = null, /** The name of the browser this run is bound to ("Browser 2"), or null with one unnamed browser. */ private val browserLabel: () -&gt; String? = { null }, /** The browser this run is bound to, or null for the single-browser way. */ private val browserId: () -&gt; String? = { null }, /** The assessment turn shared by every browser's run, and this run's name in it; null with one browser. */ private val turn: AssessmentTurn? = null, private val turnId: String = "primary", /** Routines run in more than one browser now. */ private val parallel: () -&gt; Boolean = { false }, /** Answers saved by the runs in other browsers, so this run uses them at once (owner request, 4 December 2026). */ private val answerChanges: AnswerBankChanges? = null, /** Syncs the Q&amp;A files with AMC and waits (at most about half a minute); null where there is no AMC sync. */ private val syncAnswers: (suspend () -&gt; Boolean)? = null, )</ID>
+    <ID>LongParameterList:QuestionAnswerSyncTest.kt$QuestionAnswerSyncTest$(id: String, question: String, options: List&lt;String&gt;, answers: List&lt;String&gt;, revision: Long, retired: Boolean = false, bank: String = "bank-v1", authoritative: Boolean = false)</ID>
+    <ID>LongParameterList:RunGroupsTest.kt$RunGroupsTest$(id: String, computer: String, browser: String?, phase: String = "learning", startsAt: String? = null, endedAt: String? = null)</ID>
+    <ID>LongParameterList:RunLogLines.kt$RunLogLines$(atMillis: Long, seq: Long, level: RunLogLevel, source: RunLogSource, event: String, data: Map&lt;String, Any?&gt;)</ID>
+    <ID>LongParameterList:RunLogLines.kt$RunLogLines$(runId: String, atMillis: Long, routineKind: String, routineName: String, appVersion: String, os: String, settings: Map&lt;String, Any?&gt;)</ID>
+    <ID>LongParameterList:ScrollClickRun.kt$ScrollClickRun$( steps: List&lt;ClickPoint&gt;, rounds: Int, safety: ScrollClickSafety, pages: StateFlow&lt;PageReading?&gt;, setScrolling: (Boolean) -&gt; Unit, texts: TextClicker? = null, bringToFront: () -&gt; Unit = {}, onProgress: (ScrollClickProgress) -&gt; Unit, )</ID>
+    <ID>LongParameterList:SettingsNavEntries.kt$( navigator: Navigator, preferencesStore: PreferencesStore&lt;AppPreferences&gt;, accessGate: InputAccessGate, appVersion: String, browserConnected: Flow&lt;Boolean&gt;, onInstallExtension: suspend () -&gt; String?, displayWakeProblem: Flow&lt;String?&gt; = kotlinx.coroutines.flow.flowOf(null), extensionStatus: Flow&lt;com.amc.shared.browser.BrowserExtensionStatus&gt; = kotlinx.coroutines.flow.flowOf(com.amc.shared.browser.BrowserExtensionStatus()), onTestSound: suspend () -&gt; String? = { "Sound testing isn't available." }, amcSync: com.amc.shared.amc.AmcSync = com.amc.shared.amc.NoAmcSync, runLogFiles: com.amc.shared.diagnostics.RunLogFiles = com.amc.shared.diagnostics.NoRunLogFiles, updateCheck: com.amc.shared.update.UpdateCheck = com.amc.shared.update.NoUpdateCheck, /** Phone notifications for SMY progress; not available on desktop. */ progressAlerts: com.amc.shared.notifications.ProgressAlerts = com.amc.shared.notifications.NoProgressAlerts, /** Phone: keeping live questions and approvals coming with the app closed. */ backgroundMonitoring: com.amc.shared.notifications.BackgroundMonitoring = com.amc.shared.notifications.NoBackgroundMonitoring, /** Opens a link in the default browser (the one-time AMC sign-in link); false when it couldn't. */ openBrowser: suspend (String) -&gt; Boolean = { false }, /** Every browser profile with Page Helper, and renaming one (Help's Browsers list). */ browsers: Flow&lt;List&lt;com.amc.shared.browser.KnownBrowser&gt;&gt; = kotlinx.coroutines.flow.flowOf(emptyList()), onRenameBrowser: (id: String, name: String) -&gt; Unit = { _, _ -&gt; }, /** Android: the account's cards, shown as Settings' first section. */ account: (@androidx.compose.runtime.Composable () -&gt; Unit)? = null, /** Android: switching accounts, in Settings' top bar. */ accountActions: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.RowScope.() -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:SettingsViewModel.kt$SettingsViewModel$( private val preferencesStore: PreferencesStore&lt;AppPreferences&gt;, private val accessGate: InputAccessGate, browserConnected: Flow&lt;Boolean&gt; = flowOf(false), /** Puts the Chrome extension in a folder and shows it; returns a problem to explain, or null. */ private val installExtension: suspend () -&gt; String? = { null }, displayWakeProblem: Flow&lt;String?&gt; = flowOf(null), extensionStatus: Flow&lt;com.amc.shared.browser.BrowserExtensionStatus&gt; = flowOf(com.amc.shared.browser.BrowserExtensionStatus()), private val testSound: suspend () -&gt; String? = { "Sound testing isn't available on this platform." }, private val amcSync: com.amc.shared.amc.AmcSync = com.amc.shared.amc.NoAmcSync, private val runLogFiles: com.amc.shared.diagnostics.RunLogFiles = com.amc.shared.diagnostics.NoRunLogFiles, private val updateCheck: com.amc.shared.update.UpdateCheck = com.amc.shared.update.NoUpdateCheck, /** Opens a link in the default browser; false when it couldn't. The link is never logged or kept. */ private val openBrowser: suspend (String) -&gt; Boolean = { false }, )</ID>
+    <ID>LongParameterList:SmyProgressTest.kt$SmyProgressTest$(course: String, kind: String, status: String, key: String, score: Double? = null, account: String = anu.key)</ID>
+    <ID>LongParameterList:SqliteAmcQaStoreTest.kt$SqliteAmcQaStoreTest$(id: String, revision: Long, answer: String = "Three", status: String = "approved", bankName: String = DEFAULT_ANSWER_BANK, authoritative: Boolean = false)</ID>
+    <ID>LongParameterList:UpdateCheckFactory.android.kt$( check: UpdateCheck, requests: com.amc.shared.amc.AmcRequests, scope: CoroutineScope, busy: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, autoDownload: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, autoInstall: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, )</ID>
+    <ID>LongParameterList:UpdateCheckFactory.ios.kt$( check: UpdateCheck, requests: com.amc.shared.amc.AmcRequests, scope: CoroutineScope, busy: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, autoDownload: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, autoInstall: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, )</ID>
+    <ID>LongParameterList:UpdateCheckFactory.jvm.kt$( check: UpdateCheck, requests: com.amc.shared.amc.AmcRequests, scope: CoroutineScope, busy: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, autoDownload: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, autoInstall: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, )</ID>
+    <ID>LongParameterList:UpdateCheckFactory.kt$( check: UpdateCheck, requests: com.amc.shared.amc.AmcRequests, scope: CoroutineScope, busy: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, autoDownload: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, autoInstall: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, )</ID>
+    <ID>LoopWithTooManyJumpStatements:AmcSyncEngine.kt$AmcSyncEngine$for</ID>
+    <ID>LoopWithTooManyJumpStatements:AmcSyncEngine.kt$AmcSyncEngine$while</ID>
+    <ID>LoopWithTooManyJumpStatements:AndroidMediaStoreFileFinalizer.kt$AndroidMediaStoreFileFinalizer$while</ID>
+    <ID>LoopWithTooManyJumpStatements:AndroidNearbyPairing.kt$AndroidNearbyPairingListener$while</ID>
+    <ID>LoopWithTooManyJumpStatements:AndroidOutgoingTransfer.kt$AndroidOutgoingTransfer$while</ID>
+    <ID>LoopWithTooManyJumpStatements:AndroidPairingInvitationListener.kt$AndroidPairingInvitationListener$while</ID>
+    <ID>LoopWithTooManyJumpStatements:AndroidSafFileFinalizer.kt$AndroidSafFileFinalizer$while</ID>
+    <ID>LoopWithTooManyJumpStatements:JvmFileFinalizer.kt$JvmFileFinalizer$while</ID>
+    <ID>LoopWithTooManyJumpStatements:JvmNearbyPairing.kt$JvmNearbyPairingListener$while</ID>
+    <ID>LoopWithTooManyJumpStatements:JvmPairingInvitationListener.kt$JvmPairingInvitationListener$while</ID>
+    <ID>LoopWithTooManyJumpStatements:LiveAssessmentPracticeTest.kt$LiveAssessmentPracticeTest.Link$while</ID>
+    <ID>LoopWithTooManyJumpStatements:PageController.kt$PageController$while</ID>
+    <ID>LoopWithTooManyJumpStatements:RunLogSanitizer.kt$RunLogSanitizer$for</ID>
+    <ID>LoopWithTooManyJumpStatements:RunLogUpload.kt$RunLogUploadBody$for</ID>
+    <ID>LoopWithTooManyJumpStatements:ScrollClickRun.kt$ScrollClickRun$while</ID>
+    <ID>MatchingDeclarationName:AndroidUpdates.kt$AndroidUpdatePlatform : UpdatePlatform</ID>
+    <ID>MatchingDeclarationName:Badges.kt$BadgeTone</ID>
+    <ID>MatchingDeclarationName:BrowserProfileNames.jvm.kt$ChromiumRoot</ID>
+    <ID>MatchingDeclarationName:ChoiceChips.kt$Choice&lt;T&gt;</ID>
+    <ID>MatchingDeclarationName:DesktopAutomation.android.kt$AndroidAutomation</ID>
+    <ID>MatchingDeclarationName:DeviceListItem.kt$DeviceStatus</ID>
+    <ID>MatchingDeclarationName:DeviceNetworkUsageReader.iosSimulatorArm64.kt$DeviceNetworkUsageReader</ID>
+    <ID>MatchingDeclarationName:FileDropTarget.kt$DroppedFile</ID>
+    <ID>MatchingDeclarationName:MonitorNavigation.kt$RouteMonitor : NavKey</ID>
+    <ID>MatchingDeclarationName:Platform.android.kt$AndroidPlatform : Platform</ID>
+    <ID>MatchingDeclarationName:Platform.android.kt$HarAndroidContext</ID>
+    <ID>MatchingDeclarationName:Platform.ios.kt$IOSPlatform : Platform</ID>
+    <ID>MatchingDeclarationName:Platform.jvm.kt$JVMPlatform : Platform</ID>
+    <ID>MatchingDeclarationName:Platform.kt$DiagnosticLogFile</ID>
+    <ID>MatchingDeclarationName:QaData.kt$AmcQaRepository : QaRepository</ID>
+    <ID>MatchingDeclarationName:QuestionBlock.kt$OptionMark</ID>
+    <ID>MatchingDeclarationName:RunLogFactory.kt$RunLogServices</ID>
+    <ID>MatchingDeclarationName:SmyData.kt$AmcSmyRepository : SmyRepository</ID>
+    <ID>MatchingDeclarationName:TopAppBarManager.kt$TopAppBarState</ID>
+    <ID>MatchingDeclarationName:TransferResult.kt$SingleFileTransferResult</ID>
+    <ID>NestedBlockDepth:AmcSyncEngine.kt$AmcSyncEngine$private suspend fun uploadRunLogsOnce()</ID>
+    <ID>NestedBlockDepth:AndroidMediaStoreFileFinalizer.kt$AndroidMediaStoreFileFinalizer$override fun writeVerified(entry: TransferManifestEntry, source: InputStream, bufferSize: Int, onBytesWritten: (Long) -&gt; Unit): AndroidFileFinalizationResult</ID>
+    <ID>NestedBlockDepth:AndroidPairingScannerSession.kt$AndroidPairingScannerSession$private suspend fun exchange(invitation: PairingConnectionInvitation, displayName: String, localCodeConfirmed: Boolean): PairingScannerResult</ID>
+    <ID>NestedBlockDepth:AndroidSafFileFinalizer.kt$AndroidSafFileFinalizer$override fun writeVerified( entry: TransferManifestEntry, source: InputStream, bufferSize: Int, onBytesWritten: (Long) -&gt; Unit, ): AndroidFileFinalizationResult</ID>
+    <ID>NestedBlockDepth:CourseAutomation.kt$CourseAutomationSession$fun read(snapshot: CourseSnapshot, now: Long)</ID>
+    <ID>NestedBlockDepth:JvmFileFinalizer.kt$JvmFileFinalizer$fun writeVerified( entry: TransferManifestEntry, source: InputStream, bufferSize: Int = DefaultBufferSize, onBytesWritten: (Long) -&gt; Unit = {}, ): FileFinalizationResult</ID>
+    <ID>NestedBlockDepth:JvmPairingScannerSession.kt$JvmPairingScannerSession$private suspend fun exchange(invitation: PairingConnectionInvitation, displayName: String, localCodeConfirmed: Boolean): PairingScannerResult</ID>
+    <ID>NestedBlockDepth:JvmPartialTransferStore.kt$JvmPartialTransfer$fun appendAndFinalize( source: InputStream, bufferSize: Int = DEFAULT_BUFFER_SIZE, onBytesWritten: (Long) -&gt; Unit = {}, ): FileFinalizationResult</ID>
+    <ID>NestedBlockDepth:JvmTransferRuntime.kt$JvmTransferRuntime$private suspend fun sendFilesOnIo( endpoint: PeerEndpoint, files: List&lt;JvmOutgoingTransferFile&gt;, onProgress: (TransferProgress) -&gt; Unit, transferId: String, sync: SyncTarget? = null, ): TransferBatchResult</ID>
+    <ID>NestedBlockDepth:LiveAssessment.kt$AmcLiveAssessment$private suspend fun checks(current: Run)</ID>
+    <ID>NestedBlockDepth:OceanTG.kt$OceanTGSession$fun read(reading: OceanReading)</ID>
+    <ID>NestedBlockDepth:PageController.kt$PageController$private suspend fun performCourseAutomation(routine: CourseAutomationRoutine)</ID>
+    <ID>NestedBlockDepth:PageController.kt$PageController$private suspend fun performDgs(routine: DgsELearningRoutine, runner: DgsSession)</ID>
+    <ID>NestedBlockDepth:QaImportSourceKeysTest.kt$QaImportSourceKeysTest$@Test fun `every question key and answer key in the import files matches the app's text rules`()</ID>
+    <ID>NestedBlockDepth:QaImportSourceKeysTest.kt$QaImportSourceKeysTest$@Test fun `the import files carry plain bank names in the current schema`()</ID>
+    <ID>NestedBlockDepth:RunLogUpload.kt$RunLogUploadBody$fun build(runId: String, lines: List&lt;String&gt;, maxBytes: Int = MAX_BYTES): String?</ID>
+    <ID>NestedBlockDepth:ScrollClickRun.kt$ScrollClickRun$suspend fun execute( steps: List&lt;ClickPoint&gt;, rounds: Int, safety: ScrollClickSafety, pages: StateFlow&lt;PageReading?&gt;, setScrolling: (Boolean) -&gt; Unit, texts: TextClicker? = null, bringToFront: () -&gt; Unit = {}, onProgress: (ScrollClickProgress) -&gt; Unit, ): RunOutcome</ID>
+    <ID>NestedBlockDepth:WindowsNativeCaption.kt$WindowsNativeCaption.&lt;no name provided&gt;$override fun invoke(hwnd: HWND, message: Int, wParam: WPARAM, lParam: LPARAM): LRESULT</ID>
+    <ID>NewLineAtEndOfFile:AppRoomDatabase.ios.kt$com.amc.autopilot.database.room.AppRoomDatabase.ios.kt</ID>
+    <ID>NewLineAtEndOfFile:ConsoleLogging.kt$com.amc.logger.ConsoleLogging.kt</ID>
+    <ID>NewLineAtEndOfFile:ExampleInstrumentedTest.kt$com.amc.common.ExampleInstrumentedTest.kt</ID>
+    <ID>NewLineAtEndOfFile:ExampleInstrumentedTest.kt$com.amc.logger.ExampleInstrumentedTest.kt</ID>
+    <ID>NewLineAtEndOfFile:ExampleInstrumentedTest.kt$com.amc.persistence.ExampleInstrumentedTest.kt</ID>
+    <ID>NewLineAtEndOfFile:ExampleInstrumentedTest.kt$com.amc.ui.ExampleInstrumentedTest.kt</ID>
+    <ID>NewLineAtEndOfFile:ExampleUnitTest.kt$com.amc.common.ExampleUnitTest.kt</ID>
+    <ID>NewLineAtEndOfFile:ExampleUnitTest.kt$com.amc.logger.ExampleUnitTest.kt</ID>
+    <ID>NewLineAtEndOfFile:ExampleUnitTest.kt$com.amc.persistence.ExampleUnitTest.kt</ID>
+    <ID>NewLineAtEndOfFile:ExampleUnitTest.kt$com.amc.ui.ExampleUnitTest.kt</ID>
+    <ID>NewLineAtEndOfFile:MessageText.kt$com.amc.ui.util.MessageText.kt</ID>
+    <ID>NewLineAtEndOfFile:NavigationState.kt$com.amc.ui.navigation.NavigationState.kt</ID>
+    <ID>NewLineAtEndOfFile:Navigator.kt$com.amc.ui.navigation.Navigator.kt</ID>
+    <ID>NewLineAtEndOfFile:Platform.android.kt$com.amc.common.Platform.android.kt</ID>
+    <ID>NewLineAtEndOfFile:Platform.ios.kt$com.amc.common.Platform.ios.kt</ID>
+    <ID>NewLineAtEndOfFile:Platform.ios.kt$com.amc.persistence.Platform.ios.kt</ID>
+    <ID>NewLineAtEndOfFile:Platform.jvm.kt$com.amc.common.Platform.jvm.kt</ID>
+    <ID>NewLineAtEndOfFile:Platform.kt$com.amc.common.Platform.kt</ID>
+    <ID>NewLineAtEndOfFile:Platform.kt$com.amc.common.platform.Platform.kt</ID>
+    <ID>NewLineAtEndOfFile:Platform.kt$com.amc.persistence.Platform.kt</ID>
+    <ID>NewLineAtEndOfFile:RoomDatabase.android.kt$com.amc.autopilot.database.room.RoomDatabase.android.kt</ID>
+    <ID>NewLineAtEndOfFile:RoomDatabase.jvm.kt$com.amc.autopilot.database.room.RoomDatabase.jvm.kt</ID>
+    <ID>NewLineAtEndOfFile:Shape.kt$com.amc.ui.themes.Shape.kt</ID>
+    <ID>NewLineAtEndOfFile:Typography.kt$com.amc.ui.themes.Typography.kt</ID>
+    <ID>ReturnCount:AmcAccountsViewModel.kt$AmcAccountsViewModel$fun saveForm()</ID>
+    <ID>ReturnCount:AmcSyncEngine.kt$AmcSyncEngine$override suspend fun browserLink(): AmcBrowserLinkResult</ID>
+    <ID>ReturnCount:AmcSyncEngine.kt$AmcSyncEngine$override suspend fun changePassword(currentPassword: String, newPassword: String): AmcPasswordChangeResult</ID>
+    <ID>ReturnCount:AmcSyncEngine.kt$AmcSyncEngine$override suspend fun signIn(email: String, password: String): AmcSignInResult</ID>
+    <ID>ReturnCount:AmcSyncEngine.kt$AmcSyncEngine$override suspend fun switchAccount(id: String)</ID>
+    <ID>ReturnCount:AmcSyncEngine.kt$AmcSyncEngine$private suspend fun &lt;T&gt; adminCall(block: suspend () -&gt; T): AmcAdminResult&lt;T&gt;</ID>
+    <ID>ReturnCount:AmcSyncEngine.kt$AmcSyncEngine$private suspend fun pull(bank: String): Int</ID>
+    <ID>ReturnCount:AmcSyncEngine.kt$AmcSyncEngine$private suspend fun push(bank: String): Int</ID>
+    <ID>ReturnCount:AmcSyncFactory.jvm.kt$internal actual fun createAmcSync(answerBanks: CourseAnswerBankStore, scope: CoroutineScope, runLogs: RunLogServices, smy: SmyProgressSource, log: (String) -&gt; Unit): AmcSync</ID>
+    <ID>ReturnCount:AmcSyncSection.kt$@Composable internal fun AmcSyncSection( state: AmcSyncState, signingIn: Boolean, signInProblem: String?, onSignIn: (email: String, password: String) -&gt; Unit, onSyncNow: () -&gt; Unit, onSignOut: () -&gt; Unit, now: () -&gt; Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() }, runLogsAvailable: Boolean = false, onOpenRunLogs: () -&gt; Unit = {}, machinePending: Boolean = false, changingPassword: Boolean = false, passwordProblem: String? = null, onChangePassword: (current: String, new: String) -&gt; Unit = { _, _ -&gt; }, openingAmc: Boolean = false, onOpenAmc: () -&gt; Unit = {}, onOpenAccounts: () -&gt; Unit = {}, onOpenMachines: () -&gt; Unit = {}, onDownloadQa: () -&gt; Unit = {}, onCancelQaDownload: () -&gt; Unit = {}, )</ID>
+    <ID>ReturnCount:AmcSyncText.kt$internal fun qaDatabasesText(qa: com.amc.shared.amc.QaDatabasesState): String</ID>
+    <ID>ReturnCount:AndroidDesktopAutomation.kt$AndroidDesktopAutomation$private fun isAppWindow(packageName: String, className: String?): Boolean</ID>
+    <ID>ReturnCount:AndroidDesktopAutomation.kt$AndroidDesktopAutomation$private fun tap(point: ScreenPoint, durationMillis: Long): Boolean</ID>
+    <ID>ReturnCount:AndroidDesktopAutomation.kt$AndroidDesktopAutomation.&lt;no name provided&gt;$override fun click(at: ScreenPoint?, button: PointerButton, count: Int): Boolean</ID>
+    <ID>ReturnCount:AndroidDesktopAutomation.kt$AndroidDesktopAutomation.&lt;no name provided&gt;$override fun requestAccess(): Boolean</ID>
+    <ID>ReturnCount:AndroidMediaStoreFileFinalizer.kt$AndroidMediaStoreFileFinalizer$override fun writeVerified(entry: TransferManifestEntry, source: InputStream, bufferSize: Int, onBytesWritten: (Long) -&gt; Unit): AndroidFileFinalizationResult</ID>
+    <ID>ReturnCount:AndroidNsdPeerDiscoveryService.kt$AndroidNsdPeerDiscoveryService.&lt;no name provided&gt;.&lt;no name provided&gt;$override fun onServiceResolved(resolved: NsdServiceInfo)</ID>
+    <ID>ReturnCount:AndroidPairingScannerSession.kt$AndroidPairingScannerSession$private suspend fun exchange(invitation: PairingConnectionInvitation, displayName: String, localCodeConfirmed: Boolean): PairingScannerResult</ID>
+    <ID>ReturnCount:AndroidPairingSessionDispatcher.kt$AndroidPairingSessionDispatcher$suspend fun receiveInitialProof(connection: AndroidTlsConnection): PairingDispatchResult</ID>
+    <ID>ReturnCount:AndroidReceiveDestination.kt$fun canReceiveIntoAndroidTree(context: Context, reference: String?): Boolean</ID>
+    <ID>ReturnCount:AndroidSafFileFinalizer.kt$AndroidSafFileFinalizer$override fun writeVerified( entry: TransferManifestEntry, source: InputStream, bufferSize: Int, onBytesWritten: (Long) -&gt; Unit, ): AndroidFileFinalizationResult</ID>
+    <ID>ReturnCount:AndroidSafFileFinalizer.kt$AndroidSafFileFinalizer$private fun createDestination(relativePath: String): Uri?</ID>
+    <ID>ReturnCount:AppNotifier.android.kt$AppNotifier$@SuppressLint("MissingPermission") actual fun show(notificationId: Int, title: String, message: String)</ID>
+    <ID>ReturnCount:AppUpdate.kt$fun newerUpdate(ownBuild: Int?, latest: LatestBuild?): AppUpdate?</ID>
+    <ID>ReturnCount:AppUpdater.kt$AppUpdater$override fun installNow()</ID>
+    <ID>ReturnCount:AppUpdater.kt$AppUpdater$private suspend fun fetch(offered: AppUpdate): UpdateInstall</ID>
+    <ID>ReturnCount:AttentionNotifier.kt$internal fun attentionMoment( runner: CourseAutomationSession, who: String?, profileChoice: Boolean, remoteAssist: Boolean, noPhone: String?, ): AttentionMoment?</ID>
+    <ID>ReturnCount:BrowserProfileNames.jvm.kt$internal fun findBrowserProfileName(browserId: String, roots: List&lt;ChromiumRoot&gt;, extensionId: String): String?</ID>
+    <ID>ReturnCount:BrowserProfileNames.jvm.kt$private fun contains(haystack: ByteArray, needle: ByteArray): Boolean</ID>
+    <ID>ReturnCount:BrowserRuns.kt$BrowserRuns$@OptIn(kotlin.uuid.ExperimentalUuidApi::class) suspend fun signedInSmyName(browser: String, timeoutMillis: Long = PROBE_MILLIS): String?</ID>
+    <ID>ReturnCount:BrowserRuns.kt$BrowserRuns$fun start(routine: Routine, browser: String?, unattended: Boolean = false, runClientId: String? = null): String?</ID>
+    <ID>ReturnCount:ClickController.kt$ClickController$fun start(routine: Routine, browser: String? = null)</ID>
+    <ID>ReturnCount:ClickController.kt$ClickController$private fun startUnattended(runs: BrowserRuns, routine: Routine, browser: String, runClientId: String): String?</ID>
+    <ID>ReturnCount:ClickRun.kt$ClickRun$fun safetyCheck(): RunOutcome?</ID>
+    <ID>ReturnCount:ClickRun.kt$ClickRun$suspend fun execute( routine: ClickRoutine, safety: RunSafety, /** Called with when the next click is due, each time a wait between clicks begins. */ onWait: (nextClickAtMillis: Long) -&gt; Unit = {}, onProgress: (clicks: Long, pause: PauseReason?) -&gt; Unit, ): RunOutcome</ID>
+    <ID>ReturnCount:ClickRun.kt$ClickRun$suspend fun waitWatching(millis: Long): RunOutcome?</ID>
+    <ID>ReturnCount:CourseAnswerBank.kt$CourseAnswerBank$internal fun answer(title: String, question: CourseQuestion): CourseOption?</ID>
+    <ID>ReturnCount:CourseAnswerBank.kt$CourseAnswerBank$internal fun answerAny(question: CourseQuestion): CourseOption?</ID>
+    <ID>ReturnCount:CourseAutomation.kt$CourseAutomationSession$fun acceptManualAnswer(token: String, savedBank: CourseAnswerBank? = null): Boolean</ID>
+    <ID>ReturnCount:CourseAutomation.kt$CourseAutomationSession$fun acceptRemoteAnswer(key: String, option: String, savedBank: CourseAnswerBank?): Boolean</ID>
+    <ID>ReturnCount:CourseAutomation.kt$CourseAutomationSession$fun answersFresh(module: String): Boolean</ID>
+    <ID>ReturnCount:CourseAutomation.kt$CourseAutomationSession$fun approvalGiven(kind: CourseApprovalKind, module: String, signature: String, allConfirmed: Boolean): Boolean</ID>
+    <ID>ReturnCount:CourseAutomation.kt$CourseAutomationSession$fun approveAssessment(token: String)</ID>
+    <ID>ReturnCount:CourseAutomation.kt$CourseAutomationSession$fun read(snapshot: CourseSnapshot, now: Long)</ID>
+    <ID>ReturnCount:CourseAutomation.kt$CourseAutomationSession$private fun isSingleCourse(element: CourseElement): Boolean</ID>
+    <ID>ReturnCount:CourseAutomation.kt$CourseAutomationSession$private fun recordModuleCounts(snapshot: CourseSnapshot, path: String)</ID>
+    <ID>ReturnCount:CourseAutomation.kt$CourseAutomationSession$private fun viewOf(snapshot: CourseSnapshot): CourseView</ID>
+    <ID>ReturnCount:CourseProgressSession.kt$CourseProgressSession$suspend fun capture(snapshot: CourseSnapshot, runner: CourseAutomationSession, now: Long)</ID>
+    <ID>ReturnCount:CourseProgressSession.kt$CourseProgressSession$suspend fun confirm(requestToken: String, localName: String, now: Long = 0): Boolean</ID>
+    <ID>ReturnCount:CourseProgressSession.kt$CourseProgressSession$suspend fun process(snapshot: CourseSnapshot, now: Long, learningActionPending: Boolean = false): Boolean</ID>
+    <ID>ReturnCount:CourseProgressSession.kt$fun initials(word: String, rest: List&lt;String&gt;): Boolean</ID>
+    <ID>ReturnCount:CourseSnapshotAssembler.kt$CourseSnapshotAssembler$fun accept(event: CourseWireEvent): CourseSnapshot?</ID>
+    <ID>ReturnCount:CourseStallRecovery.kt$CourseStallRecovery$fun acknowledged(request: Long, success: Boolean, problem: String?, now: Long): Step</ID>
+    <ID>ReturnCount:CourseStallRecovery.kt$CourseStallRecovery$fun check(now: Long, blocked: Boolean): Step</ID>
+    <ID>ReturnCount:CourseStallRecovery.kt$CourseStallRecovery$fun progressed(now: Long): Step</ID>
+    <ID>ReturnCount:DesktopUpdates.kt$DesktopUpdatePlatform$override fun cannotInstall(): String?</ID>
+    <ID>ReturnCount:DgsELearning.kt$DgsSession$fun acknowledgeBrowserAction(event: DgsBrowserAction)</ID>
+    <ID>ReturnCount:DgsELearning.kt$DgsSession$fun read(value: DgsReading, now: Long)</ID>
+    <ID>ReturnCount:DisplayFormats.kt$fun formatDate(iso: String?): String?</ID>
+    <ID>ReturnCount:DownloadsCourseCertificateStore.kt$DownloadsCourseCertificateStore$override fun collectDownloaded(target: CourseCertificateTarget): Boolean</ID>
+    <ID>ReturnCount:DownloadsCourseCertificateStore.kt$DownloadsCourseCertificateStore$private fun copyChecked(source: File, target: CourseCertificateTarget): Boolean</ID>
+    <ID>ReturnCount:FileRunLog.kt$FileRunLog$override fun event(source: RunLogSource, event: String, data: Map&lt;String, Any?&gt;, level: RunLogLevel)</ID>
+    <ID>ReturnCount:HomeTestFakes.kt$FakePageRunner$override fun start(routine: Routine): String?</ID>
+    <ID>ReturnCount:HomeViewModel.kt$HomeViewModel$fun start()</ID>
+    <ID>ReturnCount:JvmFileFinalizer.kt$JvmFileFinalizer$fun writeVerified( entry: TransferManifestEntry, source: InputStream, bufferSize: Int = DefaultBufferSize, onBytesWritten: (Long) -&gt; Unit = {}, ): FileFinalizationResult</ID>
+    <ID>ReturnCount:JvmMdnsPeerDiscoveryService.kt$JvmMdnsPeerDiscoveryService.&lt;no name provided&gt;$override fun serviceResolved(event: ServiceEvent)</ID>
+    <ID>ReturnCount:JvmPairingScannerSession.kt$JvmPairingScannerSession$private suspend fun exchange(invitation: PairingConnectionInvitation, displayName: String, localCodeConfirmed: Boolean): PairingScannerResult</ID>
+    <ID>ReturnCount:JvmPairingSessionDispatcher.kt$JvmPairingSessionDispatcher$suspend fun receiveInitialProof(connection: JvmTlsConnection): PairingDispatchResult</ID>
+    <ID>ReturnCount:JvmPartialTransferStore.kt$JvmPartialTransfer$fun appendAndFinalize( source: InputStream, bufferSize: Int = DEFAULT_BUFFER_SIZE, onBytesWritten: (Long) -&gt; Unit = {}, ): FileFinalizationResult</ID>
+    <ID>ReturnCount:JvmPartialTransferStore.kt$JvmPartialTransferStore$private fun loadAndVerify( metadataPath: Path, partialPath: Path, transferId: String, entry: TransferManifestEntry, ): ResumeEntry?</ID>
+    <ID>ReturnCount:JvmSecureSecretStore.kt$ChunkedSecretStore$override fun read(account: String): String?</ID>
+    <ID>ReturnCount:JvmTransferRuntime.kt$JvmTransferRuntime$private suspend fun sendFilesOnIo( endpoint: PeerEndpoint, files: List&lt;JvmOutgoingTransferFile&gt;, onProgress: (TransferProgress) -&gt; Unit, transferId: String, sync: SyncTarget? = null, ): TransferBatchResult</ID>
+    <ID>ReturnCount:KtorAmcApi.kt$KtorAmcApi$internal fun isSameSite(url: String): Boolean</ID>
+    <ID>ReturnCount:KtorAmcApi.kt$KtorAmcApi.Companion$fun isAllowedBaseUrl(url: String): Boolean</ID>
+    <ID>ReturnCount:KtorAmcApi.kt$internal fun parsedUrl(url: String): ParsedUrl?</ID>
+    <ID>ReturnCount:LinuxDisplayInhibition.kt$GioIdleSession$override fun inhibit(service: IdleService): Int?</ID>
+    <ID>ReturnCount:LiveAssessment.kt$AmcLiveAssessment$override fun answered(question: LiveQuestion, option: String, source: LiveSource)</ID>
+    <ID>ReturnCount:LiveAssessment.kt$AmcLiveAssessment$private fun offer(current: Run, question: WireQuestion)</ID>
+    <ID>ReturnCount:LiveAssessmentTest.kt$LiveAssessmentTest.FakeAmc$override suspend fun send(method: AmcMethod, path: List&lt;String&gt;, query: Map&lt;String, String&gt;, body: String?): AmcAdminResult&lt;String&gt;</ID>
+    <ID>ReturnCount:LiveCourseAutomationTest.kt$LiveCourseAutomationTest$private fun verifyFlow(spa: Boolean, multiple: Boolean = false, pageFocused: Boolean = true, directNext: Boolean = false, assessmentMode: Boolean = false, liveLayout: Boolean = false, unknownAnswer: Boolean = false, manualStart: Boolean = false, failedResult: Boolean = false, automaticAssessment: Boolean = false, courseTabBehind: Boolean = false)</ID>
+    <ID>ReturnCount:LiveMonitorService.kt$LiveMonitorService$override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int</ID>
+    <ID>ReturnCount:LiveNotifier.android.kt$AndroidLiveNotifier$override fun setRunning(running: Boolean, text: String): Boolean</ID>
+    <ID>ReturnCount:MacNotifications.kt$MacNotifications$fun post(title: String, message: String, sound: String = "Glass"): Boolean</ID>
+    <ID>ReturnCount:MacWindowToolbar.kt$MacWindowToolbar$private fun applyOnMainThread(title: String): Boolean</ID>
+    <ID>ReturnCount:MachineIdentifier.ios.kt$internal actual suspend fun openInBrowser(url: String): Boolean</ID>
+    <ID>ReturnCount:MachineIdentity.kt$MachineIdentity.Companion$fun of(source: MachineIdentifierSource): MachineIdentity?</ID>
+    <ID>ReturnCount:NearbyPairing.kt$NearbyPairingInitiator$suspend fun pair(channel: PairingChannel, confirmCode: suspend (peerName: String, code: String) -&gt; Boolean): PairingConnectionResult</ID>
+    <ID>ReturnCount:NearbyPairing.kt$NearbyPairingResponder$suspend fun handle(channel: PairingChannel, approvalTimeoutMillis: Long = TransferTimeouts.APPROVAL_MILLIS): Boolean</ID>
+    <ID>ReturnCount:OceanTG.kt$OceanTGSession$fun read(reading: OceanReading)</ID>
+    <ID>ReturnCount:OceanTG.kt$OceanTGSession$private fun saveChapter(chapter: String)</ID>
+    <ID>ReturnCount:PageController.kt$PageController$override fun confirmManualAnswer(token: String, save: Boolean)</ID>
+    <ID>ReturnCount:PageController.kt$PageController$override fun retryAssessment(token: String, automatic: Boolean)</ID>
+    <ID>ReturnCount:PageController.kt$PageController$override fun saveReviewedAnswers(token: String, answers: Map&lt;String, String&gt;)</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private fun confirmSignedInProfileIfKnown()</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private fun emitAssessmentAlert(runner: CourseAutomationSession)</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private fun extensionRefusal(): String?</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private fun followTurn(runner: CourseAutomationSession)</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private fun liveApproval(runner: CourseAutomationSession): com.amc.home.domain.amc.LiveApproval?</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private fun reportRun(runner: CourseAutomationSession)</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private fun startOrRefuse(routine: Routine, handedClientId: String? = null): String?</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private fun turnAllows(action: CourseAction): Boolean</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private fun turnWait(): String?</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private suspend fun handleCourseMessage(raw: String): Boolean</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private suspend fun handleOceanMessage(raw: String): Boolean</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private suspend fun onMessage(raw: String)</ID>
+    <ID>ReturnCount:PageController.kt$PageController$private suspend fun reloadAnswers(): Boolean</ID>
+    <ID>ReturnCount:Platform.android.kt$private fun Context?.networkDiagnosticInfoLines(): List&lt;String&gt;</ID>
+    <ID>ReturnCount:PreferencesRoutineRepository.kt$PreferencesRoutineRepository$internal suspend fun migrateBankNames()</ID>
+    <ID>ReturnCount:PreferencesRoutineRepository.kt$PreferencesRoutineRepository$private fun decode(raw: String): RoutineData</ID>
+    <ID>ReturnCount:QaModels.kt$fun CopyItem.decisionText(): String?</ID>
+    <ID>ReturnCount:QuestionAnswerBankNames.kt$QuestionAnswerBankNames$fun current(name: String): String</ID>
+    <ID>ReturnCount:ReciprocalPairingSession.kt$ReciprocalPairingSession$fun receiveAcknowledgement(message: ReciprocalPairingAcknowledgement): ReciprocalPairingState</ID>
+    <ID>ReturnCount:ReciprocalPairingSession.kt$ReciprocalPairingSession$fun receiveVerifiedPeer(verifiedPeer: TrustedPeer, verificationCode: String): ReciprocalPairingState</ID>
+    <ID>ReturnCount:ReciprocalPairingSession.kt$ReciprocalPairingSession$suspend fun confirmLocally(accepted: Boolean): ReciprocalPairingState</ID>
+    <ID>ReturnCount:ReciprocalPairingSession.kt$ReciprocalPairingSession$suspend fun receiveRemoteConfirmation(message: ReciprocalPairingConfirmation): ReciprocalPairingState</ID>
+    <ID>ReturnCount:RoutineDecoding.kt$internal fun hasLegacyBankName(element: JsonElement): Boolean</ID>
+    <ID>ReturnCount:RoutineInactivityMonitor.kt$RoutineInactivityMonitor$fun observe(active: Boolean, progressMarker: String, now: Long, soundsEnabled: Boolean): Boolean</ID>
+    <ID>ReturnCount:RunLogSanitizer.kt$RunLogSanitizer.Companion$fun mayHoldText(key: String): Boolean</ID>
+    <ID>ReturnCount:RunLogSupport.kt$VideoLogSampler$fun heartbeat(now: Long, log: RunLog)</ID>
+    <ID>ReturnCount:RunLogUpload.kt$RunLogUploadBody$fun build(runId: String, lines: List&lt;String&gt;, maxBytes: Int = MAX_BYTES): String?</ID>
+    <ID>ReturnCount:RunLogUpload.kt$RunLogUploadBody$private fun strictEvent(value: JsonObject): JsonObject?</ID>
+    <ID>ReturnCount:RunLogUpload.kt$RunLogUploadBody$private fun strictHeader(value: JsonObject): JsonObject?</ID>
+    <ID>ReturnCount:ScopedBridge.kt$ScopedBridge$fun bind(id: String?): Boolean</ID>
+    <ID>ReturnCount:ScrollClickRun.kt$ScrollClickRun$fun safetyStop(): RunOutcome?</ID>
+    <ID>ReturnCount:ScrollClickRun.kt$ScrollClickRun$suspend fun execute( steps: List&lt;ClickPoint&gt;, rounds: Int, safety: ScrollClickSafety, pages: StateFlow&lt;PageReading?&gt;, setScrolling: (Boolean) -&gt; Unit, texts: TextClicker? = null, bringToFront: () -&gt; Unit = {}, onProgress: (ScrollClickProgress) -&gt; Unit, ): RunOutcome</ID>
+    <ID>ReturnCount:SmyProgress.kt$fun smyProfileSummary( account: LearningAccount, records: List&lt;LearningRecord&gt;, hasCertificate: (CourseCertificateTarget) -&gt; Boolean, ): AmcSmyProfile?</ID>
+    <ID>ReturnCount:SmyProgressAlerts.kt$SmyProgressAlerts$private suspend fun profiles(): List&lt;SmyProfile&gt;?</ID>
+    <ID>ReturnCount:SqliteCourseAnswerBanks.kt$SqliteCourseAnswerBanks$override fun databaseReady(name: String): Boolean</ID>
+    <ID>ReturnCount:SqliteCourseAnswerBanks.kt$SqliteCourseAnswerBanks$private suspend fun loadName(name: String): CourseAnswerBank?</ID>
+    <ID>ReturnCount:SqliteQuestionAnswerStore.jvm.kt$SqliteQuestionAnswerStore$fun origin(): QuestionAnswerOrigin</ID>
+    <ID>ReturnCount:SqliteQuestionAnswerStore.jvm.kt$SqliteQuestionAnswerStore$private fun applyOne(db: SQLiteConnection, entry: RemoteQuestionAnswer, result: RemoteApplyResult): RemoteApplyResult</ID>
+    <ID>ReturnCount:SqliteQuestionAnswerStore.jvm.kt$SqliteQuestionAnswerStore$suspend fun save(bankName: String, values: List&lt;LearnedQuestionAnswer&gt;, reviewed: Boolean, confirmed: Boolean = false): QuestionAnswerWriteResult</ID>
+    <ID>ReturnCount:ThreadDisplayAwake.kt$ThreadDisplayAwake$@Synchronized fun setAwake(awake: Boolean)</ID>
+    <ID>ReturnCount:TransferProtocol.kt$ProtocolValidation$fun isSafeRelativePath(path: String): Boolean</ID>
+    <ID>ReturnCount:TransferRuntime.kt$ManualPeerEndpointParser$fun parse(value: String): ManualEndpointParseResult</ID>
+    <ID>ReturnCount:TransferRuntime.kt$ManualPeerEndpointParser$private fun isValidHost(host: String): Boolean</ID>
+    <ID>ReturnCount:TransferRuntime.kt$ManualPeerEndpointParser$private fun parseHostAndPort(input: String): Pair&lt;String, String&gt;?</ID>
+    <ID>ReturnCount:TransferRuntime.kt$ResumeNegotiator$fun acceptedEntries(manifest: TransferManifest, candidates: List&lt;ResumeEntry&gt;): List&lt;ResumeEntry&gt;</ID>
+    <ID>ReturnCount:UpdateCheckFactory.jvm.kt$internal actual fun createUpdateCheck(scope: CoroutineScope): UpdateCheck</ID>
+    <ID>ReturnCount:UpdateCheckFactory.jvm.kt$internal actual fun withInAppUpdate( check: UpdateCheck, requests: com.amc.shared.amc.AmcRequests, scope: CoroutineScope, busy: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, autoDownload: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, autoInstall: kotlinx.coroutines.flow.Flow&lt;Boolean&gt;, ): UpdateCheck</ID>
+    <ID>ReturnCount:WindowsNativeCaption.kt$WindowsNativeCaption.&lt;no name provided&gt;$override fun invoke(hwnd: HWND, message: Int, wParam: WPARAM, lParam: LPARAM): LRESULT</ID>
+    <ID>SwallowedException:JvmMdnsPeerDiscoveryService.kt$JvmMdnsPeerDiscoveryService$failure: Throwable</ID>
+    <ID>SwallowedException:JvmPartialTransferStore.kt$locked: java.nio.file.AccessDeniedException</ID>
+    <ID>SwallowedException:SqliteQuestionAnswerStore.jvm.kt$SqliteQuestionAnswerStore$error: WriteConflict</ID>
+    <ID>SwallowedException:SystemSecurePreferencesStore.jvm.kt$WindowsDpapiSecretBackend$error: Exception</ID>
+    <ID>ThrowsCount:AmcSyncEngine.kt$AmcSyncEngine$private suspend fun &lt;T&gt; authed(networkAttempts: Int = ATTEMPTS, block: suspend (String) -&gt; T): T</ID>
+    <ID>ThrowsCount:AmcSyncEngine.kt$AmcSyncEngine$private suspend fun &lt;T&gt; retrying(networkAttempts: Int = ATTEMPTS, block: suspend () -&gt; T): T</ID>
+    <ID>ThrowsCount:AmcSyncEngine.kt$AmcSyncEngine$private suspend fun downloadBank(bank: String)</ID>
+    <ID>ThrowsCount:AmcSyncEngine.kt$AmcSyncEngine$private suspend fun push(bank: String): Int</ID>
+    <ID>ThrowsCount:KtorAmcApi.kt$KtorAmcApi$private suspend fun &lt;T&gt; call( method: HttpMethod, path: List&lt;String&gt;, accessToken: String? = null, body: String? = null, query: Map&lt;String, String&gt; = emptyMap(), /** A JSON body already gzipped, sent with `Content-Encoding: gzip`. */ gzipBody: ByteArray? = null, read: (String) -&gt; T, ): T</ID>
+    <ID>ThrowsCount:PageController.kt$PageController$private suspend fun performCourseAutomation(routine: CourseAutomationRoutine)</ID>
+    <ID>TooGenericExceptionCaught:AlertSoundFactory.jvm.kt$AudibleDesktopAutomation$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:AmcSyncEngine.kt$AmcSyncEngine$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:AndroidDesktopAutomation.kt$AndroidDesktopAutomation$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AndroidKeystoreSecretBackend.kt$AndroidKeystoreSecretBackend$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:AndroidMediaStoreFileFinalizer.kt$AndroidMediaStoreFileFinalizer$failure: Exception</ID>
+    <ID>TooGenericExceptionCaught:AndroidSafFileFinalizer.kt$AndroidSafFileFinalizer$failure: Exception</ID>
+    <ID>TooGenericExceptionCaught:AndroidTlsTransport.kt$AndroidTlsListener$failure: Throwable</ID>
+    <ID>TooGenericExceptionCaught:AndroidTlsTransport.kt$AndroidTlsTransport$failure: Throwable</ID>
+    <ID>TooGenericExceptionCaught:AttentionNotifierFactory.jvm.kt$DesktopAttention$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BrowserExtension.jvm.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ClickController.kt$ClickController$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:FloatingControls.kt$FloatingControls$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:JvmFileFinalizer.kt$JvmFileFinalizer$failure: Exception</ID>
+    <ID>TooGenericExceptionCaught:JvmMdnsPeerDiscoveryService.kt$JvmMdnsPeerDiscoveryService$failure: Throwable</ID>
+    <ID>TooGenericExceptionCaught:JvmPartialTransferStore.kt$JvmPartialTransfer$failure: Exception</ID>
+    <ID>TooGenericExceptionCaught:JvmTlsTransport.kt$JvmTlsListener$failure: Throwable</ID>
+    <ID>TooGenericExceptionCaught:JvmTlsTransport.kt$JvmTlsTransport$failure: Throwable</ID>
+    <ID>TooGenericExceptionCaught:JvmTransferRuntime.kt$JvmTransferRuntime$failure: Exception</ID>
+    <ID>TooGenericExceptionCaught:LinuxDisplayInhibition.kt$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:MacNotifications.kt$MacNotifications$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:PageController.kt$PageController$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:QuestionAnswerSchema.jvm.kt$QuestionAnswerSchema$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SqliteQuestionAnswerStore.jvm.kt$SqliteQuestionAnswerStore$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SystemSecurePreferencesStore.jvm.kt$WindowsDpapiSecretBackend$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:ThreadDisplayAwake.kt$ThreadDisplayAwake$error:Throwable</ID>
+    <ID>TooManyFunctions:AmcAccountsViewModel.kt$AmcAccountsViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:AmcApi.kt$AmcApi</ID>
+    <ID>TooManyFunctions:AmcApi.kt$AmcQaStore</ID>
+    <ID>TooManyFunctions:AmcSync.kt$AmcSync</ID>
+    <ID>TooManyFunctions:AmcSyncEngine.kt$AmcSyncEngine : AmcSync</ID>
+    <ID>TooManyFunctions:AndroidDesktopAutomation.kt$AndroidDesktopAutomation : DesktopAutomation</ID>
+    <ID>TooManyFunctions:AndroidPairingService.kt$AndroidPairingService : PairingService</ID>
+    <ID>TooManyFunctions:AndroidTrustedPeerRepository.kt$AndroidTrustedPeerRepository : TrustedPeerRepositoryPairingRecoveryStoreAutoAcceptStore</ID>
+    <ID>TooManyFunctions:AppTransitions.kt$com.amc.autopilot.presentation.navigation.AppTransitions.kt</ID>
+    <ID>TooManyFunctions:BrowserRunViews.kt$com.amc.home.ui.components.BrowserRunViews.kt</ID>
+    <ID>TooManyFunctions:ClickController.kt$ClickController</ID>
+    <ID>TooManyFunctions:CopiesViewModel.kt$CopiesViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:CourseAutomation.kt$CourseAutomationSession</ID>
+    <ID>TooManyFunctions:DgsELearning.kt$DgsSession</ID>
+    <ID>TooManyFunctions:DownloadsCourseCertificateStore.kt$DownloadsCourseCertificateStore : CourseCertificateStore</ID>
+    <ID>TooManyFunctions:FloatingControls.kt$FloatingControls</ID>
+    <ID>TooManyFunctions:HomeViewModel.kt$HomeViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:JvmPairingService.kt$JvmPairingService : PairingService</ID>
+    <ID>TooManyFunctions:JvmTransferRuntime.kt$JvmTransferRuntime : AutoCloseable</ID>
+    <ID>TooManyFunctions:JvmTrustedPeerRepository.kt$JvmTrustedPeerRepository : TrustedPeerRepositoryPairingRecoveryStoreAutoAcceptStore</ID>
+    <ID>TooManyFunctions:KtorAmcApi.kt$KtorAmcApi : AmcApi</ID>
+    <ID>TooManyFunctions:LiveAssessment.kt$AmcLiveAssessment : LiveAssessment</ID>
+    <ID>TooManyFunctions:LiveMonitor.kt$LiveMonitor</ID>
+    <ID>TooManyFunctions:LiveRunCard.kt$com.amc.monitor.live.ui.LiveRunCard.kt</ID>
+    <ID>TooManyFunctions:Log.kt$Log</ID>
+    <ID>TooManyFunctions:MonitorApi.kt$QaApi</ID>
+    <ID>TooManyFunctions:PageController.kt$PageController : PageRunner</ID>
+    <ID>TooManyFunctions:PageController.kt$PageRunner</ID>
+    <ID>TooManyFunctions:PairingService.kt$PairingService</ID>
+    <ID>TooManyFunctions:Platform.android.kt$com.amc.logger.Platform.android.kt</ID>
+    <ID>TooManyFunctions:Platform.ios.kt$com.amc.logger.Platform.ios.kt</ID>
+    <ID>TooManyFunctions:Platform.jvm.kt$com.amc.logger.Platform.jvm.kt</ID>
+    <ID>TooManyFunctions:QaData.kt$AmcQaRepository : QaRepository</ID>
+    <ID>TooManyFunctions:QaRepository.kt$QaRepository</ID>
+    <ID>TooManyFunctions:QuestionAnswerSchema.jvm.kt$QuestionAnswerSchema</ID>
+    <ID>TooManyFunctions:ReviewViewModel.kt$ReviewViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:RoutineDraft.kt$com.amc.home.domain.RoutineDraft.kt</ID>
+    <ID>TooManyFunctions:RoutineEditorScreen.kt$com.amc.home.ui.screens.RoutineEditorScreen.kt</ID>
+    <ID>TooManyFunctions:RoutineEditorViewModel.kt$RoutineEditorViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:RoutineText.kt$com.amc.home.ui.util.RoutineText.kt</ID>
+    <ID>TooManyFunctions:SettingsViewModel.kt$SettingsViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:SmyScreens.kt$com.amc.monitor.smy.ui.screens.SmyScreens.kt</ID>
+    <ID>TooManyFunctions:SqliteAmcQaStore.kt$SqliteAmcQaStore : AmcQaStore</ID>
+    <ID>TooManyFunctions:SqliteCourseAnswerBanks.kt$SqliteCourseAnswerBanks : CourseAnswerBankStore</ID>
+    <ID>TooManyFunctions:SqliteQuestionAnswerStore.jvm.kt$SqliteQuestionAnswerStore</ID>
+    <ID>UndocumentedPublicClass:AndroidPairingIdentityProof.kt$AndroidPairingIdentityProof : PairingIdentityProofVerifier</ID>
+    <ID>UndocumentedPublicClass:AndroidPairingScannerSession.kt$AndroidPairingScannerSession</ID>
+    <ID>UndocumentedPublicClass:AndroidPairingVerifier.kt$AndroidPairingVerifier : PairingVerifier</ID>
+    <ID>UndocumentedPublicClass:AndroidSafFileFinalizer.kt$AndroidFileFinalizationResult</ID>
+    <ID>UndocumentedPublicClass:AndroidSafFileFinalizer.kt$AndroidFileFinalizationResult$Completed : AndroidFileFinalizationResult</ID>
+    <ID>UndocumentedPublicClass:AndroidSafFileFinalizer.kt$AndroidFileFinalizationResult$Rejected : AndroidFileFinalizationResult</ID>
+    <ID>UndocumentedPublicClass:AndroidSafFileFinalizer.kt$AndroidFileFinalizer</ID>
+    <ID>UndocumentedPublicClass:AndroidTlsIdentity.kt$AndroidPeerIdentityStore</ID>
+    <ID>UndocumentedPublicClass:AndroidTlsIdentity.kt$AndroidPeerIdentityStore$Companion</ID>
+    <ID>UndocumentedPublicClass:AndroidTlsIdentity.kt$AndroidPinnedPairingClient</ID>
+    <ID>UndocumentedPublicClass:AndroidTlsTransport.kt$AndroidTlsConnection : AutoCloseable</ID>
+    <ID>UndocumentedPublicClass:AndroidTlsTransport.kt$AndroidTlsListener : AutoCloseable</ID>
+    <ID>UndocumentedPublicClass:AndroidTransferRuntime.kt$AndroidTransferRuntimeState</ID>
+    <ID>UndocumentedPublicClass:AndroidTransferRuntime.kt$AndroidTransferRuntimeState$Listening : AndroidTransferRuntimeState</ID>
+    <ID>UndocumentedPublicClass:AndroidTransferRuntime.kt$AndroidTransferRuntimeState$Stopped : AndroidTransferRuntimeState</ID>
+    <ID>UndocumentedPublicClass:AndroidTransferRuntime.kt$AndroidTransferRuntimeState$Unavailable : AndroidTransferRuntimeState</ID>
+    <ID>UndocumentedPublicClass:AppClock.kt$AppClock</ID>
+    <ID>UndocumentedPublicClass:AppNotifier.android.kt$AppNotifier</ID>
+    <ID>UndocumentedPublicClass:AppNotifier.ios.kt$AppNotifier</ID>
+    <ID>UndocumentedPublicClass:AppNotifier.jvm.kt$AppNotifier</ID>
+    <ID>UndocumentedPublicClass:AppNotifier.kt$AppNotifier</ID>
+    <ID>UndocumentedPublicClass:ConsoleLogging.kt$ConsoleLogging</ID>
+    <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.android.kt$DeviceNetworkUsageReader</ID>
+    <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.iosArm64.kt$DeviceNetworkUsageReader</ID>
+    <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.iosSimulatorArm64.kt$DeviceNetworkUsageReader</ID>
+    <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.jvm.kt$DeviceNetworkUsageReader</ID>
+    <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.kt$DeviceNetworkUsageReader</ID>
+    <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.kt$DeviceNetworkUsageSnapshot</ID>
+    <ID>UndocumentedPublicClass:DeviceNetworkUsageReader.kt$NetworkSpeed</ID>
+    <ID>UndocumentedPublicClass:DiagnosticReportBuilder.kt$DiagnosticReportAttachment</ID>
+    <ID>UndocumentedPublicClass:DiagnosticReportBuilder.kt$DiagnosticReportBundle</ID>
+    <ID>UndocumentedPublicClass:HarLogRecorder.kt$HarLogRecorder</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarCache</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarContent</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarCreator</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarEntry</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarFile</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarLog</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarNameValue</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarPage</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarPageTimings</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarPostData</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarRequest</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarResponse</ID>
+    <ID>UndocumentedPublicClass:HarModels.kt$HarTimings</ID>
+    <ID>UndocumentedPublicClass:InternetConnectivityProbe.android.kt$InternetConnectivityProbe</ID>
+    <ID>UndocumentedPublicClass:InternetConnectivityProbe.jvm.kt$InternetConnectivityProbe</ID>
+    <ID>UndocumentedPublicClass:JvmFileFinalizer.kt$FileConflictPolicy</ID>
+    <ID>UndocumentedPublicClass:JvmFileFinalizer.kt$FileFinalizationResult</ID>
+    <ID>UndocumentedPublicClass:JvmFileFinalizer.kt$FileFinalizationResult$Completed : FileFinalizationResult</ID>
+    <ID>UndocumentedPublicClass:JvmFileFinalizer.kt$FileFinalizationResult$Rejected : FileFinalizationResult</ID>
+    <ID>UndocumentedPublicClass:JvmPairingIdentityProof.kt$JvmPairingIdentityProof : PairingIdentityProofVerifier</ID>
+    <ID>UndocumentedPublicClass:JvmPairingVerifier.kt$JvmPairingVerifier : PairingVerifier</ID>
+    <ID>UndocumentedPublicClass:JvmPartialTransferStore.kt$JvmPartialTransfer</ID>
+    <ID>UndocumentedPublicClass:JvmPeerIdentityStore.kt$JvmPeerIdentityStore$Companion</ID>
+    <ID>UndocumentedPublicClass:JvmPeerIdentityStore.kt$PinnedPairingClient</ID>
+    <ID>UndocumentedPublicClass:JvmSecureSecretStore.kt$MacOsKeychainSecretStore$Companion</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$DesktopConnectionError</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$DesktopConnectionError$NetworkUnavailable : DesktopConnectionError</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$DesktopConnectionError$PeerNotTrusted : DesktopConnectionError</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$DesktopConnectionError$Refused : DesktopConnectionError</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$DesktopConnectionError$SecureChannelFailed : DesktopConnectionError</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$DesktopConnectionError$TimedOut : DesktopConnectionError</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$DesktopConnectionError$Unexpected : DesktopConnectionError</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$DesktopConnectionErrorMapper</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$JvmTlsConnection : AutoCloseable</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$JvmTlsListener : AutoCloseable</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$TlsConnectionAttempt</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$TlsConnectionAttempt$Connected : TlsConnectionAttempt</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$TlsConnectionAttempt$Failed : TlsConnectionAttempt</ID>
+    <ID>UndocumentedPublicClass:JvmTlsTransport.kt$TlsControlFrameCodec</ID>
+    <ID>UndocumentedPublicClass:JvmTransferBenchmark.kt$JvmFileBenchmarkResult</ID>
+    <ID>UndocumentedPublicClass:JvmTransferRuntime.kt$JvmOutgoingTransferFile</ID>
+    <ID>UndocumentedPublicClass:JvmTransferRuntime.kt$JvmTransferRuntimeState</ID>
+    <ID>UndocumentedPublicClass:JvmTransferRuntime.kt$JvmTransferRuntimeState$Listening : JvmTransferRuntimeState</ID>
+    <ID>UndocumentedPublicClass:JvmTransferRuntime.kt$JvmTransferRuntimeState$Stopped : JvmTransferRuntimeState</ID>
+    <ID>UndocumentedPublicClass:JvmTransferRuntime.kt$JvmTransferRuntimeState$Unavailable : JvmTransferRuntimeState</ID>
+    <ID>UndocumentedPublicClass:Log.kt$Log</ID>
+    <ID>UndocumentedPublicClass:Log.kt$Log$Level</ID>
+    <ID>UndocumentedPublicClass:LogFileRecorder.kt$LogFileRecorder</ID>
+    <ID>UndocumentedPublicClass:MainNavigationItem.kt$MainNavigationItem</ID>
+    <ID>UndocumentedPublicClass:NavigationState.kt$NavigationState</ID>
+    <ID>UndocumentedPublicClass:Navigator.kt$Navigator</ID>
+    <ID>UndocumentedPublicClass:NearbyPairingController.kt$NearbyPairingUiState$CompareCode : NearbyPairingUiState</ID>
+    <ID>UndocumentedPublicClass:NearbyPairingController.kt$NearbyPairingUiState$Connecting : NearbyPairingUiState</ID>
+    <ID>UndocumentedPublicClass:PairingCoordinator.kt$PairingCommitResult</ID>
+    <ID>UndocumentedPublicClass:PairingCoordinator.kt$PairingCommitResult$Cancelled : PairingCommitResult</ID>
+    <ID>UndocumentedPublicClass:PairingCoordinator.kt$PairingCommitResult$Paired : PairingCommitResult</ID>
+    <ID>UndocumentedPublicClass:PairingCoordinator.kt$PairingPreparation</ID>
+    <ID>UndocumentedPublicClass:PairingCoordinator.kt$PairingPreparation$ReadyForConfirmation : PairingPreparation</ID>
+    <ID>UndocumentedPublicClass:PairingCoordinator.kt$PairingPreparation$Rejected : PairingPreparation</ID>
+    <ID>UndocumentedPublicClass:PairingIdentityProof.kt$PairingIdentityProofResult</ID>
+    <ID>UndocumentedPublicClass:PairingIdentityProof.kt$PairingIdentityProofResult$Rejected : PairingIdentityProofResult</ID>
+    <ID>UndocumentedPublicClass:PairingIdentityProof.kt$PairingIdentityProofResult$Verified : PairingIdentityProofResult</ID>
+    <ID>UndocumentedPublicClass:PairingRecoveryStore.kt$PairingRecoveryStore</ID>
+    <ID>UndocumentedPublicClass:PairingService.kt$PairingConnectionInvitationResult</ID>
+    <ID>UndocumentedPublicClass:PairingService.kt$PairingConnectionInvitationResult$Created : PairingConnectionInvitationResult</ID>
+    <ID>UndocumentedPublicClass:PairingService.kt$PairingConnectionInvitationResult$Unavailable : PairingConnectionInvitationResult</ID>
+    <ID>UndocumentedPublicClass:PairingService.kt$PairingConnectionPreparation</ID>
+    <ID>UndocumentedPublicClass:PairingService.kt$PairingConnectionPreparation$Rejected : PairingConnectionPreparation</ID>
+    <ID>UndocumentedPublicClass:PairingService.kt$PairingConnectionResult</ID>
+    <ID>UndocumentedPublicClass:PairingService.kt$PairingConnectionResult$Paired : PairingConnectionResult</ID>
+    <ID>UndocumentedPublicClass:PairingService.kt$PairingConnectionResult$Rejected : PairingConnectionResult</ID>
+    <ID>UndocumentedPublicClass:PairingService.kt$UnavailablePairingService : PairingService</ID>
+    <ID>UndocumentedPublicClass:PairingSessionResults.kt$PairingDispatchResult$ProofVerified : PairingDispatchResult</ID>
+    <ID>UndocumentedPublicClass:PairingSessionResults.kt$PairingDispatchResult$Rejected : PairingDispatchResult</ID>
+    <ID>UndocumentedPublicClass:PairingSessionResults.kt$PairingScannerResult</ID>
+    <ID>UndocumentedPublicClass:PairingSessionResults.kt$PairingScannerResult$Acknowledged : PairingScannerResult</ID>
+    <ID>UndocumentedPublicClass:PairingSessionResults.kt$PairingScannerResult$Rejected : PairingScannerResult</ID>
+    <ID>UndocumentedPublicClass:PairingVerifier.kt$PairingVerificationResult</ID>
+    <ID>UndocumentedPublicClass:PairingVerifier.kt$PairingVerificationResult$Rejected : PairingVerificationResult</ID>
+    <ID>UndocumentedPublicClass:PairingVerifier.kt$PairingVerificationResult$Verified : PairingVerificationResult</ID>
+    <ID>UndocumentedPublicClass:PairingWireProtocol.kt$PairingProtocol</ID>
+    <ID>UndocumentedPublicClass:PairingWireProtocol.kt$PairingWireMessage$Acknowledgement : PairingWireMessage</ID>
+    <ID>UndocumentedPublicClass:PairingWireProtocol.kt$PairingWireMessage$Confirmation : PairingWireMessage</ID>
+    <ID>UndocumentedPublicClass:PairingWireProtocol.kt$PairingWireMessage$IdentityProof : PairingWireMessage</ID>
+    <ID>UndocumentedPublicClass:PairingWireProtocol.kt$PairingWireMessage$Rejection : PairingWireMessage</ID>
+    <ID>UndocumentedPublicClass:PairingWireProtocol.kt$PairingWireMessageCodec</ID>
+    <ID>UndocumentedPublicClass:PeerDiscoveryService.kt$DiscoveredPeer</ID>
+    <ID>UndocumentedPublicClass:PeerDiscoveryService.kt$DiscoveryEndpoint</ID>
+    <ID>UndocumentedPublicClass:PeerDiscoveryService.kt$LocalPeerAnnouncement</ID>
+    <ID>UndocumentedPublicClass:PeerDiscoveryService.kt$PeerDiscoveryStatus</ID>
+    <ID>UndocumentedPublicClass:PeerDiscoveryService.kt$PeerDiscoveryStatus$Active : PeerDiscoveryStatus</ID>
+    <ID>UndocumentedPublicClass:PeerDiscoveryService.kt$PeerDiscoveryStatus$Failed : PeerDiscoveryStatus</ID>
+    <ID>UndocumentedPublicClass:PeerDiscoveryService.kt$PeerDiscoveryStatus$Starting : PeerDiscoveryStatus</ID>
+    <ID>UndocumentedPublicClass:PeerDiscoveryService.kt$PeerDiscoveryStatus$Stopped : PeerDiscoveryStatus</ID>
+    <ID>UndocumentedPublicClass:PeerDiscoveryService.kt$PeerDiscoveryStatus$Unsupported : PeerDiscoveryStatus</ID>
+    <ID>UndocumentedPublicClass:Platform.android.kt$AndroidPlatform : Platform</ID>
+    <ID>UndocumentedPublicClass:Platform.ios.kt$IOSPlatform : Platform</ID>
+    <ID>UndocumentedPublicClass:Platform.jvm.kt$JVMPlatform : Platform</ID>
+    <ID>UndocumentedPublicClass:Platform.kt$DiagnosticLogFile</ID>
+    <ID>UndocumentedPublicClass:Platform.kt$Platform</ID>
+    <ID>UndocumentedPublicClass:Platform.kt$Platform$SubType</ID>
+    <ID>UndocumentedPublicClass:Platform.kt$Platform$Type</ID>
+    <ID>UndocumentedPublicClass:ReciprocalPairingSession.kt$ReciprocalPairingAcknowledgement</ID>
+    <ID>UndocumentedPublicClass:ReciprocalPairingSession.kt$ReciprocalPairingConfirmation</ID>
+    <ID>UndocumentedPublicClass:ReciprocalPairingSession.kt$ReciprocalPairingState</ID>
+    <ID>UndocumentedPublicClass:ReciprocalPairingSession.kt$ReciprocalPairingState$AwaitingAcknowledgement : ReciprocalPairingState</ID>
+    <ID>UndocumentedPublicClass:ReciprocalPairingSession.kt$ReciprocalPairingState$AwaitingLocalConfirmation : ReciprocalPairingState</ID>
+    <ID>UndocumentedPublicClass:ReciprocalPairingSession.kt$ReciprocalPairingState$AwaitingPeer : ReciprocalPairingState</ID>
+    <ID>UndocumentedPublicClass:ReciprocalPairingSession.kt$ReciprocalPairingState$AwaitingRemoteConfirmation : ReciprocalPairingState</ID>
+    <ID>UndocumentedPublicClass:ReciprocalPairingSession.kt$ReciprocalPairingState$Incomplete : ReciprocalPairingState</ID>
+    <ID>UndocumentedPublicClass:ReciprocalPairingSession.kt$ReciprocalPairingState$Paired : ReciprocalPairingState</ID>
+    <ID>UndocumentedPublicClass:ReciprocalPairingSession.kt$ReciprocalPairingState$Rejected : ReciprocalPairingState</ID>
+    <ID>UndocumentedPublicClass:SnackbarManager.kt$MaterialSnackbarManager : SnackbarManager</ID>
+    <ID>UndocumentedPublicClass:SnackbarManager.kt$SnackbarManager</ID>
+    <ID>UndocumentedPublicClass:ToastManager.kt$ToastHostState : ToastManager</ID>
+    <ID>UndocumentedPublicClass:ToastManager.kt$ToastManager</ID>
+    <ID>UndocumentedPublicClass:ToastManager.kt$ToastMessage</ID>
+    <ID>UndocumentedPublicClass:TopAppBarManager.kt$TopAppBarState</ID>
+    <ID>UndocumentedPublicClass:TransferContentAccess.kt$OpenTransferContent</ID>
+    <ID>UndocumentedPublicClass:TransferProgressService.kt$EmptyTransferListeningPortProvider : TransferListeningPortProvider</ID>
+    <ID>UndocumentedPublicClass:TransferProgressService.kt$EmptyTransferProgressService : TransferProgressService</ID>
+    <ID>UndocumentedPublicClass:TransferProgressService.kt$TransferDirection</ID>
+    <ID>UndocumentedPublicClass:TransferProgressService.kt$TransferProgressService</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$ControlMessage</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$ControlMessage$Cancel : ControlMessage</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$ControlMessage$Hello : ControlMessage</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$ControlMessage$ProtocolError : ControlMessage</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$ControlMessage$ResumeDecision : ControlMessage</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$ControlMessage$ResumeRequest : ControlMessage</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$ControlMessage$TransferComplete : ControlMessage</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$ControlMessage$TransferDecision : ControlMessage</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$ControlMessage$TransferRequest : ControlMessage</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$ControlMessage$TransferResult : ControlMessage</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$PeerIdentity</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$ProtocolValidation</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$SyncTarget$Companion</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$TransferCapabilityNegotiator</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$TransferErrorCode</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$TransferManifest</ID>
+    <ID>UndocumentedPublicClass:TransferProtocol.kt$TransferManifestEntry</ID>
+    <ID>UndocumentedPublicClass:TransferReadiness.kt$TransferReadiness$Ready : TransferReadiness</ID>
+    <ID>UndocumentedPublicClass:TransferReadiness.kt$TransferReadiness$Starting : TransferReadiness</ID>
+    <ID>UndocumentedPublicClass:TransferReadiness.kt$TransferReadiness$Stopped : TransferReadiness</ID>
+    <ID>UndocumentedPublicClass:TransferResult.kt$SingleFileTransferResult$Completed : SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicClass:TransferResult.kt$SingleFileTransferResult$Rejected : SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicClass:TransferRuntime.kt$ListeningEndpoint</ID>
+    <ID>UndocumentedPublicClass:TransferRuntime.kt$ManualEndpointParseResult</ID>
+    <ID>UndocumentedPublicClass:TransferRuntime.kt$ManualEndpointParseResult$Invalid : ManualEndpointParseResult</ID>
+    <ID>UndocumentedPublicClass:TransferRuntime.kt$ManualEndpointParseResult$Valid : ManualEndpointParseResult</ID>
+    <ID>UndocumentedPublicClass:TransferRuntime.kt$PeerConnection : AutoCloseable</ID>
+    <ID>UndocumentedPublicClass:TransferRuntime.kt$PeerEndpoint</ID>
+    <ID>UndocumentedPublicClass:TransferRuntime.kt$StreamBenchmark</ID>
+    <ID>UndocumentedPublicClass:TransferRuntime.kt$StreamBenchmarkResult</ID>
+    <ID>UndocumentedPublicClass:TransferRuntime.kt$TransferProgress</ID>
+    <ID>UndocumentedPublicClass:TransferRuntime.kt$TransferSession</ID>
+    <ID>UndocumentedPublicClass:TransferRuntime.kt$TransferState</ID>
+    <ID>UndocumentedPublicClass:TransferRuntime.kt$TransferStateMachine</ID>
+    <ID>UndocumentedPublicClass:TransferSender.kt$OutgoingTransferFile</ID>
+    <ID>UndocumentedPublicClass:TransferSender.kt$TransferBatchResult</ID>
+    <ID>UndocumentedPublicClass:TransferSender.kt$UnavailableTransferRetryService : TransferRetryService</ID>
+    <ID>UndocumentedPublicClass:TrustedPeerAuthorizer.kt$TrustedPeerAuthorization</ID>
+    <ID>UndocumentedPublicClass:TrustedPeerAuthorizer.kt$TrustedPeerAuthorization$Authorized : TrustedPeerAuthorization</ID>
+    <ID>UndocumentedPublicClass:TrustedPeerAuthorizer.kt$TrustedPeerAuthorization$Rejected : TrustedPeerAuthorization</ID>
+    <ID>UndocumentedPublicClass:TrustedPeerRepository.kt$TrustedPeerRepository</ID>
+    <ID>UndocumentedPublicFunction:AndroidIncomingTransfer.kt$AndroidIncomingTransfer$suspend fun receive( connection: AndroidTlsConnection, authorizer: TrustedPeerAuthorizer, approvals: TransferApprovalCoordinator, finalizer: AndroidFileFinalizer, destination: String, isDestinationAvailable: () -&gt; Boolean, onFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, onProgress: (TransferProgress) -&gt; Unit = {}, onAuthenticated: suspend (PeerIdentity) -&gt; Unit = {}, onAccepted: (PeerIdentity, TransferManifest) -&gt; Unit = { _, _ -&gt; }, ): SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicFunction:AndroidNearbyPairing.kt$AndroidNearbyPairingListener$suspend fun start()</ID>
+    <ID>UndocumentedPublicFunction:AndroidOutgoingTransfer.kt$AndroidOutgoingTransfer$suspend fun sendFile( connection: AndroidTlsConnection, trustedPeers: TrustedPeerAuthorizer, transferId: String, sourceReference: String, relativePath: String, onProgress: (TransferProgress) -&gt; Unit = {}, onAuthenticated: suspend (PeerIdentity) -&gt; Unit = {}, ): SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicFunction:AndroidPairingIdentityProof.kt$AndroidPairingIdentityProof$fun create(sessionId: String, transcriptHash: String, displayName: String): PairingIdentityProof</ID>
+    <ID>UndocumentedPublicFunction:AndroidPairingInvitationListener.kt$AndroidPairingInvitationListener$suspend fun start(host: String, displayName: String): PairingConnectionInvitation</ID>
+    <ID>UndocumentedPublicFunction:AndroidPairingSessionDispatcher.kt$AndroidPairingSessionDispatcher$fun initialProof( signer: AndroidPairingIdentityProof, sessionId: String, transcriptHash: String, displayName: String, ): PairingWireMessage.IdentityProof</ID>
+    <ID>UndocumentedPublicFunction:AndroidPairingSessionDispatcher.kt$AndroidPairingSessionDispatcher$suspend fun receiveInitialProof(connection: AndroidTlsConnection): PairingDispatchResult</ID>
+    <ID>UndocumentedPublicFunction:AndroidSafFileFinalizer.kt$AndroidFileFinalizer$fun writeVerified( entry: TransferManifestEntry, source: InputStream, bufferSize: Int = DEFAULT_ANDROID_FILE_BUFFER_SIZE, onBytesWritten: (Long) -&gt; Unit = {}, ): AndroidFileFinalizationResult</ID>
+    <ID>UndocumentedPublicFunction:AndroidTlsIdentity.kt$AndroidPairingTlsContext$fun server(identity: AndroidTlsIdentity): SSLContext</ID>
+    <ID>UndocumentedPublicFunction:AndroidTlsIdentity.kt$AndroidPeerIdentityStore$fun loadOrCreate(): AndroidTlsIdentity</ID>
+    <ID>UndocumentedPublicFunction:AndroidTlsIdentity.kt$AndroidTrustedTlsContext$fun create(identity: AndroidTlsIdentity, trustedPeerCertificates: Collection&lt;X509Certificate&gt;): SSLContext</ID>
+    <ID>UndocumentedPublicFunction:AndroidTlsTransport.kt$AndroidTlsConnection$fun dataInput(): InputStream</ID>
+    <ID>UndocumentedPublicFunction:AndroidTlsTransport.kt$AndroidTlsConnection$fun dataOutput(): OutputStream</ID>
+    <ID>UndocumentedPublicFunction:AndroidTlsTransport.kt$AndroidTlsConnection$fun receiveControl(): ByteArray</ID>
+    <ID>UndocumentedPublicFunction:AndroidTlsTransport.kt$AndroidTlsConnection$fun sendControl(payload: ByteArray)</ID>
+    <ID>UndocumentedPublicFunction:AndroidTlsTransport.kt$AndroidTlsListener$suspend fun accept(): AndroidTlsConnection</ID>
+    <ID>UndocumentedPublicFunction:AndroidTlsTransport.kt$AndroidTlsTransport$suspend fun connect(endpoint: PeerEndpoint, timeoutMillis: Int = DEFAULT_TIMEOUT_MILLIS): AndroidTlsConnection</ID>
+    <ID>UndocumentedPublicFunction:AndroidTlsTransport.kt$AndroidTlsTransport$suspend fun listen(port: Int = 0, requireClientAuthentication: Boolean = true): AndroidTlsListener</ID>
+    <ID>UndocumentedPublicFunction:AndroidTransferRuntime.kt$AndroidTransferRuntime$fun cancelOutgoing(transferId: String): Boolean</ID>
+    <ID>UndocumentedPublicFunction:AndroidTransferRuntime.kt$AndroidTransferRuntime$suspend fun sendFile( endpoint: PeerEndpoint, sourceReference: String, relativePath: String, onProgress: (TransferProgress) -&gt; Unit = {}, transferId: String = UUID.randomUUID().toString(), ): SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicFunction:AndroidTransferRuntime.kt$AndroidTransferRuntime$suspend fun sendFiles( endpoint: PeerEndpoint, files: List&lt;OutgoingTransferFile&gt;, onProgress: (TransferProgress) -&gt; Unit = {}, transferId: String = UUID.randomUUID().toString(), sync: com.amc.transfer.protocol.SyncTarget? = null, ): SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicFunction:AndroidTransferRuntime.kt$AndroidTransferRuntime$suspend fun start(): AndroidTransferRuntimeState</ID>
+    <ID>UndocumentedPublicFunction:AndroidTransferRuntime.kt$AndroidTransferRuntime$suspend fun stop()</ID>
+    <ID>UndocumentedPublicFunction:AppBarBottom.kt$@Composable fun AppBarBottom( selectedRoute: NavKey, items: Map&lt;NavKey, MainNavigationItem&gt;, onBottomBarItemClick: (bottomBarRoute: NavKey) -&gt; Unit )</ID>
+    <ID>UndocumentedPublicFunction:AppBarTop.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class) @Composable fun AppBarTop( title: String, selectedRoute: NavKey, onBackButtonClicked: () -&gt; Unit, onHomeButtonClicked: () -&gt; Unit, onItemClick: (navRoute: NavKey) -&gt; Unit, actions: @Composable RowScope.() -&gt; Unit = {}, /** * Optional mark shown before the title on Home, e.g. the app icon. It sits where the back * button is on other screens, so every title starts at the same place. */ titleIcon: (@Composable () -&gt; Unit)? = null, homeNavigationIcon: @Composable () -&gt; Unit = {}, )</ID>
+    <ID>UndocumentedPublicFunction:AppClock.kt$AppClock$fun nowInstant(): Instant</ID>
+    <ID>UndocumentedPublicFunction:AppClock.kt$AppClock$fun nowMillis(): Long</ID>
+    <ID>UndocumentedPublicFunction:AppClock.kt$AppClock$fun nowMillisString(): String</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.android.kt$AppNotifier$@SuppressLint("MissingPermission") actual fun show(notificationId: Int, title: String, message: String)</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.android.kt$AppNotifier$actual fun isActive(notificationId: Int): Boolean</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.android.kt$AppNotifier$actual fun showWhenInBackground(notificationId: Int, title: String, message: String)</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.android.kt$actual fun createAppNotifier(): AppNotifier</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.android.kt$fun initAppNotifier( context: Context, launchActivityClass: Class&lt;out Activity&gt;, @DrawableRes smallIconResId: Int, )</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.ios.kt$AppNotifier$actual fun isActive(notificationId: Int): Boolean</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.ios.kt$AppNotifier$actual fun show( notificationId: Int, title: String, message: String, )</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.ios.kt$AppNotifier$actual fun showWhenInBackground(notificationId: Int, title: String, message: String)</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.ios.kt$actual fun createAppNotifier(): AppNotifier</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.jvm.kt$AppNotifier$actual fun isActive(notificationId: Int): Boolean</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.jvm.kt$AppNotifier$actual fun show(notificationId: Int, title: String, message: String)</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.jvm.kt$actual fun createAppNotifier(): AppNotifier</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.kt$AppNotifier$fun isActive(notificationId: Int): Boolean</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.kt$AppNotifier$fun show(notificationId: Int, title: String, message: String)</ID>
+    <ID>UndocumentedPublicFunction:AppNotifier.kt$expect fun createAppNotifier(): AppNotifier</ID>
+    <ID>UndocumentedPublicFunction:AppStartupSplash.kt$@Composable fun AppStartupSplash()</ID>
+    <ID>UndocumentedPublicFunction:AppTheme.kt$@OptIn(ExperimentalMaterial3ExpressiveApi::class) @Composable fun AppTheme( darkTheme: Boolean = isSystemInDarkTheme(), /** The app passes its chosen palette; [Palette.Default] is the template-wide standard. */ palette: Palette = Palette.Default, content: @Composable () -&gt; Unit )</ID>
+    <ID>UndocumentedPublicFunction:ConsoleLogging.kt$ConsoleLogging$fun print(message: String, tag: String?, level: Log.Level = Log.Level.INFO)</ID>
+    <ID>UndocumentedPublicFunction:ConsoleLogging.kt$ConsoleLogging$fun setEnabled(isEnabled: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:DesktopPlatform.android.kt$actual fun currentDesktopPlatformOrNull(): DesktopPlatform?</ID>
+    <ID>UndocumentedPublicFunction:DesktopPlatform.ios.kt$actual fun currentDesktopPlatformOrNull(): DesktopPlatform?</ID>
+    <ID>UndocumentedPublicFunction:DesktopPlatform.jvm.kt$actual fun currentDesktopPlatformOrNull(): DesktopPlatform?</ID>
+    <ID>UndocumentedPublicFunction:DesktopPlatform.jvm.kt$fun detectDesktopPlatform(osName: String, architecture: String): DesktopPlatform</ID>
+    <ID>UndocumentedPublicFunction:DesktopPlatform.jvm.kt$fun detectDesktopPlatformOrNull(osName: String, architecture: String): DesktopPlatform?</ID>
+    <ID>UndocumentedPublicFunction:DeviceDisplay.android.kt$@Composable actual fun KeepDeviceDisplayOn(isEnabled: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:DeviceDisplay.ios.kt$@Composable actual fun KeepDeviceDisplayOn(isEnabled: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:DeviceDisplay.jvm.kt$@Composable actual fun KeepDeviceDisplayOn(isEnabled: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:DeviceDisplay.kt$@Composable expect fun KeepDeviceDisplayOn(isEnabled: Boolean = false)</ID>
+    <ID>UndocumentedPublicFunction:DeviceListItem.kt$fun platformIcon(platform: String)</ID>
+    <ID>UndocumentedPublicFunction:DeviceNetworkUsageReader.android.kt$DeviceNetworkUsageReader$actual fun readSnapshot(): DeviceNetworkUsageSnapshot?</ID>
+    <ID>UndocumentedPublicFunction:DeviceNetworkUsageReader.iosArm64.kt$DeviceNetworkUsageReader$@OptIn(ExperimentalForeignApi::class) actual fun readSnapshot(): DeviceNetworkUsageSnapshot?</ID>
+    <ID>UndocumentedPublicFunction:DeviceNetworkUsageReader.iosSimulatorArm64.kt$DeviceNetworkUsageReader$@OptIn(ExperimentalForeignApi::class) actual fun readSnapshot(): DeviceNetworkUsageSnapshot?</ID>
+    <ID>UndocumentedPublicFunction:DeviceNetworkUsageReader.jvm.kt$DeviceNetworkUsageReader$actual fun readSnapshot(): DeviceNetworkUsageSnapshot?</ID>
+    <ID>UndocumentedPublicFunction:DeviceNetworkUsageReader.kt$DeviceNetworkUsageReader$fun readSnapshot(): DeviceNetworkUsageSnapshot?</ID>
+    <ID>UndocumentedPublicFunction:DiagnosticReportBuilder.kt$DiagnosticReportBuilder$fun build(): DiagnosticReportBundle</ID>
+    <ID>UndocumentedPublicFunction:FileDropTarget.android.kt$actual fun Modifier.fileDropTarget(onHover: (Boolean) -&gt; Unit, onFiles: (List&lt;DroppedFile&gt;) -&gt; Unit): Modifier</ID>
+    <ID>UndocumentedPublicFunction:FileDropTarget.ios.kt$actual fun Modifier.fileDropTarget(onHover: (Boolean) -&gt; Unit, onFiles: (List&lt;DroppedFile&gt;) -&gt; Unit): Modifier</ID>
+    <ID>UndocumentedPublicFunction:FileDropTarget.jvm.kt$@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class) actual fun Modifier.fileDropTarget(onHover: (Boolean) -&gt; Unit, onFiles: (List&lt;DroppedFile&gt;) -&gt; Unit): Modifier</ID>
+    <ID>UndocumentedPublicFunction:HarLogRecorder.kt$HarLogRecorder$fun clear()</ID>
+    <ID>UndocumentedPublicFunction:HarLogRecorder.kt$HarLogRecorder$fun exportHar(): String</ID>
+    <ID>UndocumentedPublicFunction:HarLogRecorder.kt$HarLogRecorder$fun exportHarFile(): String</ID>
+    <ID>UndocumentedPublicFunction:HarLogRecorder.kt$HarLogRecorder$fun record(entry: HarEntry)</ID>
+    <ID>UndocumentedPublicFunction:HarLogRecorder.kt$HarLogRecorder$fun setEnabled(isEnabled: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:InternetConnectivityProbe.android.kt$InternetConnectivityProbe$actual suspend fun probe(): InternetConnectivity</ID>
+    <ID>UndocumentedPublicFunction:InternetConnectivityProbe.ios.kt$InternetConnectivityProbe$actual suspend fun probe(): InternetConnectivity</ID>
+    <ID>UndocumentedPublicFunction:InternetConnectivityProbe.jvm.kt$InternetConnectivityProbe$actual suspend fun probe(): InternetConnectivity</ID>
+    <ID>UndocumentedPublicFunction:InternetConnectivityProbe.kt$InternetConnectivityProbe$suspend fun probe(): InternetConnectivity</ID>
+    <ID>UndocumentedPublicFunction:JvmFileFinalizer.kt$JvmFileFinalizer$fun writeVerified( entry: TransferManifestEntry, source: InputStream, bufferSize: Int = DefaultBufferSize, onBytesWritten: (Long) -&gt; Unit = {}, ): FileFinalizationResult</ID>
+    <ID>UndocumentedPublicFunction:JvmManifestTransfer.kt$JvmManifestTransfer$suspend fun receive( connection: JvmTlsConnection, finalizer: JvmFileFinalizer, approver: IncomingTransferApprover, onProgress: (TransferProgress) -&gt; Unit = {}, verifiedPeer: PeerIdentity? = null, onFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, /** Receive folder that sync transfers are confined to; null means this receiver declines syncs. */ syncRoot: Path? = null, ): SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicFunction:JvmManifestTransfer.kt$JvmManifestTransfer$suspend fun send( connection: JvmTlsConnection, manifest: TransferManifest, files: List&lt;Path&gt;, onProgress: (TransferProgress) -&gt; Unit = {}, verifiedPeer: PeerIdentity? = null, ): SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicFunction:JvmManifestTransfer.kt$JvmManifestTransfer$suspend fun sendDirectory( connection: JvmTlsConnection, transferId: String, directory: Path, manifestBuilder: JvmTransferManifestBuilder = JvmTransferManifestBuilder(), onProgress: (TransferProgress) -&gt; Unit = {}, ): SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicFunction:JvmNearbyPairing.kt$JvmNearbyPairingListener$suspend fun start()</ID>
+    <ID>UndocumentedPublicFunction:JvmPairingIdentityProof.kt$JvmPairingIdentityProof$fun create(sessionId: String, transcriptHash: String, displayName: String): PairingIdentityProof</ID>
+    <ID>UndocumentedPublicFunction:JvmPairingInvitationListener.kt$JvmPairingInvitationListener$suspend fun start(host: String, displayName: String): PairingConnectionInvitation</ID>
+    <ID>UndocumentedPublicFunction:JvmPairingSessionDispatcher.kt$JvmPairingSessionDispatcher$fun initialProof( signer: JvmPairingIdentityProof, sessionId: String, transcriptHash: String, displayName: String, ): PairingWireMessage.IdentityProof</ID>
+    <ID>UndocumentedPublicFunction:JvmPairingSessionDispatcher.kt$JvmPairingSessionDispatcher$suspend fun receiveInitialProof(connection: JvmTlsConnection): PairingDispatchResult</ID>
+    <ID>UndocumentedPublicFunction:JvmPartialTransferStore.kt$JvmPartialTransfer$fun discard()</ID>
+    <ID>UndocumentedPublicFunction:JvmPartialTransferStore.kt$JvmPartialTransfer$fun resumeEntry(): ResumeEntry?</ID>
+    <ID>UndocumentedPublicFunction:JvmPartialTransferStore.kt$JvmPartialTransferStore$fun discard(transferId: String, entry: TransferManifestEntry)</ID>
+    <ID>UndocumentedPublicFunction:JvmPartialTransferStore.kt$JvmPartialTransferStore$fun open(transferId: String, entry: TransferManifestEntry): JvmPartialTransfer</ID>
+    <ID>UndocumentedPublicFunction:JvmPeerIdentityStore.kt$JvmPairingTlsContext$fun server(identity: JvmTlsIdentity): SSLContext</ID>
+    <ID>UndocumentedPublicFunction:JvmPeerIdentityStore.kt$JvmPeerIdentityStore$fun create(password: CharArray): JvmTlsIdentity</ID>
+    <ID>UndocumentedPublicFunction:JvmPeerIdentityStore.kt$JvmPeerIdentityStore$fun load(password: CharArray): JvmTlsIdentity</ID>
+    <ID>UndocumentedPublicFunction:JvmPeerIdentityStore.kt$JvmPeerIdentityStore$fun loadOrCreate(password: CharArray): JvmTlsIdentity</ID>
+    <ID>UndocumentedPublicFunction:JvmPeerIdentityStore.kt$JvmTrustedTlsContext$fun create(identity: JvmTlsIdentity, password: CharArray, trustedPeerCertificates: Collection&lt;X509Certificate&gt;): SSLContext</ID>
+    <ID>UndocumentedPublicFunction:JvmPeerIdentityStore.kt$fun X509Certificate.certificateFingerprintSha256(): String</ID>
+    <ID>UndocumentedPublicFunction:JvmResumableManifestTransfer.kt$JvmResumableManifestTransfer$suspend fun receive( connection: JvmTlsConnection, partialStore: JvmPartialTransferStore, approver: IncomingTransferApprover, remotePeer: PeerIdentity? = null, onFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, onProgress: (TransferProgress) -&gt; Unit = {}, /** Receive folder that sync transfers are confined to; null means this receiver declines syncs. */ syncRoot: java.nio.file.Path? = null, ): SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicFunction:JvmResumableManifestTransfer.kt$JvmResumableManifestTransfer$suspend fun send( connection: JvmTlsConnection, manifest: TransferManifest, files: List&lt;Path&gt;, remotePeer: PeerIdentity? = null, onProgress: (TransferProgress) -&gt; Unit = {}, ): SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicFunction:JvmSecureSecretStore.kt$JvmSecureSecretStore$fun read(account: String): String?</ID>
+    <ID>UndocumentedPublicFunction:JvmSecureSecretStore.kt$JvmSecureSecretStore$fun write(account: String, value: String)</ID>
+    <ID>UndocumentedPublicFunction:JvmSecureSecretStore.kt$MacOsKeychainSecretStore.Companion$fun createOrNull(service: String = "com.jagdeep.zynk"): MacOsKeychainSecretStore?</ID>
+    <ID>UndocumentedPublicFunction:JvmSingleFileTransfer.kt$IncomingTransferApprover$suspend fun approve(peer: PeerIdentity, manifest: TransferManifest): Boolean</ID>
+    <ID>UndocumentedPublicFunction:JvmSingleFileTransfer.kt$JvmSingleFileTransfer$suspend fun receive( connection: JvmTlsConnection, finalizer: JvmFileFinalizer, approver: IncomingTransferApprover, authorizer: TrustedPeerAuthorizer? = null, onFinished: (SingleFileTransferResult, TransferManifest) -&gt; Unit = { _, _ -&gt; }, remotePeer: PeerIdentity? = null, onProgress: (TransferProgress) -&gt; Unit = {}, ): SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicFunction:JvmSingleFileTransfer.kt$JvmSingleFileTransfer$suspend fun send( connection: JvmTlsConnection, manifest: TransferManifest, source: InputStream, authorizer: TrustedPeerAuthorizer? = null, remotePeer: PeerIdentity? = null, onProgress: (TransferProgress) -&gt; Unit = {}, ): SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicFunction:JvmTlsTransport.kt$DesktopConnectionErrorMapper$fun map(failure: Throwable): DesktopConnectionError</ID>
+    <ID>UndocumentedPublicFunction:JvmTlsTransport.kt$JvmTlsConnection$fun dataInput(): InputStream</ID>
+    <ID>UndocumentedPublicFunction:JvmTlsTransport.kt$JvmTlsConnection$fun dataOutput(): OutputStream</ID>
+    <ID>UndocumentedPublicFunction:JvmTlsTransport.kt$JvmTlsConnection$fun receiveControl(): ByteArray</ID>
+    <ID>UndocumentedPublicFunction:JvmTlsTransport.kt$JvmTlsConnection$fun sendControl(payload: ByteArray)</ID>
+    <ID>UndocumentedPublicFunction:JvmTlsTransport.kt$JvmTlsListener$suspend fun accept(): JvmTlsConnection</ID>
+    <ID>UndocumentedPublicFunction:JvmTlsTransport.kt$JvmTlsTransport$suspend fun connect( endpoint: PeerEndpoint, timeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS, ): JvmTlsConnection</ID>
+    <ID>UndocumentedPublicFunction:JvmTlsTransport.kt$JvmTlsTransport$suspend fun connectSafely( endpoint: PeerEndpoint, timeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS, ): TlsConnectionAttempt</ID>
+    <ID>UndocumentedPublicFunction:JvmTlsTransport.kt$JvmTlsTransport$suspend fun listen( bindAddress: InetAddress? = null, port: Int = 0, requireClientAuthentication: Boolean = true, ): JvmTlsListener</ID>
+    <ID>UndocumentedPublicFunction:JvmTlsTransport.kt$TlsControlFrameCodec$fun read(input: InputStream): ByteArray</ID>
+    <ID>UndocumentedPublicFunction:JvmTlsTransport.kt$TlsControlFrameCodec$fun write(output: OutputStream, payload: ByteArray)</ID>
+    <ID>UndocumentedPublicFunction:JvmTransferBenchmark.kt$JvmTransferBenchmark$fun measureFileIo(directory: Path, totalBytes: Long, bufferSizes: List&lt;Int&gt; = defaultBufferSizes): List&lt;JvmFileBenchmarkResult&gt;</ID>
+    <ID>UndocumentedPublicFunction:JvmTransferManifestBuilder.kt$JvmTransferManifestBuilder$fun build(transferId: String, file: Path, relativePath: String = requireNotNull(file.fileName).toString()): TransferManifest</ID>
+    <ID>UndocumentedPublicFunction:JvmTransferRuntime.kt$JvmTransferRuntime$fun cancelOutgoing(transferId: String): Boolean</ID>
+    <ID>UndocumentedPublicFunction:JvmTransferRuntime.kt$JvmTransferRuntime$suspend fun start(): JvmTransferRuntimeState</ID>
+    <ID>UndocumentedPublicFunction:JvmTransferRuntime.kt$JvmTransferRuntime$suspend fun stop()</ID>
+    <ID>UndocumentedPublicFunction:LocalFileNames.kt$LocalFileNames$fun forLocalFilesystem(relativePath: String, isWindows: Boolean): String</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun clearDiagnosticLogs()</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun d(msg: String, tag: String? = AppConfig.APP_NAME)</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun e(msg: String, tag: String? = AppConfig.APP_NAME)</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun i(msg: String, tag: String? = AppConfig.APP_NAME)</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun isConsoleLoggingEnabled(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun isDiagnosticLoggingEnabled(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun isFileLoggingEnabled(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun isHarCapturePluginEnabled(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun isHarLoggingEnabled(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun isKeepDeviceDisplayOnEnabled(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun print(message: String, tag: String? = AppConfig.APP_NAME, level: Level = Level.INFO)</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun setConsoleLoggingEnabled(isEnabled: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun setDiagnosticLoggingEnabled(isEnabled: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun setFileLoggingEnabled(isEnabled: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun setHarCapturePluginEnabled(isEnabled: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun setHarLoggingEnabled(isEnabled: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun setKeepDeviceDisplayOnEnabled(isEnabled: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:Log.kt$Log$fun w(msg: String, tag: String? = AppConfig.APP_NAME)</ID>
+    <ID>UndocumentedPublicFunction:LogFileRecorder.kt$LogFileRecorder$fun clear()</ID>
+    <ID>UndocumentedPublicFunction:LogFileRecorder.kt$LogFileRecorder$fun exportLogFile(): String</ID>
+    <ID>UndocumentedPublicFunction:LogFileRecorder.kt$LogFileRecorder$fun exportLogText(): String</ID>
+    <ID>UndocumentedPublicFunction:LogFileRecorder.kt$LogFileRecorder$fun record(level: Log.Level, tag: String?, message: String, throwable: Throwable? = null)</ID>
+    <ID>UndocumentedPublicFunction:LogFileRecorder.kt$LogFileRecorder$fun setEnabled(isEnabled: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:Navigator.kt$Navigator$fun goBack()</ID>
+    <ID>UndocumentedPublicFunction:Navigator.kt$Navigator$fun navigate(route: NavKey)</ID>
+    <ID>UndocumentedPublicFunction:NearbyPairing.kt$NearbyPairingCrypto$fun commitment(sessionId: String, nonce: ByteArray): String</ID>
+    <ID>UndocumentedPublicFunction:NearbyPairing.kt$NearbyPairingCrypto$fun newNonce(): ByteArray</ID>
+    <ID>UndocumentedPublicFunction:NearbyPairing.kt$NearbyPairingCrypto$fun newSessionId(): String</ID>
+    <ID>UndocumentedPublicFunction:NearbyPairing.kt$PairingChannel$suspend fun receive(): PairingWireMessage</ID>
+    <ID>UndocumentedPublicFunction:NearbyPairing.kt$PairingChannel$suspend fun send(message: PairingWireMessage)</ID>
+    <ID>UndocumentedPublicFunction:NearbyPairing.kt$PairingRateLimiter$suspend fun allows(address: String): Boolean</ID>
+    <ID>UndocumentedPublicFunction:NearbyPairing.kt$PairingRateLimiter$suspend fun record(address: String, succeeded: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:NearbyPairingController.kt$NearbyPairingController$fun cancel()</ID>
+    <ID>UndocumentedPublicFunction:OngoingProgressNotifier.android.kt$OngoingProgressNotifier$actual fun clear()</ID>
+    <ID>UndocumentedPublicFunction:OngoingProgressNotifier.android.kt$OngoingProgressNotifier$actual fun show(content: ProgressNotificationContent, onCancel: (() -&gt; Unit)?)</ID>
+    <ID>UndocumentedPublicFunction:OngoingProgressNotifier.android.kt$actual fun createOngoingProgressNotifier(): OngoingProgressNotifier</ID>
+    <ID>UndocumentedPublicFunction:OngoingProgressNotifier.ios.kt$OngoingProgressNotifier$actual fun clear()</ID>
+    <ID>UndocumentedPublicFunction:OngoingProgressNotifier.ios.kt$OngoingProgressNotifier$actual fun show(content: ProgressNotificationContent, onCancel: (() -&gt; Unit)?)</ID>
+    <ID>UndocumentedPublicFunction:OngoingProgressNotifier.ios.kt$actual fun createOngoingProgressNotifier(): OngoingProgressNotifier</ID>
+    <ID>UndocumentedPublicFunction:OngoingProgressNotifier.jvm.kt$OngoingProgressNotifier$actual fun clear()</ID>
+    <ID>UndocumentedPublicFunction:OngoingProgressNotifier.jvm.kt$OngoingProgressNotifier$actual fun show(content: ProgressNotificationContent, onCancel: (() -&gt; Unit)?)</ID>
+    <ID>UndocumentedPublicFunction:OngoingProgressNotifier.jvm.kt$actual fun createOngoingProgressNotifier(): OngoingProgressNotifier</ID>
+    <ID>UndocumentedPublicFunction:OngoingProgressNotifier.kt$expect fun createOngoingProgressNotifier(): OngoingProgressNotifier</ID>
+    <ID>UndocumentedPublicFunction:PairingApprovalCoordinator.kt$PairingApprovalCoordinator$suspend fun awaitDecision( request: IncomingPairingRequest, timeoutMillis: Long = TransferTimeouts.APPROVAL_MILLIS, ): Boolean</ID>
+    <ID>UndocumentedPublicFunction:PairingApprovalCoordinator.kt$PairingApprovalCoordinator$suspend fun decide(sessionId: String, accepted: Boolean): Boolean</ID>
+    <ID>UndocumentedPublicFunction:PairingConnectionInvitation.kt$PairingConnectionInvitationCodec$fun decode(payload: String): PairingConnectionInvitation</ID>
+    <ID>UndocumentedPublicFunction:PairingConnectionInvitation.kt$PairingConnectionInvitationCodec$fun encode(invitation: PairingConnectionInvitation): String</ID>
+    <ID>UndocumentedPublicFunction:PairingCoordinator.kt$PairingCoordinator$fun prepare(invitationPayload: String): PairingPreparation</ID>
+    <ID>UndocumentedPublicFunction:PairingCoordinator.kt$PairingCoordinator$suspend fun commit(prepared: PairingPreparation.ReadyForConfirmation, userConfirmed: Boolean): PairingCommitResult</ID>
+    <ID>UndocumentedPublicFunction:PairingIdentityProof.kt$PairingIdentityProofVerifier$fun verify(proof: PairingIdentityProof): PairingIdentityProofResult</ID>
+    <ID>UndocumentedPublicFunction:PairingIdentityProof.kt$PairingProofTranscript$fun bytes(sessionId: String, transcriptHash: String, invitation: PairingInvitation): ByteArray</ID>
+    <ID>UndocumentedPublicFunction:PairingInvitation.kt$PairingInvitationCodec$fun decode(payload: String): PairingInvitation</ID>
+    <ID>UndocumentedPublicFunction:PairingInvitation.kt$PairingInvitationCodec$fun encode(invitation: PairingInvitation): String</ID>
+    <ID>UndocumentedPublicFunction:PairingRecoveryStore.kt$PairingRecoveryStore$suspend fun clearPendingPairingRecovery(peerFingerprint: String)</ID>
+    <ID>UndocumentedPublicFunction:PairingRecoveryStore.kt$PairingRecoveryStore$suspend fun recordPendingPairingRecovery(record: PendingPairingRecovery)</ID>
+    <ID>UndocumentedPublicFunction:PairingService.kt$PairingService$fun createInvitation(displayName: String): String</ID>
+    <ID>UndocumentedPublicFunction:PairingService.kt$PairingService$fun prepareConnectionInvitation(payload: String): PairingConnectionPreparation</ID>
+    <ID>UndocumentedPublicFunction:PairingService.kt$PairingService$fun prepareInvitation(payload: String): PairingPreparation</ID>
+    <ID>UndocumentedPublicFunction:PairingService.kt$PairingService$suspend fun confirm(prepared: PairingPreparation.ReadyForConfirmation, userConfirmed: Boolean): PairingCommitResult</ID>
+    <ID>UndocumentedPublicFunction:PairingService.kt$PairingService$suspend fun connectToInvitation(payload: String, displayName: String, localCodeConfirmed: Boolean): PairingConnectionResult</ID>
+    <ID>UndocumentedPublicFunction:PairingService.kt$PairingService$suspend fun createConnectionInvitation(displayName: String, host: String): PairingConnectionInvitationResult</ID>
+    <ID>UndocumentedPublicFunction:PairingService.kt$PairingService$suspend fun decideIncomingPairing(sessionId: String, accepted: Boolean): Boolean</ID>
+    <ID>UndocumentedPublicFunction:PairingService.kt$PairingService$suspend fun revokeTrustedPeer(deviceId: String): Boolean</ID>
+    <ID>UndocumentedPublicFunction:PairingVerifier.kt$PairingVerifier$fun verify(invitation: PairingInvitation): PairingVerificationResult</ID>
+    <ID>UndocumentedPublicFunction:PairingWireProtocol.kt$PairingWireMessageCodec$fun decode(bytes: ByteArray): PairingWireMessage</ID>
+    <ID>UndocumentedPublicFunction:PairingWireProtocol.kt$PairingWireMessageCodec$fun encode(message: PairingWireMessage): ByteArray</ID>
+    <ID>UndocumentedPublicFunction:PeerDiscoveryService.kt$PeerDiscoveryService$suspend fun start(announcement: LocalPeerAnnouncement)</ID>
+    <ID>UndocumentedPublicFunction:PeerDiscoveryService.kt$PeerDiscoveryService$suspend fun stop()</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun deleteDiagnosticLogFiles(paths: List&lt;String&gt;): Int</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun getPlatform(): Platform</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun initLogger(logConfig: LogConfig, context: Any?)</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun isAndroid()</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun isIos()</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun isJvm()</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun isWeb()</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun listDiagnosticLogFiles(): List&lt;DiagnosticLogFile&gt;</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun revealDiagnosticLogFile(path: String): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun startupDiagnosticInfoLines(onLines: (List&lt;String&gt;) -&gt; Unit)</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun writeHarFile(fileName: String, content: String): String</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$actual fun writeLogFile(fileName: String, content: String): String</ID>
+    <ID>UndocumentedPublicFunction:Platform.android.kt$fun initLoggerAndroid(context: Context)</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$@OptIn(ExperimentalForeignApi::class) actual fun deleteDiagnosticLogFiles(paths: List&lt;String&gt;): Int</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$@OptIn(ExperimentalForeignApi::class) actual fun listDiagnosticLogFiles(): List&lt;DiagnosticLogFile&gt;</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$@OptIn(ExperimentalForeignApi::class) actual fun writeHarFile(fileName: String, content: String): String</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$@OptIn(ExperimentalForeignApi::class) actual fun writeLogFile(fileName: String, content: String): String</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun getPlatform(): Platform</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun initLogger(logConfig: LogConfig, context: Any?)</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun isAndroid()</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun isIos()</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun isJvm()</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun isWeb()</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun revealDiagnosticLogFile(path: String): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$actual fun startupDiagnosticInfoLines(onLines: (List&lt;String&gt;) -&gt; Unit)</ID>
+    <ID>UndocumentedPublicFunction:Platform.ios.kt$fun initLoggerIos()</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun deleteDiagnosticLogFiles(paths: List&lt;String&gt;): Int</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun getPlatform(): Platform</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun initLogger(logConfig: LogConfig, context: Any?)</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun isAndroid()</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun isIos()</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun isJvm()</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun isWeb()</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun listDiagnosticLogFiles(): List&lt;DiagnosticLogFile&gt;</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun revealDiagnosticLogFile(path: String): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun startupDiagnosticInfoLines(onLines: (List&lt;String&gt;) -&gt; Unit)</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun writeHarFile(fileName: String, content: String): String</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$actual fun writeLogFile(fileName: String, content: String): String</ID>
+    <ID>UndocumentedPublicFunction:Platform.jvm.kt$fun initLoggerJvm()</ID>
+    <ID>UndocumentedPublicFunction:Platform.kt$expect fun deleteDiagnosticLogFiles(paths: List&lt;String&gt;): Int</ID>
+    <ID>UndocumentedPublicFunction:Platform.kt$expect fun getPlatform(): Platform</ID>
+    <ID>UndocumentedPublicFunction:Platform.kt$expect fun initLogger(logConfig: LogConfig, context: Any? = null)</ID>
+    <ID>UndocumentedPublicFunction:Platform.kt$expect fun isAndroid(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Platform.kt$expect fun isIos(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Platform.kt$expect fun isJvm(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Platform.kt$expect fun isWeb(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:Platform.kt$expect fun listDiagnosticLogFiles(): List&lt;DiagnosticLogFile&gt;</ID>
+    <ID>UndocumentedPublicFunction:Platform.kt$expect fun startupDiagnosticInfoLines(onLines: (List&lt;String&gt;) -&gt; Unit)</ID>
+    <ID>UndocumentedPublicFunction:Platform.kt$expect fun writeHarFile(fileName: String, content: String): String</ID>
+    <ID>UndocumentedPublicFunction:Platform.kt$expect fun writeLogFile(fileName: String, content: String): String</ID>
+    <ID>UndocumentedPublicFunction:PlatformFormFactor.android.kt$actual fun isDesktopPlatform(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:PlatformFormFactor.ios.kt$actual fun isDesktopPlatform(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:PlatformFormFactor.jvm.kt$actual fun isDesktopPlatform(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:PlatformLazyListScrollbar.android.kt$@Composable actual fun BoxScope.PlatformLazyListScrollbar(state: LazyListState)</ID>
+    <ID>UndocumentedPublicFunction:PlatformLazyListScrollbar.ios.kt$@Composable actual fun BoxScope.PlatformLazyListScrollbar(state: LazyListState)</ID>
+    <ID>UndocumentedPublicFunction:PlatformLazyListScrollbar.jvm.kt$@Composable actual fun BoxScope.PlatformLazyListScrollbar(state: LazyListState)</ID>
+    <ID>UndocumentedPublicFunction:PlatformUrlDropTarget.android.kt$@Composable actual fun PlatformUrlDropTarget( onUrlDropped: (String) -&gt; Unit, content: @Composable () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:PlatformUrlDropTarget.ios.kt$@Composable actual fun PlatformUrlDropTarget( onUrlDropped: (String) -&gt; Unit, content: @Composable () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:PlatformUrlDropTarget.jvm.kt$@OptIn(ExperimentalComposeUiApi::class) @Composable actual fun PlatformUrlDropTarget( onUrlDropped: (String) -&gt; Unit, content: @Composable () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:PreferencesStore.kt$PreferencesStore$suspend fun save(preferences: T)</ID>
+    <ID>UndocumentedPublicFunction:ReciprocalPairingSession.kt$ReciprocalPairingSession$fun receiveAcknowledgement(message: ReciprocalPairingAcknowledgement): ReciprocalPairingState</ID>
+    <ID>UndocumentedPublicFunction:ReciprocalPairingSession.kt$ReciprocalPairingSession$fun receiveVerifiedPeer(verifiedPeer: TrustedPeer, verificationCode: String): ReciprocalPairingState</ID>
+    <ID>UndocumentedPublicFunction:ReciprocalPairingSession.kt$ReciprocalPairingSession$suspend fun confirmLocally(accepted: Boolean): ReciprocalPairingState</ID>
+    <ID>UndocumentedPublicFunction:ReciprocalPairingSession.kt$ReciprocalPairingSession$suspend fun receiveRemoteConfirmation(message: ReciprocalPairingConfirmation): ReciprocalPairingState</ID>
+    <ID>UndocumentedPublicFunction:SecurePreferencesStore.kt$SecurePreferencesStore$suspend fun clear()</ID>
+    <ID>UndocumentedPublicFunction:SecurePreferencesStore.kt$SecurePreferencesStore$suspend fun save(value: T)</ID>
+    <ID>UndocumentedPublicFunction:Sha256.kt$Sha256$fun digest(input: ByteArray): ByteArray</ID>
+    <ID>UndocumentedPublicFunction:Sha256.kt$Sha256$fun hex(input: ByteArray): String</ID>
+    <ID>UndocumentedPublicFunction:SnackbarManager.kt$SnackbarManager$suspend fun showMessage(message: String)</ID>
+    <ID>UndocumentedPublicFunction:StartupProgressIndicator.kt$@Composable fun StartupProgressIndicator()</ID>
+    <ID>UndocumentedPublicFunction:SystemSecurePreferencesStore.kt$SecretBackend$fun delete()</ID>
+    <ID>UndocumentedPublicFunction:ToastManager.kt$@Composable fun ToastHost( hostState: ToastHostState, modifier: Modifier = Modifier, durationMillis: Long = 2_000, )</ID>
+    <ID>UndocumentedPublicFunction:ToastManager.kt$@Composable fun rememberToastHostState(): ToastHostState</ID>
+    <ID>UndocumentedPublicFunction:ToastManager.kt$ToastHostState$fun dismiss(id: Long)</ID>
+    <ID>UndocumentedPublicFunction:ToastManager.kt$ToastManager$suspend fun show(message: String)</ID>
+    <ID>UndocumentedPublicFunction:TransferApprovalCoordinator.kt$TransferApprovalCoordinator$suspend fun decide(requestId: String, accepted: Boolean): Boolean</ID>
+    <ID>UndocumentedPublicFunction:TransferApprovalService.kt$TransferApprovalService$suspend fun decideIncoming(requestId: String, accepted: Boolean): Boolean</ID>
+    <ID>UndocumentedPublicFunction:TransferContentAccess.kt$TransferBinarySource$fun read(destination: ByteArray): Int</ID>
+    <ID>UndocumentedPublicFunction:TransferContentAccess.kt$TransferContentAccess$suspend fun openForRead(sourceReference: String): OpenTransferContent?</ID>
+    <ID>UndocumentedPublicFunction:TransferProgressService.kt$TransferCancellationService$suspend fun cancelTransfer(id: String): Boolean</ID>
+    <ID>UndocumentedPublicFunction:TransferProtocol.kt$ControlMessageCodec$fun decode(bytes: ByteArray): ControlMessage</ID>
+    <ID>UndocumentedPublicFunction:TransferProtocol.kt$ControlMessageCodec$fun encode(message: ControlMessage): ByteArray</ID>
+    <ID>UndocumentedPublicFunction:TransferProtocol.kt$ProtocolValidation$fun isSha256(value: String): Boolean</ID>
+    <ID>UndocumentedPublicFunction:TransferProtocol.kt$ProtocolValidation$fun validate(message: ControlMessage): TransferErrorCode?</ID>
+    <ID>UndocumentedPublicFunction:TransferProtocol.kt$TransferCapabilityNegotiator$fun mutuallySupported(local: PeerIdentity, remote: PeerIdentity): Set&lt;TransferCapability&gt;</ID>
+    <ID>UndocumentedPublicFunction:TransferProtocol.kt$TransferCapabilityNegotiator$fun supports(local: PeerIdentity, remote: PeerIdentity, capability: TransferCapability): Boolean</ID>
+    <ID>UndocumentedPublicFunction:TransferRuntime.kt$DeterministicByteSource$fun read(destination: ByteArray): Int</ID>
+    <ID>UndocumentedPublicFunction:TransferRuntime.kt$ManualPeerEndpointParser$fun parse(value: String): ManualEndpointParseResult</ID>
+    <ID>UndocumentedPublicFunction:TransferRuntime.kt$PeerTransport$suspend fun connect(endpoint: PeerEndpoint): PeerConnection</ID>
+    <ID>UndocumentedPublicFunction:TransferRuntime.kt$PeerTransport$suspend fun startListening(): ListeningEndpoint</ID>
+    <ID>UndocumentedPublicFunction:TransferRuntime.kt$ResumeNegotiator$fun acceptedEntries(manifest: TransferManifest, candidates: List&lt;ResumeEntry&gt;): List&lt;ResumeEntry&gt;</ID>
+    <ID>UndocumentedPublicFunction:TransferRuntime.kt$StreamBenchmark$fun copyToBlackHole(totalBytes: Long, bufferSize: Int): StreamBenchmarkResult</ID>
+    <ID>UndocumentedPublicFunction:TransferRuntime.kt$TransferStateMachine$fun canTransition(from: TransferState, to: TransferState): Boolean</ID>
+    <ID>UndocumentedPublicFunction:TransferSender.kt$SyncSender$suspend fun sendSync( endpoint: PeerEndpoint, files: List&lt;OutgoingTransferFile&gt;, sync: com.amc.transfer.protocol.SyncTarget, ): TransferBatchResult</ID>
+    <ID>UndocumentedPublicFunction:TransferSender.kt$TransferSender$suspend fun sendFile( endpoint: PeerEndpoint, sourceReference: String, displayName: String, sizeBytes: Long, relativePath: String = displayName, ): SingleFileTransferResult</ID>
+    <ID>UndocumentedPublicFunction:TrustedPeerAuthorizer.kt$TrustedPeerAuthorizer$suspend fun authorize( presentedCertificateFingerprint: String, claimedPeer: PeerIdentity, ): TrustedPeerAuthorization</ID>
+    <ID>UndocumentedPublicFunction:TrustedPeerRepository.kt$TrustedPeerRepository$suspend fun findByFingerprint(fingerprint: String): TrustedPeer?</ID>
+    <ID>UndocumentedPublicFunction:TrustedPeerRepository.kt$TrustedPeerRepository$suspend fun remove(deviceId: String)</ID>
+    <ID>UndocumentedPublicFunction:TrustedPeerRepository.kt$TrustedPeerRepository$suspend fun upsertVerified(peer: TrustedPeer)</ID>
+    <ID>UnusedParameter:AndroidTlsIdentity.kt$AndroidPairingTlsContext$identity: AndroidTlsIdentity</ID>
+    <ID>UnusedParameter:AndroidTlsIdentity.kt$AndroidTrustedTlsContext$identity: AndroidTlsIdentity</ID>
+    <ID>UnusedParameter:AppBarTop.kt$homeNavigationIcon: @Composable () -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:AppBarTop.kt$onHomeButtonClicked: () -&gt; Unit</ID>
+    <ID>UnusedParameter:AppBarTop.kt$onItemClick: (navRoute: NavKey) -&gt; Unit</ID>
+    <ID>UnusedParameter:AppTransitions.kt$topLevelRoutes: List&lt;NavKey&gt;</ID>
+    <ID>UnusedParameter:BrowserRunViews.kt$onShow: (String) -&gt; Unit</ID>
+    <ID>UnusedParameter:CourseProgressSession.kt$CourseProgressSession$learningActionPending: Boolean = false</ID>
+    <ID>UnusedParameter:CourseProgressSession.kt$CourseProgressSession$now: Long</ID>
+    <ID>UnusedParameter:CourseProgressSession.kt$CourseProgressSession$snapshot: CourseSnapshot</ID>
+    <ID>UnusedParameter:HomeScreen.kt$onOpenRunning: () -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:SettingsScreen.kt$/** The admin's AMC pages; shown only while signed in as the admin. */ onOpenAccounts: () -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:SettingsScreen.kt$onOpenMachines: () -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:SmyScreens.kt$onRefresh: () -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:SmyScreens.kt$refreshNote: String? = null</ID>
+    <ID>UnusedParameter:SmyScreens.kt$refreshing: Boolean = false</ID>
+    <ID>UnusedParameter:SmyScreens.kt$run: com.amc.monitor.live.domain.LiveRun? = null</ID>
+    <ID>UnusedPrivateMember:CourseProgressSession.kt$CourseProgressSession$private fun click(snapshot: CourseSnapshot, id: String?, now: Long, message: String, kind: String = "click")</ID>
+    <ID>UnusedPrivateProperty:AndroidTlsIdentity.kt$AndroidPeerIdentityStore$private val appContext = context.applicationContext</ID>
+    <ID>UnusedPrivateProperty:CourseAutomation.kt$CourseAutomationSession$playbackSpeed: Double = 1.0</ID>
+    <ID>UnusedPrivateProperty:CourseProgressSession.kt$CourseProgressSession$private val collected = mutableListOf&lt;Map&lt;String,String&gt;&gt;()</ID>
+    <ID>UnusedPrivateProperty:CourseProgressSession.kt$CourseProgressSession$private var deferredVerification = false</ID>
+    <ID>UnusedPrivateProperty:CourseProgressSession.kt$CourseProgressSession$private var expectedPage = 1</ID>
+    <ID>UnusedPrivateProperty:CourseProgressSession.kt$CourseProgressSession$private var lessonDigest = ""</ID>
+    <ID>UnusedPrivateProperty:CourseProgressSession.kt$CourseProgressSession$private var scanSize: Int? = null</ID>
+    <ID>UnusedPrivateProperty:CourseProgressSession.kt$CourseProgressSession$private var sizeChecked = false</ID>
+    <ID>UnusedPrivateProperty:CourseProgressSession.kt$CourseProgressSession$private var sizeOpenAttempts = 0</ID>
+    <ID>UnusedPrivateProperty:CourseProgressSession.kt$CourseProgressSession$private var sizeTarget: Int? = null</ID>
+    <ID>UnusedPrivateProperty:CourseProgressSession.kt$CourseProgressSession$private var totalPages = 0</ID>
+    <ID>UnusedPrivateProperty:CourseProgressSession.kt$CourseProgressSession$private var totalRows = 0</ID>
+    <ID>UnusedPrivateProperty:HomeViewModel.kt$HomeViewModel$private val newId: () -&gt; String = { "" }</ID>
+    <ID>UnusedPrivateProperty:OceanTG.kt$OceanTGSession$val account = profile ?: return</ID>
+    <ID>UseCheckOrError:AmcSyncEngineTest.kt$AmcSyncEngineTest.&lt;no name provided&gt;$throw IllegalStateException("no keychain")</ID>
+    <ID>UseCheckOrError:JvmPeerIdentityStore.kt$JvmPeerIdentityStore$throw IllegalStateException("No X.509 identity certificate found at $keyStorePath")</ID>
+    <ID>UseCheckOrError:JvmPeerIdentityStore.kt$JvmPeerIdentityStore$throw IllegalStateException("No private identity key found at $keyStorePath")</ID>
+    <ID>UseCheckOrError:LiveAssessmentTest.kt$LiveAssessmentTest.FakeAmc$throw IllegalStateException("offline")</ID>
+    <ID>UseRequire:AndroidOutgoingTransfer.kt$throw IllegalArgumentException("Source ended before its declared size.")</ID>
+    <ID>UseRequire:JvmTlsTransport.kt$TlsControlFrameCodec$throw IllegalArgumentException("Invalid control frame size.")</ID>
+    <ID>UseRequire:JvmTransferWire.kt$throw IllegalArgumentException("Source ended before its declared size.")</ID>
+  </CurrentIssues>
+</SmellBaseline>

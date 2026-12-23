@@ -1,6 +1,6 @@
 # Decision records
 
-**Type:** reference · **Layer:** autopilot · **Checked:** 2026-12-22
+**Type:** reference · **Layer:** autopilot · **Checked:** 2026-12-23
 
 ## Overview
 
@@ -18,4 +18,5 @@ These records say why AutoPilot's big choices were made. They are never rewritte
 | [C05](C05_AMC_CLIENT_IN_AUTOPILOT_NETWORK.md) | The AMC client is its own module, `autopilot/network` | autopilot | accepted | 2026-12-22 |
 | [C06](C06_NAVIGATION_SHELL_DEFINITION_AND_LAYOUT_CLASS.md) | Navigation routes, the app definition and the layout class | AutoPilot | accepted | 2026-12-22 |
 | [C07](C07_STRUCTURE_CHECKS_AND_CODE_SECURITY.md) | Structure checks, explicit API and code security scans | AutoPilot | accepted | 2026-12-22 |
+| [C08](C08_DETEKT_WITH_A_BASELINE.md) | detekt checks the Kotlin code, with a baseline that only shrinks | AutoPilot | accepted | 2026-12-23 |
 <!-- docs-index:end -->

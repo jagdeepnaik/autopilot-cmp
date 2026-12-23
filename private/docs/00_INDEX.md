@@ -8,7 +8,7 @@ Start with the group you need. All links are local to this repository.
 | [Common guides](common/00_INDEX.md) | 11 | Any CMP project: the project standard and migration guide, Git, SSH, Windows build and install guides, the home server and virtual machines. |
 | [Foundation guides](foundation/00_INDEX.md) | 2 | Any app on `core` and `foundation`: the module layers, the platform version and how to take platform fixes. |
 | [AutoPilot guides](autopilot/00_INDEX.md) | 25 | AutoPilot only: how the app works, one-command builds, Windows and Linux builds, the Chrome extension, saved progress, the phone monitor. |
-| [Decisions](decisions/00_INDEX.md) | 7 | Why the app's big choices were made: one record per decision (`C01`, `C02` …), each marked foundation or autopilot. |
+| [Decisions](decisions/00_INDEX.md) | 8 | Why the app's big choices were made: one record per decision (`C01`, `C02` …), each marked foundation or autopilot. |
 | [Shared with AMC](shared/00_INDEX.md) | - | The API contract and other documents the backend and the app share. A read-only copy: the source is `~/Projects/Agents/AmcAutoPilotHub/docs/shared/`, copied into both projects by the hub's `tools/sync_shared_docs.py`. |
 <!-- docs-index:end -->
 
