@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-**Type:** reference · **Checked:** 2026-12-23
+**Type:** reference · **Checked:** 2026-12-24
 
 Owner: AMC (the server owns the contract; SeaQ Studio adapts to it).
 
@@ -15,9 +15,8 @@ Each phone or computer must be approved by the admin before SeaQ Studio can use 
 computers are. The approval is per app: a phone already approved for AutoPilot still waits for the admin before SeaQ
 Studio works on it. Each approved app on each device counts as one machine toward the account's limit.
 
-Once signed in on an approved device, an account the admin allows to download SeaQ Studio can list the voice models
-that AMC keeps and download them into the app. The files are large (up to about 2.4 GB), so a download that stops can
-carry on from where it stopped.
+Once signed in on an approved device, any account can list the voice models that AMC keeps and download them into the
+app. The files are large (up to about 2.4 GB), so a download that stops can carry on from where it stopped.
 
 The admin sees SeaQ Studio's devices beside AutoPilot's computers, each marked with its app, sees who is signed in to
 SeaQ Studio and can sign a device out, and turns each voice model on or off on a Models page.
@@ -61,9 +60,10 @@ On this page:
   approves it separately; the admin's own devices are approved straight away, as for AutoPilot.
 - **Machine limit:** each approved machine counts once, whatever its app. A phone with both apps approved uses two of
   the account's limit (owner decision, 23 December 2026).
-- **Who may use the models:** the admin, and accounts whose `canDownloadSeaqStudio` is on
-  ([03](03_ACCOUNTS_AND_MACHINES_API.md#accounts)), checked from the database on every request. Any account may sign
-  in; one without the permission gets `403 DOWNLOAD_NOT_ALLOWED` from the model routes.
+- **Who may use the models:** any account signed in to SeaQ Studio on a device approved for SeaQ Studio (owner
+  decision, 24 December 2026; hub `docs/decisions/02_SEAQ_STUDIO_MODELS_NEED_ONLY_SIGN_IN.md`). The account's
+  `canDownloadSeaqStudio` ([03](03_ACCOUNTS_AND_MACHINES_API.md#accounts)) decides only who sees SeaQ Studio on the
+  website's Downloads page ([10](10_SEAQ_STUDIO_DOWNLOADS_API.md)), not the models.
 
 ### Routes
 
@@ -76,8 +76,8 @@ All under `/api/apps/seaqstudio/v1`.
 | `POST /auth/logout` | refresh token | Ends the session; always `204` |
 | `POST /auth/change-password` | yes (also while a new password is required) | As AutoPilot's |
 | `GET /me` | yes | The account, the device and whether it may download the models |
-| `GET /models` | yes, allowed | The voice models catalogue |
-| `GET /models/:modelId/files/:sha256` | yes, allowed | One file of a model, with `Range` support |
+| `GET /models` | yes | The voice models catalogue |
+| `GET /models/:modelId/files/:sha256` | yes | One file of a model, with `Range` support |
 | `GET /update/:platform` | no | The public update check (10, unchanged) |
 | `GET /update/android/file` | no | The latest Android APK (10, unchanged) |
 
@@ -155,8 +155,8 @@ answers `200`. Leaving the screen forgets the password.
 }
 ```
 
-`canDownloadModels` is the model permission as stored now; the app hides the model downloads when it is `false` and
-says "Ask the admin to let this account download SeaQ Studio."
+`canDownloadModels` is always `true` since 24 December 2026: every signed-in session on an approved device may use the
+models. It stays for SeaQ Studio 1.0.3 and earlier, which hide the model downloads when it is `false` or missing.
 
 ### Voice models
 
@@ -268,7 +268,6 @@ Admin only (role read from the database), from the website or an approved AutoPi
 | `403` | `WRONG_APP` | Another app's token or a website token on this namespace; a SeaQ Studio token anywhere else |
 | `403` | `ACCOUNT_DISABLED`, `MACHINE_PENDING`, `MACHINE_REVOKED` | Sign-in, after a correct password |
 | `403` | `PASSWORD_CHANGE_REQUIRED` | Any route but `change-password` and `logout` while a new password is required |
-| `403` | `DOWNLOAD_NOT_ALLOWED` | The model routes, for an account not allowed to download SeaQ Studio |
 | `404` | — | An unknown or turned-off model, a file not in the model, or a file not on the server |
 | `416` | — | A range outside the file |
 | `429` | — | A rate limit |

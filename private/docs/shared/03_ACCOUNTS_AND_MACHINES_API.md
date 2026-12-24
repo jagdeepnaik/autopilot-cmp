@@ -43,7 +43,9 @@ On this page:
   whatever is stored. What it controls: [02_DIAGNOSTICS_AND_DOWNLOADS_API.md](02_DIAGNOSTICS_AND_DOWNLOADS_API.md#downloads).
 - **Can download SeaQ Studio** (`canDownloadSeaqStudio`, owner decision 22 December 2026): the same for SeaQ Studio, and
   separate from the AutoPilot flag. Off for every new and existing account; the admin can always download it. What it
-  controls: [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md).
+  controls: [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md). It does not control SeaQ Studio's voice
+  models, which any signed-in session on an approved device may download (24 December 2026,
+  [11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md#the-rules)).
 - **AutoPilot reviewer** (`canReviewQa`, owner decision 1 December 2026): off by default; the admin turns it on for at
   most three accounts. A reviewer may review submissions and correct the Q&A database on the website, and nothing else
   of the admin's. What it controls: [06_QA_COPIES_AND_REVIEW_API.md](06_QA_COPIES_AND_REVIEW_API.md).
