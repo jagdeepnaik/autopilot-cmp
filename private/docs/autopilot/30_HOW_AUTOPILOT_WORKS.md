@@ -1,6 +1,6 @@
 # 30 — How AutoPilot works
 
-**Type:** explanation · **Layer:** autopilot · **Checked:** 2026-12-22
+**Type:** explanation · **Layer:** autopilot · **Checked:** 2026-12-24
 
 ## Overview
 
@@ -1131,7 +1131,10 @@ Sagar Mein Yog stores assessment mode, learning order and **Submit automatically
 - **Review approvals:** saved answers are available, but starts require approval.
 - **Manual:** approved starts work without an answer-bank match; the user supplies answers and approves submission.
 - **Submit automatically** (`CourseAutomationRoutine.autoSubmit`; owner request, 4 December 2026): Review and Automatic submit without asking once every answer of the attempt was seen selected, including answers from a phone or picked in Chrome (owner request, 5 December 2026: you already answered them; it used to ask whenever `outsideBank` held the module). With the setting off, the approval says when some answers didn't come from the bank. A routine saved before the setting (`autoSubmit` null) keeps what its mode did: Automatic submitted, Review asked.
-- **An answer picked in Chrome** is saved at once (`PageController.autoSavedManualAnswer`) and queued for AMC; the Save prompt stays only when saving fails.
+- **An answer picked in Chrome** is saved at once (`PageController.autoSavedManualAnswer`) and queued for AMC; the Save prompt stays only when saving fails. Either button then closes it and the run clicks on by itself:
+    - **Save and continue** replaces the bank's other answer, which the prompt shows, with yours; it is then uploaded like any confirmed answer, so a disagreement with AMC goes to its reviewers. If it still can't be saved (several answers in the bank, or a file that can't be written), yours is used for this assessment only.
+    - **Continue without saving** uses it for this assessment only.
+    - **Clicking Next in Chrome yourself** also closes the prompt. The answer was seen selected, so it still counts towards submission.
 
 ### Answers from AMC first
 

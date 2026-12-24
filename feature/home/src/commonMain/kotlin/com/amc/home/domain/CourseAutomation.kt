@@ -1497,6 +1497,9 @@ internal class CourseAutomationSession(
                     }.distinct().size == unknown.options.size
                 ) {
                     answeredOutsideBank(assessment.module, unknown.text)
+                    // Seen selected: it still counts if the person clicks Next themselves before the prompt is settled.
+                    confirmedAnswers.getOrPut(path) { mutableMapOf() }[unknown.id] =
+                        CourseAnswerBank.normalize(unknown.text)
                     manualAnswer =
                         ManualAnswerRequest(
                             "$attention:${CourseAnswerBank.optionText(selected.text)}",

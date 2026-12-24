@@ -400,72 +400,132 @@ class PageController(
             }
         }
     }
-    override fun confirmManualAnswer(token: String, save: Boolean) {
-        val runner = courseAutomation ?: return
-        val bankStore = activeAnswerBankStore
-        val request = runner.manualAnswer?.takeIf { it.token == token } ?: return
-        val activity = state.value.activity as? PageActivity.Automation ?: return
-        if (activity.savingAnswer) return
+
+    /** The person's choice in the save prompt, on this computer or a phone: the run goes on either way. */
+    override fun confirmManualAnswer(token: String, save: Boolean) = useManualAnswer(token, save, automatic = false)
+
+    /** The bank's other answer to the prompt's question, by its token: shown there, and replaced by "Save and continue". */
+    private var otherBankAnswer: Pair<String, String>? = null
+
+    /**
+     * Saves (when [save]) and uses the answer picked in Chrome. The [automatic] save keeps the prompt open when it fails,
+     * so the person decides. Their own choice never does (a failed save used to be repeated for ever, which stopped the
+     * run): the answer is then used for this assessment only.
+     */
+    private fun useManualAnswer(token: String, save: Boolean, automatic: Boolean) {
+        val runner = courseAutomation
+        // A second press while the first is still saving is ignored.
+        val activity = (state.value.activity as? PageActivity.Automation)?.takeUnless { it.savingAnswer }
+        val request = runner?.manualAnswer?.takeIf { it.token == token }
+        if (runner == null || request == null || activity == null) return
         mutableState.update { it.copy(activity = activity.copy(savingAnswer = save, answerSaveError = null)) }
+        val bankStore = activeAnswerBankStore
         scope.launch {
-            val result = if (save) {
-                try {
-                    bankStore.saveConfirmed(
-                        request.module,
-                        listOf(
-                            ReviewedAnswer(
-                                CourseAnswer(request.question, request.options, request.answer),
-                                request.previousAnswer,
-                                AnswerOrigin(AnswerOrigin.BROWSER, "${request.module} assessment"),
-                            ),
-                        ),
-                    )
-                } catch (
-                    cancelled: kotlinx.coroutines.CancellationException,
-                ) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    AnswerBankSaveResult.Unavailable
-                }
-            } else {
-                null
+            val result = if (save) saveBrowserAnswer(bankStore, request) else null
+            // The page may have moved on while saving: then there is no prompt left to show the result in.
+            if (courseAutomation !== runner || runner.manualAnswer?.token != token) {
+                updateManualPrompt { it.copy(savingAnswer = false) }
+                return@launch
             }
-            if (courseAutomation !== runner || runner.manualAnswer?.token != token) return@launch
-            runLog.event(
-                RunLogSource.Answers,
-                "answers.manualConfirmed",
-                mapOf(
-                    "questionKey" to runLogQuestionKey(request.question, request.options),
-                    "moduleIndex" to moduleIndex(request.module),
-                    "save" to save,
-                    "result" to result?.let { it::class.simpleName },
-                ),
-            )
-            val problem = when (result) {
-                AnswerBankSaveResult.Conflict -> "The bank has a different answer. Review it first."
-
-                AnswerBankSaveResult.Invalid -> "The answer bank needs review first."
-
-                AnswerBankSaveResult.Unavailable ->
-                    "Couldn't save. Check the answer-bank file, or continue without " +
-                        "saving."
-
-                else -> null
-            }
-            if (problem == null) runner.acceptManualAnswer(token, (result as? AnswerBankSaveResult.Saved)?.bank)
+            logManualAnswer(request, save, automatic, result)
+            val problem = manualAnswerProblem(bankStore, request, result)
+            val keepPrompt = automatic && problem != null
+            if (!keepPrompt) applyManualAnswer(runner, request, result, failed = problem != null)
             if (result is AnswerBankSaveResult.Saved) learnedAnswer("browser", "${request.module} assessment")
-            mutableState.update { state ->
-                val current = state.activity as? PageActivity.Automation ?: return@update state
-                state.copy(
-                    activity = current.copy(
-                        manualAnswer = runner.manualAnswer,
-                        savingAnswer = false,
-                        answerSaveError = problem,
-                    ),
+            updateManualPrompt {
+                it.copy(
+                    manualAnswer = runner.manualAnswer,
+                    savingAnswer = false,
+                    answerSaveError = problem.takeIf { keepPrompt },
                 )
             }
-            if (problem == null) automation.apps.bringToFront(BROWSER_APP_NAME)
+            if (!keepPrompt) automation.apps.bringToFront(BROWSER_APP_NAME)
         }
+    }
+
+    private fun updateManualPrompt(change: (PageActivity.Automation) -> PageActivity.Automation) =
+        mutableState.update { state ->
+            val current = state.activity as? PageActivity.Automation ?: return@update state
+            state.copy(activity = change(current))
+        }
+
+    private suspend fun saveBrowserAnswer(
+        store: CourseAnswerBankStore,
+        request: ManualAnswerRequest,
+    ): AnswerBankSaveResult = try {
+        store.saveConfirmed(
+            request.module,
+            listOf(
+                ReviewedAnswer(
+                    CourseAnswer(request.question, request.options, request.answer),
+                    otherBankAnswer?.takeIf { it.first == request.token }?.second ?: request.previousAnswer,
+                    AnswerOrigin(AnswerOrigin.BROWSER, "${request.module} assessment"),
+                ),
+            ),
+        )
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        AnswerBankSaveResult.Unavailable
+    }
+
+    private fun logManualAnswer(
+        request: ManualAnswerRequest,
+        save: Boolean,
+        automatic: Boolean,
+        result: AnswerBankSaveResult?,
+    ) = runLog.event(
+        RunLogSource.Answers,
+        "answers.manualConfirmed",
+        mapOf(
+            "questionKey" to runLogQuestionKey(request.question, request.options),
+            "moduleIndex" to moduleIndex(request.module),
+            "save" to save,
+            "automatic" to automatic,
+            "result" to result?.let { it::class.simpleName },
+        ),
+    )
+
+    /** What to tell the person when [result] is a failed save; remembers the bank's other answer to the question. */
+    private suspend fun manualAnswerProblem(
+        store: CourseAnswerBankStore,
+        request: ManualAnswerRequest,
+        result: AnswerBankSaveResult?,
+    ): String? = when (result) {
+        AnswerBankSaveResult.Conflict -> {
+            val other = savedAnswer(store, request)
+            if (other != null) otherBankAnswer = request.token to other
+            other?.let { "The bank has a different answer: “$it”. Save and continue replaces it with yours." }
+                ?: "The bank has a different answer. You can continue with yours."
+        }
+
+        AnswerBankSaveResult.Invalid -> "The answer bank needs review first. You can continue with your answer."
+
+        AnswerBankSaveResult.Unavailable -> "Couldn't save. Check the answer-bank file, or continue."
+
+        else -> null
+    }
+
+    private fun applyManualAnswer(
+        runner: CourseAutomationSession,
+        request: ManualAnswerRequest,
+        result: AnswerBankSaveResult?,
+        failed: Boolean,
+    ) {
+        runner.acceptManualAnswer(request.token, (result as? AnswerBankSaveResult.Saved)?.bank)
+        if (failed) quizEvent("Couldn't save your answer, so it is used for this assessment only.", problem = true)
+    }
+
+    /** The single answer the bank file holds for the prompt's question now; null when none, several or unreadable. */
+    private suspend fun savedAnswer(store: CourseAnswerBankStore, request: ManualAnswerRequest): String? = try {
+        store.load()?.entry(
+            request.module,
+            CourseQuestion("", request.question, request.options.map { CourseOption("", it) }),
+        )?.answer
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 
     override fun saveReviewedAnswers(token: String, answers: Map<String, String>) {
@@ -2765,7 +2825,7 @@ class PageController(
             // stays only when saving fails, for example when the bank has a different answer.
             runner.manualAnswer?.token?.takeIf { it != autoSavedManualAnswer }?.let { token ->
                 autoSavedManualAnswer = token
-                confirmManualAnswer(token, save = true)
+                useManualAnswer(token, save = true, automatic = true)
             }
             publish()
             return true
@@ -3180,11 +3240,14 @@ class PageController(
             )
         }
         runner.manualAnswer?.let { answer ->
+            // "Save" replaces the bank's other answer, so the phone is told what it is.
+            val replaces = otherBankAnswer?.takeIf { it.first == answer.token }
+                ?.let { " The bank has \"${it.second.take(150)}\": Save replaces it." }.orEmpty()
             return com.amc.home.domain.amc.LiveApproval(
                 answer.token,
                 "saveAnswer",
                 answer.module,
-                "Save the answer picked in the browser? \"${answer.answer.take(200)}\"",
+                "Save the answer picked in the browser? \"${answer.answer.take(200)}\"$replaces",
                 one("save", "Save") + one("skip", "Use without saving"),
             )
         }

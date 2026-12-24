@@ -59,7 +59,7 @@ internal fun CourseAutomationGuide() {
                     )
                     GuideSection(
                         "When your help is needed",
-                        "Unknown answer: check the bottom status bar. With Assessment sounds enabled in Settings, a reminder plays every 30 seconds. Choose an answer in Chrome, return to the app, then approve Save and continue only after checking it. Continue without saving uses it for this attempt only.",
+                        "Unknown answer: check the bottom status bar. With Assessment sounds enabled in Settings, a reminder plays every 30 seconds. Choose an answer in Chrome: it is saved and the run goes on. If it can't be saved, for example because the bank holds another answer, the app asks: Save and continue replaces that answer with yours, and Continue without saving uses yours for this attempt only.",
                         "Not cleared: a different sound plays. Choose Review and correct answers, select verified corrections, then approve the save popup to update the question bank for future use. A score alone does not tell the app which answers are wrong. Review is available for questions captured during this run.",
                         "Start automatic retry authorizes one new attempt using this routine’s mode. Retry manually stops automation so you can take over in Chrome.",
                     )

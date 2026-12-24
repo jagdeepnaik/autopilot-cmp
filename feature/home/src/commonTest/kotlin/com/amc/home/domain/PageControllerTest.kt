@@ -1892,4 +1892,221 @@ class PageControllerTest {
             assertEquals(0, lastCommand().advance)
             finish(controller)
         }
+
+    /**
+     * One SMY assessment run up to a question the loaded bank has no answer for, which the person answered in Chrome
+     * ([AssessmentPrompt.pick]). [stored] is what the bank file already holds for that question, unknown to the run.
+     */
+    private inner class AssessmentPrompt(
+        private val scope: TestScope,
+        private val stored: String? = null,
+        private val refuses: Boolean = false,
+        mode: AssessmentMode = AssessmentMode.Automatic,
+    ) {
+        val saved = mutableListOf<ReviewedAnswer>()
+        private var loads = 0
+        private val store = object : CourseAnswerBankStore {
+            override suspend fun load(): CourseAnswerBank? {
+                val known = """{"question":"Known?","options":["A","B"],"answer":"B"}"""
+                // The entry the run never saw: it appears only after the run loaded its bank.
+                val other = stored?.takeIf { loads++ > 0 }
+                    ?.let { """,{"question":"New?","options":["C","D"],"answer":"$it"}""" }.orEmpty()
+                return testBank("""{"Wellness":[$known$other]}""")
+            }
+
+            override suspend fun saveConfirmed(module: String, answers: List<ReviewedAnswer>): AnswerBankSaveResult {
+                val review = answers.single()
+                return if (refuses || (stored != null && review.previousAnswer != stored)) {
+                    AnswerBankSaveResult.Conflict
+                } else {
+                    saved += review
+                    AnswerBankSaveResult.Saved(load()!!)
+                }
+            }
+        }
+        val controller = PageController(
+            desktop,
+            bridge,
+            MutableStateFlow(AppPreferences()),
+            scope.backgroundScope,
+            history,
+            { scope.currentTime },
+            { "prompt" },
+            answerBankStore = store,
+        )
+        private var session = ""
+        private var sequence = 0
+
+        val activity get() = controller.state.value.activity as PageActivity.Automation
+        val action get() = lastCommand().courseAutomation!!.action
+
+        val first = CourseQuestion("q0", "Known?", listOf(CourseOption("a", "A"), CourseOption("b", "B", true)))
+        val second = CourseQuestion("q1", "New?", listOf(CourseOption("c", "C"), CourseOption("d", "D")))
+
+        fun picked(question: CourseQuestion, id: String) =
+            question.copy(options = question.options.map { it.copy(selected = it.id == id) })
+
+        fun page(question: CourseQuestion, last: Boolean = false, confirm: Boolean = false) = CourseSnapshot(
+            session,
+            "doc",
+            "/dashboard/courses/abc/test/active",
+            elements = listOf(
+                CourseElement("next", label = "Next"),
+                CourseElement("submit", label = "Submit Assessment"),
+                CourseElement("confirm", label = "End Test"),
+            ),
+            assessment = CourseAssessment(
+                "Wellness",
+                listOf(question),
+                next = if (last) null else "next",
+                submit = if (last) "submit" else null,
+                confirmSubmit = if (confirm) "confirm" else null,
+                totalQuestions = 2,
+            ),
+        )
+
+        init {
+            scope.runCurrent()
+            assertNull(
+                controller.start(
+                    CourseAutomationRoutine(
+                        "r",
+                        "Course",
+                        waitAfterClickMillis = 0,
+                        answerAssessments = true,
+                        assessmentMode = mode,
+                    ),
+                ),
+            )
+            scope.runCurrent()
+            session = lastCommand().courseAutomation!!.session
+        }
+
+        suspend fun send(snapshot: CourseSnapshot) {
+            val chunks = json.encodeToString(CourseSnapshot.serializer(), snapshot).chunked(1000)
+            val id = "snapshot-${++sequence}"
+            chunks.forEachIndexed { index, chunk ->
+                bridge.messages.emit(
+                    json.encodeToString(
+                        CourseWireEvent.serializer(),
+                        CourseWireEvent("courseChunk", session, id, index, chunks.size, chunk),
+                    ),
+                )
+                scope.runCurrent()
+            }
+        }
+
+        suspend fun acknowledge() {
+            bridge.messages.emit(
+                json.encodeToString(
+                    CourseWireEvent.serializer(),
+                    CourseWireEvent("courseAction", session, request = action!!.request, success = true),
+                ),
+            )
+            scope.runCurrent()
+        }
+
+        /** Answers the first question from the bank, moves on, and picks [id] on the unknown second one. */
+        suspend fun pick(id: String = "c") {
+            send(page(first))
+            assertEquals("assessmentNext", action?.kind)
+            acknowledge()
+            send(page(second, last = true))
+            assertNull(action)
+            send(page(picked(second, id), last = true))
+        }
+    }
+
+    @Test
+    fun `given the bank holds another answer when Save and continue then it is replaced and the run submits`() =
+        runTest {
+            val run = AssessmentPrompt(this, stored = "D")
+            run.pick()
+            assertNotNull(run.activity.manualAnswer, "The automatic save meets the other answer and asks")
+            assertTrue(run.activity.answerSaveError!!.contains("“D”"), "The bank answer is shown")
+            assertTrue(run.saved.isEmpty())
+
+            run.controller.confirmManualAnswer(run.activity.manualAnswer!!.token, save = true)
+            runCurrent()
+
+            assertNull(run.activity.manualAnswer)
+            assertEquals("D", run.saved.single().previousAnswer)
+            assertEquals("C", run.saved.single().answer.answer)
+            run.send(run.page(run.picked(run.second, "c"), last = true))
+            assertEquals("assessmentSubmit", run.action?.kind)
+            run.controller.stop()
+        }
+
+    @Test
+    fun `given the answer cannot be saved when Save and continue then the run goes on with it`() = runTest {
+        val run = AssessmentPrompt(this, refuses = true)
+        run.pick()
+        val request = run.activity.manualAnswer!!
+
+        run.controller.confirmManualAnswer(request.token, save = true)
+        runCurrent()
+
+        assertNull(run.activity.manualAnswer, "A refused save never keeps the prompt open")
+        assertFalse(run.activity.savingAnswer)
+        run.send(run.page(run.picked(run.second, "c"), last = true))
+        assertEquals("assessmentSubmit", run.action?.kind)
+        run.controller.stop()
+    }
+
+    @Test
+    fun `given the save prompt when Continue without saving then the run goes on and nothing is saved`() = runTest {
+        val run = AssessmentPrompt(this, refuses = true)
+        run.pick()
+
+        run.controller.confirmManualAnswer(run.activity.manualAnswer!!.token, save = false)
+        runCurrent()
+
+        assertNull(run.activity.manualAnswer)
+        assertTrue(run.saved.isEmpty())
+        run.send(run.page(run.picked(run.second, "c"), last = true))
+        assertEquals("assessmentSubmit", run.action?.kind)
+        run.controller.stop()
+    }
+
+    @Test
+    fun `given the person clicks Next while the prompt is open then it closes and the answer still counts`() = runTest {
+        val run = AssessmentPrompt(this, refuses = true)
+        run.send(run.page(run.second))
+        run.send(run.page(run.picked(run.second, "c")))
+        assertNotNull(run.activity.manualAnswer)
+
+        // Chrome now shows the other question: the person moved on themselves.
+        run.send(run.page(run.first.copy(id = "q1b"), last = true))
+
+        assertNull(run.activity.manualAnswer)
+        assertEquals("assessmentSubmit", run.action?.kind, "Both answers were seen selected")
+        run.controller.stop()
+    }
+
+    @Test
+    fun `given an answer from Chrome in Review mode when submission is approved then the app submits and confirms`() =
+        runTest {
+            val run = AssessmentPrompt(this, mode = AssessmentMode.Review)
+            val answered = run.picked(run.second, "c")
+            run.send(run.page(run.second))
+            run.send(run.page(answered))
+            assertNull(run.activity.manualAnswer, "Saved at once")
+            run.send(run.page(answered))
+            assertEquals("assessmentNext", run.action?.kind)
+            run.acknowledge()
+            run.send(run.page(run.first, last = true))
+            val approval = run.activity.approval!!
+            assertEquals(CourseApprovalKind.SubmitAssessment, approval.kind)
+
+            run.controller.approveAssessment(approval.token)
+            runCurrent()
+            run.send(run.page(run.first, last = true))
+
+            assertNull(run.activity.approval)
+            assertEquals("assessmentSubmit", run.action?.kind)
+            run.acknowledge()
+            run.send(run.page(run.first, last = true, confirm = true))
+            assertEquals("assessmentConfirmSubmit", run.action?.kind)
+            run.controller.stop()
+        }
 }

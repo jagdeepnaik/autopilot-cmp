@@ -5,6 +5,15 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+### Fixed
+
+- **A run no longer sticks on "Save this answer to the question bank?":** when the bank held a different answer,
+  **Save and continue** repeated the same refused save and nothing happened. The prompt now shows the bank's answer,
+  **Save and continue** replaces it with yours, and if it still can't be saved your answer is used for that assessment
+  and the run goes on. Clicking **Next** in Chrome yourself no longer leaves that answer uncounted at submission.
+
+### Other
+
 - **Code formatting (no change to the app):** all code is formatted with ktlint; `./dev format` rewrites it and
   `./dev check` refuses unformatted code (decision C12).
 - **Tablets and opened foldables (Android):** the navigation is a rail at the side instead of the bottom bar, the top

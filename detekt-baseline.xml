@@ -81,7 +81,6 @@
     <ID>CyclomaticComplexMethod:LocalBridge.jvm.kt$JvmLocalBridge$private fun handleState(exchange: HttpExchange)</ID>
     <ID>CyclomaticComplexMethod:NearbyPairing.kt$NearbyPairingInitiator$suspend fun pair( channel: PairingChannel, confirmCode: suspend (peerName: String, code: String) -&gt; Boolean, ): PairingConnectionResult</ID>
     <ID>CyclomaticComplexMethod:OceanTG.kt$OceanTGSession$fun read(reading: OceanReading)</ID>
-    <ID>CyclomaticComplexMethod:PageController.kt$PageController$override fun confirmManualAnswer(token: String, save: Boolean)</ID>
     <ID>CyclomaticComplexMethod:PageController.kt$PageController$override fun saveReviewedAnswers(token: String, answers: Map&lt;String, String&gt;)</ID>
     <ID>CyclomaticComplexMethod:PageController.kt$PageController$private fun followTurn(runner: CourseAutomationSession)</ID>
     <ID>CyclomaticComplexMethod:PageController.kt$PageController$private fun liveApproval(runner: CourseAutomationSession): com.amc.home.domain.amc.LiveApproval?</ID>
@@ -183,7 +182,6 @@
     <ID>LongMethod:LiveRuns.kt$AmcLiveRuns$private fun body(status: LiveRunStatus)</ID>
     <ID>LongMethod:MonitorNavigation.kt$fun EntryProviderScope&lt;NavKey&gt;.monitorEntryProvider( navigator: Navigator, amc: AmcSync, account: String = "", routinesHere: Boolean = false, alerts: ProgressAlerts = NoProgressAlerts, live: LiveMonitor? = null, background: BackgroundMonitoring = NoBackgroundMonitoring, /** Opens the app's settings from the Account screen's top bar (Android, where routines run). */ onOpenSettings: (() -&gt; Unit)? = null, )</ID>
     <ID>LongMethod:OceanTG.kt$OceanTGSession$fun read(reading: OceanReading)</ID>
-    <ID>LongMethod:PageController.kt$PageController$override fun confirmManualAnswer(token: String, save: Boolean)</ID>
     <ID>LongMethod:PageController.kt$PageController$private fun liveApproval(runner: CourseAutomationSession): com.amc.home.domain.amc.LiveApproval?</ID>
     <ID>LongMethod:PageController.kt$PageController$private fun startOrRefuse(routine: Routine, handedClientId: String? = null): String?</ID>
     <ID>LongMethod:PageController.kt$PageController$private suspend fun handleCourseMessage(raw: String): Boolean</ID>
@@ -404,7 +402,6 @@
     <ID>ReturnCount:NearbyPairing.kt$NearbyPairingResponder$suspend fun handle( channel: PairingChannel, approvalTimeoutMillis: Long = TransferTimeouts.APPROVAL_MILLIS, ): Boolean</ID>
     <ID>ReturnCount:OceanTG.kt$OceanTGSession$fun read(reading: OceanReading)</ID>
     <ID>ReturnCount:OceanTG.kt$OceanTGSession$private fun saveChapter(chapter: String)</ID>
-    <ID>ReturnCount:PageController.kt$PageController$override fun confirmManualAnswer(token: String, save: Boolean)</ID>
     <ID>ReturnCount:PageController.kt$PageController$override fun retryAssessment(token: String, automatic: Boolean)</ID>
     <ID>ReturnCount:PageController.kt$PageController$override fun saveReviewedAnswers(token: String, answers: Map&lt;String, String&gt;)</ID>
     <ID>ReturnCount:PageController.kt$PageController$private fun confirmSignedInProfileIfKnown()</ID>
