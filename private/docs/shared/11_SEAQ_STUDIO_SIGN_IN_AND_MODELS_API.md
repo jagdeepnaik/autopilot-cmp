@@ -61,9 +61,9 @@ On this page:
 - **Machine limit:** each approved machine counts once, whatever its app. A phone with both apps approved uses two of
   the account's limit (owner decision, 23 December 2026).
 - **Who may use the models:** any account signed in to SeaQ Studio on a device approved for SeaQ Studio (owner
-  decision, 24 December 2026; hub `docs/decisions/02_SEAQ_STUDIO_MODELS_NEED_ONLY_SIGN_IN.md`). The account's
-  `canDownloadSeaqStudio` ([03](03_ACCOUNTS_AND_MACHINES_API.md#accounts)) decides only who sees SeaQ Studio on the
-  website's Downloads page ([10](10_SEAQ_STUDIO_DOWNLOADS_API.md)), not the models.
+  decision, 24 December 2026; hub `docs/decisions/02_SEAQ_STUDIO_MODELS_NEED_ONLY_SIGN_IN.md`). No per-account
+  permission applies to the models, or to the installer on the website's Downloads page
+  ([10](10_SEAQ_STUDIO_DOWNLOADS_API.md#who-may-download)).
 
 ### Routes
 

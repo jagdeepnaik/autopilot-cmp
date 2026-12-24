@@ -2,7 +2,16 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/03_ACCOUNTS_AND_MACHINES_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 24 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+**Type:** reference · **Checked:** 2026-12-24
+
+Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+
+## Overview
+
+Only the admin creates AMC accounts. One account signs in to the website, AutoPilot and SeaQ Studio, and may download
+both apps. Each app works only on the computers and phones the admin has approved for it.
+
+## Technical
 
 AMC accounts are created only by the admin. Apps that sign in to AMC (AutoPilot, and other apps later) work
 only on the machines the admin approved; the AMC website is independent of any app and signs in with email and
@@ -20,7 +29,7 @@ On this page:
 - [Admin routes (website and app)](#admin-routes-website-and-app)
 - [Errors](#errors)
 
-## The admin
+### The admin
 
 - There is exactly **one admin**. It is created (or an existing account is made admin) only on the server with
   `npm run admin:create -- --email <email> --name "<name>"`, which refuses while another admin exists, asks for the
@@ -28,7 +37,7 @@ On this page:
   an admin. `npm run admin:create -- --replace` hands the role to another account and is the only way to change it.
 - The admin's own machines are approved automatically when the admin signs in from the app (the admin is trusted).
 
-## Accounts
+### Accounts
 
 - Open registration is removed: `POST /api/auth/register` answers `404`, and the website has no "Create account".
 - The admin creates each account with a name, an email, a **machine limit** (default 2, at most 20) and a password
@@ -39,34 +48,31 @@ On this page:
 - An account is `active` or `disabled`. Disabling ends all its sessions and machine links at once.
 - The admin can reset an account's password (a new one AMC makes up and shows once; the reset ends
   the account's sessions and sets `mustChangePassword`) and change its machine limit.
-- **Can download AutoPilot** (`canDownloadAutoPilot`, owner decision 30 November 2026): off for every new and existing
-  account until the admin turns it on per account (in create or edit). The admin can always download AutoPilot,
-  whatever is stored. What it controls: [02_DIAGNOSTICS_AND_DOWNLOADS_API.md](02_DIAGNOSTICS_AND_DOWNLOADS_API.md#downloads).
-- **Can download SeaQ Studio** (`canDownloadSeaqStudio`, owner decision 22 December 2026): the same for SeaQ Studio, and
-  separate from the AutoPilot flag. Off for every new and existing account; the admin can always download it. What it
-  controls: [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md). It does not control SeaQ Studio's voice
-  models, which any signed-in session on an approved device may download (24 December 2026,
-  [11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md#the-rules)).
+- **Downloads:** every account may download both AutoPilot and SeaQ Studio, and sign in to both apps (owner decision,
+  24 December 2026, hub `docs/decisions/04_EVERY_ACCOUNT_DOWNLOADS_BOTH_APPS.md`). `canDownloadAutoPilot` and
+  `canDownloadSeaqStudio` are no longer permissions: AMC always answers `true` for both, so that existing builds keep
+  working. It still accepts and stores them on create and edit; the stored values only decide the account type shown.
 - **AutoPilot reviewer** (`canReviewQa`, owner decision 1 December 2026): off by default; the admin turns it on for at
   most three accounts. A reviewer may review submissions and correct the Q&A database on the website, and nothing else
   of the admin's. What it controls: [06_QA_COPIES_AND_REVIEW_API.md](06_QA_COPIES_AND_REVIEW_API.md).
 - **Account types** (owner decision, 1 December 2026): the admin creates an account by choosing its type, a preset of
-  the permissions above, grouped by the service it is for. AMC owns the list; the website shows
+  what AMC stores for it, grouped by the service it is for. AMC owns the list; the website shows
   it from `GET /api/admin/account-types`, so a new service's types need no change in either. For now:
 
-    | `key` | Name | `canDownloadAutoPilot` | `canDownloadSeaqStudio` | `canReviewQa` |
+    | `key` | Name | Stored AutoPilot mark | Stored SeaQ Studio mark | `canReviewQa` |
     | --- | --- | --- | --- | --- |
     | `autopilot-user` | AutoPilot User | `true` | `false` | `false` |
     | `autopilot-reviewer` | AutoPilot Reviewer | `true` | `false` | `true` (at most three) |
     | `seaqstudio-user` | SeaQ Studio User | `false` | `true` | `false` |
 
-    An account's `accountType` is the type whose permissions match it exactly, or `null` (the admin, or a mix no type
-    has). Changing the permissions later in edit changes the type shown.
+    The two marks allow nothing: an AutoPilot User and a SeaQ Studio User differ in name alone. An account's
+    `accountType` is the type whose stored marks and reviewer permission match it exactly, or `null` (the admin, or a
+    mix no type has). Changing them later in edit changes the type shown.
 - **First password:** when creating an account the admin may set it, usually with the password generator on the website
   (made on the device, at least 12 characters). Without one AMC makes one up and shows it once. Either way the account
   must change it at first sign-in.
 
-## Machines
+### Machines
 
 - **Machine ID:** AutoPilot computes `machineId` = lowercase hex SHA-256 of `"autopilot-machine-v1:" + <platform
   identifier>`: macOS `IOPlatformUUID`, Windows `HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid`, Linux
@@ -85,7 +91,7 @@ On this page:
   the admin raises the limit or revokes another machine first. Pending machines don't count.
 - **Revoking** a machine ends that machine's app sessions for that account at once.
 
-## Signing in from the app
+### Signing in from the app
 
 `POST /api/auth/app/login` takes `{ "email", "password", "deviceName", "machineId", "platform", "client"? }`.
 
@@ -113,7 +119,7 @@ On this page:
 - Refresh tokens and app access tokens carry the machine; they stop working as soon as the machine is revoked or the
   account disabled.
 
-## Opening AMC from the app (shortcut)
+### Opening AMC from the app (shortcut)
 
 **Open AMC** in a signed-in app signs the computer's default browser in to the website without typing the password
 again. It is a convenience only: the website does not need it.
@@ -127,7 +133,7 @@ again. It is a convenience only: the website does not need it.
    cookie (`amc_token`). A used, expired or unknown token answers `400 { "error": "This link has expired. Open
    AMC from the AutoPilot app again." }`.
 
-## Signing in on the website
+### Signing in on the website
 
 - `POST /api/auth/login` takes `{ "email", "password" }` from any browser. An unknown email and a wrong password both
   answer `401 { "error": "Invalid email or password" }`; a disabled account answers `403 { "code":
@@ -153,7 +159,7 @@ again. It is a convenience only: the website does not need it.
       signing out the current browser also clears its cookie.
     - `DELETE /api/auth/sessions/others` answers `{ "signedOut": <count> }` and keeps the current browser signed in.
 
-## Admin routes (website and app)
+### Admin routes (website and app)
 
 All under `/api/admin`, admin only (role read from the database), from the website or an approved app session.
 Responses never include password hashes or tokens.
@@ -163,7 +169,7 @@ Responses never include password hashes or tokens.
 | `GET /api/admin/accounts?status=&q=&page=&pageSize=` | `{ "accounts": [Account], "page", "pageSize", "total" }` |
 | `GET /api/admin/accounts/:id` | `{ "account": Account }` (the same `Account` as a list item); `404` when unknown |
 | `GET /api/admin/account-types` | `{ "accountTypes": [{ "key", "name", "service", "description", "canDownloadAutoPilot", "canDownloadSeaqStudio", "canReviewQa", "available" }] }`; `available` is `false` while the type cannot go to one more account (all reviewer places taken) |
-| `POST /api/admin/accounts` | `{ "name", "email", "machineLimit", "accountType"?, "password"?, "canDownloadAutoPilot"?, "canDownloadSeaqStudio"?, "canReviewQa"? }` → `201 { "account": Account, "temporaryPassword"? }`. `accountType` sets both permissions and is never sent with them (`400`); without it both default `false`. `password` (12 to 1,024 characters) is the first password; without it AMC makes one up and returns it once as `temporaryPassword`. A fourth reviewer is `409 REVIEWER_LIMIT_REACHED` |
+| `POST /api/admin/accounts` | `{ "name", "email", "machineLimit", "accountType"?, "password"?, "canDownloadAutoPilot"?, "canDownloadSeaqStudio"?, "canReviewQa"? }` → `201 { "account": Account, "temporaryPassword"? }`. `accountType` sets these three and is never sent with them (`400`); without it all default `false`. The two `canDownload…` fields change no access. `password` (12 to 1,024 characters) is the first password; without it AMC makes one up and returns it once as `temporaryPassword`. A fourth reviewer is `409 REVIEWER_LIMIT_REACHED` |
 | `PATCH /api/admin/accounts/:id` | `{ "name"?, "machineLimit"?, "status"?, "canDownloadAutoPilot"?, "canDownloadSeaqStudio"?, "canReviewQa"? }` (at least one; a fourth reviewer is `409 REVIEWER_LIMIT_REACHED`) → `{ "account": Account }` |
 | `POST /api/admin/accounts/:id/reset-password` | `{ "temporaryPassword" }` (shown once; ends the account's sessions) |
 | `GET /api/admin/machines?status=pending&app=&page=&pageSize=` | `{ "machines": [Machine & { "account": { "id", "name", "email" } }], "page", "pageSize", "total" }`; `app` (`autopilot` or `seaqstudio`) filters by app |
@@ -177,15 +183,14 @@ Responses never include password hashes or tokens.
 
 `Account`: `{ "id", "name", "email", "role", "status", "machineLimit", "approvedMachines", "pendingMachines",
 "mustChangePassword", "canDownloadAutoPilot", "canDownloadSeaqStudio", "canReviewQa", "accountType", "createdAt", "lastSignInAt" }`
-(`canDownloadAutoPilot`, `canDownloadSeaqStudio` and `canReviewQa` are always `true` for the admin; `accountType` is a type's `key` or `null`;
+(`canDownloadAutoPilot` and `canDownloadSeaqStudio` are always `true`; `canReviewQa` is always `true` for the admin; `accountType` is a type's `key` or `null`;
 older clients ignore `canDownloadSeaqStudio`, `canReviewQa` and `accountType`). `Machine`: the record above, with
 `app` (older clients ignore it). SeaQ Studio's sessions and voice models have their own admin routes in
 [11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md#admin-routes).
 
-## Errors
+### Errors
 
 As in the Q&A contract: `{ "error": "<sentence>", "code"?: "<CODE>" }`, rate limits on sign-in, password changes,
 browser links and admin writes, and no account enumeration (sign-in answers the same for an unknown email as for a
 wrong password, before any machine check reveals anything). Codes: `ACCOUNT_DISABLED`, `MACHINE_PENDING`,
-`MACHINE_REVOKED`, `MACHINE_LIMIT_REACHED`, `PASSWORD_CHANGE_REQUIRED` and
-`DOWNLOAD_NOT_ALLOWED` (downloads, see 02).
+`MACHINE_REVOKED`, `MACHINE_LIMIT_REACHED` and `PASSWORD_CHANGE_REQUIRED`.

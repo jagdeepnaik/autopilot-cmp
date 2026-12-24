@@ -2,7 +2,17 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/02_DIAGNOSTICS_AND_DOWNLOADS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 22 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+**Type:** reference · **Checked:** 2026-12-24
+
+Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+
+## Overview
+
+AutoPilot sends a log of each routine run to AMC, where the admin reads it to fix routines that get stuck. AMC also
+serves the installers of AutoPilot and SeaQ Studio. Anyone signed in with an AMC account may download both, and
+AutoPilot can update itself from AMC.
+
+## Technical
 
 Two more connections between AutoPilot and AMC, both using the app sign-in from
 [01_QA_SYNC_API.md](01_QA_SYNC_API.md#signing-in):
@@ -11,8 +21,8 @@ Two more connections between AutoPilot and AMC, both using the app sign-in from
   uploads finished runs to AMC, where admins read them to fix stuck routines (Chrome needing a refresh, a video
   that never plays).
 - **Downloads:** AMC serves the installers of two products: every AutoPilot release, and SeaQ Studio's
-  ([10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md)), each for the admin and the accounts the admin
-  allowed. Accounts download them from the AMC website.
+  ([10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md)), both for every signed-in account. Accounts
+  download them from the AMC website.
 
 On this page:
 
@@ -23,7 +33,7 @@ On this page:
 - [Downloads](#downloads)
 - [Publishing a release](#publishing-a-release)
 
-## Run logs on the computer
+### Run logs on the computer
 
 - One file per run: `~/.autopilot/logs/runs/<YYYY-MM-DD>/<runId>.jsonl` (`%USERPROFILE%\.autopilot\…` on Windows),
   one JSON object per line, UTF-8. `runId` is a UUID made when the run starts.
@@ -42,7 +52,7 @@ On this page:
   from the extension, every video state change, every wait (with how long), every retry, stall and pause, and every
   caught error is an event.
 
-## What a run log may contain
+### What a run log may contain
 
 AutoPilot's privacy rules (its `AGENTS.md`) still apply to logs:
 
@@ -57,7 +67,7 @@ AutoPilot's privacy rules (its `AGENTS.md`) still apply to logs:
 AutoPilot strips these before writing, not only before uploading, and `data` values are numbers, booleans, `null` or
 strings of at most 200 characters.
 
-## Uploading run logs
+### Uploading run logs
 
 `POST /api/diagnostics/runs`, any signed-in app account, after a run ends (and at start-up for runs not yet sent):
 
@@ -76,7 +86,7 @@ strings of at most 200 characters.
   while signed out. Upload failures never affect a routine.
 - AMC keeps uploaded runs for 90 days, then deletes them.
 
-## Reading run logs (AMC website)
+### Reading run logs (AMC website)
 
 Admin only, checked on the server.
 
@@ -93,26 +103,24 @@ runs that never sent a `run.end`. `RunSummary`: `{ "id", "runId", "routineKind",
 "durationMs", "eventCount", "warnCount", "errorCount", "truncated", "submitterName", "uploadedAt" }`. The page shows a
 filterable list and, for one run, a timeline with level and source filters, highlighting long gaps (stalls).
 
-## Downloads
+### Downloads
 
 Two products: **AutoPilot** (`autopilot`, described here) and **SeaQ Studio** (`seaqstudio`, Android only, with its own
-allowed-accounts flag and its own update check; see [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md)).
+update check; see [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md)).
 Each product has its own releases, folder and deletions, and its routes are the same with the product key in place of
 `autopilot`, so a new app's downloads are added beside them. The rest of this section is AutoPilot's.
 
 **Who may download:**
 
-- **AutoPilot:** the admin, and accounts whose `canDownloadAutoPilot` is on
-  ([03_ACCOUNTS_AND_MACHINES_API.md](03_ACCOUNTS_AND_MACHINES_API.md#accounts); off by default, the admin turns it on
-  per account). Any other signed-in account gets `403 { "error": "Ask the admin to let this account download
-  AutoPilot.", "code": "DOWNLOAD_NOT_ALLOWED" }` for the list and every file, and the website's Downloads page shows
-  that sentence instead of the files.
-- Checked against the account as stored now, never the token.
+- Every signed-in account, both products (owner decision, 24 December 2026; hub
+  `docs/decisions/04_EVERY_ACCOUNT_DOWNLOADS_BOTH_APPS.md`). Signed out, `401`. A SeaQ Studio token is
+  `403 WRONG_APP` ([11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md#the-rules)).
+- There is no per-account download permission: `403 DOWNLOAD_NOT_ALLOWED` is no longer answered.
 
 | Route | Who | Response |
 | --- | --- | --- |
-| `GET /api/downloads/autopilot` | the admin and allowed accounts (website cookie or app token) | `{ "latest": Release, "previous": [Release] }` (up to 2 previous) or `404` before the first release; `403 DOWNLOAD_NOT_ALLOWED` |
-| `GET /api/downloads/autopilot/files/:version/:fileName` | the same | The file, `Content-Disposition: attachment`; `403 DOWNLOAD_NOT_ALLOWED` |
+| `GET /api/downloads/autopilot` | any signed-in account (website cookie or AutoPilot token) | `{ "latest": Release, "previous": [Release] }` (up to 2 previous) or `404` before the first release; `401` signed out |
+| `GET /api/downloads/autopilot/files/:version/:fileName` | the same | The file, `Content-Disposition: attachment`; `404` for a version or file name the manifest does not list |
 | `DELETE /api/admin/downloads/autopilot/:version` | the admin | `200 { "deletion": { "version": "1.1.0", "requestedAt": "…", "doneAt": null } }`; `404` when the manifest does not list the version; `409` when it is the only release left. Asking again answers the same record |
 
 **Update checks:**
@@ -123,15 +131,14 @@ Each product has its own releases, folder and deletions, and its routes are the 
 
 - `GET /api/app/:platform` takes `windows`, `macos`, `linux` or `android`. It answers `404` when AutoPilot's latest release has no file for that platform or nothing is
   published yet. They answer only these fields (never file paths or hashes). AutoPilot's update check answers every
-  caller, also an account not allowed to download AutoPilot (it reveals only version and build); its `downloadUrl`
-  still opens the Downloads page, which says what to do.
+  caller (it reveals only version and build); its `downloadUrl` opens the Downloads page.
 - The app compares the server's `build` with its own build number (the commit count): if the server's is higher it
   shows "Update available: <version> (<build>)". If the call fails, answers `404` or has no build number, it shows
   nothing. Builds before 1.23.0 offer an **Install** button that opens `downloadUrl`; later builds update themselves
   (below) and open `downloadUrl` only when they can't.
 
 **In-app update** (owner decision, 5 December 2026), AutoPilot's namespace only
-([07](07_AUTOPILOT_API_V1.md#routes)), signed in with an AutoPilot app session and allowed to download, as for the
+([07](07_AUTOPILOT_API_V1.md#routes)), signed in with an AutoPilot app session, as for the
 Downloads page:
 
 | Route (`/api/apps/autopilot/v1` +) | Response `200` |
@@ -140,8 +147,7 @@ Downloads page:
 | `GET /update/files/:version/:fileName` | The file, as `GET /api/downloads/autopilot/files/:version/:fileName` |
 
 - `:platform` is `windows`, `macos`, `linux` or `android`. `404` when the latest release has no file for it or nothing
-  is published; `401` signed out; `403 WRONG_APP` for another app's or a website token; `403 DOWNLOAD_NOT_ALLOWED` for
-  an account the admin has not allowed. They answer only these fields, of the latest release's one file for the
+  is published; `401` signed out; `403 WRONG_APP` for another app's or a website token. They answer only these fields, of the latest release's one file for the
   platform.
 - **What the app does:**
     1. When the public check finds a newer build, it asks for the file and downloads it in the background (Settings
@@ -199,7 +205,7 @@ Downloads page:
   install it (Android: install over USB or allow the source, and for AutoPilot, Play Protect may block apps that use
   Accessibility services).
 
-## Publishing a release
+### Publishing a release
 
 - **Where files live on the server:** one folder per product under `/srv/sites/amc/downloads/`: `autopilot/` and `seaqstudio/`,
   each with `<version>/` folders and one `manifest.json` (the shape of the `GET` response above). The
