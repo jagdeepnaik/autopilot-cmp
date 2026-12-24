@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+## [1.24.1] - 2026-12-24
+
 ### Fixed
 
 - **A run no longer sticks on "Save this answer to the question bank?":** when the bank held a different answer,

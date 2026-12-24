@@ -10,7 +10,7 @@ detekt = "1.23.8"
 # App Name to be changed inside settings.gradle.kts & IOS/Config.xcconfig
 appName = "AutoPilot"
 versionCode = "1"
-versionName = "1.24.0"
+versionName = "1.24.1"
 
 android-minSdk = "26"
 android-targetSdk = "37"
