@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/03_ACCOUNTS_AND_MACHINES_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-Last checked: 23 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
+Last checked: 24 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
 AMC accounts are created only by the admin. Apps that sign in to AMC (AutoPilot, and other apps later) work
 only on the machines the admin approved; the AMC website is independent of any app and signs in with email and
@@ -32,12 +32,13 @@ On this page:
 
 - Open registration is removed: `POST /api/auth/register` answers `404`, and the website has no "Create account".
 - The admin creates each account with a name, an email, a **machine limit** (default 1, at most 20) and a password
-  (the admin's own, or one AMC makes up and shows once). **The password the admin gives is the account's password**
-  (owner decision, 1 December 2026): AutoPilot and the website sign in with it and never ask to change it. The account may change it
-  later in Settings on the website. `mustChangePassword` stays only for accounts flagged before that decision.
+  (the admin's own, or one AMC makes up and shows once). **A new account must choose its own password at first
+  sign-in** (`mustChangePassword`; owner decision, 24 December 2026,
+  hub `docs/decisions/03_NEW_ACCOUNTS_CHANGE_PASSWORD_AT_FIRST_SIGN_IN.md`), on the website or in an app. It may change
+  it again later.
 - An account is `active` or `disabled`. Disabling ends all its sessions and machine links at once.
-- The admin can reset an account's password (a new one AMC makes up, shown once and used as given; the reset ends
-  the account's sessions) and change its machine limit.
+- The admin can reset an account's password (a new one AMC makes up and shows once; the reset ends
+  the account's sessions and sets `mustChangePassword`) and change its machine limit.
 - **Can download AutoPilot** (`canDownloadAutoPilot`, owner decision 30 November 2026): off for every new and existing
   account until the admin turns it on per account (in create or edit). The admin can always download AutoPilot,
   whatever is stored. What it controls: [02_DIAGNOSTICS_AND_DOWNLOADS_API.md](02_DIAGNOSTICS_AND_DOWNLOADS_API.md#downloads).
@@ -61,10 +62,9 @@ On this page:
 
     An account's `accountType` is the type whose permissions match it exactly, or `null` (the admin, or a mix no type
     has). Changing the permissions later in edit changes the type shown.
-- **First password** (owner decision, 1 December 2026): when creating an account the admin may set it, usually with
-  the password generator on the website (made on the device, at least 12 characters). Without
-  one AMC makes one up and shows it once. Either way the account signs in with it as given and is never asked to
-  change it.
+- **First password:** when creating an account the admin may set it, usually with the password generator on the website
+  (made on the device, at least 12 characters). Without one AMC makes one up and shows it once. Either way the account
+  must change it at first sign-in.
 
 ## Machines
 
@@ -132,8 +132,8 @@ again. It is a convenience only: the website does not need it.
 - `POST /api/auth/login` takes `{ "email", "password" }` from any browser. An unknown email and a wrong password both
   answer `401 { "error": "Invalid email or password" }`; a disabled account answers `403 { "code":
   "ACCOUNT_DISABLED" }` only after a correct password. No machine or app is involved.
-- An account still flagged `mustChangePassword` (only accounts created before 1 December 2026) must change it first,
-  on the website (`POST /api/auth/change-password`) or in the app. New and reset passwords are never flagged.
+- An account flagged `mustChangePassword` (new, or reset by the admin) must change it first, on the website
+  (`POST /api/auth/change-password`) or in the app. Until then other requests answer `403 PASSWORD_CHANGE_REQUIRED`.
 - Forgotten password: the email-code reset works from any browser and never reveals whether an account exists.
 - Each sign-in on the website (password, the one-time link, or the new session after a password change) starts a
   **website session** for that browser, held in the `amc_token` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` in
