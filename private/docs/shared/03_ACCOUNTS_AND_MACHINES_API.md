@@ -31,7 +31,7 @@ On this page:
 ## Accounts
 
 - Open registration is removed: `POST /api/auth/register` answers `404`, and the website has no "Create account".
-- The admin creates each account with a name, an email, a **machine limit** (default 1, at most 20) and a password
+- The admin creates each account with a name, an email, a **machine limit** (default 2, at most 20) and a password
   (the admin's own, or one AMC makes up and shows once). **A new account must choose its own password at first
   sign-in** (`mustChangePassword`; owner decision, 24 December 2026,
   hub `docs/decisions/03_NEW_ACCOUNTS_CHANGE_PASSWORD_AT_FIRST_SIGN_IN.md`), on the website or in an app. It may change
