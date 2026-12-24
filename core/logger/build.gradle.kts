@@ -80,7 +80,11 @@ abstract class GenerateLogConfigTask : DefaultTask() {
 
     @TaskAction
     fun generate() {
-        val pkgDir = File(outputDir.get().asFile, "com/amc/logger")
+        // Start from an empty folder, so a file left by an older package name (com/jagdeep before the rename) can't
+        // be compiled with the new one; that broke the Windows build on 24 December 2026.
+        val outDir = outputDir.get().asFile
+        outDir.deleteRecursively()
+        val pkgDir = File(outDir, "com/amc/logger")
         pkgDir.mkdirs()
 
         val toml = versionCatalogFile.get().asFile.readText()

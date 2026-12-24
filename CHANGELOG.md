@@ -5,6 +5,10 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- Windows build fixed (no change to the app): the Legion build ran tests in `:core:automation`, renamed
+  `:autopilot:automation` on 22 December, and compiled a leftover generated file from the old package name; the
+  generated config folders are now emptied before each write.
+
 ## [1.24.1] - 2026-12-24
 
 ### Fixed

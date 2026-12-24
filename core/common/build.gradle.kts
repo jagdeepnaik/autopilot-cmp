@@ -79,8 +79,9 @@ abstract class GenerateAppConfigTask : DefaultTask() {
         val appNameLowercase = appNameValue.lowercase()
         val appNameUppercase = appNameValue.uppercase()
 
-        // Get the directory (e.g. build/generated/source/appConfig)
+        // Start from an empty folder, so a file left by an older package name can't be compiled with the new one.
         val outDir = outputDir.get().asFile
+        outDir.deleteRecursively()
 
         // Create the package path: com/amc/common/config
         val pkgDir = File(outDir, "com/amc/common/config")
