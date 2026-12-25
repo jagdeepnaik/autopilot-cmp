@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-**Type:** reference · **Checked:** 2026-12-24
+**Type:** reference · **Checked:** 2026-12-25
 
 Owner: AMC (the server owns the contract; SeaQ Studio adapts to it).
 
@@ -191,7 +191,7 @@ models. It stays for SeaQ Studio 1.0.3 and earlier, which hide the model downloa
 
 - Only models the admin has turned on are listed, in the catalogue's order.
 - `id`: 1 to 64 characters, lower-case letters, digits, `.` and `-`, starting with a letter or digit. `engine` names
-  the app's engine (`kokoro`, `indic-tiny`, `supertonic`). `languages`: lower-case language codes.
+  the app's engine (`kokoro`, `indic-tiny`, `supertonic`, `svara`, `voxcpm2`, `indic-speak`). `languages`: lower-case language codes.
   `version`: the model's own version, a short string.
 - `files`: every file the engine needs, with `path` relative to the model's own folder in the app (forward slashes,
   no `..`, no leading `/`). The licence file (`licenceFile`, one of the `path`s) and any notice files are among them

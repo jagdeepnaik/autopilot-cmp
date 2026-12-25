@@ -40,8 +40,8 @@ On this page:
   [02_DIAGNOSTICS_AND_DOWNLOADS_API.md](02_DIAGNOSTICS_AND_DOWNLOADS_API.md#downloads); only the product differs.
 - **Platforms:** Android (`platform: "android"`, `kind: "apk"`) and Windows (`platform: "windows"`, `kind: "msi"`),
   in one release. iPhone is paused until the owner has an Apple developer account; macOS and Linux are not published. A
-  platform is added by publishing a file for it, with no change to this contract. On 25 December 2026 no Windows file
-  had been published yet.
+  platform is added by publishing a file for it, with no change to this contract. The first Windows file was published
+  with 1.0.8 on 25 December 2026.
 - **Own namespace** (standing rule: every app has its own): `/api/apps/seaqstudio/v1`. Besides the public update
   check and the public update file below, it holds SeaQ Studio's sign-in and voice models
   ([11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md)). AutoPilot's routes and answers are unchanged.
