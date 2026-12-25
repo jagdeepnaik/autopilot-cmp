@@ -2,14 +2,14 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/10_SEAQ_STUDIO_DOWNLOADS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-**Type:** reference · **Checked:** 2026-12-24
+**Type:** reference · **Checked:** 2026-12-25
 
 Owner: AMC (the server owns the contract; SeaQ Studio's publisher adapts to it).
 
 ## Overview
 
-AMC serves SeaQ Studio's Android installer. Anyone signed in with an AMC account can download it from the Downloads
-page. The app checks for a newer version and can fetch the latest file without signing in.
+AMC serves SeaQ Studio's Android and Windows installers. Anyone signed in with an AMC account can download them from
+the Downloads page. The Android app checks for a newer version and can fetch the latest file without signing in.
 
 ## Technical
 
@@ -20,7 +20,8 @@ SeaQ Studio also signs in to AMC and downloads its voice models: that is a separ
 earlier "no sign-in" rule. Nothing on this page changed with it: the update check and the update file stay public.
 Owner decision, 22 December 2026: **publish SeaQ Studio through AMC's downloads, Android only, with access exactly like
 AutoPilot's** (since 24 December 2026, every signed-in account). This reverses the earlier decision that AMC holds only
-what AutoPilot needs.
+what AutoPilot needs. Since 25 December 2026 it is published for Windows too (hub
+`docs/decisions/05_SEAQ_STUDIO_IS_PUBLISHED_FOR_ANDROID_AND_WINDOWS.md`), which supersedes "Android only".
 
 On this page:
 
@@ -37,9 +38,10 @@ On this page:
   `/srv/sites/amc/downloads/seaqstudio/`: `<version>/<file>` and one `manifest.json`. The shapes (`Release`, the
   manifest, the `503` for a broken manifest) are those of
   [02_DIAGNOSTICS_AND_DOWNLOADS_API.md](02_DIAGNOSTICS_AND_DOWNLOADS_API.md#downloads); only the product differs.
-- **Platforms:** Android only today (`platform: "android"`, `kind: "apk"`). iPhone is paused until the owner has an
-  Apple developer account; desktop is not published. A platform is added by publishing a file for it, with no change
-  to this contract.
+- **Platforms:** Android (`platform: "android"`, `kind: "apk"`) and Windows (`platform: "windows"`, `kind: "msi"`),
+  in one release. iPhone is paused until the owner has an Apple developer account; macOS and Linux are not published. A
+  platform is added by publishing a file for it, with no change to this contract. On 25 December 2026 no Windows file
+  had been published yet.
 - **Own namespace** (standing rule: every app has its own): `/api/apps/seaqstudio/v1`. Besides the public update
   check and the public update file below, it holds SeaQ Studio's sign-in and voice models
   ([11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md)). AutoPilot's routes and answers are unchanged.
@@ -71,7 +73,7 @@ On this page:
 | `GET /api/apps/seaqstudio/v1/update/:platform` | public, no sign-in | `{ "platform": "android", "version": "1.0.0", "build": 170, "commit": "fadd6e3", "releasedAt": "…", "downloadUrl": "https://amc.naikio.in/downloads", "bytes": 61234567, "sha256": "<64 hex characters>", "fileUrl": "/api/apps/seaqstudio/v1/update/android/file" }`, `Cache-Control: public, max-age=300` |
 
 - `:platform` is `windows`, `macos`, `linux` or `android`; anything else is `400`. It answers `404` when the latest
-  release has no file for that platform (every platform but Android today) or nothing is published yet.
+  release has no file for that platform or nothing is published yet.
 - It answers only these fields (no file name, no server path) and answers every caller. `downloadUrl` opens the Downloads page; `bytes`, `sha256` and `fileUrl` describe the one file
   of the latest release for that platform, so the app can download and check it (next section). `fileUrl` is a path
   on the same host, never a full address.
@@ -108,10 +110,12 @@ tagged release):
 
 1. Checks the release commit is on `main`, clean and pushed, and builds the **signed release APK** on the Mac with the
    app's own release key (`keystore.properties`, never the debug key). It verifies the signature before publishing and
-   names the file `SeaQStudio-<version>-<build>.apk`.
+   names the file `SeaQStudio-<version>-<build>.apk`. It builds the Windows installer from the same commit on the
+   Windows build computer, checks the copy's SHA-256 and names it `SeaQStudio-<version>-<build>.msi`. A failed build
+   publishes nothing.
 2. Records `bytes` and the full 64-character `sha256`, and the release notes from the `CHANGELOG.md` section of the
    version.
-3. Uploads the file to `seaqstudio/<version>.uploading/` on the server, renames it to `<version>/`, writes
+3. Uploads the files to `seaqstudio/<version>.uploading/` on the server, renames it to `<version>/`, writes
    `manifest.json` atomically (`{ "latest": Release, "previous": [] }`) and removes older version folders, holding
    `flock -w 60 /srv/sites/amc/downloads/seaqstudio/.publish.lock` for the swap, the same lock AMC's prune job takes.
 4. Asks the public update check above for each published platform and reports "Published <version> (<build>)".
