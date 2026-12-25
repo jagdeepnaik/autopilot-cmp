@@ -191,7 +191,8 @@ models. It stays for SeaQ Studio 1.0.3 and earlier, which hide the model downloa
 
 - Only models the admin has turned on are listed, in the catalogue's order.
 - `id`: 1 to 64 characters, lower-case letters, digits, `.` and `-`, starting with a letter or digit. `engine` names
-  the app's engine (`kokoro`, `indic-tiny`, `supertonic`, `svara`, `voxcpm2`, `indic-speak`). `languages`: lower-case language codes.
+  the app's engine (`kokoro`, `indic-tiny`, `supertonic`, `svara`, `voxcpm2`, `indic-speak`, `ming`,
+  `phonon`). `languages`: lower-case language codes.
   `version`: the model's own version, a short string.
 - `files`: every file the engine needs, with `path` relative to the model's own folder in the app (forward slashes,
   no `..`, no leading `/`). The licence file (`licenceFile`, one of the `path`s) and any notice files are among them
