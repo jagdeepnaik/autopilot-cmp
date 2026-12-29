@@ -28,7 +28,7 @@ After a sign-in the app works without the internet for 30 days, then asks to rea
 - Sign-in, approval, refresh, sign-out, password change, errors and rate limits are those of
   [11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md#signing-in), except:
     - `machineId` is the SHA-256 of `"seaqstudiovideo-machine-v1:"` + the platform identifier.
-    - `platform` is `windows` or `macos`.
+    - `platform` is `windows` or `macos`; any other answers `400` (validation error on `platform`).
     - The version header is `X-SeaQStudioVideo-App-Version`.
 - **Offline use** is the app's own rule: it opens for 30 days after the last answer from AMC. An answer of `401`, or
   `403` `MACHINE_REVOKED` or `ACCOUNT_DISABLED`, locks it at once.
@@ -46,7 +46,7 @@ All under `/api/apps/seaqstudiovideo/v1`; all but `/auth/*` need a session on an
 | `GET /update/:platform/file` | That file |
 | `GET /tools/:sha256` | A tool download the app already knows by hash; `404` when AMC does not keep it (the app then uses the maker's site) |
 | `GET /packs` | `{ packs: [Pack] }`: approved packs, newest first, and the caller's own in any state |
-| `POST /packs?title=` | Body: the pack file (`application/octet-stream`, at most 30 MB). `201 { pack: Pack }`, state `pending` (the admin's own is `approved`). `409` when the same file is already there; `400` when it is not a library pack; `429` over 10 uploads in 15 minutes |
+| `POST /packs?title=` | Body: the pack file (`application/octet-stream`, at most 30 MB). `201 { pack: Pack }`, state `pending` (the admin's own is `approved`). `409` when the same file is already there or the caller already shares 20 packs; `400` when it is not a library pack; `429` over 10 uploads in 15 minutes; `503 { "code": "BUSY" }` with `Retry-After: 60` while AMC checks another pack |
 | `GET /packs/:id/file` | The pack file: approved packs for anyone, others only for their sharer or the admin |
 | `DELETE /packs/:id` | The sharer or the admin withdraws a pack; `204` |
 
@@ -57,7 +57,9 @@ videos, drawings, bytes, sha256, createdAt }`. `sharedBy` is the account's name,
 
 Gzipped JSON `{ "details": { "kind": "shared-library", "title" }, "files": { "<path>": "<base64>" } }`. AMC accepts only
 `scripts/<name>.json`, `library/<name>.js`, `library3d/<name>.(mp4|json)`, `maker/thumbnails.json` and
-`maker/arrangement.json`; never a Python, shell or app file. At most 2,000 files and 120 MB unpacked. The app checks the
+`maker/arrangement.json`; never a Python, shell or app file. At most 2,000 files and 120 MB unpacked, and at most 20
+packs per account (delete one to share another). AMC checks one pack at a time, because a check holds the unpacked
+pack in memory; on `503 BUSY` a client waits `Retry-After` seconds and tries again. The app checks the
 downloaded bytes against `sha256` from `GET /packs`, asks the person before adding anything, and never replaces a file
 of theirs that differs without their yes.
 
@@ -66,7 +68,7 @@ of theirs that differs without their yes.
 | Route | Purpose |
 | --- | --- |
 | `GET /api/admin/seaqstudiovideo/packs?state=` | `{ packs: [Pack] }`, any state |
-| `GET /api/admin/seaqstudiovideo/packs/:id/files` | `{ files: [{ path, bytes, text }] }`, so the admin reads every drawing before deciding (`text` is null for clips) |
+| `GET /api/admin/seaqstudiovideo/packs/:id/files` | `{ files: [{ path, bytes, text }] }`, so the admin reads every drawing before deciding (`text` is null for clips); `503 BUSY` as for uploads |
 | `GET /api/admin/seaqstudiovideo/packs/:id/file` | The pack file |
 | `POST /api/admin/seaqstudiovideo/packs/:id/approve`, `…/reject` | `{ pack }`; audited |
 
