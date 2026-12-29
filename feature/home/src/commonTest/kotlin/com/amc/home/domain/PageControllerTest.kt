@@ -2050,7 +2050,31 @@ class PageControllerTest {
         assertFalse(run.activity.savingAnswer)
         run.send(run.page(run.picked(run.second, "c"), last = true))
         assertEquals("assessmentSubmit", run.action?.kind)
+        assertTrue(
+            run.activity.quizLog.any {
+                it.problem &&
+                    it.text ==
+                    "The bank has a different answer to this question, so yours is used for this assessment only."
+            },
+            "The log says why the answer was not saved: ${run.activity.quizLog}",
+        )
         run.controller.stop()
+    }
+
+    @Test
+    fun `given a failed save then the log line names the reason`() {
+        assertEquals(
+            "The bank has a different answer (“D”), so yours is used for this assessment only.",
+            unsavedAnswerLine(AnswerBankSaveResult.Conflict, "D"),
+        )
+        assertEquals(
+            "The answer bank needs review first, so your answer is used for this assessment only.",
+            unsavedAnswerLine(AnswerBankSaveResult.Invalid, null),
+        )
+        assertEquals(
+            "Couldn't write the answer-bank file, so your answer is used for this assessment only.",
+            unsavedAnswerLine(AnswerBankSaveResult.Unavailable, "D"),
+        )
     }
 
     @Test

@@ -5,6 +5,8 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- Quiz log: when an answer you picked in Chrome can't be saved, the red line now says why (the bank has a
+  different answer, the bank needs review, or the file can't be written) instead of only "Couldn't save your answer".
 - Windows: `./dev check` now fails if the installer's upgrade code is another app's (no change to the app). SeaQ
   Studio 1.0.0 to 1.0.11 used AutoPilot's code, so installing either app on Windows removed the other; Studio 1.0.12
   has its own code (29 December 2026).

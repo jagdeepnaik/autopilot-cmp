@@ -513,7 +513,10 @@ class PageController(
         failed: Boolean,
     ) {
         runner.acceptManualAnswer(request.token, (result as? AnswerBankSaveResult.Saved)?.bank)
-        if (failed) quizEvent("Couldn't save your answer, so it is used for this assessment only.", problem = true)
+        if (failed) {
+            val other = otherBankAnswer?.takeIf { it.first == request.token }?.second
+            quizEvent(unsavedAnswerLine(result, other), problem = true)
+        }
     }
 
     /** The single answer the bank file holds for the prompt's question now; null when none, several or unreadable. */
@@ -3479,4 +3482,21 @@ class PageController(
             encodeDefaults = true
         }
     }
+}
+
+/**
+ * The quiz log's line when the person's own answer could not be saved and is used for this assessment only: it says
+ * why, so a different bank answer ([otherAnswer], when the bank holds exactly one) is not mistaken for a broken file
+ * (owner report, 29 December 2026).
+ */
+internal fun unsavedAnswerLine(result: AnswerBankSaveResult?, otherAnswer: String?): String = when (result) {
+    AnswerBankSaveResult.Conflict ->
+        otherAnswer
+            ?.let { "The bank has a different answer (“$it”), so yours is used for this assessment only." }
+            ?: "The bank has a different answer to this question, so yours is used for this assessment only."
+
+    AnswerBankSaveResult.Invalid ->
+        "The answer bank needs review first, so your answer is used for this assessment only."
+
+    else -> "Couldn't write the answer-bank file, so your answer is used for this assessment only."
 }
