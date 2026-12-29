@@ -1,6 +1,6 @@
 # Sign-in and sessions
 
-> **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/04_SIGN_IN_AND_SESSIONS.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
+> **Generated copy, do not edit.** The source is the AMC hub: `~/Projects/Agents/AmcHub/docs/shared/04_SIGN_IN_AND_SESSIONS.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
 Last checked: 1 December 2026, against the AMC backend and website and the AutoPilot app (sources are named in
 Part 2). Owner: AMC (the server owns sign-in; AutoPilot adapts to it).

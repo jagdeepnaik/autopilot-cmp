@@ -1,6 +1,6 @@
 # Q&A copies and review contract
 
-> **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/06_QA_COPIES_AND_REVIEW_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
+> **Generated copy, do not edit.** The source is the AMC hub: `~/Projects/Agents/AmcHub/docs/shared/06_QA_COPIES_AND_REVIEW_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
 Last checked: 1 December 2026. Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 

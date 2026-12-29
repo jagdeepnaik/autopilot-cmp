@@ -1,6 +1,6 @@
 # SeaQ Studio sign-in and voice models contract
 
-> **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
+> **Generated copy, do not edit.** The source is the AMC hub: `~/Projects/Agents/AmcHub/docs/shared/11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
 **Type:** reference · **Checked:** 2026-12-25
 

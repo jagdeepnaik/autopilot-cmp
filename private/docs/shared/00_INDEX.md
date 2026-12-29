@@ -1,6 +1,6 @@
 # Shared documents
 
-> **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/00_INDEX.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
+> **Generated copy, do not edit.** The source is the AMC hub: `~/Projects/Agents/AmcHub/docs/shared/00_INDEX.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
 **Type:** reference · **Checked:** 2026-12-29
 
@@ -10,7 +10,7 @@ The agreements between AMC and its apps: what each side sends and may do. Pick t
 
 ## Technical
 
-Written only in the AMC–AutoPilot hub (`~/Projects/Agents/AmcAutoPilotHub/docs/shared/`) and copied
+Written only in the AMC hub (`~/Projects/Agents/AmcHub/docs/shared/`) and copied
 read-only into AMC (`private/handbook/shared/`), and AutoPilot (`private/docs/shared/`).
 
 | Document | Purpose | Last checked |
@@ -25,3 +25,4 @@ read-only into AMC (`private/handbook/shared/`), and AutoPilot (`private/docs/sh
 | [09_LIVE_ASSESSMENT_API.md](09_LIVE_ASSESSMENT_API.md) | Watching a running SMY assessment live and answering its unknown questions from the phones of the account that owns the computer | 2 December 2026 |
 | [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md) | Publishing SeaQ Studio (Android and Windows) through AMC's downloads: downloads for every signed-in account, its release folder, the admin's delete, and its public update check and latest files under `/api/apps/seaqstudio/v1` | 29 December 2026 |
 | [11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md) | SeaQ Studio's sign-in with AMC accounts, its devices approved per app, its sessions, and the voice models it downloads (catalogue, resumable files, the admin's Models page) | 24 December 2026 |
+| [12_SEAQ_STUDIO_VIDEO_API.md](12_SEAQ_STUDIO_VIDEO_API.md) | SeaQ Studio Video: sign-in on approved computers, voices, app updates, tools and shared library packs the admin approves, under `/api/apps/seaqstudiovideo/v1` (built on a practice server, not live) | 29 December 2026 |

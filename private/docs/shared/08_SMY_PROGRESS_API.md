@@ -1,6 +1,6 @@
 # SMY progress sync API
 
-> **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/08_SMY_PROGRESS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
+> **Generated copy, do not edit.** The source is the AMC hub: `~/Projects/Agents/AmcHub/docs/shared/08_SMY_PROGRESS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
 AutoPilot sends each Sagar Mein Yog (SMY) profile's progress to AMC, and the admin and the AutoPilot reviewers see
 every profile combined, from every account and computer, on the AMC website (owner

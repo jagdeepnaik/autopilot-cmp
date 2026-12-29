@@ -1,6 +1,6 @@
 # Q&A sync API contract
 
-> **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/01_QA_SYNC_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
+> **Generated copy, do not edit.** The source is the AMC hub: `~/Projects/Agents/AmcHub/docs/shared/01_QA_SYNC_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
 Last checked: 22 December 2026 (MarineSamraj retired). Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
