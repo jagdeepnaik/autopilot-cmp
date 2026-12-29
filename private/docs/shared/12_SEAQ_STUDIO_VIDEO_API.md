@@ -44,7 +44,7 @@ All under `/api/apps/seaqstudiovideo/v1`; all but `/auth/*` need a session on an
 | `GET /models`, `GET /models/:modelId/files/:sha256` | Exactly 11's catalogue and files (the same folder and on/off switches), with `url` under this namespace |
 | `GET /update/:platform` | `{ platform, version, build, releasedAt, notes, bytes, sha256, fileUrl }` for the latest release's `seaqupdate` file (`windows` or `macos`); `404` when none |
 | `GET /update/:platform/file` | That file |
-| `GET /tools/:sha256` | A tool download the app already knows by hash; `404` when AMC does not keep it (the app then uses the maker's site) |
+| `GET /tools/:sha256` | A tool download the app already knows by hash; `404` when AMC does not keep it. The app downloads its tools only from here, never from another site |
 | `GET /packs` | `{ packs: [Pack] }`: approved packs, newest first, and the caller's own in any state |
 | `POST /packs?title=` | Body: the pack file (`application/octet-stream`, at most 30 MB). `201 { pack: Pack }`, state `pending` (the admin's own is `approved`). `409` when the same file is already there or the caller already shares 20 packs; `400` when it is not a library pack; `429` over 10 uploads in 15 minutes; `503 { "code": "BUSY" }` with `Retry-After: 60` while AMC checks another pack |
 | `GET /packs/:id/file` | The pack file: approved packs for anyone, others only for their sharer or the admin |
@@ -78,9 +78,15 @@ Computers and sessions use 11's admin routes with `app=seaqstudiovideo`.
 
 Packs are kept in PostgreSQL (`video_library_packs`), so the nightly backup holds them. Releases are published like
 other apps': `DOWNLOADS_DIR/seaqstudiovideo/manifest.json` and `<version>/<file>`, with `zip` (first install) and
-`seaqupdate` (in-app update, signed with the owner's key) files. Tools are files named by hash in
+`seaqupdate` (in-app update, signed with the owner's key) files. The website's Downloads lists and serves only the
+`zip`; the `seaqupdate` file is listed and served only through `GET /update/:platform` and its `fileUrl` (owner, 29
+December 2026). Tools are files named by hash in
 `SEAQSTUDIO_VIDEO_DIR/tools/` (default `/app/video`), listed in `tools.json`
-(`{ "tools": [{ "sha256", "name", "licence", "source" }] }`).
+(`{ "tools": [{ "platform", "sha256", "name", "licence", "source" }] }`, `platform` being `windows` or `macos`). AMC
+keeps every tool the app's set-up screen needs, each platform's own builds (Java, FFmpeg, the picture maker, the Mac's
+drawing browser and voice programs, and the optional Ollama and Blender), so a new computer downloads nothing from
+elsewhere. Each platform has its own `zip` and `seaqupdate` file in a release, listed for that platform only; Node is
+inside each zip.
 
 ### Device limit (built with this app, not live yet)
 
