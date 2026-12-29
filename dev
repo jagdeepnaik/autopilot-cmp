@@ -1671,7 +1671,7 @@ case "$command" in
         ;;
     check)
         # Formatting (ktlint), detekt, then the structure checks: module layers, product words in core/, the platform version, shipped Android component names,
-        # layout class, feature packages, Room schema hashes and the docs.
+        # layout class, feature packages, Room schema hashes, the Windows upgrade code (never another app's) and the docs.
         ./gradlew spotlessCheck --console=plain -q || { echo "Run ./dev format to fix the formatting." >&2; exit 1; }
         ./gradlew detekt --console=plain -q
         ./gradlew verifyFeatureModuleBoundaries --console=plain -q
@@ -1681,6 +1681,7 @@ case "$command" in
         python3 private/scripts/check_layout_class.py
         python3 private/scripts/check_feature_packages.py
         python3 private/scripts/check_room_schemas.py
+        python3 private/scripts/check_app_identity.py
         python3 private/scripts/check_doc_standard.py
         python3 private/scripts/check_doc_links.py
         python3 private/scripts/check_doc_neutral.py

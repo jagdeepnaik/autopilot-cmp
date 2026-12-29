@@ -5,6 +5,9 @@ release's `## [x.y.z]` section, and `./dev publish` uses it as the release notes
 
 ## [Unreleased]
 
+- Windows: `./dev check` now fails if the installer's upgrade code is another app's (no change to the app). SeaQ
+  Studio 1.0.0 to 1.0.11 used AutoPilot's code, so installing either app on Windows removed the other; Studio 1.0.12
+  has its own code (29 December 2026).
 - Windows build fixed (no change to the app): the Legion build ran tests in `:core:automation`, renamed
   `:autopilot:automation` on 22 December, and compiled a leftover generated file from the old package name; the
   generated config folders are now emptied before each write.

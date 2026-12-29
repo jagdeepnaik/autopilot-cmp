@@ -1,0 +1,3 @@
+# Windows installer upgrade codes of the owner's other apps, read by check_app_identity.py.
+# This app's own code (desktopApp/build.gradle.kts) must never be one of these. One "<uuid> <app>" per line.
+6638d9f4-5212-4777-9733-0b3903e7a19f SeaQ Studio (since 1.0.12; until 1.0.11 it used AutoPilot's code by mistake)

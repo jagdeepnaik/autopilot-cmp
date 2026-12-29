@@ -47,7 +47,9 @@ compose.desktop {
                 // Create both common Windows entry points during MSI installation.
                 shortcut = true
                 menuGroup = "AutoPilot"
-                // Must remain stable across releases so MSI can upgrade the installed app.
+                // Must remain stable across releases so MSI can upgrade the installed app. No other app may use it:
+                // Windows removes one app when another with the same code is installed (SeaQ Studio did until
+                // 1.0.11). private/scripts/check_app_identity.py (./dev check) refuses the codes of the other apps.
                 upgradeUuid = "bcdbe1a6-ef5a-4214-a3b6-021a08293966"
             }
             linux {
