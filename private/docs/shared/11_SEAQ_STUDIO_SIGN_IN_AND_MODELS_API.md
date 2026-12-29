@@ -21,7 +21,7 @@ app. The files are large (up to about 2.4 GB), so a download that stops can carr
 The admin sees SeaQ Studio's devices beside AutoPilot's computers, each marked with its app, sees who is signed in to
 SeaQ Studio and can sign a device out, and turns each voice model on or off on a Models page.
 
-The update check and the latest Android file for the in-app update stay public, as in
+The update check and the latest Android and Windows files for the in-app update stay public, as in
 [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md). The owner's decision of 23 December 2026 is
 recorded in the hub's `docs/decisions/01_SEAQ_STUDIO_SIGNS_IN_TO_AMC.md`.
 
@@ -79,7 +79,7 @@ All under `/api/apps/seaqstudio/v1`.
 | `GET /models` | yes | The voice models catalogue |
 | `GET /models/:modelId/files/:sha256` | yes | One file of a model, with `Range` support |
 | `GET /update/:platform` | no | The public update check (10, unchanged) |
-| `GET /update/android/file` | no | The latest Android APK (10, unchanged) |
+| `GET /update/android/file`, `GET /update/windows/file` | no | The latest Android APK or Windows MSI (10) |
 
 There is no "Open AMC" browser link for SeaQ Studio.
 

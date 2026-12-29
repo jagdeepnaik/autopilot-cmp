@@ -2,19 +2,20 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/10_SEAQ_STUDIO_DOWNLOADS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-**Type:** reference · **Checked:** 2026-12-25
+**Type:** reference · **Checked:** 2026-12-29
 
 Owner: AMC (the server owns the contract; SeaQ Studio's publisher adapts to it).
 
 ## Overview
 
 AMC serves SeaQ Studio's Android and Windows installers. Anyone signed in with an AMC account can download them from
-the Downloads page. The Android app checks for a newer version and can fetch the latest file without signing in.
+the Downloads page. The Android and Windows apps can check for a newer version and fetch the latest file without
+signing in, so each can update itself. Windows gained this on 29 December 2026 at the owner's request.
 
 ## Technical
 
 SeaQ Studio is the owner's text-to-speech app (natural Indian English and Hindi voices). AMC serves its installers, the
-same way it serves AutoPilot's, plus the latest Android file for the app's own in-app update. Since 23 December 2026
+same way it serves AutoPilot's, plus the latest Android and Windows files for the app's own in-app update. Since 23 December 2026
 SeaQ Studio also signs in to AMC and downloads its voice models: that is a separate contract,
 [11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md), which supersedes this page's
 earlier "no sign-in" rule. Nothing on this page changed with it: the update check and the update file stay public.
@@ -76,31 +77,38 @@ On this page:
   release has no file for that platform or nothing is published yet.
 - It answers only these fields (no file name, no server path) and answers every caller. `downloadUrl` opens the Downloads page; `bytes`, `sha256` and `fileUrl` describe the one file
   of the latest release for that platform, so the app can download and check it (next section). `fileUrl` is a path
-  on the same host, never a full address.
+  on the same host, never a full address: `/api/apps/seaqstudio/v1/update/<platform>/file` for `android` and
+  `windows`, and left out for any other platform (none is published).
 - `build` is the release's build number, the commit count of SeaQ Studio's repository at the release commit; a
   client compares it with its own and shows an update notice when the server's is higher. SeaQ Studio's Android app
-  calls this route on start (at most once a day) and from Settings, About; the publisher uses it to confirm the
-  release after publishing.
+  calls this route on start (at most once a day) and from Settings, About; the Windows app uses the same route with
+  `windows` for its in-app update (owner request, 29 December 2026); the publisher uses it to confirm the release
+  after publishing.
 
 ### The in-app update file
 
 Owner decision, 22 December 2026: **public update file.** AMC gives the app the latest Android APK without a sign-in
-(decided while SeaQ Studio had none; it stays public now that it has one, so an update never depends on it). This is the only SeaQ Studio file reachable without sign-in; the Downloads page and its
-routes need a sign-in, as above.
+(decided while SeaQ Studio had none; it stays public now that it has one, so an update never depends on it). Owner
+request, 29 December 2026: SeaQ Studio on Windows updates itself in-app, so the latest Windows MSI is public in the
+same way. These are the only SeaQ Studio installers reachable without sign-in; the Downloads page and its routes need
+a sign-in, as above.
 
 | Route | Who | Response `200` |
 | --- | --- | --- |
 | `GET /api/apps/seaqstudio/v1/update/android/file` | public, no sign-in | The latest Android APK: `Content-Type: application/vnd.android.package-archive`, `Content-Length`, `Content-Disposition: attachment`, `Cache-Control: private, no-store` |
+| `GET /api/apps/seaqstudio/v1/update/windows/file` | public, no sign-in | The latest Windows MSI: `Content-Type: application/x-msi`, and the other headers as for Android |
 
-- **A fixed path.** It takes no version, file name or other parameter (a query string is ignored). It always streams
-  the file the manifest names for the latest release (after the admin's deletions), found inside
-  `seaqstudio/<version>/` of the downloads folder and checked to stay inside it. Older releases are never served here;
-  after a new release is published the same path serves the new file.
-- `404 { "error": … }` when nothing is published, the latest release has no Android file, or the file is not on the
-  server yet; no other platform has a file route.
-- **Rate limit:** 20 requests per 15 minutes per address (`429`), apart from the update check's 120.
+- **Fixed paths.** Only `android` and `windows` have a file route; `macos` and `linux` answer `404`. They take no
+  version, file name or other parameter (a query string is ignored). Each always streams the file the manifest names
+  for that platform in the latest release (after the admin's deletions), found inside `seaqstudio/<version>/` of the
+  downloads folder and checked to stay inside it. Older releases are never served here; after a new release is
+  published the same path serves the new file.
+- `404 { "error": … }` when nothing is published, the latest release has no file for that platform, or the file is not
+  on the server yet.
+- **Rate limit:** 20 requests per 15 minutes per address (`429`), the two routes counted together, apart from the
+  update check's 120.
 - Not counted in Analytics. The app compares `bytes` and `sha256` from the update check with what it downloaded and
-  installs nothing that differs. The file is also signed with the app's release key, which Android checks when it
+  installs nothing that differs. The APK is also signed with the app's release key, which Android checks when it
   installs.
 
 ### Publishing a release

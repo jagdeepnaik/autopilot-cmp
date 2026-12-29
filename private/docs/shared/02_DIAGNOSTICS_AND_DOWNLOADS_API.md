@@ -105,8 +105,8 @@ filterable list and, for one run, a timeline with level and source filters, high
 
 ### Downloads
 
-Two products: **AutoPilot** (`autopilot`, described here) and **SeaQ Studio** (`seaqstudio`, Android only, with its own
-update check; see [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md)).
+Two products: **AutoPilot** (`autopilot`, described here) and **SeaQ Studio** (`seaqstudio`, Android and Windows, with its own
+update check and files; see [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md)).
 Each product has its own releases, folder and deletions, and its routes are the same with the product key in place of
 `autopilot`, so a new app's downloads are added beside them. The rest of this section is AutoPilot's.
 

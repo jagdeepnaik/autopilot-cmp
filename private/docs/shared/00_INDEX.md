@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the AMC–AutoPilot hub: `~/Projects/Agents/AmcAutoPilotHub/docs/shared/00_INDEX.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-**Type:** reference · **Checked:** 2026-12-24
+**Type:** reference · **Checked:** 2026-12-29
 
 ## Overview
 
@@ -23,5 +23,5 @@ read-only into AMC (`private/handbook/shared/`), and AutoPilot (`private/docs/sh
 | [07_AUTOPILOT_API_V1.md](07_AUTOPILOT_API_V1.md) | AutoPilot's own namespace, `/api/apps/autopilot/v1`: its routes, only AutoPilot's sessions, the shared paths kept for older builds | 24 December 2026 |
 | [08_SMY_PROGRESS_API.md](08_SMY_PROGRESS_API.md) | Each Sagar Mein Yog profile's progress per module, sent by AutoPilot and combined on AMC for the admin and the AutoPilot reviewers | 1 December 2026 |
 | [09_LIVE_ASSESSMENT_API.md](09_LIVE_ASSESSMENT_API.md) | Watching a running SMY assessment live and answering its unknown questions from the phones of the account that owns the computer | 2 December 2026 |
-| [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md) | Publishing SeaQ Studio (Android) through AMC's downloads: downloads for every signed-in account, its release folder, the admin's delete, and its public update check under `/api/apps/seaqstudio/v1` | 24 December 2026 |
+| [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md) | Publishing SeaQ Studio (Android and Windows) through AMC's downloads: downloads for every signed-in account, its release folder, the admin's delete, and its public update check and latest files under `/api/apps/seaqstudio/v1` | 29 December 2026 |
 | [11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md) | SeaQ Studio's sign-in with AMC accounts, its devices approved per app, its sessions, and the voice models it downloads (catalogue, resumable files, the admin's Models page) | 24 December 2026 |
