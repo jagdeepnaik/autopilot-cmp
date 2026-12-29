@@ -1,25 +1,25 @@
-# SeaQ Studio sign-in and voice models contract
+# SeaQ Studio Audio sign-in and voice models contract
 
 > **Generated copy, do not edit.** The source is the AMC hub: `~/Projects/Agents/AmcHub/docs/shared/11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-**Type:** reference · **Checked:** 2026-12-25
+**Type:** reference · **Checked:** 2026-12-29
 
-Owner: AMC (the server owns the contract; SeaQ Studio adapts to it).
+Owner: AMC (the server owns the contract; SeaQ Studio Audio adapts to it).
 
 ## Overview
 
-SeaQ Studio signs in to AMC with the same account as AutoPilot. Only the admin creates accounts; there is no sign-up
+SeaQ Studio Audio signs in to AMC with the same account as AutoPilot. Only the admin creates accounts; there is no sign-up
 in either app. One email and password work in both.
 
-Each phone or computer must be approved by the admin before SeaQ Studio can use it, the same way AutoPilot's
+Each phone or computer must be approved by the admin before SeaQ Studio Audio can use it, the same way AutoPilot's
 computers are. The approval is per app: a phone already approved for AutoPilot still waits for the admin before SeaQ
 Studio works on it. Each approved app on each device counts as one machine toward the account's limit.
 
 Once signed in on an approved device, any account can list the voice models that AMC keeps and download them into the
 app. The files are large (up to about 2.4 GB), so a download that stops can carry on from where it stopped.
 
-The admin sees SeaQ Studio's devices beside AutoPilot's computers, each marked with its app, sees who is signed in to
-SeaQ Studio and can sign a device out, and turns each voice model on or off on a Models page.
+The admin sees SeaQ Studio Audio's devices beside AutoPilot's computers, each marked with its app, sees who is signed in to
+SeaQ Studio Audio and can sign a device out, and turns each voice model on or off on a Models page.
 
 The update check and the latest Android and Windows files for the in-app update stay public, as in
 [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md). The owner's decision of 23 December 2026 is
@@ -45,22 +45,22 @@ On this page:
 ### The rules
 
 - **Own namespace:** `/api/apps/seaqstudio/v1` (standing rule: every app has its own). A signed-in route here accepts
-  only an app token from a SeaQ Studio sign-in (`app_sessions.client = 'seaqstudio'`). An AutoPilot token or a
+  only an app token from a SeaQ Studio Audio sign-in (`app_sessions.client = 'seaqstudio'`). An AutoPilot token or a
   website token gets `403 { "code": "WRONG_APP" }`; no token, `401`.
-- **SeaQ Studio's tokens work only here.** Every other route of AMC (the website's, the shared `/api/…` paths,
-  AutoPilot's namespace and `GET /api/downloads/…`) answers a SeaQ Studio token with `403 WRONG_APP`. A SeaQ Studio
+- **SeaQ Studio Audio's tokens work only here.** Every other route of AMC (the website's, the shared `/api/…` paths,
+  AutoPilot's namespace and `GET /api/downloads/…`) answers a SeaQ Studio Audio token with `403 WRONG_APP`. A SeaQ Studio Audio
   refresh token refreshes or signs out only through this namespace; AutoPilot's refresh and the shared
   `/api/auth/app/refresh` treat it as unknown.
 - **Same accounts and the same session rules** as AutoPilot ([03](03_ACCOUNTS_AND_MACHINES_API.md),
   [04](04_SIGN_IN_AND_SESSIONS.md#app-sessions)): access token 15 minutes, rotating refresh token (30 days unused,
   reuse revokes the session), session at most 90 days, every request checks the session, its device and the account.
-  Disabling the account, resetting its password or revoking the device ends SeaQ Studio's sessions too.
-- **Devices are per app.** A machine record belongs to one app (`app`: `autopilot` or `seaqstudio`). SeaQ Studio
+  Disabling the account, resetting its password or revoking the device ends SeaQ Studio Audio's sessions too.
+- **Devices are per app.** A machine record belongs to one app (`app`: `autopilot` or `seaqstudio`). SeaQ Studio Audio
   computes its own `machineId` with its own prefix, so the same phone is a different machine for each app. The admin
   approves it separately; the admin's own devices are approved straight away, as for AutoPilot.
 - **Machine limit:** each approved machine counts once, whatever its app. A phone with both apps approved uses two of
   the account's limit (owner decision, 23 December 2026).
-- **Who may use the models:** any account signed in to SeaQ Studio on a device approved for SeaQ Studio (owner
+- **Who may use the models:** any account signed in to SeaQ Studio Audio on a device approved for SeaQ Studio Audio (owner
   decision, 24 December 2026; hub `docs/decisions/02_SEAQ_STUDIO_MODELS_NEED_ONLY_SIGN_IN.md`). No per-account
   permission applies to the models, or to the installer on the website's Downloads page
   ([10](10_SEAQ_STUDIO_DOWNLOADS_API.md#who-may-download)).
@@ -81,7 +81,7 @@ All under `/api/apps/seaqstudio/v1`.
 | `GET /update/:platform` | no | The public update check (10, unchanged) |
 | `GET /update/android/file`, `GET /update/windows/file` | no | The latest Android APK or Windows MSI (10) |
 
-There is no "Open AMC" browser link for SeaQ Studio.
+There is no "Open AMC" browser link for SeaQ Studio Audio.
 
 ### Signing in
 
@@ -92,7 +92,7 @@ unknown field is `400`).
 | --- | --- |
 | `email` | 1 to 254 characters, trimmed |
 | `password` | 1 to 1,024 characters; never stored or logged |
-| `deviceName` | 1 to 60 characters, for example `SeaQ Studio on Android`; the admin sees it as the device's label |
+| `deviceName` | 1 to 60 characters, for example `SeaQ Studio Audio on Android`; the admin sees it as the device's label |
 | `machineId` | 64 lowercase hex: SHA-256 of `"seaqstudio-machine-v1:"` + the platform identifier (Android `Settings.Secure.ANDROID_ID`; desktop as AutoPilot's identifiers in [04](04_SIGN_IN_AND_SESSIONS.md#machine-id-per-platform)). Only the hash leaves the device |
 | `platform` | `windows`, `macos`, `linux`, `android` or `ios` |
 | `client` | absent or `"seaqstudio"`; any other value is `400 { "code": "WRONG_APP" }` |
@@ -136,10 +136,10 @@ answers `200`. Leaving the screen forgets the password.
 ### Refresh, sign-out and password change
 
 - `POST /auth/refresh { "refreshToken" }`: as AutoPilot's ([04](04_SIGN_IN_AND_SESSIONS.md#tokens-and-lifetimes)),
-  for SeaQ Studio's sessions only. `200 AppSession` with a new refresh token (save it before using the access token);
+  for SeaQ Studio Audio's sessions only. `200 AppSession` with a new refresh token (save it before using the access token);
   any failure, including a token of another app's session, is `401 "Your session has ended. Sign in again."` and
   changes nothing.
-- `POST /auth/logout { "refreshToken" }`: ends the SeaQ Studio session the token belongs to; always `204`.
+- `POST /auth/logout { "refreshToken" }`: ends the SeaQ Studio Audio session the token belongs to; always `204`.
 - `POST /auth/change-password { "currentPassword", "newPassword" }`: `204`; the session in use carries on, every other
   session of the account (both apps and the website) ends. Errors as in [03](03_ACCOUNTS_AND_MACHINES_API.md).
 
@@ -150,13 +150,13 @@ answers `200`. Leaving the screen forgets the password.
 ```json
 {
   "user": { "id": "u_…", "name": "…", "role": "seafarer" },
-  "machine": { "id": "m_…", "label": "SeaQ Studio on Android", "platform": "android", "status": "approved" },
+  "machine": { "id": "m_…", "label": "SeaQ Studio Audio on Android", "platform": "android", "status": "approved" },
   "canDownloadModels": true
 }
 ```
 
 `canDownloadModels` is always `true` since 24 December 2026: every signed-in session on an approved device may use the
-models. It stays for SeaQ Studio 1.0.3 and earlier, which hide the model downloads when it is `false` or missing.
+models. It stays for SeaQ Studio Audio 1.0.3 and earlier, which hide the model downloads when it is `false` or missing.
 
 ### Voice models
 
@@ -266,7 +266,7 @@ Admin only (role read from the database), from the website or an approved AutoPi
 | `400` | `MACHINE_ID_OTHER_APP` | A `machineId` this account already uses for another app |
 | `400` | — | Body or parameters outside the schema |
 | `401` | — | No token, a bad or expired token, an ended session, a revoked device, a disabled account; any refresh failure |
-| `403` | `WRONG_APP` | Another app's token or a website token on this namespace; a SeaQ Studio token anywhere else |
+| `403` | `WRONG_APP` | Another app's token or a website token on this namespace; a SeaQ Studio Audio token anywhere else |
 | `403` | `ACCOUNT_DISABLED`, `MACHINE_PENDING`, `MACHINE_REVOKED` | Sign-in, after a correct password |
 | `403` | `PASSWORD_CHANGE_REQUIRED` | Any route but `change-password` and `logout` while a new password is required |
 | `404` | — | An unknown or turned-off model, a file not in the model, or a file not on the server |

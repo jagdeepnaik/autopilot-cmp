@@ -2,7 +2,7 @@
 
 > **Generated copy, do not edit.** The source is the AMC hub: `~/Projects/Agents/AmcHub/docs/shared/07_AUTOPILOT_API_V1.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-**Type:** reference · **Checked:** 2026-12-24
+**Type:** reference · **Checked:** 2026-12-29
 
 Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 

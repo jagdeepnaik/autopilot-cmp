@@ -11,7 +11,7 @@ detail, with the source of every rule. The API contract itself stays in
 [03_ACCOUNTS_AND_MACHINES_API.md](03_ACCOUNTS_AND_MACHINES_API.md) and
 [01_QA_SYNC_API.md](01_QA_SYNC_API.md#signing-in); this page explains it end to end and does not change it.
 
-SeaQ Studio (since 23 December 2026) signs in with the same accounts and the same kind of app session, in its own
+SeaQ Studio Audio (since 23 December 2026) signs in with the same accounts and the same kind of app session, in its own
 namespace, on devices the admin approves for it separately: see
 [11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md). Its tokens work only there; the
 rest of this page describes AutoPilot and the website.

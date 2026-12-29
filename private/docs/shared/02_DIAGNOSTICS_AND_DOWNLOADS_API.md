@@ -2,14 +2,14 @@
 
 > **Generated copy, do not edit.** The source is the AMC hub: `~/Projects/Agents/AmcHub/docs/shared/02_DIAGNOSTICS_AND_DOWNLOADS_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-**Type:** reference · **Checked:** 2026-12-24
+**Type:** reference · **Checked:** 2026-12-29
 
 Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
 ## Overview
 
 AutoPilot sends a log of each routine run to AMC, where the admin reads it to fix routines that get stuck. AMC also
-serves the installers of AutoPilot and SeaQ Studio. Anyone signed in with an AMC account may download both, and
+serves the installers of AutoPilot and SeaQ Studio Audio. Anyone signed in with an AMC account may download both, and
 AutoPilot can update itself from AMC.
 
 ## Technical
@@ -20,7 +20,7 @@ Two more connections between AutoPilot and AMC, both using the app sign-in from
 - **Routine diagnostics:** AutoPilot writes a detailed log of every routine run to a local file and, when signed in,
   uploads finished runs to AMC, where admins read them to fix stuck routines (Chrome needing a refresh, a video
   that never plays).
-- **Downloads:** AMC serves the installers of two products: every AutoPilot release, and SeaQ Studio's
+- **Downloads:** AMC serves the installers of two products: every AutoPilot release, and SeaQ Studio Audio's
   ([10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md)), both for every signed-in account. Accounts
   download them from the AMC website.
 
@@ -105,7 +105,7 @@ filterable list and, for one run, a timeline with level and source filters, high
 
 ### Downloads
 
-Two products: **AutoPilot** (`autopilot`, described here) and **SeaQ Studio** (`seaqstudio`, Android and Windows, with its own
+Two products: **AutoPilot** (`autopilot`, described here) and **SeaQ Studio Audio** (`seaqstudio`, Android and Windows, with its own
 update check and files; see [10_SEAQ_STUDIO_DOWNLOADS_API.md](10_SEAQ_STUDIO_DOWNLOADS_API.md)).
 Each product has its own releases, folder and deletions, and its routes are the same with the product key in place of
 `autopilot`, so a new app's downloads are added beside them. The rest of this section is AutoPilot's.
@@ -113,7 +113,7 @@ Each product has its own releases, folder and deletions, and its routes are the 
 **Who may download:**
 
 - Every signed-in account, both products (owner decision, 24 December 2026; hub
-  `docs/decisions/04_EVERY_ACCOUNT_DOWNLOADS_BOTH_APPS.md`). Signed out, `401`. A SeaQ Studio token is
+  `docs/decisions/04_EVERY_ACCOUNT_DOWNLOADS_BOTH_APPS.md`). Signed out, `401`. A SeaQ Studio Audio token is
   `403 WRONG_APP` ([11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md#the-rules)).
 - There is no per-account download permission: `403 DOWNLOAD_NOT_ALLOWED` is no longer answered.
 

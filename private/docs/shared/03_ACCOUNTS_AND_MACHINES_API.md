@@ -2,13 +2,13 @@
 
 > **Generated copy, do not edit.** The source is the AMC hub: `~/Projects/Agents/AmcHub/docs/shared/03_ACCOUNTS_AND_MACHINES_API.md`. Edit it there; `tools/sync_shared_docs.py` regenerates this file.
 
-**Type:** reference · **Checked:** 2026-12-24
+**Type:** reference · **Checked:** 2026-12-29
 
 Owner: AMC (the server owns the contract; AutoPilot adapts to it).
 
 ## Overview
 
-Only the admin creates AMC accounts. One account signs in to the website, AutoPilot and SeaQ Studio, and may download
+Only the admin creates AMC accounts. One account signs in to the website, AutoPilot and SeaQ Studio Audio, and may download
 both apps. Each app works only on the computers and phones the admin has approved for it.
 
 ## Technical
@@ -40,15 +40,15 @@ On this page:
 ### Accounts
 
 - Open registration is removed: `POST /api/auth/register` answers `404`, and the website has no "Create account".
-- The admin creates each account with a name, an email, a **machine limit** (default 2, at most 20) and a password
-  (the admin's own, or one AMC makes up and shows once). **A new account must choose its own password at first
-  sign-in** (`mustChangePassword`; owner decision, 24 December 2026,
-  hub `docs/decisions/03_NEW_ACCOUNTS_CHANGE_PASSWORD_AT_FIRST_SIGN_IN.md`), on the website or in an app. It may change
-  it again later.
+- The admin creates each account with a name, an email, a **machine limit** (the default the admin sets, 3 at first;
+  at most 20) and a password (the admin's own, or one AMC makes up and shows once). **The account signs in with that
+  password and is never made to change it** (owner decision, 29 December 2026,
+  hub `docs/decisions/07_ACCOUNTS_USE_THE_PASSWORD_THE_ADMIN_GIVES.md`, superseding decision 03). It may change it
+  itself later, on the website or in an app.
 - An account is `active` or `disabled`. Disabling ends all its sessions and machine links at once.
 - The admin can reset an account's password (a new one AMC makes up and shows once; the reset ends
-  the account's sessions and sets `mustChangePassword`) and change its machine limit.
-- **Downloads:** every account may download both AutoPilot and SeaQ Studio, and sign in to both apps (owner decision,
+  the account's sessions; the new password is the account's own) and change its machine limit.
+- **Downloads:** every account may download both AutoPilot and SeaQ Studio Audio, and sign in to both apps (owner decision,
   24 December 2026, hub `docs/decisions/04_EVERY_ACCOUNT_DOWNLOADS_BOTH_APPS.md`). `canDownloadAutoPilot` and
   `canDownloadSeaqStudio` are no longer permissions: AMC always answers `true` for both, so that existing builds keep
   working. It still accepts and stores them on create and edit; the stored values only decide the account type shown.
@@ -59,18 +59,18 @@ On this page:
   what AMC stores for it, grouped by the service it is for. AMC owns the list; the website shows
   it from `GET /api/admin/account-types`, so a new service's types need no change in either. For now:
 
-    | `key` | Name | Stored AutoPilot mark | Stored SeaQ Studio mark | `canReviewQa` |
+    | `key` | Name | Stored AutoPilot mark | Stored SeaQ Studio Audio mark | `canReviewQa` |
     | --- | --- | --- | --- | --- |
     | `autopilot-user` | AutoPilot User | `true` | `false` | `false` |
     | `autopilot-reviewer` | AutoPilot Reviewer | `true` | `false` | `true` (at most three) |
-    | `seaqstudio-user` | SeaQ Studio User | `false` | `true` | `false` |
+    | `seaqstudio-user` | SeaQ Studio Audio User | `false` | `true` | `false` |
 
-    The two marks allow nothing: an AutoPilot User and a SeaQ Studio User differ in name alone. An account's
+    The two marks allow nothing: an AutoPilot User and a SeaQ Studio Audio User differ in name alone. An account's
     `accountType` is the type whose stored marks and reviewer permission match it exactly, or `null` (the admin, or a
     mix no type has). Changing them later in edit changes the type shown.
 - **First password:** when creating an account the admin may set it, usually with the password generator on the website
   (made on the device, at least 12 characters). Without one AMC makes one up and shows it once. Either way the account
-  must change it at first sign-in.
+  signs in with it.
 
 ### Machines
 
@@ -83,7 +83,7 @@ On this page:
   machine list also has `appVersion`: the app version (`X-AutoPilot-App-Version`, for example
   `1.22.2+build.297.g6b7b851`) the machine's newest session last reported, or `null`.
 - **One app per machine record** (owner decision, 23 December 2026): each record has `app` (`autopilot` or
-  `seaqstudio`). SeaQ Studio hashes its own identifier with the prefix `"seaqstudio-machine-v1:"`, so the same phone is
+  `seaqstudio`). SeaQ Studio Audio hashes its own identifier with the prefix `"seaqstudio-machine-v1:"`, so the same phone is
   a separate machine for each app and is approved separately
   ([11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md)). Existing records are
   AutoPilot's.
@@ -97,7 +97,7 @@ On this page:
 
 - `platform` is `windows`, `macos`, `linux`, `android` or `ios`.
 - `client` names the app: `"autopilot"` (the default when absent; AutoPilot sends none). Any other value answers `400`;
-  SeaQ Studio signs in only through its own namespace ([11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md#signing-in)).
+  SeaQ Studio Audio signs in only through its own namespace ([11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md#signing-in)).
 - Order of checks: the password (`401 { "error": "Invalid email or password" }`, the same for an unknown email whatever
   the `client`); a disabled account (`403 ACCOUNT_DISABLED`); then the machine as below. The admin's own new device is approved at once, as for
   AutoPilot.
@@ -110,7 +110,8 @@ On this page:
   admin's approval.", "code": "MACHINE_PENDING" }`. The app says so and offers **Try again**. A pending machine of the
   admin is approved straight away instead.
 - Revoked machine: `403 { "code": "MACHINE_REVOKED" }`. Disabled account: `403 { "code": "ACCOUNT_DISABLED" }`.
-- `mustChangePassword`: the session can only call `POST /api/auth/app/change-password`
+- `mustChangePassword`: since decision 07 AMC never sets it, and it is `false` for every account; the apps keep
+  handling it. When it is `true`, the session can only call `POST /api/auth/app/change-password`
   `{ "currentPassword", "newPassword" }` (at least 12 characters) and `logout` until the password is changed; anything
   else answers `403 { "code": "PASSWORD_CHANGE_REQUIRED" }`.
 - `change-password` answers `204` with no body: the session in use carries on (the app refreshes its access token)
@@ -138,7 +139,7 @@ again. It is a convenience only: the website does not need it.
 - `POST /api/auth/login` takes `{ "email", "password" }` from any browser. An unknown email and a wrong password both
   answer `401 { "error": "Invalid email or password" }`; a disabled account answers `403 { "code":
   "ACCOUNT_DISABLED" }` only after a correct password. No machine or app is involved.
-- An account flagged `mustChangePassword` (new, or reset by the admin) must change it first, on the website
+- An account flagged `mustChangePassword` (none since decision 07) must change it first, on the website
   (`POST /api/auth/change-password`) or in the app. Until then other requests answer `403 PASSWORD_CHANGE_REQUIRED`.
 - Forgotten password: the email-code reset works from any browser and never reveals whether an account exists.
 - Each sign-in on the website (password, the one-time link, or the new session after a password change) starts a
@@ -185,7 +186,7 @@ Responses never include password hashes or tokens.
 "mustChangePassword", "canDownloadAutoPilot", "canDownloadSeaqStudio", "canReviewQa", "accountType", "createdAt", "lastSignInAt" }`
 (`canDownloadAutoPilot` and `canDownloadSeaqStudio` are always `true`; `canReviewQa` is always `true` for the admin; `accountType` is a type's `key` or `null`;
 older clients ignore `canDownloadSeaqStudio`, `canReviewQa` and `accountType`). `Machine`: the record above, with
-`app` (older clients ignore it). SeaQ Studio's sessions and voice models have their own admin routes in
+`app` (older clients ignore it). SeaQ Studio Audio's sessions and voice models have their own admin routes in
 [11](11_SEAQ_STUDIO_SIGN_IN_AND_MODELS_API.md#admin-routes).
 
 ### Errors
